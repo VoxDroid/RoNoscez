@@ -97,6 +97,8 @@ const pressNotes = async (page: Page) => {
 test('a profile shows friends in common and keeps a private note', async ({ visit, stored, complaints }) => {
   const page = await visit('/users/5/profile', PROFILE, {
     'users /v1/users/5': { id: 5, name: 'builder', displayName: 'Builder', created: ISO },
+    'friends /v1/users/5/': { count: 12 },
+    'friends /v1/user/following-exists': { followings: [] },
     'inventory /v1/users/5/assets/collectibles': { data: [] },
     'avatar /v2/avatar/users/5/avatar': { assets: [] },
     'groups /v2/users/7/groups/roles': { data: [] },
@@ -409,6 +411,8 @@ test('a profile says when a friend was last online', async ({ visit, store, comp
   });
   const page = await visit('/users/5/profile', PROFILE, {
     'users /v1/users/5': { id: 5, name: 'builder', displayName: 'Builder', created: ISO },
+    'friends /v1/users/5/': { count: 12 },
+    'friends /v1/user/following-exists': { followings: [] },
     'inventory /v1/users/5/assets/collectibles': { data: [] },
     'avatar /v2/avatar/users/5/avatar': { assets: [] },
     'groups /v2/users/': { data: [] },
@@ -490,6 +494,7 @@ test('your communities are sorted on the screen and by the Tab key, and a dialog
       'groups /v1/groups/1/roles': { roles: [{ name: 'Fan', rank: 1, memberCount: 5 }] },
       'groups /v1/groups/1': { id: 1, name: 'C1', memberCount: 5 },
       'groups /v2/groups': { data: [] },
+      'groups /v1/user/groups/pending': { data: [] },
       'games /v2/groups/1/games': { data: [] },
     },
   );
@@ -505,6 +510,8 @@ test('your communities are sorted on the screen and by the Tab key, and a dialog
     );
   expect(await seen()).toEqual(['C2members · Owner', 'C3members · Staff', 'C1members · Fan']);
   await page.getByLabel('Sort').focus();
+  await page.keyboard.press('Tab');
+  expect(await focused(page)).toBe('Folders');
   await page.keyboard.press('Tab');
   expect(await focused(page)).toBe('C2members · Owner');
   // As a tip of Roblox does.
