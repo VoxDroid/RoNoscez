@@ -82,7 +82,11 @@ export function openMenu(anchor: HTMLElement, items: readonly MenuItem[], signal
       h('span', {}, item.label, item.detail && h('small', {}, item.detail)),
     ),
   );
-  const menu = h('div', { class: 'rn rn-menu', role: 'menu' }, entries);
+  const menu = h(
+    'div',
+    { class: 'rn rn-menu', role: 'menu', 'aria-label': anchor.getAttribute('aria-label') ?? anchor.textContent },
+    entries,
+  );
 
   scope.signal.addEventListener('abort', () => {
     menu.remove();
@@ -142,10 +146,26 @@ let current: HTMLElement | null = null;
 /** One short message at the bottom of the screen. A new one replaces the old. */
 export function toast(message: string, name: IconName = 'check'): void {
   current?.remove();
-  const note = h('div', { class: 'rn rn-toast', role: 'status' }, icon(name), message);
+  const host = document.querySelector('dialog.rn[open]') ?? document.body;
+  const note = h('div', { class: 'rn rn-toast' }, icon(name), message);
   current = note;
-  (document.querySelector('dialog.rn[open]') ?? document.body).append(note);
+  host.append(note);
   setTimeout(() => note.remove(), 3200);
+  announce(host, message);
+}
+
+/** Screen readers only notice a change in a region that was there before. */
+function announce(host: Element, message: string): void {
+  let region = host.querySelector(':scope > .rn-live');
+  if (!region) {
+    region = h('div', { class: 'rn rn-live rn-hidden', role: 'status' });
+    host.append(region);
+  }
+  const live = region;
+  live.textContent = '';
+  setTimeout(() => {
+    live.textContent = message;
+  }, 100);
 }
 
 export async function copyText(text: string): Promise<void> {

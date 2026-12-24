@@ -26,6 +26,41 @@ async function start(routes: Record<string, unknown> = answers({ robux: 1234 }))
 }
 
 describe('exact Robux', () => {
+  it('waits for the part of the page that says who is signed in', async () => {
+    const body = document.body;
+    body.remove();
+    const { errors } = await run('exactRobux', HOME, answers({ robux: 12 }));
+    signIn(7);
+    await pause(5);
+    document.documentElement.append(body);
+    header();
+    await vi.waitFor(() => expect(exact()).toEqual(['12']));
+    expect(errors).toEqual([]);
+  });
+
+  it('looks again when someone comes back to the tab or points at it', async () => {
+    const { roblox } = await start(answers({ robux: 1 }, { robux: 2 }, { robux: 3 }));
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await pause(600);
+    expect(roblox.to(BALANCE)).toHaveLength(1);
+    state.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(exact()).toEqual(['2']));
+    $('.rn-balance').dispatchEvent(new Event('pointerenter'));
+    await vi.waitFor(() => expect(exact()).toEqual(['3']));
+  });
+
+  it('asks once while the number counts up', async () => {
+    const { roblox } = await start(answers({ robux: 1 }, { robux: 100 }));
+    for (let count = 2; count <= 40; count++) {
+      rounded().textContent = String(count);
+      await pause(1);
+    }
+    await vi.waitFor(() => expect(exact()).toEqual(['100']));
+    expect(roblox.to(BALANCE)).toHaveLength(2);
+  });
+
   it('writes the full balance after the rounded one', async () => {
     const { roblox, errors } = await start();
     const full = $('.rn-balance');

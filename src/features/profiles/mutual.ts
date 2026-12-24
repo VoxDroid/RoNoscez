@@ -10,6 +10,7 @@ import { picture } from '../../ui/picture.ts';
 /** The friends you share with somebody. */
 export const mutualFriends: Run<'mutualFriends'> = async ({ api, page, signal, place, first }) => {
   const { id } = page as { id: number };
+  const header = await first('.user-profile-header');
   const me = currentUser();
   if (!me || me === id) return;
   const friends = await api.users.mutual(id, signal);
@@ -35,7 +36,8 @@ export const mutualFriends: Run<'mutualFriends'> = async ({ api, page, signal, p
         'rn-rows',
       ),
       signal,
+      'rn-mutual',
     );
   const open = button({ label: plural('mutualCount', friends.length), icon: 'users', size: 'small', onClick: show });
-  place(h('div', { class: 'rn rn-pills' }, open), 'append', await first('.user-profile-header'));
+  place(h('div', { class: 'rn rn-pills' }, open), 'append', header);
 };

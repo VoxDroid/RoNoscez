@@ -40,11 +40,13 @@ test('a backup brings everything back after deleting it', async ({ settings, sto
   expect(await stored('pins')).toHaveLength(1);
   await settings.waitForTimeout(600);
   await settings.getByRole('button', { name: 'Press again to delete' }).click();
-  await expect.poll(() => stored('pins')).toBeUndefined();
+  await expect(settings.getByRole('status')).toHaveText('Everything is deleted');
+  expect(await stored('pins')).toBeUndefined();
 
   const load = async (buffer: Buffer) => {
     const choosing = settings.waitForEvent('filechooser');
     await settings.getByRole('button', { name: 'Load a file' }).click();
+    await settings.getByRole('button', { name: 'Press again to replace' }).click();
     await (await choosing).setFiles({ name: 'backup.json', mimeType: 'application/json', buffer });
   };
   await load(Buffer.from('not a backup'));

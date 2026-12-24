@@ -130,11 +130,18 @@ export const palette: Run<'palette'> = (context) => {
 
   const open = () => {
     const list = h('div', { class: 'rn-palette-list', role: 'listbox', id: 'rn-palette-list', 'aria-label': t('results') });
+    const status = h('p', { class: 'rn-palette-note', role: 'status' });
     let options: HTMLAnchorElement[] = [];
+    /** What each option does, for the ones that are not links. */
+    let actions: Result['run'][] = [];
     let active = 0;
     let search = new AbortController();
     let timer = 0;
 
+    const run = (action: () => void) => {
+      dialog?.close();
+      action();
+    };
     const mark = (index: number) => {
       options[active]?.setAttribute('aria-selected', 'false');
       active = options.length > 0 ? (index + options.length) % options.length : 0;
@@ -145,6 +152,7 @@ export const palette: Run<'palette'> = (context) => {
     };
     const draw = (groups: Group[], note: string) => {
       options = [];
+      actions = [];
       const parts = groups
         .filter((group) => group.results.length > 0)
         .map((group) =>
@@ -164,8 +172,7 @@ export const palette: Run<'palette'> = (context) => {
                   onClick: (event: MouseEvent) => {
                     if (!result.run) return;
                     event.preventDefault();
-                    dialog?.close();
-                    result.run();
+                    run(result.run);
                   },
                 },
                 icon(result.icon),
@@ -173,11 +180,13 @@ export const palette: Run<'palette'> = (context) => {
                 h('small', {}, result.detail),
               );
               options.push(option);
+              actions.push(result.run);
               return option;
             }),
           ),
         );
-      fill(list, parts, note && h('p', { class: 'rn-palette-note', role: 'status' }, note));
+      fill(list, parts);
+      status.textContent = note;
       mark(0);
     };
     const update = async () => {
@@ -212,14 +221,25 @@ export const palette: Run<'palette'> = (context) => {
       spellcheck: 'false',
       onInput: () => void update(),
       onKeydown: (event: KeyboardEvent) => {
+        // While a word is being composed, as in Japanese, these keys belong to the keyboard.
+        if (event.isComposing) return;
         if (event.key === 'ArrowDown') mark(active + 1);
         else if (event.key === 'ArrowUp') mark(active - 1);
-        else if (event.key === 'Enter') options[active]?.click();
-        else return;
+        else if (event.key === 'Enter') {
+          const action = actions[active];
+          if (action) run(action);
+          else options[active]?.click();
+        } else return;
         event.preventDefault();
       },
     });
-    dialog = h('dialog', { class: 'rn rn-palette', 'aria-label': t('palette') }, h('label', {}, icon('search'), input), list);
+    dialog = h(
+      'dialog',
+      { class: 'rn rn-palette', 'aria-label': t('palette') },
+      h('label', {}, icon('search'), input),
+      list,
+      status,
+    );
     dialog.addEventListener('close', () => {
       search.abort();
       clearTimeout(timer);
@@ -234,7 +254,15 @@ export const palette: Run<'palette'> = (context) => {
   document.addEventListener(
     'keydown',
     (event) => {
-      if (event.key?.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      // The window shows pins and items, so a script in the page must not be able to open it.
+      if (
+        !event.isTrusted ||
+        event.key?.toLowerCase() !== 'k' ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
       event.preventDefault();
       if (dialog) dialog.close();
       else open();

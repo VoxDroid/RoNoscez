@@ -1,31 +1,29 @@
+import { language } from './i18n.ts';
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-function locale(): string {
-  return chrome.i18n.getUILanguage();
-}
-
 export function full(value: number): string {
-  return value.toLocaleString(locale());
+  return value.toLocaleString(language());
 }
 
 /** 12,345,678 becomes 12.3M. */
 export function short(value: number): string {
   // British English writes "12m", and Roblox writes "12M" for everyone.
-  const language = locale().startsWith('en') ? 'en-US' : locale();
-  return value.toLocaleString(language, { notation: 'compact', maximumFractionDigits: 1 });
+  const locale = language().startsWith('en') ? 'en-US' : language();
+  return value.toLocaleString(locale, { notation: 'compact', maximumFractionDigits: 1 });
 }
 
 /** Takes a share between 0 and 1. */
 export function percent(share: number, digits = 0): string {
-  return share.toLocaleString(locale(), { style: 'percent', maximumFractionDigits: digits });
+  return share.toLocaleString(language(), { style: 'percent', maximumFractionDigits: digits });
 }
 
 /** 200 minutes become "3 hr 20 min". */
 export function duration(minutes: number): string {
   const part = (value: number, unit: 'hour' | 'minute') =>
-    value.toLocaleString(locale(), { style: 'unit', unit, unitDisplay: 'short' });
+    value.toLocaleString(language(), { style: 'unit', unit, unitDisplay: 'short' });
   const whole = Math.round(minutes);
   const hours = Math.floor(whole / 60);
   const rest = whole % 60;
@@ -34,11 +32,16 @@ export function duration(minutes: number): string {
 }
 
 export function day(time: number): string {
-  return new Date(time).toLocaleDateString(locale(), { dateStyle: 'medium' });
+  return new Date(time).toLocaleDateString(language(), { dateStyle: 'medium' });
+}
+
+/** For a whole day, which Roblox writes as midnight in UTC. Elsewhere that can be another date. */
+export function wholeDay(time: number): string {
+  return new Date(time).toLocaleDateString(language(), { dateStyle: 'medium', timeZone: 'UTC' });
 }
 
 export function moment(time: number): string {
-  return new Date(time).toLocaleString(locale(), { dateStyle: 'full', timeStyle: 'short' });
+  return new Date(time).toLocaleString(language(), { dateStyle: 'full', timeStyle: 'short' });
 }
 
 const STEPS: [limit: number, size: number, unit: Intl.RelativeTimeFormatUnit][] = [
@@ -54,5 +57,5 @@ const STEPS: [limit: number, size: number, unit: Intl.RelativeTimeFormatUnit][] 
 export function ago(time: number, now = Date.now()): string {
   const distance = time - now;
   const [, size, unit] = STEPS.find(([limit]) => Math.abs(distance) < limit) as (typeof STEPS)[number];
-  return new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(Math.round(distance / size), unit);
+  return new Intl.RelativeTimeFormat(language(), { numeric: 'auto' }).format(Math.round(distance / size), unit);
 }

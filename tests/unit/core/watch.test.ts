@@ -151,7 +151,7 @@ describe('keep', () => {
     expect(next.firstChild).toBe(node);
   });
 
-  it('waits when it does not know where else to go', async () => {
+  it('lets go of a node when it does not know where else to put it', async () => {
     const node = h('p');
     const anchor = h('div');
     document.body.append(anchor);
@@ -159,8 +159,8 @@ describe('keep', () => {
     anchor.remove();
     document.body.append(h('div'));
     await settle();
-    expect(node.parentElement).toBe(anchor);
-    expect(node.isConnected).toBe(false);
+    expect(node.parentElement).toBeNull();
+    expect(watcher.active).toBe(false);
   });
 
   it('gives up after five times instead of fighting the page', async () => {

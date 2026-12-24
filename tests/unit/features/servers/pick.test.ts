@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Server } from '../../../../src/api/servers.ts';
-import { byPing, pickServer, room, SLOW_FPS, wellConnected } from '../../../../src/features/servers/pick.ts';
+import { byPing, nearest, pickServer, room, SLOW_FPS } from '../../../../src/features/servers/pick.ts';
 import { signIn } from '../../../support/feature.ts';
 import { FakeRoblox, fakeApi, status } from '../../../support/roblox.ts';
 
@@ -47,47 +47,51 @@ describe('byPing', () => {
   });
 });
 
-describe('wellConnected', () => {
+describe('nearest', () => {
   it('takes the order of Roblox for someone who is signed in', async () => {
     signIn();
     const { api, roblox } = make({ [NEAR]: { data: [server('b', { ping: 90 }), server('a', { ping: 10 })] } });
-    expect(ids(await wellConnected(api, 20))).toEqual(['b', 'a']);
+    expect(ids(await nearest(api, 20))).toEqual(['b', 'a']);
     expect(roblox.to(NEAR)[0]?.url.searchParams.get('orderBy')).toBe('BestLatency');
-    expect(roblox.to(LIST)).toHaveLength(0);
   });
 
-  it.each([
-    ['is empty', { data: [] }],
-    ['fails', status(500)],
-  ])('sorts the busiest servers by ping when the nearest list %s', async (_, nearest) => {
+  it('knows none when Roblox fails, and never asks without an account', async () => {
+    const { api, roblox } = make({ [NEAR]: status(500) });
+    expect(await nearest(api, 20)).toEqual([]);
+    expect(roblox.calls).toHaveLength(0);
     signIn();
-    const { api, roblox } = make({ [NEAR]: nearest, [LIST]: { data: [server('b', { ping: 90 }), server('a')] } });
-    expect(ids(await wellConnected(api, 20))).toEqual(['a', 'b']);
-    expect(roblox.to(LIST)[0]?.url.searchParams.get('sortOrder')).toBe('Desc');
-  });
-
-  it('never asks for the nearest servers without an account', async () => {
-    const { api, roblox } = make({ [LIST]: { data: [server('a')] } });
-    expect(ids(await wellConnected(api, 20))).toEqual(['a']);
-    expect(roblox.to(NEAR)).toHaveLength(0);
+    expect(await nearest(api, 20)).toEqual([]);
+    expect(roblox.to(NEAR).length).toBeGreaterThan(0);
   });
 
   it('stops when nobody waits any more', async () => {
     signIn();
     const controller = new AbortController();
-    const { api, roblox } = make({
+    const { api } = make({
       [NEAR]: () => {
         controller.abort();
         return { data: [] };
       },
-      [LIST]: { data: [server('a')] },
     });
-    await expect(wellConnected(api, 20, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
-    expect(roblox.to(LIST)).toHaveLength(0);
+    await expect(nearest(api, 20, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
 
 describe('pickServer', () => {
+  it('takes the nearest server for someone who is signed in', async () => {
+    signIn();
+    const { api, roblox } = make({ [NEAR]: { data: [server('b', { ping: 90 }), server('a', { ping: 10 })] } });
+    await expect(pickServer(api, 20, 'ping')).resolves.toMatchObject({ id: 'b' });
+    expect(roblox.to(LIST)).toHaveLength(0);
+  });
+
+  it('goes by the lowest ping among the busiest when the nearest are not known', async () => {
+    signIn();
+    const { api, roblox } = make({ [NEAR]: { data: [] }, [LIST]: { data: [server('b', { ping: 90 }), server('a')] } });
+    await expect(pickServer(api, 20, 'ping')).resolves.toMatchObject({ id: 'a' });
+    expect(roblox.to(LIST)[0]?.url.searchParams.get('sortOrder')).toBe('Desc');
+  });
+
   it('skips full servers and takes a healthy one before a slow one', async () => {
     const { api } = make({
       [LIST]: { data: [server('full', { playing: 10, ping: 1 }), server('slow', { fps: 5, ping: 2 }), server('good')] },

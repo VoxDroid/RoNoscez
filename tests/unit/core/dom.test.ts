@@ -16,6 +16,17 @@ describe('h', () => {
     expect(click).toHaveBeenCalledOnce();
   });
 
+  it('ignores what a script does to it', () => {
+    const click = vi.fn();
+    const element = h('button', { onClick: click });
+    const event = new Event('click');
+    Object.defineProperty(event, 'isTrusted', { value: false });
+    element.dispatchEvent(event);
+    expect(click).not.toHaveBeenCalled();
+    element.dispatchEvent(new Event('click'));
+    expect(click).toHaveBeenCalledOnce();
+  });
+
   it('never reads text as HTML', () => {
     const element = h('p', { title: '"><img src=x>' }, '<img src=x onerror=alert(1)>');
     expect(element.children).toHaveLength(0);
@@ -38,6 +49,9 @@ describe('safeUrl', () => {
     ' javascript:alert(1)',
     'data:text/html,x',
     '//evil.example',
+    '/\\evil.example',
+    '/\t/evil.example',
+    '/\n/evil.example',
     'http://x.example',
     '',
     'JAVASCRIPT:1',

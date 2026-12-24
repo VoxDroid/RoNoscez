@@ -11,30 +11,17 @@ const HEIGHT = 200;
 const SIDE = 1;
 const PAD = 8;
 
-/** Keeps the shape of a long series but never draws more points than pixels. */
-export function thin(points: readonly ChartPoint[], limit: number): ChartPoint[] {
-  if (points.length <= limit) return [...points];
-  // Multiplied first, because a rounded step could stop just short of the last point.
-  const start = (index: number) => Math.floor((index * points.length) / limit);
-  return Array.from({ length: limit }, (_, index) => {
-    const group = points.slice(start(index), start(index + 1));
-    const middle = group[group.length >> 1] as ChartPoint;
-    return { at: middle.at, value: group.reduce((sum, point) => sum + point.value, 0) / group.length };
-  });
-}
-
 /**
  * A line with a soft area under it. Pointer and arrow keys move a marker, and
  * `describe` puts the marked point into words. `scale` writes the highest and
  * the lowest value.
  */
 export function lineChart(
-  source: readonly ChartPoint[],
+  points: readonly ChartPoint[],
   label: string,
   describe: (point: ChartPoint) => string,
   scale: (value: number) => string,
 ): HTMLElement {
-  const points = thin(source, 180);
   const first = points[0] as ChartPoint;
   const span = (points[points.length - 1] as ChartPoint).at - first.at || 1;
   const values = points.map((point) => point.value);
@@ -47,7 +34,7 @@ export function lineChart(
   const line = points.map((point, index) => `${index ? 'L' : 'M'}${x(point).toFixed(1)} ${y(point).toFixed(1)}`).join('');
   const area = `${line}L${WIDTH - SIDE} ${HEIGHT}L${SIDE} ${HEIGHT}Z`;
   const guide = svg('line', { class: 'rn-chart-guide', y1: 0, y2: HEIGHT });
-  const caption = h('figcaption', { 'aria-live': 'polite' });
+  const caption = h('figcaption');
   const dot = h('span', { class: 'rn-chart-dot' });
 
   let marked = points.length - 1;
@@ -59,6 +46,8 @@ export function lineChart(
     dot.style.left = `${(x(point) / WIDTH) * 100}%`;
     dot.style.top = `${(y(point) / HEIGHT) * 100}%`;
     caption.textContent = describe(point);
+    plot.setAttribute('aria-valuenow', String(marked + 1));
+    plot.setAttribute('aria-valuetext', describe(point));
   };
 
   const plot = h(
@@ -66,8 +55,11 @@ export function lineChart(
     {
       class: 'rn-chart-plot',
       tabindex: 0,
-      role: 'img',
+      // A line that is read point by point is what screen readers know as a slider.
+      role: 'slider',
       'aria-label': label,
+      'aria-valuemin': 1,
+      'aria-valuemax': points.length,
       onPointermove: (event: PointerEvent) => {
         const box = plot.getBoundingClientRect();
         const at = first.at + ((event.clientX - box.left) / box.width) * span;

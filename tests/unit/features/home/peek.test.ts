@@ -109,8 +109,32 @@ describe('peek', () => {
     expect(windows()).toHaveLength(0);
     hover(link);
     await rest();
-    dispatchEvent(new Event('scroll'));
+    document.dispatchEvent(new Event('scroll'));
     expect(windows()).toHaveLength(0);
+  });
+
+  it('is tied to its card for screen readers, and goes with Escape', async () => {
+    const link = addCard(20, 'One');
+    await run('cardPeek', HOME, routes());
+    link.focus();
+    await rest();
+    expect($(`#${link.getAttribute('aria-describedby')}`)).toBe(windows()[0]);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    expect(windows()).toHaveLength(1);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(windows()).toHaveLength(0);
+    expect(link.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('leaves a description that Roblox gave alone', async () => {
+    const link = addCard(20, 'One');
+    link.setAttribute('aria-describedby', 'theirs');
+    await run('cardPeek', HOME, routes());
+    hover(link);
+    await rest();
+    expect(windows()).toHaveLength(1);
+    hover(addElsewhere());
+    expect(link.getAttribute('aria-describedby')).toBe('theirs');
   });
 
   it('shows one window at a time, for the card under the pointer', async () => {

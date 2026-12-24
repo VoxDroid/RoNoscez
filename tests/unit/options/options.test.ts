@@ -216,6 +216,12 @@ describe('search', () => {
     expect(titles()).toEqual(['Quick search']);
   });
 
+  it('finds a setting by one of its options', async () => {
+    await open();
+    await search('remember the servers');
+    expect(titles()).toEqual(['Server browser', 'Quick join']);
+  });
+
   it('says that nothing matches, with the words as they were typed', async () => {
     await open();
     await search(HOSTILE);
@@ -267,7 +273,7 @@ describe('your data', () => {
     notes: { 'profile:5': HOSTILE, 'experience:6': 'fun', 'community:7': 'nice' },
     servers: [{ placeId: 10, serverId: 'a', name: 'x', at: 1 }],
     items: [{ id: 9, type: 'Asset', name: 'Hat', at: 2 }],
-    friends: { userId: 1, friends: [{ id: 2, name: 'b' }], changes: [] },
+    friends: [{ userId: 1, at: 1, friends: [{ id: 2, name: 'b' }], changes: [] }],
   });
 
   const entries = (title: string) => $$('li > span', setting(title)).map(textOf);
@@ -280,7 +286,7 @@ describe('your data', () => {
       expect(setting(title).querySelector('ul')).toBeNull();
     }
     expect(about('Recently viewed')).toBe('Servers you joined and items you looked at. Nothing saved.');
-    expect(about('Friends list')).toBe('The last list that Friend changes compared with. Nothing saved.');
+    expect(about('Friends list')).toBe('The last list that Friend changes compared with, for each account. Nothing saved.');
     expect($$('main button').map(textOf)).toEqual(['Load a file', 'Save a file', 'Start over', 'Delete everything']);
   });
 
@@ -293,7 +299,7 @@ describe('your data', () => {
     expect(about('Hidden experiences')).toBe('1 entry');
     expect(about('Private notes')).toBe('3 entries');
     expect(about('Recently viewed')).toBe('Servers you joined and items you looked at. 2 entries');
-    expect(about('Friends list')).toBe('The last list that Friend changes compared with. 1 entry');
+    expect(about('Friends list')).toBe('The last list that Friend changes compared with, for each account. 1 entry');
     expect($('main').querySelector('li img')).toBeNull();
     expect(byName(`Remove ${HOSTILE}`)).not.toBeNull();
   });
@@ -325,11 +331,11 @@ describe('your data', () => {
     byName('Clear', setting('Recently viewed')).click();
     await vi.waitFor(() => expect(about('Recently viewed')).toContain('Nothing saved.'));
     expect([stored()['servers'], stored()['items']]).toEqual([[], []]);
-    expect(stored()['friends']).not.toBeNull();
+    expect(stored()['friends']).toHaveLength(1);
 
     byName('Clear', setting('Friends list')).click();
     await vi.waitFor(() => expect(about('Friends list')).toContain('Nothing saved.'));
-    expect(stored()['friends']).toBeNull();
+    expect(stored()['friends']).toEqual([]);
   });
 
   it('copes with rubbish in storage', async () => {
@@ -374,7 +380,9 @@ describe('your data', () => {
     expect(erase.classList.contains('danger')).toBe(true);
     expect(stored()['pins']).toHaveLength(2);
     erase.click();
+    expect(document.body.inert).toBe(true);
     await vi.waitFor(() => expect(toastText()).toBe('Everything is deleted'));
+    expect(document.body.inert).toBe(false);
     expect(stored()).toEqual({});
     expect(about('Pinned experiences')).toBe('Nothing saved.');
     expect(textOf(byName('Delete everything'))).toBe('Delete everything');
@@ -390,7 +398,11 @@ describe('backup', () => {
     vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement) {
       picker = this;
     });
-    byName('Load a file').click();
+    const open = byName('Load a file');
+    open.click();
+    expect(picker).toBeUndefined();
+    expect(textOf(open)).toBe('Press again to replace');
+    open.click();
     if (!picker) throw new Error('No file was asked for');
     expect(picker.type).toBe('file');
     expect(picker.accept).toBe('.json');
@@ -454,6 +466,57 @@ describe('backup', () => {
     await load(null);
     expect(document.querySelector('.rn-toast')).toBeNull();
     expect(stored()).toEqual({ pins: [] });
+  });
+});
+
+describe('careful buttons', () => {
+  it('goes back to its first text when it is left', async () => {
+    await open('#privacy');
+    const erase = byName('Delete everything');
+    erase.focus();
+    erase.click();
+    expect(textOf(erase)).toBe('Press again to delete');
+    erase.blur();
+    expect(textOf(erase)).toBe('Delete everything');
+    expect(erase.classList.contains('danger')).toBe(false);
+  });
+
+  it('does not take a key that is held down for a second press', async () => {
+    await open('#privacy');
+    const erase = byName('Delete everything');
+    const key = (repeat: boolean) => new KeyboardEvent('keydown', { key: 'Enter', repeat, cancelable: true });
+    expect(erase.dispatchEvent(key(false))).toBe(true);
+    expect(erase.dispatchEvent(key(true))).toBe(false);
+  });
+
+  it('offers to load a file in a tab instead of the toolbar window', async () => {
+    await open('#privacy', {}, '?popup');
+    const link = byName<HTMLAnchorElement>('Load a file');
+    expect([link.tagName, link.getAttribute('href'), link.target]).toEqual(['A', '/options.html#privacy', '_blank']);
+  });
+
+  it('carries on at the next entry after one was removed from the keyboard', async () => {
+    const pin = (universeId: number) => ({ universeId, placeId: universeId, name: `Pin ${universeId}` });
+    await open('#privacy', { pins: [pin(1), pin(2)] });
+    byName('Remove Pin 1').click();
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Remove Pin 2'));
+    byName('Remove Pin 2').click();
+    await vi.waitFor(() => expect(textOf(document.activeElement)).toBe('Your data'));
+  });
+
+  it('goes to the entry before when the last one was removed', async () => {
+    const pin = (universeId: number) => ({ universeId, placeId: universeId, name: `Pin ${universeId}` });
+    await open('#privacy', { pins: [pin(1), pin(2)] });
+    byName('Remove Pin 2').click();
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Remove Pin 1'));
+  });
+
+  it('says so when something could not be saved', async () => {
+    await open('#privacy', { pins: [{ universeId: 1, placeId: 1, name: 'Pin' }] });
+    vi.spyOn(chrome.storage.local, 'set').mockImplementationOnce(() => Promise.reject(new Error('full')));
+    byName('Remove Pin').click();
+    await vi.waitFor(() => expect(toastText()).toBe('This could not be saved. Reload the page and try again.'));
+    expect(stored()['pins']).toHaveLength(1);
   });
 });
 

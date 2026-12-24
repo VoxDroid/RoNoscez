@@ -90,6 +90,59 @@ try {
     `/2006/.test(document.querySelector('.user-profile-header .rn-pills')?.textContent)`,
   );
   await check('an item has a price history', '/catalog/1365767/Valkyrie-Helm', `document.querySelector('.rn-chart-line')`);
+
+  /** Presses the mouse in the middle of an element, as a person does: a script cannot press our buttons. */
+  const press = async (expression: string) => {
+    const place = String(
+      await evaluate(
+        `(() => { const e = ${expression}; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.x + Math.min(b.width / 2, 20), b.y + b.height / 2].map(Math.round).join() })()`,
+      ),
+    );
+    const [x, y] = place.split(',').map(Number);
+    await send('input.performActions', {
+      context,
+      actions: [
+        {
+          type: 'pointer',
+          id: 'mouse',
+          actions: [
+            { type: 'pointerMove', x, y },
+            { type: 'pointerDown', button: 0 },
+            { type: 'pointerUp', button: 0 },
+          ],
+        },
+      ],
+    });
+  };
+  const type = (text: string) =>
+    send('input.performActions', {
+      context,
+      actions: [
+        {
+          type: 'key',
+          id: 'keyboard',
+          actions: [...text].flatMap((value) => [
+            { type: 'keyDown', value },
+            { type: 'keyUp', value },
+          ]),
+        },
+      ],
+    });
+  const pin = `[...document.querySelectorAll('.rn-experience-facts button')].find((b) => /pin/i.test(b.getAttribute('aria-label') ?? b.textContent))`;
+  const experience = '/games/920587237/Adopt-Me';
+  await check('an experience can be pinned', experience, pin);
+  await press(pin);
+  await wait(500);
+  await check('and is still pinned after a reload', experience, `/unpin/i.test(${pin}?.outerHTML)`);
+  await check('a profile has room for a note', '/users/156/profile', `document.querySelector('.rn-notes')?.offsetHeight < 36`);
+  await press(`document.querySelector('.rn-notes')`);
+  await type('hello');
+  // The box is closed to scripts, but a box with text in it is higher than the button.
+  await check(
+    'which is kept when leaving right after typing',
+    '/users/156/profile',
+    `document.querySelector('.rn-notes')?.offsetHeight > 36`,
+  );
   socket.close();
 } finally {
   browser.kill();

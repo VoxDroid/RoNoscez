@@ -41,6 +41,32 @@ describe('the content script', () => {
     await vi.waitFor(() => expect(seen).toHaveBeenCalledExactlyOnceWith({ kind: 'experience', id: 123 }));
   });
 
+  it('says so when something could not be saved', async () => {
+    history.replaceState(null, '', '/games/1');
+    await load({
+      experienceFacts: async ({ vault }) => {
+        vi.spyOn(chrome.storage.local, 'set').mockImplementationOnce(() => Promise.reject(new Error('full')));
+        await vault.pins.set([]);
+      },
+    });
+    await vi.waitFor(() =>
+      expect(document.querySelector('.rn-toast')?.textContent).toBe('This could not be saved. Reload the page and try again.'),
+    );
+  });
+
+  it.each([true, false])('knows a private window (%s)', async (inIncognitoContext) => {
+    history.replaceState(null, '', '/games/1');
+    Object.assign(chrome, { extension: { inIncognitoContext } });
+    const saved = vi.fn();
+    await load({
+      experienceFacts: async ({ vault }) => {
+        await vault.items.update(() => [{ id: 1, type: 'Asset', name: 'Hat', at: 1 }]);
+        saved((await vault.items.get()).length);
+      },
+    });
+    await vi.waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(inIncognitoContext ? 0 : 1));
+  });
+
   it('follows Roblox to the next page through the Navigation API', async () => {
     const navigation = new EventTarget();
     vi.stubGlobal('navigation', navigation);

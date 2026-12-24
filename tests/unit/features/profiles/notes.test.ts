@@ -1,12 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FakeStorage } from '../../../support/chrome.ts';
-import { $, $$, byName, page, run, textOf } from '../../../support/feature.ts';
+import { $, $$, page, run, textOf } from '../../../support/feature.ts';
 
 const PROFILE = 'https://www.roblox.com/users/42/profile';
 const HEADER = '<div class="user-profile-header"><h1>Someone</h1></div>';
 
-const box = () => $<HTMLTextAreaElement>('.rn-notes textarea');
-const add = () => byName('Add a note');
+/** The shadow root is closed for everyone, so the tests have to catch it when it is made. */
+let shadow: ShadowRoot;
+beforeEach(() => {
+  const attach = Element.prototype.attachShadow;
+  vi.spyOn(Element.prototype, 'attachShadow').mockImplementation(function (this: Element, init) {
+    shadow = attach.call(this, init);
+    return shadow;
+  });
+});
+
+const box = () => $<HTMLTextAreaElement>('textarea', shadow);
+const add = () => $<HTMLButtonElement>('button', shadow);
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 function type(text: string) {
@@ -33,7 +43,8 @@ describe('notes', () => {
 
     add().click();
     expect([add().hidden, box().hidden]).toEqual([true, false]);
-    expect(document.activeElement).toBe(box());
+    expect(shadow.activeElement).toBe(box());
+    expect(textOf(add())).toBe('Add a note');
 
     type('  trades fairly  ');
     await vi.waitFor(async () => expect(await vault.notes.get()).toEqual({ 'profile:42': 'trades fairly' }));
@@ -42,6 +53,65 @@ describe('notes', () => {
     box().blur();
     expect([add().hidden, box().hidden]).toEqual([true, false]);
     expect(errors).toEqual([]);
+  });
+
+  it('is out of reach for the scripts of the page', async () => {
+    await open({ 'profile:42': 'secret' });
+    expect($('.rn-notes').shadowRoot).toBeNull();
+    expect(document.documentElement.outerHTML).not.toContain('secret');
+    expect(document.documentElement.textContent).not.toContain('secret');
+  });
+
+  it('saves once after a pause in typing, not for every key', async () => {
+    const { vault } = await open();
+    const writes = vi.spyOn(chrome.storage.local, 'set');
+    add().click();
+    for (const text of ['H', 'He', 'Hey']) type(text);
+    await settle();
+    expect(writes).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(writes).toHaveBeenCalledOnce());
+    box().blur();
+    await settle();
+    expect(writes).toHaveBeenCalledOnce();
+    expect(await vault.notes.get()).toEqual({ 'profile:42': 'Hey' });
+  });
+
+  it.each([
+    ['the page is closed', () => window.dispatchEvent(new Event('pagehide'))],
+    ['Roblox moves on to another page', (stop: () => void) => stop()],
+  ])('saves the last words when %s', async (_, leave) => {
+    const { vault, stop } = await open();
+    add().click();
+    type('last words');
+    leave(stop);
+    await vi.waitFor(async () => expect(await vault.notes.get()).toEqual({ 'profile:42': 'last words' }));
+  });
+
+  it('writes at once when the page closes, without losing the notes of other tabs', async () => {
+    const { vault } = await open({ 'profile:1': 'first' });
+    await vault.notes.set({ 'profile:1': 'first', 'profile:2': 'second' });
+    add().click();
+    type('third');
+    const read = vi.spyOn(chrome.storage.local, 'get');
+    const write = vi.spyOn(chrome.storage.local, 'set');
+    window.dispatchEvent(new Event('pagehide'));
+    // Not a moment later: by then the page is gone.
+    expect(write).toHaveBeenCalledExactlyOnceWith({
+      notes: { 'profile:1': 'first', 'profile:2': 'second', 'profile:42': 'third' },
+    });
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('tries again when a note could not be saved', async () => {
+    const { vault } = await open({ 'profile:42': 'old' });
+    vi.spyOn(chrome.storage.local, 'set').mockImplementationOnce(() => Promise.reject(new Error('full')));
+    box().focus();
+    type('');
+    box().blur();
+    await settle();
+    expect(await vault.notes.get()).toEqual({ 'profile:42': 'old' });
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.waitFor(async () => expect(await vault.notes.get()).toEqual({}));
   });
 
   it('closes an empty box again', async () => {
@@ -95,7 +165,7 @@ describe('notes', () => {
 
     add().click();
     type('Hello');
-    await settle();
+    await vi.waitFor(() => expect(writes).toHaveBeenCalledTimes(1));
     expect(writes).toHaveBeenCalledTimes(1);
     type('Hello world');
     box().blur();

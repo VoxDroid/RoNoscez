@@ -133,6 +133,13 @@ describe('spending', () => {
     expect(roblox.calls).toEqual([]);
   });
 
+  it('stops with a message when Roblox sends it in a circle', async () => {
+    const { roblox } = await addUp(paged({ '': FIRST, two: answer([sent(1, '2023-06-15T12:00:00Z')], 'two') }));
+    await vi.waitFor(() => expect(alerts()).toHaveLength(1));
+    expect(control()).toEqual(['Continue']);
+    expect(roblox.calls).toHaveLength(2);
+  });
+
   it('stays away when signed out', async () => {
     page(PAGE);
     const { roblox } = await run('spending', ADDRESS, BOTH);

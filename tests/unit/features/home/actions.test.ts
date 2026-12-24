@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { $, $$, byName, run, textOf } from '../../../support/feature.ts';
+import { $, $$, byName, run as runOnly, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 import { addCard, addElsewhere, hover, joins, saveElsewhere, toastText } from './fixtures.ts';
 
@@ -10,6 +10,10 @@ const UNIVERSE = 'apis /universes/v1/places/*/universe';
 const universes = {
   [UNIVERSE]: (call: { url: URL }) => ({ universeId: Number(call.url.pathname.split('/')[4]) * 10 }),
 };
+
+/** With hiding switched on, because the Hide button is only there for that. */
+const run = (id: 'cardActions', where: string, routes = {}, options = {}) =>
+  runOnly(id, where, routes, options, ['hiddenExperiences']);
 
 const bar = () => $('.rn-card-actions');
 const stored = async (key: string) => (await chrome.storage.local.get(key))[key];
@@ -71,8 +75,83 @@ describe('card buttons', () => {
     expect(bar().hidden).toBe(true);
     hover(link);
     expect(bar().hidden).toBe(false);
-    dispatchEvent(new Event('scroll'));
+    document.dispatchEvent(new Event('scroll'));
     expect(bar().hidden).toBe(true);
+  });
+
+  it('offers no Hide while hiding is switched off, or on a card that somebody paid for', async () => {
+    const shown = () => $$('button:not([hidden])', bar()).map((button) => button.getAttribute('aria-label'));
+    const link = addCard(20, 'One');
+    const paid = addCard(30, 'Paid');
+    paid.closest('li')?.classList.add('sponsored-tile');
+    await run('cardActions', HOME);
+    hover(paid);
+    expect(shown()).toEqual(['Play', 'Pin']);
+    hover(link);
+    expect(shown()).toEqual(['Play', 'Pin', 'Hide']);
+    await saveElsewhere({ settings: { cardActions: { on: true }, hiddenExperiences: { on: false } } });
+    hover(paid);
+    hover(link);
+    expect(shown()).toEqual(['Play', 'Pin']);
+  });
+
+  describe('from the keyboard', () => {
+    /** Presses a key where the focus is. Says whether the browser still does its own thing. */
+    const press = (key: string, extra: KeyboardEventInit = {}) =>
+      (document.activeElement as Element).dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra }),
+      );
+    const focused = () => document.activeElement?.getAttribute('aria-label');
+
+    it('Tab leads from the card into its buttons, and on from there', async () => {
+      const link = addCard(20, 'One');
+      await run('cardActions', HOME);
+      link.focus();
+      expect(press('Tab', { shiftKey: true })).toBe(true);
+      expect(press('Enter')).toBe(true);
+      expect(document.activeElement).toBe(link);
+      expect(press('Tab')).toBe(false);
+      expect(focused()).toBe('Play');
+      expect(bar().getAttribute('role')).toBe('toolbar');
+      expect(bar().getAttribute('aria-label')).toBe('One');
+      // The browser moves on from the card, so the next stop is the next card.
+      expect(press('Tab')).toBe(true);
+      expect(document.activeElement).toBe(link);
+    });
+
+    it('goes round with the arrow keys, and back to the card with Escape or Shift+Tab', async () => {
+      const link = addCard(20, 'One');
+      await run('cardActions', HOME);
+      link.focus();
+      press('Tab');
+      expect(press('ArrowRight')).toBe(false);
+      expect(focused()).toBe('Pin');
+      press('ArrowRight');
+      press('ArrowRight');
+      expect(focused()).toBe('Play');
+      press('ArrowLeft');
+      expect(focused()).toBe('Hide');
+      expect(press('Enter')).toBe(true);
+      expect(press('Escape')).toBe(false);
+      expect(document.activeElement).toBe(link);
+      press('Tab');
+      expect(press('Tab', { shiftKey: true })).toBe(false);
+      expect(document.activeElement).toBe(link);
+      expect(bar().hidden).toBe(false);
+    });
+
+    it('leaves Tab alone away from a card, and when every button is switched off', async () => {
+      const link = addCard(20, 'One');
+      const elsewhere = addElsewhere();
+      elsewhere.tabIndex = 0;
+      await run('cardActions', HOME, {}, { play: false, pin: false, hide: false });
+      elsewhere.focus();
+      expect(press('Tab')).toBe(true);
+      link.focus();
+      expect(press('Tab')).toBe(true);
+      hover(elsewhere);
+      expect(press('Tab')).toBe(true);
+    });
   });
 
   it.each([

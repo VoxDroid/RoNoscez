@@ -1,9 +1,9 @@
 import { CATALOG, FEATURE_IDS, type FeatureId, type OptionSpec, SECTIONS, type Section } from '../catalog.ts';
 import { fill, h } from '../core/dom.ts';
-import { type MessageKey, plural, t } from '../core/i18n.ts';
+import { language, type MessageKey, plural, t } from '../core/i18n.ts';
 import { type OptionValue, Settings } from '../core/settings.ts';
-import { createVault, exportVault, importVault, type Vault } from '../core/vault.ts';
-import { button, searchBox, select, toggle } from '../ui/controls.ts';
+import { createVault, eraseVault, exportVault, importVault, type Vault } from '../core/vault.ts';
+import { button, linkButton, searchBox, select, toggle } from '../ui/controls.ts';
 import { empty } from '../ui/layout.ts';
 import { toast } from '../ui/overlays.ts';
 
@@ -61,7 +61,7 @@ interface Entry {
   remove: () => Promise<unknown>;
 }
 
-function saved(title: string, about: string, entries: readonly Entry[], redraw: () => void): HTMLElement {
+function saved(title: string, about: string, entries: readonly Entry[], redraw: () => Promise<void>): HTMLElement {
   const list = h(
     'ul',
     { class: 'entries' },
@@ -76,7 +76,15 @@ function saved(title: string, about: string, entries: readonly Entry[], redraw: 
           kind: 'quiet',
           size: 'small',
           iconOnly: true,
-          onClick: () => void remove().then(redraw),
+          onClick: async (event) => {
+            const all = () => [...document.querySelectorAll<HTMLElement>('.entries button')];
+            const index = all().indexOf(event.currentTarget as HTMLElement);
+            // When it could not be saved, the message says so and the entry stays.
+            await remove().catch(() => undefined);
+            await redraw();
+            // The button is gone, so carry on at the next one instead of at the top of the page.
+            (all()[index] ?? all().at(-1) ?? document.querySelector<HTMLElement>('nav [aria-current]'))?.focus();
+          },
         }),
       ),
     ),
@@ -85,9 +93,32 @@ function saved(title: string, about: string, entries: readonly Entry[], redraw: 
   return h('div', { class: 'setting' }, line(title, [about, count].filter(Boolean).join(' ')), entries.length > 0 && list);
 }
 
+/** A button that has to be pressed twice, for what cannot be undone. */
+function risky(label: string, sure: string, run: () => void): HTMLButtonElement {
+  const element = button({
+    label,
+    size: 'small',
+    onClick: (event) => {
+      // The second half of a double click is not a second thought.
+      if (event.detail > 1) return;
+      const again = element.classList.toggle('danger');
+      element.textContent = again ? sure : label;
+      if (!again) run();
+    },
+  });
+  // Neither is a key that is held down.
+  element.addEventListener('keydown', (event) => event.repeat && event.preventDefault());
+  element.addEventListener('blur', () => {
+    element.classList.remove('danger');
+    element.textContent = label;
+  });
+  return element;
+}
+
 function pickFile(): Promise<File | undefined> {
   return new Promise((resolve) => {
-    const input = h('input', { type: 'file', accept: '.json', onChange: () => resolve(input.files?.[0]) });
+    const input = h('input', { type: 'file', accept: '.json' });
+    input.addEventListener('change', () => resolve(input.files?.[0]));
     input.click();
   });
 }
@@ -100,7 +131,7 @@ function download(name: string, content: string): void {
   URL.revokeObjectURL(address);
 }
 
-async function data(vault: Vault, settings: Settings, redraw: () => void): Promise<HTMLElement> {
+async function data(vault: Vault, settings: Settings, redraw: () => Promise<void>): Promise<HTMLElement> {
   const [pins, hidden, notes, servers, items, friends] = await Promise.all([
     vault.pins.get(),
     vault.hidden.get(),
@@ -137,31 +168,17 @@ async function data(vault: Vault, settings: Settings, redraw: () => void): Promi
   const load = async () => {
     const file = await pickFile();
     if (!file) return;
-    const worked = await importVault(vault, await file.text());
+    const worked = await importVault(vault, chrome.storage.local, await file.text());
     if (worked) await settings.load();
-    redraw();
+    void redraw();
     toast(t(worked ? 'backupLoaded' : 'backupBad'), worked ? 'check' : 'warning');
   };
-  const erase = button({
-    label: t('erase'),
-    size: 'small',
-    onClick: (event) => {
-      // The second half of a double click is not a second thought.
-      if (event.detail > 1) return;
-      if (!erase.classList.contains('danger')) {
-        erase.classList.add('danger');
-        erase.textContent = t('eraseSure');
-        return;
-      }
-      void (async () => {
-        await chrome.storage.local.clear();
-        await settings.load();
-        redraw();
-        toast(t('eraseDone'));
-      })();
-    },
-  });
-
+  // Choosing a file closes the toolbar window in Firefox, and the choice with it. A tab stays.
+  const elsewhere = () => {
+    const link = linkButton({ label: t('backupLoad'), size: 'small', href: '/options.html#privacy' });
+    link.target = '_blank';
+    return link;
+  };
   return h(
     'section',
     {},
@@ -175,14 +192,16 @@ async function data(vault: Vault, settings: Settings, redraw: () => void): Promi
       kept(t('data_history'), t('data_history_about'), servers.length + items.length, () =>
         Promise.all([vault.servers.set([]), vault.items.set([])]),
       ),
-      kept(t('data_friends'), t('data_friends_about'), friends?.friends.length ?? 0, () => vault.friends.set(null)),
+      kept(t('data_friends'), t('data_friends_about'), friends.length, () => vault.friends.set([])),
       h(
         'div',
         { class: 'setting' },
         line(
           t('backup'),
           t('backup_about'),
-          button({ label: t('backupLoad'), size: 'small', onClick: () => void load() }),
+          document.documentElement.classList.contains('popup')
+            ? elsewhere()
+            : risky(t('backupLoad'), t('backupLoadSure'), () => void load()),
           button({ label: t('backupSave'), size: 'small', onClick: () => void save() }),
         ),
       ),
@@ -197,20 +216,37 @@ async function data(vault: Vault, settings: Settings, redraw: () => void): Promi
             size: 'small',
             onClick: () =>
               void Promise.all([settings.reset(), vault.rows.set({ order: [], hidden: [] })]).then(() => {
-                redraw();
+                void redraw();
                 toast(t('resetDone'));
               }),
           }),
         ),
       ),
-      h('div', { class: 'setting' }, line(t('erase'), t('erase_about'), erase)),
+      h(
+        'div',
+        { class: 'setting' },
+        line(
+          t('erase'),
+          t('erase_about'),
+          risky(t('erase'), t('eraseSure'), async () => {
+            // Nothing may be saved until it is done, or that would be erased with the rest.
+            document.body.inert = true;
+            await eraseVault(chrome.storage.local).finally(() => {
+              document.body.inert = false;
+            });
+            await settings.load();
+            void redraw();
+            toast(t('eraseDone'));
+          }),
+        ),
+      ),
     ),
   );
 }
 
 /** Draws the settings into the page. The toolbar window shows the same thing, only narrower. */
 export async function start(root: HTMLElement): Promise<void> {
-  const vault = createVault(chrome.storage.local);
+  const vault = createVault(chrome.storage.local, { failed: () => toast(t('notSaved'), 'warning') });
   const settings = await new Settings(vault.settings).load();
   const main = h('main');
   let query = '';
@@ -231,8 +267,11 @@ export async function start(root: HTMLElement): Promise<void> {
       text(`section_${view}`),
     ),
   );
+  /** Everything that is written on a setting. */
+  const words = (id: FeatureId) =>
+    [`f_${id}`, `f_${id}_about`, ...Object.keys(CATALOG[id].options).map((key) => `f_${id}_o_${key}`)].map(text).join(' ');
   let turn = 0;
-  const draw = async () => {
+  const draw = async (): Promise<void> => {
     const mine = ++turn;
     const view = current();
     for (const [index, link] of links.entries()) {
@@ -240,10 +279,10 @@ export async function start(root: HTMLElement): Promise<void> {
       else link.removeAttribute('aria-current');
     }
     if (query) {
-      const found = FEATURE_IDS.filter((id) => `${text(`f_${id}`)} ${text(`f_${id}_about`)}`.toLowerCase().includes(query));
+      const found = FEATURE_IDS.filter((id) => words(id).toLowerCase().includes(query));
       fill(main, found.length > 0 ? cards(found) : empty(t('noSettings', query), 'search'));
     } else if (view === 'privacy') {
-      const section = await data(vault, settings, () => void draw());
+      const section = await data(vault, settings, draw);
       // Something else may have been chosen while the storage was read.
       if (mine !== turn) return;
       fill(main, section);
@@ -267,7 +306,7 @@ export async function start(root: HTMLElement): Promise<void> {
   }, new AbortController().signal);
 
   document.title = `RoNoscez · ${t('settings')}`;
-  document.documentElement.lang = chrome.i18n.getUILanguage();
+  document.documentElement.lang = language();
   document.documentElement.classList.toggle('popup', location.search === '?popup');
   fill(
     root,

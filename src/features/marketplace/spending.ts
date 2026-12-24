@@ -55,12 +55,14 @@ export function summarise(purchases: readonly Purchase[]): Summary {
  * Roblox limits how fast they may come.
  */
 export const spending: Run<'spending'> = async ({ api, signal, place, first }) => {
+  const anchor = await first('#transactions-web-app');
   const userId = currentUser();
   if (!userId) return;
-  const anchor = await first('#transactions-web-app');
   const { root, body, actions } = panel(t('spending'), 'spending');
   const purchases: Purchase[] = [];
   let cursor: string | null = null;
+  /** Pages that were read. Getting one of them again would never end. */
+  const seen = new Set<string>();
 
   const bars = (title: string, shares: readonly Share[], total: number) =>
     h(
@@ -93,6 +95,7 @@ export const spending: Run<'spending'> = async ({ api, signal, place, first }) =
   };
 
   const status = h('p', { class: 'rn-note', role: 'status' });
+  const results = h('div');
   const read = async () => {
     const mine = new AbortController();
     const scope = AbortSignal.any([signal, mine.signal]);
@@ -102,9 +105,13 @@ export const spending: Run<'spending'> = async ({ api, signal, place, first }) =
       do {
         const page = await api.money.purchases(userId, cursor, scope);
         purchases.push(...page.data);
+        if (page.next && seen.has(page.next)) throw new ApiError('shape', location.href);
         cursor = page.next;
+        if (cursor) seen.add(cursor);
         status.textContent = plural('readSoFar', purchases.length);
-        fill(body, status, draw());
+        // The status stays where it is, or a screen reader would not notice that it changed.
+        if (!status.isConnected) fill(body, status, results);
+        fill(results, draw());
       } while (cursor);
       status.remove();
       actions.replaceChildren();

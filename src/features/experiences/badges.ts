@@ -64,7 +64,7 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
     into: body,
     signal,
     load: async () => {
-      const { data } = await api.experiences.badges(universeId, signal);
+      const { data, complete } = await api.experiences.badges(universeId, signal);
       const badges = data.filter((badge) => badge.enabled);
       // Without the dates the list is still useful, so a refusal is not an error.
       const won =
@@ -77,12 +77,13 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
               )
               .catch(() => null)
           : null;
-      return { badges, won };
+      return { badges, won, complete };
     },
-    show: ({ badges, won }) => {
+    show: ({ badges, won, complete }) => {
       root.classList.add('rn-instead');
       const dates = won ?? new Map<number, number>();
-      detail.textContent = won ? t('badgesWon', full(dates.size), full(badges.length)) : full(badges.length);
+      const count = `${full(badges.length)}${complete ? '' : '+'}`;
+      detail.textContent = won ? t('badgesWon', full(dates.size), count) : count;
       const list = h('div');
       const draw = () => {
         const visible = arrange(badges, dates, sort, show);

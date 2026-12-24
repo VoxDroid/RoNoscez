@@ -3,7 +3,8 @@ export type Page =
   | { kind: 'charts' }
   | { kind: 'experience'; id: number }
   | { kind: 'profile'; id: number }
-  | { kind: 'friends' }
+  /** Without an id it is the list of whoever is signed in. */
+  | { kind: 'friends'; id: number | null }
   | { kind: 'item'; id: number; type: 'Asset' | 'Bundle' }
   | { kind: 'marketplace' }
   | { kind: 'community'; id: number }
@@ -22,7 +23,8 @@ const ROUTES: Route[] = [
   [/^\/(?:charts|discover)(?:\/|$)/i, () => ({ kind: 'charts' })],
   [/^\/games\/(\d+)(?:\/|$)/i, (id) => ({ kind: 'experience', id })],
   [/^\/users\/(\d+)\/profile\/?$/i, (id) => ({ kind: 'profile', id })],
-  [/^\/users\/(?:\d+\/)?friends\/?$/i, () => ({ kind: 'friends' })],
+  [/^\/users\/friends\/?$/i, () => ({ kind: 'friends', id: null })],
+  [/^\/users\/(\d+)\/friends\/?$/i, (id) => ({ kind: 'friends', id })],
   [/^\/catalog\/(\d+)(?:\/|$)/i, (id) => ({ kind: 'item', id, type: 'Asset' })],
   [/^\/bundles\/(\d+)(?:\/|$)/i, (id) => ({ kind: 'item', id, type: 'Bundle' })],
   [/^\/catalog\/?$/i, () => ({ kind: 'marketplace' })],

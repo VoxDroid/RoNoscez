@@ -13,7 +13,11 @@ const meta = obj({
 export type ExperienceMeta = Infer<typeof meta>;
 
 /** The ids that Roblox writes into every experience page. */
-export async function experienceMeta<I extends FeatureId>({ first }: Context<I>): Promise<ExperienceMeta> {
-  const element = await first('#game-detail-meta-data[data-universe-id]');
+export async function experienceMeta<I extends FeatureId>({ page, first }: Context<I>): Promise<ExperienceMeta> {
+  const { id: current } = page as { id: number };
+  // Right after a move to another experience, the ids of the last one can still be in the page.
+  const element = await first(
+    ['place-id', 'root-place-id'].map((name) => `#game-detail-meta-data[data-universe-id][data-${name}="${current}"]`).join(','),
+  );
   return meta({ ...element.dataset });
 }

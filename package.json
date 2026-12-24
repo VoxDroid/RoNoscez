@@ -26,7 +26,7 @@
     "package": "node scripts/build.ts && node scripts/size.ts && web-ext build -s dist/chrome -a dist -n ronoscez-chrome.zip -o --no-config-discovery && web-ext build -s dist/firefox -a dist -n ronoscez-firefox.zip -o --no-config-discovery"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.1",
+    "@axe-core/playwright": "4.14.1",
     "@bcoe/v8-coverage": "1.0.2",
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.66.1",

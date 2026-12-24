@@ -1,15 +1,22 @@
 import { createApi } from './api/index.ts';
 import { Http } from './core/http.ts';
+import { t } from './core/i18n.ts';
 import { matchPage, onNavigate } from './core/router.ts';
 import { Runtime } from './core/runtime.ts';
 import { Settings } from './core/settings.ts';
 import { createVault } from './core/vault.ts';
 import { Watcher } from './core/watch.ts';
 import { features } from './features/index.ts';
+import { toast } from './ui/overlays.ts';
 
 async function start(): Promise<void> {
   const { signal } = new AbortController();
-  const vault = createVault(chrome.storage.local);
+  // Looked up now, because after an update of the extension this is no longer possible.
+  const notSaved = t('notSaved');
+  const vault = createVault(chrome.storage.local, {
+    failed: () => toast(notSaved, 'warning'),
+    incognito: chrome.extension?.inIncognitoContext === true,
+  });
   const http = new Http({
     fetch: (...request) => fetch(...request),
     now: Date.now,

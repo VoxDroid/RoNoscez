@@ -49,6 +49,11 @@ describe('allPages', () => {
   it('does not run forever when a list points at itself', async () => {
     const load = vi.fn(async () => ({ data: [1], next: 'same' }));
     expect((await allPages(load, 5)).complete).toBe(false);
-    expect(load).toHaveBeenCalledTimes(5);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops at the limit when a list goes round in a circle', async () => {
+    const load = vi.fn(async (cursor: string | null) => ({ data: [1], next: cursor === 'a' ? 'b' : 'a' }));
+    expect(await allPages(load, 5)).toEqual({ data: [1, 1, 1, 1, 1], complete: false });
   });
 });

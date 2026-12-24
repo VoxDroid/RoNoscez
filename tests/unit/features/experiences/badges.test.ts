@@ -274,3 +274,9 @@ describe('experience badges', () => {
     expect($$('.game-badges-list')).toHaveLength(1);
   });
 });
+
+it('says that there are more badges than it has read', async () => {
+  let page = 0;
+  await open({ [LIST]: () => ({ data: [badge(++page, `B${page}`, 5)], nextPageCursor: `next-${page}` }) });
+  await vi.waitFor(() => expect(detail()).toMatch(/^\d+\+$/));
+});

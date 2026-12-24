@@ -11,6 +11,10 @@ describe('cardAt', () => {
     }
   });
 
+  it('does not take a name of any length', () => {
+    expect(cardAt(addCard(20, 'x'.repeat(5000)))?.name).toHaveLength(200);
+  });
+
   it('finds nothing where there is no card', () => {
     addCard(20, 'Name');
     expect(cardAt(null)).toBeNull();
@@ -118,11 +122,29 @@ describe('onCard', () => {
   it('leaves on scroll, also inside a part of the page, and enters again afterwards', () => {
     const link = addCard(1, 'One');
     const { calls } = follow();
-    dispatchEvent(new Event('scroll'));
+    document.dispatchEvent(new Event('scroll'));
     hover(link);
     $('ul').dispatchEvent(new Event('scroll'));
     hover(link);
     expect(calls).toEqual(['enter 1', 'leave', 'enter 1']);
+  });
+
+  it('stays while something else scrolls, such as a carousel that moves by itself', () => {
+    const link = addCard(1, 'One');
+    const elsewhere = addElsewhere();
+    const { calls } = follow();
+    hover(link);
+    elsewhere.dispatchEvent(new Event('scroll'));
+    expect(calls).toEqual(['enter 1']);
+  });
+
+  it('ignores a pointer that a script made up', () => {
+    const link = addCard(1, 'One');
+    const { calls } = follow();
+    const event = new Event('pointerover', { bubbles: true });
+    Object.defineProperty(event, 'isTrusted', { value: false });
+    link.dispatchEvent(event);
+    expect(calls).toEqual([]);
   });
 
   it('leaves once when it ends, and hears nothing afterwards', () => {
@@ -132,7 +154,7 @@ describe('onCard', () => {
     controller.abort();
     hover(link);
     link.focus();
-    dispatchEvent(new Event('scroll'));
+    document.dispatchEvent(new Event('scroll'));
     expect(calls).toEqual(['enter 1', 'leave']);
   });
 

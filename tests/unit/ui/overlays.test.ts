@@ -311,13 +311,28 @@ describe('toast', () => {
     toast(HOSTILE, 'warning');
     expect($$('.rn-toast').map(textOf)).toEqual([HOSTILE]);
     const note = $('.rn-toast');
-    expect(note.getAttribute('role')).toBe('status');
     expect(note.querySelector('img')).toBeNull();
     // The timer of the first message must not take the second one away early.
     vi.advanceTimersByTime(3199);
     expect(note.isConnected).toBe(true);
     vi.advanceTimersByTime(1);
     expect(note.isConnected).toBe(false);
+  });
+
+  it('is read out by one region that was there before the text', () => {
+    vi.useFakeTimers();
+    toast('first');
+    const region = $('[role=status]');
+    expect(region.parentElement).toBe(document.body);
+    expect(region.textContent).toBe('');
+    vi.advanceTimersByTime(100);
+    expect(region.textContent).toBe('first');
+    // The same words twice have to be read twice.
+    toast('first');
+    expect(region.textContent).toBe('');
+    vi.advanceTimersByTime(100);
+    expect(region.textContent).toBe('first');
+    expect($$('[role=status]')).toEqual([region]);
   });
 
   it('shows inside an open dialog, above the backdrop', () => {

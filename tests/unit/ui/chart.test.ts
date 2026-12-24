@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type ChartPoint, lineChart, thin } from '../../../src/ui/chart.ts';
+import { type ChartPoint, lineChart } from '../../../src/ui/chart.ts';
 import { $, $$, textOf } from '../../support/feature.ts';
 
 const points = (...values: number[]): ChartPoint[] => values.map((value, at) => ({ at, value }));
@@ -28,50 +28,13 @@ function chart(source: ChartPoint[], label = 'Price history') {
   return { figure, plot, caption, dot, key, move };
 }
 
-describe('thin', () => {
-  it('keeps a short series as it is, in a copy', () => {
-    const source = points(1, 2, 3);
-    const result = thin(source, 3);
-    expect(result).toEqual(source);
-    expect(result).not.toBe(source);
-  });
-
-  it('keeps an empty series empty', () => {
-    expect(thin([], 180)).toEqual([]);
-  });
-
-  it('averages each group and takes the time of its middle', () => {
-    expect(thin(points(10, 20, 30, 50, 100, 300), 3)).toEqual([
-      { at: 1, value: 15 },
-      { at: 3, value: 40 },
-      { at: 5, value: 200 },
-    ]);
-  });
-
-  it('handles groups of unequal size', () => {
-    expect(thin(points(1, 2, 3, 4, 5), 2)).toEqual([
-      { at: 1, value: 1.5 },
-      { at: 3, value: 4 },
-    ]);
-  });
-
-  // With 185 points and room for 180, 180 * (185 / 180) is just under 185 in
-  // floating point, so the last group stops one short.
-  it('never leaves out the newest point', () => {
-    const source = points(...Array.from({ length: 185 }, (_, index) => (index === 184 ? 1000 : 0)));
-    const result = thin(source, 180);
-    expect(result).toHaveLength(180);
-    expect(Math.max(...result.map((point) => point.value))).toBeGreaterThan(0);
-  });
-});
-
 describe('lineChart', () => {
   it('draws the line, the area and the highest and lowest values', () => {
-    const { figure, plot, caption } = chart(points(10, 30, 20));
-    expect(plot.getAttribute('role')).toBe('img');
+    const { figure, plot } = chart(points(10, 30, 20));
+    expect(plot.getAttribute('role')).toBe('slider');
     expect(plot.getAttribute('aria-label')).toBe('Price history');
+    expect([plot.getAttribute('aria-valuemin'), plot.getAttribute('aria-valuemax')]).toEqual(['1', '3']);
     expect(plot.getAttribute('tabindex')).toBe('0');
-    expect(caption.getAttribute('aria-live')).toBe('polite');
     expect($('svg', figure).getAttribute('aria-hidden')).toBe('true');
     expect($('.rn-chart-line', figure).getAttribute('d')).toBe('M1.0 192.0L360.0 8.0L719.0 100.0');
     expect($('.rn-chart-area', figure).getAttribute('d')).toBe('M1.0 192.0L360.0 8.0L719.0 100.0L719 200L1 200Z');
@@ -133,12 +96,20 @@ describe('lineChart', () => {
     expect(dot.style.top).toBe('96%');
   });
 
-  it('draws no more than 180 points of a long series', () => {
-    const { figure, caption, key } = chart(points(...Array.from({ length: 360 }, (_, index) => index)));
-    expect($('.rn-chart-line', figure).getAttribute('d')?.match(/[ML]/g)).toHaveLength(180);
-    expect(caption.textContent).toBe('359: 358.5');
+  it('tells screen readers the point that is marked', () => {
+    const { plot, key } = chart(points(10, 30, 20));
+    const spoken = () => [plot.getAttribute('aria-valuenow'), plot.getAttribute('aria-valuetext')];
+    expect(spoken()).toEqual(['3', '2: 20']);
     key('ArrowLeft');
-    expect(caption.textContent).toBe('357: 356.5');
+    expect(spoken()).toEqual(['2', '1: 30']);
+  });
+
+  it('draws every point of a long series, so that each one is what it says', () => {
+    const { figure, caption, key } = chart(points(...Array.from({ length: 360 }, (_, index) => index)));
+    expect($('.rn-chart-line', figure).getAttribute('d')?.match(/[ML]/g)).toHaveLength(360);
+    expect(caption.textContent).toBe('359: 359');
+    key('ArrowLeft');
+    expect(caption.textContent).toBe('358: 358');
   });
 
   it('writes hostile text as text', () => {
@@ -151,6 +122,6 @@ describe('lineChart', () => {
     document.body.append(figure);
     expect($$('img', figure)).toEqual([]);
     expect($('figcaption', figure).textContent).toBe(HOSTILE);
-    expect($('[role=img]', figure).getAttribute('aria-label')).toBe(HOSTILE);
+    expect($('[role=slider]', figure).getAttribute('aria-label')).toBe(HOSTILE);
   });
 });

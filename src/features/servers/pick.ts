@@ -20,24 +20,22 @@ export function byPing(servers: readonly Server[]): Server[] {
 }
 
 /**
- * Servers with a good connection, best first.
- *
- * For someone who is signed in, Roblox itself knows which servers are close.
- * For everyone else the average ping of the players is the best there is.
+ * The closest servers, best first. Only Roblox knows which ones that are, and it
+ * only says so to someone who is signed in. For everyone else the list is empty.
  */
-export async function wellConnected(api: Api, placeId: number, signal?: AbortSignal): Promise<Server[]> {
-  if (currentUser()) {
-    const near = await api.servers.nearest(placeId, signal).catch(() => []);
-    if (near.length > 0) return near;
-  }
+export async function nearest(api: Api, placeId: number, signal?: AbortSignal): Promise<Server[]> {
+  const near = currentUser() ? await api.servers.nearest(placeId, signal).catch(() => []) : [];
   signal?.throwIfAborted();
-  return byPing((await api.servers.list(placeId, 'most', null, signal)).data);
+  return near;
 }
 
 /** The server to send someone to, or null when there is none with room. */
 export async function pickServer(api: Api, placeId: number, prefer: Prefer, signal?: AbortSignal): Promise<Server | null> {
-  const servers =
-    prefer === 'ping' ? await wellConnected(api, placeId, signal) : (await api.servers.list(placeId, prefer, null, signal)).data;
+  let servers = prefer === 'ping' ? await nearest(api, placeId, signal) : [];
+  if (servers.length === 0) {
+    const { data } = await api.servers.list(placeId, prefer === 'fewest' ? 'fewest' : 'most', null, signal);
+    servers = prefer === 'ping' ? byPing(data) : data;
+  }
   const open = servers.filter((server) => room(server) > 0);
   return open.find((server) => !isSlow(server)) ?? open[0] ?? null;
 }

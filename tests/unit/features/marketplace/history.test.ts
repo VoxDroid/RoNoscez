@@ -155,7 +155,7 @@ describe('price history', () => {
       ['Cheapest day', 'Robux 6,000'],
       ['Sales', '4'],
     ]);
-    expect(fact('Sales').title).toBe('2.0 per day on days with sales');
+    expect(fact('Sales').title).toBe('2 per day on days with sales');
     expect(fact('Price today').title).toBe('The lowest price right now, compared with what people paid in this period');
     expect($('dd span', fact('Price today')).className).toBe('rn-good');
   });
@@ -179,7 +179,7 @@ describe('price history', () => {
       ['Cheapest day', 'Robux 4,000'],
       ['Sales', '9'],
     ]);
-    expect(fact('Sales').title).toBe('3.0 per day on days with sales');
+    expect(fact('Sales').title).toBe('3 per day on days with sales');
     choose('Period', 'all');
     expect(facts()).toEqual([
       ['Price today', '6.4% above average'],

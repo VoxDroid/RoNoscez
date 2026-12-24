@@ -36,6 +36,8 @@ export async function allPages<T>(
     data.push(...more);
     onPage?.(data);
     if (!next) return { data, complete: true };
+    // The same page again would never end.
+    if (next === cursor) break;
     cursor = next;
   }
   return { data, complete: false };

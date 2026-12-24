@@ -42,7 +42,7 @@ function weekFact(minutes: number | undefined): Fact | null {
 }
 
 export const experienceFacts: Run<'experienceFacts'> = async (context) => {
-  const { api, vault, signal, place, first } = context;
+  const { api, vault, isOn, signal, place, first } = context;
   const { universeId, placeId, rootPlaceId, placeName } = await experienceMeta(context);
   const description = await first('.game-description-container');
   const { root, body, actions } = panel(t('aboutTheNumbers'), 'experience-facts');
@@ -78,7 +78,8 @@ export const experienceFacts: Run<'experienceFacts'> = async (context) => {
     vault[cell].onChange((saved) => draw(saved.some(same)), signal);
     return slot;
   };
-  actions.append(await listButton('pins'), await listButton('hidden'));
+  actions.append(await listButton('pins'));
+  if (isOn('hiddenExperiences')) actions.append(await listButton('hidden'));
 
   place(root, 'after', description);
   await loadInto({

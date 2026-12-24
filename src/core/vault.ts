@@ -1,18 +1,37 @@
-import { arr, bool, id, maybe, num, obj, oneOf, type Parser, record, some, str } from './schema.ts';
+import { bool, id, map, num, obj, oneOf, type Parser, record, some, str } from './schema.ts';
 
-/** One saved value, checked every time it is read. */
+export const LONGEST_NAME = 200;
+export const LONGEST_NOTE = 2000;
+const LARGEST_BACKUP = 8_000_000;
+
+export interface CellOptions {
+  /** Called when something could not be saved, as with a full disk. */
+  failed?: (() => void) | undefined;
+  /** Leaves what is saved as it is. */
+  frozen?: boolean;
+}
+
+/** Tabs share the storage, so a change has to wait until other tabs are done with theirs. */
+function alone<T>(name: string, work: () => Promise<T>): Promise<T> {
+  const { locks } = navigator as { locks?: LockManager };
+  return locks ? (locks.request(`ronoscez:${name}`, work) as Promise<T>) : work();
+}
+
+/** One saved value, checked every time it is read or written. */
 export class Cell<T> {
   readonly key: string;
   readonly parse: Parser<T>;
   #empty: T;
   #area: chrome.storage.StorageArea;
+  #options: CellOptions;
   #tail: Promise<unknown> = Promise.resolve();
 
-  constructor(area: chrome.storage.StorageArea, key: string, parse: Parser<T>, empty: T) {
+  constructor(area: chrome.storage.StorageArea, key: string, parse: Parser<T>, empty: T, options: CellOptions = {}) {
     this.#area = area;
     this.key = key;
     this.parse = parse;
     this.#empty = empty;
+    this.#options = options;
   }
 
   async get(): Promise<T> {
@@ -21,16 +40,22 @@ export class Cell<T> {
   }
 
   async set(value: T): Promise<void> {
-    await this.#area.set({ [this.key]: value });
+    try {
+      await this.#area.set({ [this.key]: this.parse(value) });
+    } catch (error) {
+      this.#options.failed?.();
+      throw error;
+    }
   }
 
   /** Changes run one after the other, so that two quick ones both count. */
   update(change: (value: T) => T): Promise<T> {
-    const next = this.#tail.then(async () => {
+    const work = async () => {
       const value = change(await this.get());
-      await this.set(value);
+      if (!this.#options.frozen) await this.set(value);
       return value;
-    });
+    };
+    const next = this.#tail.then(() => alone(this.key, work));
     this.#tail = next.catch(() => undefined);
     return next;
   }
@@ -55,26 +80,41 @@ export class Cell<T> {
   }
 }
 
-const experience = obj({ universeId: id, placeId: id, name: str });
-const joined = obj({ placeId: id, serverId: str, name: str, at: num });
-const item = obj({ id, type: oneOf('Asset', 'Bundle'), name: str, at: num });
-const friend = obj({ id, name: str });
-const change = obj({ id, name: str, gone: bool, at: num });
-const watch = obj({ userId: id, friends: arr(friend), changes: some(change) });
+/** Text that is cut off where it gets too long. */
+const upTo = (longest: number) => map(str, (value) => value.slice(0, longest));
+/** A list without its odd entries, cut off where it gets too long. */
+const few = <T>(entry: Parser<T>, most: number) => map(some(entry), (list) => list.slice(0, most));
 
-const optionValue: Parser<string | boolean> = (value, path) => (typeof value === 'boolean' ? value : str(value, path));
+const name = upTo(LONGEST_NAME);
+const experience = obj({ universeId: id, placeId: id, name });
+const joined = obj({ placeId: id, serverId: name, name, at: num });
+const item = obj({ id, type: oneOf('Asset', 'Bundle'), name, at: num });
+const friend = obj({ id, name });
+const change = obj({ id, name, gone: bool, at: num });
+const watch = obj({ userId: id, at: num, friends: few(friend, 5000), changes: few(change, 200) });
+
+const optionValue: Parser<string | boolean> = (value, path) => (typeof value === 'boolean' ? value : name(value, path));
+
+export interface VaultOptions {
+  failed?: () => void;
+  /** In a private window nothing about where someone has been is written down. */
+  incognito?: boolean;
+}
 
 /** Everything that RoNoscez keeps. All of it stays in this browser. */
-export function createVault(area: chrome.storage.StorageArea) {
+export function createVault(area: chrome.storage.StorageArea, { failed, incognito = false }: VaultOptions = {}) {
+  const chosen = { failed };
+  const history = { failed, frozen: incognito };
   return {
-    settings: new Cell(area, 'settings', record(record(optionValue)), {}),
-    pins: new Cell(area, 'pins', some(experience), []),
-    hidden: new Cell(area, 'hidden', some(experience), []),
-    notes: new Cell(area, 'notes', record(str), {}),
-    servers: new Cell(area, 'servers', some(joined), []),
-    items: new Cell(area, 'items', some(item), []),
-    rows: new Cell(area, 'rows', obj({ order: some(str), hidden: some(str) }), { order: [], hidden: [] }),
-    friends: new Cell(area, 'friends', maybe(watch), null),
+    settings: new Cell(area, 'settings', record(record(optionValue)), {}, chosen),
+    pins: new Cell(area, 'pins', few(experience, 500), [], chosen),
+    hidden: new Cell(area, 'hidden', few(experience, 500), [], chosen),
+    notes: new Cell(area, 'notes', record(upTo(LONGEST_NOTE)), {}, chosen),
+    servers: new Cell(area, 'servers', few(joined, 20), [], history),
+    items: new Cell(area, 'items', few(item, 24), [], history),
+    rows: new Cell(area, 'rows', obj({ order: few(name, 200), hidden: few(name, 200) }), { order: [], hidden: [] }, chosen),
+    /** One entry for each account that was used in this browser. */
+    friends: new Cell(area, 'friends', few(watch, 10), [], history),
   };
 }
 
@@ -93,23 +133,27 @@ export async function exportVault(vault: Vault): Promise<string> {
 }
 
 /**
- * Reads a backup. Everything is checked before anything is written, so a bad
- * file changes nothing. Returns false when the file cannot be used.
+ * Reads a backup. Everything is checked first and then written in one go, so a
+ * bad file changes nothing. Returns false when the file cannot be used.
  */
-export async function importVault(vault: Vault, text: string): Promise<boolean> {
-  const cells = Object.entries(vault) as [string, Cell<unknown>][];
-  const ready: (() => Promise<void>)[] = [];
+export async function importVault(vault: Vault, area: chrome.storage.StorageArea, content: string): Promise<boolean> {
+  if (content.length > LARGEST_BACKUP) return false;
   try {
-    const file = obj({ app: oneOf('RoNoscez'), version: num, data: record((value) => value) })(JSON.parse(text));
+    const file = obj({ app: oneOf('RoNoscez'), version: num, data: record((value) => value) })(JSON.parse(content));
     if (file.version !== 1) return false;
-    for (const [name, cell] of cells) {
-      if (!Object.hasOwn(file.data, name)) continue;
-      const value = cell.parse(file.data[name]);
-      ready.push(() => cell.set(value));
-    }
+    const known = (Object.entries(vault) as [string, Cell<unknown>][]).filter(([key]) => Object.hasOwn(file.data, key));
+    await area.set(Object.fromEntries(known.map(([key, cell]) => [cell.key, cell.parse(file.data[key])])));
+    return true;
   } catch {
     return false;
   }
-  await Promise.all(ready.map((write) => write()));
-  return true;
+}
+
+const SETTLED = 500;
+
+/** Forgets everything, also what another tab was saving at that very moment. */
+export async function eraseVault(area: chrome.storage.StorageArea): Promise<void> {
+  await area.clear();
+  await new Promise((resolve) => setTimeout(resolve, SETTLED));
+  await area.clear();
 }

@@ -9,7 +9,7 @@ import { button, select } from '../../ui/controls.ts';
 import { empty, failure, loadInto, panel, pill } from '../../ui/layout.ts';
 import { copyText } from '../../ui/overlays.ts';
 import { experienceMeta } from '../experiences/meta.ts';
-import { type Prefer, room, SLOW_FPS, wellConnected } from './pick.ts';
+import { byPing, nearest, type Prefer, room, SLOW_FPS } from './pick.ts';
 import { joinAndRemember } from './remember.ts';
 
 const STEP = 12;
@@ -100,30 +100,31 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
 
   const list = h('div');
   const show = () => {
-    const known: Server[] = [];
-    let cursor: string | null = null;
+    const known = new Map<string, Server>();
+    /** Where the next servers come from, or null at the end of the list. */
+    let rest: { cursor: string | null } | null = { cursor: null };
+    let closest = false;
     let shown = 0;
     const rows = h('ul', { class: 'rn-rows rn-two' });
     const note = h('div');
     const more = button({ label: t('showMore'), onClick: () => void grow() });
     more.classList.add('rn-wide');
 
-    const next = async () => {
-      if (sort === 'ping') known.push(...(await wellConnected(api, placeId, signal)));
-      else {
-        const page = await api.servers.list(placeId, sort, cursor, signal);
-        const seen = new Set(known.map((server) => server.id));
-        known.push(...page.data.filter((server) => !seen.has(server.id)));
-        cursor = page.next;
-      }
+    const add = (servers: readonly Server[]) => {
+      for (const server of servers) if (!known.has(server.id)) known.set(server.id, server);
     };
-    const fitting = () => known.filter((server) => room(server) >= needed);
+    const next = async (from: { cursor: string | null }) => {
+      const page = await api.servers.list(placeId, sort === 'fewest' ? 'fewest' : 'most', from.cursor, signal);
+      add(sort === 'ping' ? byPing(page.data) : page.data);
+      rest = page.next ? { cursor: page.next } : null;
+    };
+    const fitting = () => [...known.values()].filter((server) => room(server) >= needed);
     const grow = async () => {
       more.disabled = true;
+      fill(note);
       try {
         // Few servers may have enough room, so look a little further ahead.
-        for (let page = 0; page < 3 && cursor && fitting().length < shown + STEP; page++) await next();
-        fill(note);
+        for (let page = 0; page < 3 && rest && fitting().length < shown + STEP; page++) await next(rest);
       } catch (error) {
         if (!signal.aborted)
           fill(
@@ -134,20 +135,25 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
       const fresh = fitting().slice(shown, shown + STEP);
       shown += fresh.length;
       rows.append(...fresh.map(row));
+      if (fresh.length === 0 && rest && !note.hasChildNodes()) fill(note, empty(t('noRoomSoFar', full(known.size)), 'server'));
       more.disabled = false;
-      more.hidden = shown >= fitting().length && !cursor;
+      more.hidden = shown >= fitting().length && !rest;
     };
 
     return loadInto({
       into: list,
       signal,
       load: async () => {
-        known.length = 0;
-        await next();
+        // Also runs again behind "Try again", so it starts from nothing.
+        known.clear();
+        rest = { cursor: null };
+        if (sort === 'ping') add(await nearest(api, placeId, signal));
+        closest = known.size > 0;
+        if (!closest) await next(rest);
         await grow();
       },
       show: () => {
-        detail.textContent = sort === 'ping' ? t('bestFirst') : '';
+        detail.textContent = sort === 'ping' ? t(closest ? 'closestFirst' : 'bestPingFirst') : '';
         return shown > 0 || note.hasChildNodes() ? [rows, note, more] : empty(t('noServers'), 'server');
       },
     });

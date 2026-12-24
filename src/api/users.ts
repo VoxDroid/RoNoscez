@@ -19,7 +19,10 @@ export type User = Infer<typeof user>;
 export type Collectible = Infer<typeof collectible>;
 export type Worn = Infer<typeof worn>;
 
-/** The person who is signed in, from the tag that Roblox puts in every page. */
+/**
+ * The person who is signed in, from the tag that Roblox puts in the head of
+ * every page. Features start before that is read, so ask only once there is a body.
+ */
 export function currentUser(): number | null {
   const value = Number(document.querySelector('meta[name="user-data"]')?.getAttribute('data-userid'));
   return Number.isSafeInteger(value) && value > 0 ? value : null;

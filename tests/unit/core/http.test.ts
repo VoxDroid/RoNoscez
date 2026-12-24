@@ -229,7 +229,40 @@ describe('being polite', () => {
       token: () => null,
     });
     await http.get(URL_A, value);
-    expect(fetch).toHaveBeenCalledWith(URL_A, { method: 'GET', headers: {}, credentials: 'include' });
+    expect(fetch).toHaveBeenCalledWith(URL_A, { method: 'GET', headers: {}, credentials: 'include', redirect: 'error' });
+  });
+
+  it('does not send what nobody waits for any more', async () => {
+    const waiting: ((answer: unknown) => void)[] = [];
+    const { http, roblox } = setup({ 'games /*': () => new Promise((resolve) => waiting.push(resolve)) });
+    const busy = Array.from({ length: 6 }, (_, index) => http.get(`https://games.roblox.com/${index}`, value));
+    const left = new AbortController();
+    const page = { signal: left.signal };
+    const gone = failure(http.get('https://games.roblox.com/gone', value, page));
+    const posted = failure(http.post('https://games.roblox.com/posted', {}, value, page));
+    const shared = failure(http.get('https://games.roblox.com/shared', value, page));
+    const stays = http.get('https://games.roblox.com/shared', value);
+    await vi.waitFor(() => expect(roblox.calls).toHaveLength(6));
+    left.abort();
+    await Promise.all([gone, posted, shared]);
+    for (const answer of waiting.splice(0)) answer({ n: 1 });
+    await Promise.all(busy);
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    waiting[0]?.({ n: 2 });
+    expect(await stays).toEqual({ n: 2 });
+    expect(roblox.calls.slice(6).map((call) => call.url.pathname)).toEqual(['/shared']);
+    // Coming back asks again.
+    roblox.routes = { 'games /gone': { n: 3 } };
+    expect(await http.get('https://games.roblox.com/gone', value)).toEqual({ n: 3 });
+  });
+
+  it('also leaves a host alone after the last try was turned away', async () => {
+    const { http, roblox } = setup({ 'games /a': status(429, { 'retry-after': '20' }) });
+    await failure(http.get(URL_A, value));
+    roblox.routes['games /b'] = { n: 1 };
+    const before = slept.length;
+    await http.get('https://games.roblox.com/b', value);
+    expect(slept.slice(before)).toEqual([20_000]);
   });
 
   it('waits longer each time, never more than 30 seconds, and gives up after two retries', async () => {

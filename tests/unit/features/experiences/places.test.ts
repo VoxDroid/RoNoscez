@@ -148,3 +148,12 @@ describe('experience places', () => {
     expect($$('.rn')).toHaveLength(0);
   });
 });
+
+it('says that there are more places than it has read', async () => {
+  let id = 30;
+  page(META + ABOUT);
+  await run('experiencePlaces', WHERE, {
+    [PLACES]: () => ({ data: [place(++id, 'Level')], nextPageCursor: `next-${id}` }),
+  });
+  await vi.waitFor(() => expect(textOf($('.rn-places .rn-panel-detail'))).toMatch(/^\d+\+$/));
+});

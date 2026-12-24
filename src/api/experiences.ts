@@ -47,19 +47,35 @@ export type Pass = Infer<typeof pass>;
 export type Badge = Infer<typeof badge>;
 
 export function experiences(http: Http) {
-  const details = new Batch<number, Experience>(async (ids) => {
-    const { data } = await http.get(url('games', '/v1/games', { universeIds: ids.join(',') }), obj({ data: some(experience) }), {
-      ttl: MINUTE,
-    });
-    return new Map(data.map((entry) => [entry.id, entry]));
-  }, 50);
+  const details = new Batch<number, Experience>(
+    async (ids) => {
+      const { data } = await http.get(
+        url('games', '/v1/games', { universeIds: ids.join(',') }),
+        obj({ data: some(experience) }),
+        {
+          ttl: MINUTE,
+        },
+      );
+      return new Map(data.map((entry) => [entry.id, entry]));
+    },
+    50,
+    MINUTE,
+  );
 
-  const ratings = new Batch<number, Votes>(async (ids) => {
-    const { data } = await http.get(url('games', '/v1/games/votes', { universeIds: ids.join(',') }), obj({ data: some(votes) }), {
-      ttl: MINUTE,
-    });
-    return new Map(data.map((entry) => [entry.id, entry]));
-  }, 50);
+  const ratings = new Batch<number, Votes>(
+    async (ids) => {
+      const { data } = await http.get(
+        url('games', '/v1/games/votes', { universeIds: ids.join(',') }),
+        obj({ data: some(votes) }),
+        {
+          ttl: MINUTE,
+        },
+      );
+      return new Map(data.map((entry) => [entry.id, entry]));
+    },
+    50,
+    MINUTE,
+  );
 
   return {
     /** The experience that a place belongs to, or null if there is none. */
@@ -109,9 +125,9 @@ export function experiences(http: Http) {
       return found;
     },
 
-    async passes(universeId: number, signal?: AbortSignal): Promise<Pass[]> {
+    passes(universeId: number, signal?: AbortSignal): Promise<{ data: Pass[]; complete: boolean }> {
       const shape = obj({ gamePasses: some(pass), nextPageToken: maybe(str) });
-      const list = await allPages(async (pageToken) => {
+      return allPages(async (pageToken) => {
         const address = url('apis', `/game-passes/v1/universes/${universeId}/game-passes`, {
           passView: 'Full',
           pageSize: 100,
@@ -119,8 +135,7 @@ export function experiences(http: Http) {
         });
         const page = await http.get(address, shape, { ttl: 5 * MINUTE, signal });
         return { data: page.gamePasses, next: page.nextPageToken || null };
-      }, 5);
-      return list.data;
+      }, 20);
     },
   };
 }

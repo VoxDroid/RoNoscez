@@ -16,6 +16,8 @@ export interface Services {
 export interface Context<I extends FeatureId> extends Services {
   page: Page;
   options: OptionsOf<I>;
+  /** Whether another feature is on right now. */
+  isOn: (id: FeatureId) => boolean;
   /** Ends when the user leaves the page or turns the feature off. */
   signal: AbortSignal;
   /** Runs `found` for every element that matches, now or later. */
@@ -100,6 +102,7 @@ export class Runtime {
       signal,
       page: this.#page,
       options: settings.options(id),
+      isOn: (other) => settings.on(other),
       each: (selector, found) => watcher.each(selector, (element) => guard(() => found(element as never)), signal),
       first: (selector) =>
         new Promise((resolve) => {

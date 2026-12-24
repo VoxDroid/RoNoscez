@@ -14,12 +14,12 @@ export const experiencePlaces: Run<'experiencePlaces'> = async (context) => {
   const { universeId, placeId } = await experienceMeta(context);
   const about = await first('.game-about-tab-container');
   await whenVisible(about, signal);
-  const { data } = await api.experiences.places(universeId, signal);
+  const { data, complete } = await api.experiences.places(universeId, signal);
   // Most experiences have one place, and a list of one says nothing.
   if (data.length < 2) return;
 
   const { root, body, detail } = panel(t('places'), 'places');
-  detail.textContent = full(data.length);
+  detail.textContent = `${full(data.length)}${complete ? '' : '+'}`;
   const row = (entry: Place) =>
     h(
       'article',

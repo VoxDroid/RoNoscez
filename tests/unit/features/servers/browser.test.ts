@@ -102,7 +102,7 @@ describe('server browser', () => {
     });
     expect(textOf($('.rn-servers h2'))).toBe('Server browser');
     expect($('#game-instances').firstElementChild?.classList.contains('rn-servers')).toBe(true);
-    expect(detail()).toBe('Best connection first');
+    expect(detail()).toBe('Lowest average ping first');
     expect(counts()).toEqual(['6', '4', '2', '3', '1']);
     expect(rows().map((row) => $$('.rn-pill', row).map(textOf))).toEqual([
       ['45 ms'],
@@ -128,9 +128,12 @@ describe('server browser', () => {
     signIn();
     const { roblox } = await ready({
       [NEAR]: { data: [server('b', { playing: 2, ping: 90 }), server('a', { playing: 1, ping: 10 })] },
+      [LIST]: { data: [server('c', { playing: 3, ping: 5 }), server('a', { playing: 1, ping: 10 })] },
     });
-    expect(counts()).toEqual(['2', '1']);
-    expect(roblox.to(LIST)).toHaveLength(0);
+    // The others follow, because the nearest are only a handful.
+    expect(counts()).toEqual(['2', '1', '3']);
+    expect(detail()).toBe('Closest to you first');
+    expect(roblox.to(LIST)).toHaveLength(1);
   });
 
   it('starts with the sorting you chose in the settings', async () => {
@@ -217,11 +220,24 @@ describe('server browser', () => {
     expect(roblox.calls).toHaveLength(1);
   });
 
-  it('looks at most three pages further in one step', async () => {
-    const full = () => many(1, 1, { playing: 1000 });
-    const { roblox } = await ready({ [LIST]: pages(full(), full(), full(), full(), full()) }, { sort: 'most' });
-    expect(empty()).toBe('No servers with enough room right now.');
+  it('looks a few pages further in one step, and says that there is more to look through', async () => {
+    const full = (from: number) => many(from, 1, { playing: 1000 });
+    const { roblox } = await ready({ [LIST]: pages(full(1), full(2), full(3), full(4), many(5, 1)) }, { sort: 'most' });
+    expect(empty()).toBe('None of the 4 servers so far has enough room.');
     expect(roblox.calls).toHaveLength(4);
+    expect(more().hidden).toBe(false);
+    more().click();
+    await vi.waitFor(() => expect(counts()).toEqual(['5']));
+    expect(empty()).toBe('');
+    expect(more().hidden).toBe(true);
+  });
+
+  it('looks further for the lowest ping too', async () => {
+    await ready({ [LIST]: pages(many(1, 12), many(13, 2)) });
+    expect(detail()).toBe('Lowest average ping first');
+    expect(rows()).toHaveLength(12);
+    more().click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(14));
   });
 
   it.each([

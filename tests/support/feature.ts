@@ -35,12 +35,15 @@ export async function run<I extends FeatureId>(
   where: string | Page,
   routes: Record<string, unknown> = {},
   options: Partial<OptionsOf<I>> = {},
+  /** Other features that are on at the same time. They do run. */
+  also: readonly FeatureId[] = [],
 ): Promise<Running> {
   const storage = (chrome.storage.local as unknown as FakeStorage).area;
   const vault = createVault(storage);
-  const off = FEATURE_IDS.filter((other) => other !== id && CATALOG[other].on);
+  const off = FEATURE_IDS.filter((other) => other !== id && CATALOG[other].on && !also.includes(other));
   await vault.settings.set({
     ...Object.fromEntries(off.map((other) => [other, { on: false }])),
+    ...Object.fromEntries(also.map((other) => [other, { on: true }])),
     [id]: { on: true, ...(options as Record<string, string | boolean>) },
   });
   if (typeof where === 'string') history.replaceState(null, '', where);

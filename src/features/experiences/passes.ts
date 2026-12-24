@@ -64,10 +64,13 @@ export const experiencePasses: Run<'experiencePasses'> = async (context) => {
   await loadInto({
     into: body,
     signal,
-    load: async () => (await api.experiences.passes(universeId, signal)).filter((pass) => pass.isForSale || pass.isOwned),
-    show: (passes) => {
+    load: async () => {
+      const { data, complete } = await api.experiences.passes(universeId, signal);
+      return { passes: data.filter((pass) => pass.isForSale || pass.isOwned), complete };
+    },
+    show: ({ passes, complete }) => {
       if (passes.length === 0) return empty(t('noPasses'), 'ticket');
-      detail.textContent = full(passes.length);
+      detail.textContent = `${full(passes.length)}${complete ? '' : '+'}`;
       const sum = totals(passes);
       fill(actions, button({ label: t('seeAll'), size: 'small', onClick: () => list(passes) }));
       return facts(

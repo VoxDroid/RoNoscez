@@ -31,7 +31,11 @@ function apply(element: Element, props: Props): void {
   for (const [key, value] of Object.entries(props)) {
     if (value === null || value === undefined || value === false) continue;
     if (typeof value === 'function') {
-      element.addEventListener(key.slice(2).toLowerCase(), value as unknown as EventListener);
+      // Scripts in the page can press our buttons too. Only what a person does counts.
+      const listener = value as unknown as (event: Event) => void;
+      element.addEventListener(key.slice(2).toLowerCase(), (event) => {
+        if (event.isTrusted) listener.call(element, event);
+      });
     } else if (/^(href|src)$/.test(key)) {
       element.setAttribute(key, safeUrl(String(value)));
     } else {
@@ -42,7 +46,8 @@ function apply(element: Element, props: Props): void {
 
 /** Only links that a page may safely follow. Anything else becomes "#". */
 export function safeUrl(value: string): string {
-  return /^(https:\/\/|\/(?!\/)|#)/.test(value) ? value : '#';
+  // A browser reads "/\" like "//", and skips tabs and line ends.
+  return /^(https:\/\/|\/(?![/\\\s])|#)/.test(value) ? value : '#';
 }
 
 export function h<K extends keyof HTMLElementTagNameMap>(

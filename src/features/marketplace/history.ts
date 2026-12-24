@@ -1,6 +1,6 @@
 import { isLimited, type Point, priceOf } from '../../api/items.ts';
 import { fill, h } from '../../core/dom.ts';
-import { day, full, percent, short } from '../../core/format.ts';
+import { full, percent, short, wholeDay } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { whenVisible } from '../../core/visible.ts';
@@ -81,13 +81,17 @@ export const itemHistory: Run<'itemHistory'> = async ({ api, page, signal, place
             dealFact(deal(priceOf(item), average)),
             { label: t('averagePrice'), value: robux(Math.round(average)) },
             { label: t('lowestAverage'), value: robux(lowest) },
-            { label: t('sales'), value: full(total), hint: t('salesPerDay', (total / Math.max(1, shown.length)).toFixed(1)) },
+            {
+              label: t('sales'),
+              value: full(total),
+              hint: t('salesPerDay', full(Math.round((total / Math.max(1, shown.length)) * 10) / 10)),
+            },
           ),
           shown.length > 1 &&
             lineChart(
               shown.map((point) => ({ at: point.date, value: point.value })),
               t('priceHistory'),
-              (point) => t('chartPoint', day(point.at), full(Math.round(point.value))),
+              (point) => t('chartPoint', wholeDay(point.at), full(Math.round(point.value))),
               short,
             ),
         );

@@ -46,22 +46,35 @@ describe('the bridge', () => {
 
   it('joins one server when it is named', () => {
     const calls = launcher();
-    join(1818, 'abc-def');
-    expect(calls.joinGameInstance).toHaveBeenCalledExactlyOnceWith(1818, 'abc-def');
+    join(1818, '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0');
+    expect(calls.joinGameInstance).toHaveBeenCalledExactlyOnceWith(1818, '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0');
     expect(calls.joinMultiplayerGame).not.toHaveBeenCalled();
   });
 
-  it.each([42, null, {}, ['a']])('takes the server id %j as none', (serverId) => {
+  it.each([42, null, {}, ['a'], undefined])('takes the server id %j as none', (serverId) => {
     const calls = launcher();
     expect(ask({ placeId: 5, serverId })).toBe(true);
     expect(calls.joinMultiplayerGame).toHaveBeenCalledExactlyOnceWith(5);
     expect(calls.joinGameInstance).not.toHaveBeenCalled();
   });
 
-  it.each(['1818', 1.5, 2 ** 53, null, undefined, { valueOf: 1 }])('turns away the place id %j', (placeId) => {
+  it.each(['1818', 1.5, 2 ** 53, 0, -5, null, undefined, { valueOf: 1 }])('turns away the place id %j', (placeId) => {
     const calls = launcher();
-    expect(ask({ placeId, serverId: 'a' })).toBe(false);
+    expect(ask({ placeId })).toBe(false);
     expect(calls.joinGameInstance).not.toHaveBeenCalled();
+    expect(calls.joinMultiplayerGame).not.toHaveBeenCalled();
+  });
+
+  it.each(['', 'abc', '../evil', 'x'.repeat(36)])('turns away the server id %j', (serverId) => {
+    const calls = launcher();
+    expect(ask({ placeId: 5, serverId })).toBe(false);
+    expect(calls.joinGameInstance).not.toHaveBeenCalled();
+    expect(calls.joinMultiplayerGame).not.toHaveBeenCalled();
+  });
+
+  it.each(['{', '', null, 5, 'null'])('ignores an event that holds %j', (detail) => {
+    const calls = launcher();
+    expect(document.dispatchEvent(new CustomEvent('ronoscez:join', { detail, cancelable: true }))).toBe(true);
     expect(calls.joinMultiplayerGame).not.toHaveBeenCalled();
   });
 

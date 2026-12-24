@@ -41,7 +41,7 @@ const toasted = () => textOf(document.querySelector('.rn-toast'));
 
 async function open(routes: Record<string, unknown> = ROUTES) {
   page(HTML);
-  return run('experienceFacts', WHERE, routes);
+  return run('experienceFacts', WHERE, routes, {}, ['hiddenExperiences']);
 }
 
 async function ready(routes: Record<string, unknown> = ROUTES) {
@@ -224,6 +224,14 @@ describe('experience facts', () => {
     expect(byName('Hide').getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('offers no Hide while hiding is switched off', async () => {
+    page(HTML);
+    await run('experienceFacts', WHERE, ROUTES);
+    await vi.waitFor(() => expect(value('Universe ID')).toBe('10'));
+    expect(byName('Pin')).toBeDefined();
+    expect($$('button').map((button) => button.getAttribute('aria-label') ?? textOf(button))).not.toContain('Hide');
+  });
+
   it('starts from what is saved and follows other tabs', async () => {
     const { vault } = await ready();
     await vault.pins.set([{ universeId: 10, placeId: 20, name: 'Game' }]);
@@ -298,7 +306,7 @@ describe('experience facts', () => {
 
   it('takes everything away when turned off and stops following storage', async () => {
     const { vault } = await ready();
-    await vault.settings.update((saved) => ({ ...saved, experienceFacts: { on: false } }));
+    await vault.settings.update((saved) => ({ ...saved, experienceFacts: { on: false }, hiddenExperiences: { on: false } }));
     expect($$('.rn')).toHaveLength(0);
     const events = chrome.storage.local.onChanged as unknown as { size: number };
     // Only the settings themselves are still being followed.

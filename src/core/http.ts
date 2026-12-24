@@ -28,6 +28,20 @@ export interface RequestOptions {
   signal?: AbortSignal | undefined;
 }
 
+/** How many are still waiting for an answer. */
+interface Callers {
+  count: number;
+}
+
+interface Asked {
+  callers: Callers;
+  body: Promise<unknown>;
+}
+
+interface Entry extends Asked {
+  until: number;
+}
+
 interface Lane {
   running: number;
   queue: (() => void)[];
@@ -48,7 +62,7 @@ const LONGEST_WAIT = 30_000;
  */
 export class Http {
   #options: HttpOptions;
-  #cache = new Map<string, { until: number; body: Promise<unknown> }>();
+  #cache = new Map<string, Entry>();
   #lanes = new Map<string, Lane>();
   #csrf: string | null = null;
 
@@ -61,15 +75,17 @@ export class Http {
     const now = this.#options.now();
     let entry = this.#cache.get(url);
     if (!entry || entry.until <= now) {
-      entry = { until: now + ttl, body: this.#send('GET', url) };
+      const callers = { count: 0 };
+      entry = { until: now + ttl, callers, body: this.#send('GET', url, callers) };
       this.#remember(url, entry);
     }
-    return read(url, parse, await untilAborted(entry.body, signal));
+    return read(url, parse, await waitFor(entry, signal));
   }
 
   async post<T>(url: string, body: unknown, parse: Parser<T>, { signal }: RequestOptions = {}): Promise<T> {
     signal?.throwIfAborted();
-    return read(url, parse, await untilAborted(this.#send('POST', url, JSON.stringify(body)), signal));
+    const callers = { count: 0 };
+    return read(url, parse, await waitFor({ callers, body: this.#send('POST', url, callers, JSON.stringify(body)) }, signal));
   }
 
   /** Forgets answers, for use behind a Refresh button. */
@@ -77,7 +93,7 @@ export class Http {
     for (const url of this.#cache.keys()) if (url.startsWith(prefix)) this.#cache.delete(url);
   }
 
-  #remember(url: string, entry: { until: number; body: Promise<unknown> }): void {
+  #remember(url: string, entry: Entry): void {
     this.#cache.delete(url);
     this.#cache.set(url, entry);
     if (this.#cache.size > MAX_CACHED) this.#cache.delete(this.#cache.keys().next().value as string);
@@ -86,12 +102,14 @@ export class Http {
     });
   }
 
-  async #send(method: 'GET' | 'POST', url: string, body?: string): Promise<unknown> {
+  async #send(method: 'GET' | 'POST', url: string, callers: Callers, body?: string): Promise<unknown> {
     const { host, protocol } = new URL(url);
     if (protocol !== 'https:' || !/^[a-z]+\.roblox\.com$/.test(host)) throw new ApiError('forbidden', url);
     const lane = this.#lane(host);
     await this.#enter(lane);
     try {
+      // Everyone who asked may have left the page while this waited in line.
+      if (callers.count === 0) throw new ApiError('network', url);
       return await this.#attempt(lane, method, url, body);
     } finally {
       // Hand the place straight to the next in line, so that a newcomer cannot
@@ -121,10 +139,11 @@ export class Http {
       // A POST may have worked even though the answer got lost, so only repeat
       // it when Roblox says that it was turned away.
       const repeat = response.status === 429 || method === 'GET';
+      const pause = this.#pause(response.headers.get('retry-after'), tries);
+      // Also after the last try, because others are waiting to ask the same host.
+      if (response.status === 429) lane.quietUntil = this.#options.now() + pause;
       if (temporary && repeat && tries < RETRIES) {
-        const pause = this.#pause(response.headers.get('retry-after'), tries);
-        if (response.status === 429) lane.quietUntil = this.#options.now() + pause;
-        else await this.#options.sleep(pause);
+        if (response.status !== 429) await this.#options.sleep(pause);
         continue;
       }
       throw new ApiError(kindOf(response.status), url, response.status);
@@ -139,7 +158,14 @@ export class Http {
       if (token) headers['x-csrf-token'] = token;
     }
     try {
-      return await this.#options.fetch(url, { method, headers, credentials: 'include', ...(body && { body }) });
+      return await this.#options.fetch(url, {
+        method,
+        headers,
+        credentials: 'include',
+        // The token must never follow a redirect to somewhere else.
+        redirect: 'error',
+        ...(body && { body }),
+      });
     } catch {
       throw new ApiError('network', url);
     }
@@ -179,6 +205,15 @@ function read<T>(url: string, parse: Parser<T>, body: unknown): T {
   } catch (error) {
     if (error instanceof ShapeError) throw new ApiError('shape', url);
     throw error;
+  }
+}
+
+async function waitFor({ callers, body }: Asked, signal?: AbortSignal): Promise<unknown> {
+  callers.count++;
+  try {
+    return await untilAborted(body, signal);
+  } finally {
+    callers.count--;
   }
 }
 

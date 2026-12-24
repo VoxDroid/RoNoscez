@@ -1,4 +1,5 @@
 {
+  "language": "en",
   "extensionName": "RoNoscez",
   "extensionAbout": "Adds what the Roblox website leaves out: a server browser, badge dates, price history and more. Fast, private and native.",
 
@@ -87,8 +88,10 @@
   "recentServers": "Your recent servers",
   "joinedAgo": "Joined $1",
   "allServers": "All servers",
-  "bestFirst": "Best connection first",
+  "closestFirst": "Closest to you first",
+  "bestPingFirst": "Lowest average ping first",
   "noServers": "No servers with enough room right now.",
+  "noRoomSoFar": "None of the $1 servers so far has enough room.",
   "prefer_ping": "Best connection",
   "prefer_fewest": "Fewest players",
   "prefer_most": "Most players",
@@ -100,7 +103,7 @@
   "join_ping": "Best connection",
   "join_fewest": "Quiet server",
   "join_most": "Busy server",
-  "joinAbout_ping": "The server closest to you",
+  "joinAbout_ping": "The server with the best ping",
   "joinAbout_fewest": "The one with the fewest players",
   "joinAbout_most": "The fullest one with a free place",
   "moreWaysToJoin": "More ways to join",
@@ -172,6 +175,7 @@
   "offSale": "Off sale",
   "free": "Free",
   "outfitCosts": "$1 Robux",
+  "outfitHintSome": "Price of the items that are for sale, $1 of $2",
   "outfitHint_one": "Price of the $1 item in this outfit",
   "outfitHint_other": "Price of the $1 items in this outfit",
 
@@ -180,6 +184,7 @@
   "mutualCount_other": "$1 mutual friends",
 
   "addNote": "Add a note",
+  "notSaved": "This could not be saved. Reload the page and try again.",
   "note": "Private note",
   "notePlaceholder": "Only you can see this. It stays in this browser.",
 
@@ -335,7 +340,7 @@
   "data_history": "Recently viewed",
   "data_history_about": "Servers you joined and items you looked at.",
   "data_friends": "Friends list",
-  "data_friends_about": "The last list that Friend changes compared with.",
+  "data_friends_about": "The last list that Friend changes compared with, for each account.",
   "data_nothing": "Nothing saved.",
   "entries_one": "$1 entry",
   "entries_other": "$1 entries",
@@ -343,9 +348,10 @@
   "noteOn_experience": "Experience $1",
   "noteOn_community": "Community $1",
   "backup": "Backup",
-  "backup_about": "One file with your settings, pins, notes and everything else on this page.",
+  "backup_about": "One file with your settings, pins, notes and everything else on this page. Loading a file replaces what is here now.",
   "backupSave": "Save a file",
   "backupLoad": "Load a file",
+  "backupLoadSure": "Press again to replace",
   "backupLoaded": "Backup loaded",
   "backupBad": "This file is not a RoNoscez backup. Nothing was changed.",
   "reset": "Start over",

@@ -3,6 +3,7 @@ import { fill, h } from '../../core/dom.ts';
 import { ago, moment } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
+import { promote } from '../../core/vault.ts';
 import { empty, moreList, panel, pill } from '../../ui/layout.ts';
 
 interface Friend {
@@ -17,21 +18,24 @@ interface Change extends Friend {
 
 export interface Snapshot {
   userId: number;
+  at: number;
   friends: Friend[];
   changes: Change[];
 }
 
 const KEPT = 200;
+const ACCOUNTS = 10;
+/** Home is opened often, and a long list takes many requests to read. */
+const PAUSE = 30 * 60_000;
 
 /** Compares two lists. The first look at a list has nothing to compare with. */
 export function compare(
-  before: Snapshot | null,
+  known: Snapshot | null,
   userId: number,
   ids: readonly number[],
   names: ReadonlyMap<number, string>,
   now: number,
 ): Snapshot {
-  const known = before?.userId === userId ? before : null;
   const old = new Map(known?.friends.map((friend) => [friend.id, friend.name]));
   const nameOf = (id: number) => names.get(id) ?? old.get(id) ?? String(id);
   const current = new Set(ids);
@@ -43,17 +47,22 @@ export function compare(
     : [];
   return {
     userId,
+    at: now,
     friends: ids.map((id) => ({ id, name: nameOf(id) })),
     changes: [...changes, ...(known?.changes ?? [])].slice(0, KEPT),
   };
 }
 
 export const friendWatch: Run<'friendWatch'> = async ({ api, vault, page, signal, place, first }) => {
+  await first('body');
   const userId = currentUser();
-  if (!userId) return;
+  if (!userId || (page.kind === 'friends' && page.id !== null && page.id !== userId)) return;
+  const mine = (all: readonly Snapshot[]) => all.find((entry) => entry.userId === userId) ?? null;
+  const before = mine(await vault.friends.get());
+  if (page.kind !== 'friends' && before && Date.now() - before.at < PAUSE) return;
+
   const ids = await api.users.friends(userId, signal);
-  const before = await vault.friends.get();
-  const old = new Set(before?.userId === userId ? before.friends.map((friend) => friend.id) : []);
+  const old = new Set(before?.friends.map((friend) => friend.id));
   // An empty answer after a full list is an outage, not everyone leaving at once.
   if (ids.length === 0 && old.size > 1) return;
   const names = await api.users.names(
@@ -61,7 +70,10 @@ export const friendWatch: Run<'friendWatch'> = async ({ api, vault, page, signal
     signal,
   );
   const now = Date.now();
-  const { changes } = (await vault.friends.update((latest) => compare(latest, userId, ids, names, now))) as Snapshot;
+  const all = await vault.friends.update((saved) =>
+    promote(saved, compare(mine(saved), userId, ids, names, now), (entry) => entry.userId === userId, ACCOUNTS),
+  );
+  const { changes } = mine(all) as Snapshot;
   if (page.kind !== 'friends') return;
 
   const { root, body } = panel(t('friendChanges'), 'friend-changes');

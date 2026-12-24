@@ -37,6 +37,8 @@ export function isLimited(entry: Item): boolean {
 /** What an item costs today, or null when nobody can buy it. */
 export function priceOf(entry: Item): number | null {
   if (entry.lowestResalePrice > 0) return entry.lowestResalePrice;
+  // Sold out, and no owner is selling. The price is then what it once was, or zero.
+  if (isLimited(entry) && entry.unitsAvailableForConsumption <= 0) return null;
   return entry.isOffSale ? null : entry.price;
 }
 

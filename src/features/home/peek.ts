@@ -15,12 +15,15 @@ export const cardPeek: Run<'cardPeek'> = ({ api, signal }) => {
   let timer = 0;
   let window: HTMLElement | null = null;
   let turn = 0;
+  let described: Element | null = null;
 
   const close = () => {
     turn++;
     clearTimeout(timer);
     window?.remove();
     window = null;
+    described?.removeAttribute('aria-describedby');
+    described = null;
   };
 
   onCard(
@@ -34,7 +37,7 @@ export const cardPeek: Run<'cardPeek'> = ({ api, signal }) => {
         const share = rating(votes);
         window = h(
           'div',
-          { class: 'rn rn-peek', role: 'tooltip' },
+          { class: 'rn rn-peek', role: 'tooltip', id: 'rn-peek' },
           h('strong', {}, details.name),
           h('p', {}, [t('by', details.creator.name), details.genre_l1].filter(Boolean).join(' · ')),
           facts(
@@ -48,6 +51,10 @@ export const cardPeek: Run<'cardPeek'> = ({ api, signal }) => {
         );
         document.body.append(window);
         putNear(window, link, 8);
+        if (!link.hasAttribute('aria-describedby')) {
+          link.setAttribute('aria-describedby', 'rn-peek');
+          described = link;
+        }
       };
       // A preview that cannot load is simply not shown.
       timer = setTimeout(() => void open().catch(() => undefined), PAUSE) as unknown as number;
@@ -56,4 +63,5 @@ export const cardPeek: Run<'cardPeek'> = ({ api, signal }) => {
     () => false,
     signal,
   );
+  document.addEventListener('keydown', (event) => event.key === 'Escape' && close(), { signal });
 };

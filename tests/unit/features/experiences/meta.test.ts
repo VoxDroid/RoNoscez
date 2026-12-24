@@ -8,7 +8,7 @@ const read = (attributes: string) => {
   const host = document.createElement('div');
   host.innerHTML = `<div ${attributes}></div>`;
   const first = async () => host.firstElementChild;
-  return experienceMeta({ first } as unknown as Context<'quickJoin'>);
+  return experienceMeta({ first, page: { kind: 'experience', id: 20 } } as unknown as Context<'quickJoin'>);
 };
 
 describe('experienceMeta', () => {
@@ -44,6 +44,18 @@ describe('experienceMeta', () => {
     expect(errors[0]).toBeInstanceOf(ShapeError);
     expect($$('.rn')).toHaveLength(0);
     expect(roblox.calls).toHaveLength(0);
+  });
+
+  it('does not take the ids of the experience that was open before', async () => {
+    page('<div id="game-details-play-button-container"></div>');
+    page('<div id="game-detail-meta-data" data-universe-id="1" data-place-id="2" data-root-place-id="2"></div>');
+    const { roblox } = await run('quickJoin', 'https://www.roblox.com/games/20/Game');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect($$('.rn-split')).toHaveLength(0);
+    expect(roblox.calls).toHaveLength(0);
+    document.querySelector('#game-detail-meta-data')?.remove();
+    page('<div id="game-detail-meta-data" data-universe-id="10" data-place-id="21" data-root-place-id="20"></div>');
+    await vi.waitFor(() => expect($$('.rn-split')).toHaveLength(1));
   });
 
   it('waits for Roblox to add the element', async () => {

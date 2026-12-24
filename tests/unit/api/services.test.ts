@@ -123,7 +123,9 @@ describe('experiences', () => {
           ? { gamePasses: [pass(2, null)], nextPageToken: '' }
           : { gamePasses: [pass(1, 5)], nextPageToken: 't' },
     });
-    expect((await api.experiences.passes(1)).map((entry) => [entry.price, entry.isOwned])).toEqual([
+    const { data, complete } = await api.experiences.passes(1);
+    expect(complete).toBe(true);
+    expect(data.map((entry) => [entry.price, entry.isOwned])).toEqual([
       [5, false],
       [null, false],
     ]);
@@ -203,6 +205,10 @@ describe('items', () => {
     expect(priceOf(entry({ price: 0 }))).toBe(0);
     expect(priceOf(entry({ isOffSale: true }))).toBeNull();
     expect(priceOf(entry({ lowestResalePrice: 700, isOffSale: true }))).toBe(700);
+    // Sold out with no owner who sells. The price it once had is not a price any more.
+    const limited = { itemRestrictions: ['Limited'], unitsAvailableForConsumption: 0 };
+    expect(priceOf(entry({ ...limited, price: 1000 }))).toBeNull();
+    expect(priceOf(entry({ ...limited, price: 1000, unitsAvailableForConsumption: 3 }))).toBe(1000);
   });
 });
 

@@ -3,7 +3,7 @@ import { percent, short } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { icon } from '../../ui/icons.ts';
-import { panel } from '../../ui/layout.ts';
+import { moreList, panel } from '../../ui/layout.ts';
 import { picture } from '../../ui/picture.ts';
 import { rating } from '../experiences/facts.ts';
 
@@ -27,21 +27,17 @@ export const pins: Run<'pins'> = async ({ api, vault, page, signal, place, first
       // The tile still works as a link without its numbers.
       .catch(() => undefined);
     return h(
-      'li',
-      {},
-      h(
-        'a',
-        { class: 'rn-tile', href: `/games/${pin.placeId}/experience`, title: pin.name },
-        picture(api.thumbnails.get('GameIcon', pin.universeId)),
-        h('span', { class: 'rn-tile-name' }, pin.name),
-        numbers,
-      ),
+      'a',
+      { class: 'rn-tile', href: `/games/${pin.placeId}/experience`, title: pin.name },
+      picture(api.thumbnails.get('GameIcon', pin.universeId)),
+      h('span', { class: 'rn-tile-name' }, pin.name),
+      numbers,
     );
   };
 
   const draw = (list: readonly Pin[]) => {
     root.hidden = list.length === 0;
-    fill(body, h('ul', { class: 'rn-tiles' }, list.map(tile)));
+    fill(body, moreList(list, tile, 24, 'rn-tiles'));
   };
   draw(await vault.pins.get());
   vault.pins.onChange(draw, signal);

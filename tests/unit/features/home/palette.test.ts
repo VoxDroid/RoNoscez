@@ -157,6 +157,24 @@ describe('quick search', () => {
     expect($$('dialog')).toHaveLength(0);
   });
 
+  // The window shows pins and items. A script in the page could open it and read them.
+  it('does not open for a script in the page', async () => {
+    await run('palette', HOME, nothing);
+    const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'isTrusted', { value: false });
+    document.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect($$('.rn-palette')).toHaveLength(0);
+  });
+
+  it('leaves Enter to the keyboard while a word is being composed', async () => {
+    await open();
+    const seen = follows();
+    press('Enter', { isComposing: true }, input());
+    press('ArrowDown', { isComposing: true }, input());
+    expect([seen, selected()]).toEqual([[], 0]);
+  });
+
   it('copes with a key event that has no key', async () => {
     const thrown = vi.fn();
     addEventListener('error', thrown, { once: true });
@@ -229,6 +247,14 @@ describe('quick search', () => {
     expect(send).toHaveBeenCalledExactlyOnceWith('ronoscez:settings');
     expect(followed).toEqual([]);
     expect($$('dialog')).toHaveLength(0);
+  });
+
+  it('does the same when that entry is pressed', async () => {
+    const send = vi.spyOn(chrome.runtime, 'sendMessage');
+    await open();
+    options().at(-1)?.click();
+    expect(send).toHaveBeenCalledOnce();
+    expect($$('.rn-palette')).toHaveLength(0);
   });
 
   it('does nothing with the arrows and Enter when nothing is listed', async () => {

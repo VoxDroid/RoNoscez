@@ -134,6 +134,8 @@ for (const [file, code] of sources) {
 }
 
 const used = new Set([
+  // core/i18n.ts, which is not among the sources, asks for this one.
+  'language',
   ...uses.map((use) => use.key),
   ...catalogueKeys(),
   ...(JSON.stringify(manifest('chrome')).match(/__MSG_\w+__/g) ?? []).map((name) => name.slice(6, -2)),

@@ -221,3 +221,9 @@ describe('experience passes', () => {
     expect($$('dialog')).toHaveLength(0);
   });
 });
+
+it('says that there are more passes than it has read', async () => {
+  let page = 0;
+  await open({ [PASSES]: () => ({ gamePasses: [pass(++page, 'P', 5)], nextPageToken: `next-${page}` }) });
+  await vi.waitFor(() => expect(textOf($('.rn-passes .rn-panel-detail'))).toMatch(/^\d+\+$/));
+});

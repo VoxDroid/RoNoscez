@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ago, day, duration, full, moment, percent, short } from '../../../src/core/format.ts';
+import { ago, day, duration, full, moment, percent, short, wholeDay } from '../../../src/core/format.ts';
 
 const NOW = Date.UTC(2026, 11, 24, 12);
 const MINUTE = 60_000;
@@ -15,10 +15,20 @@ describe('numbers', () => {
     expect(percent(0.865)).toBe('87%');
   });
 
-  it('follows the language of the browser', () => {
+  it('follows the language of the browser when the texts are in it too', () => {
+    const texts = chrome.i18n.getMessage;
     vi.spyOn(chrome.i18n, 'getUILanguage').mockReturnValue('de-DE');
+    vi.spyOn(chrome.i18n, 'getMessage').mockImplementation((key, values) =>
+      key === 'language' ? 'de' : texts(key, values as string[]),
+    );
     expect(full(1234567)).toBe('1.234.567');
     expect(short(12_345_678)).toBe('12,3\u00a0Mio.');
+  });
+
+  it('writes numbers the English way next to English texts', () => {
+    vi.spyOn(chrome.i18n, 'getUILanguage').mockReturnValue('de-DE');
+    expect(full(1234567)).toBe('1,234,567');
+    expect(short(12_345_678)).toBe('12.3M');
   });
 
   it('shortens like Roblox in every kind of English', () => {
@@ -64,4 +74,9 @@ describe('time', () => {
   it('counts from now', () => {
     expect(ago(Date.now() - 2 * HOUR)).toBe('2 hours ago');
   });
+});
+
+it('names a whole day by its date in UTC, wherever the reader is', () => {
+  expect(wholeDay(Date.parse('2026-12-23T00:00:00Z'))).toBe('Dec 23, 2026');
+  expect(wholeDay(Date.parse('2026-12-23T23:59:59Z'))).toBe('Dec 23, 2026');
 });

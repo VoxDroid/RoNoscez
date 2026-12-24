@@ -3,11 +3,9 @@ import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { button, toggle } from '../../ui/controls.ts';
 import { openDialog } from '../../ui/overlays.ts';
+import { isPaid } from './card.ts';
 
 const TITLES = 'h2, h3, [data-testid="section-header"]';
-
-/** Paid places. Roblox's rules do not let an extension hide them, so these rows can only move. */
-export const PAID = '[class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i]';
 
 export interface Row {
   /** The title without a count, such as "Friends" for "Friends (12)". */
@@ -44,7 +42,7 @@ export function findRows(parent: Element): Row[] {
     rows.set(name, {
       name,
       element: element as HTMLElement,
-      paid: element.matches(PAID) || element.querySelector(PAID) !== null,
+      paid: isPaid(element),
     });
   }
   return [...rows.values()];
@@ -55,6 +53,17 @@ export function arrangeNames(names: readonly string[], order: readonly string[])
   const sorted = [...new Set(order)].filter((name) => names.includes(name));
   const known = new Set(sorted);
   return names.map((name) => (known.has(name) ? (sorted.shift() as string) : name));
+}
+
+/**
+ * A new order for the rows that are on the page, in the saved order. Rows that
+ * Roblox has not loaded yet keep their place in it.
+ */
+export function mergeOrder(names: readonly string[], order: readonly string[]): string[] {
+  const here = new Set(names);
+  const rest = [...names];
+  const merged = [...new Set(order)].map((name) => (here.has(name) ? (rest.shift() as string) : name));
+  return [...merged, ...rest];
 }
 
 /** Puts the rows of Home in your order and leaves out the ones you never use. */
@@ -120,7 +129,7 @@ export const homeRows: Run<'homeRows'> = async ({ vault, signal, each, place, fi
     const move = (name: string, step: -1 | 1) => {
       const from = names.indexOf(name);
       names = names.with(from, names[from + step] as string).with(from + step, name);
-      save({ ...saved, order: names });
+      save({ ...saved, order: mergeOrder(names, saved.order) });
       draw();
       const moved = list.children[from + step] as HTMLElement;
       const buttons = moved.querySelectorAll<HTMLButtonElement>('.rn-square');

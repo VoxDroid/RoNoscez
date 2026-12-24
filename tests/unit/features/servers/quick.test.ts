@@ -97,7 +97,7 @@ describe('quick join', () => {
     const { roblox } = await open();
     await openMenu();
     expect(items()).toEqual([
-      'Best connectionThe server closest to you',
+      'Best connectionThe server with the best ping',
       'Quiet serverThe one with the fewest players',
       'Busy serverThe fullest one with a free place',
     ]);

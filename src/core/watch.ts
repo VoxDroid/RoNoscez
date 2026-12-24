@@ -6,6 +6,7 @@ interface Kept {
   anchor: Element;
   selector: string | undefined;
   left: number;
+  remove: () => void;
 }
 
 const RESTORES = 5;
@@ -73,15 +74,15 @@ export class Watcher {
    */
   keep(node: Element, where: Where, anchor: Element, signal: AbortSignal, selector?: string): () => void {
     if (signal.aborted) return () => undefined;
-    const kept: Kept = { node, where, anchor, selector, left: RESTORES };
-    this.#observe();
-    this.#kept.add(kept);
-    anchor[where](node);
     const remove = () => {
       this.#release(kept);
       node.remove();
       signal.removeEventListener('abort', remove);
     };
+    const kept: Kept = { node, where, anchor, selector, left: RESTORES, remove };
+    this.#observe();
+    this.#kept.add(kept);
+    anchor[where](node);
     signal.addEventListener('abort', remove);
     return remove;
   }
@@ -125,7 +126,12 @@ export class Watcher {
     for (const kept of this.#kept) {
       if (kept.node.isConnected) continue;
       if (!kept.anchor.isConnected) {
-        const next = kept.selector && (this.#root as ParentNode).querySelector(kept.selector);
+        // Without a selector there is nothing to wait for: a new anchor gets a new node.
+        if (!kept.selector) {
+          kept.remove();
+          continue;
+        }
+        const next = (this.#root as ParentNode).querySelector(kept.selector);
         if (!next) continue;
         kept.anchor = next;
       }

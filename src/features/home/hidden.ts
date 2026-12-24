@@ -1,6 +1,6 @@
 import { h } from '../../core/dom.ts';
 import type { Run } from '../../core/runtime.ts';
-import { PAID } from './rows.ts';
+import { PAID } from './card.ts';
 
 const CARDS = '.game-card, .game-tile, .grid-tile, .hover-game-tile, [data-testid="wide-game-tile"], [data-testid="game-tile"]';
 

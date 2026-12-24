@@ -67,6 +67,9 @@ export const outfitValue: Run<'outfitValue'> = async ({ api, page, signal, place
     size: 'small',
     onClick: show,
   });
-  open.title = plural('outfitHint', items.length);
+  open.title =
+    unavailable > 0
+      ? t('outfitHintSome', full(items.length - unavailable), full(items.length))
+      : plural('outfitHint', items.length);
   place(h('div', { class: 'rn' }, open), 'after', heading);
 };

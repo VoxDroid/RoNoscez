@@ -45,7 +45,7 @@ async function ready(items?: unknown[]) {
 
 describe('outfitCost', () => {
   const priced = (price: number | null, isOffSale = false, lowestResalePrice = 0) =>
-    ({ price, isOffSale, lowestResalePrice }) as Item;
+    ({ price, isOffSale, lowestResalePrice, itemRestrictions: [] as string[] }) as Item;
 
   it('adds what can be bought today and counts the rest', () => {
     expect(outfitCost([priced(10), priced(0), priced(null), priced(99, true), priced(99, true, 5)])).toEqual({
@@ -60,7 +60,7 @@ describe('outfit price', () => {
   it('puts the price under the heading and lists the items, dearest first', async () => {
     const { roblox, errors } = await ready();
     expect(textOf(button())).toBe('1,250 Robux');
-    expect(button().title).toBe('Price of the 5 items in this outfit');
+    expect(button().title).toBe('Price of the items that are for sale, 3 of 5');
     expect($('.profile-currently-wearing h2 + .rn button')).toBe(button());
     expect(roblox.to(DETAILS)[0]?.body).toEqual({
       items: [1, 2, 3, 4, 5].map((id) => ({ itemType: 'Asset', id })),

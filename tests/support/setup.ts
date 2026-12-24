@@ -31,7 +31,9 @@ export class FakeIntersections {
   }
 }
 
+// Events that a test sends stand for what a person does. A test can take this away again.
 beforeEach(() => {
+  Object.defineProperty(Event.prototype, 'isTrusted', { value: true, configurable: true, writable: true });
   vi.stubGlobal('chrome', fakeChrome());
   vi.stubGlobal('IntersectionObserver', FakeIntersections);
   FakeIntersections.visible = true;

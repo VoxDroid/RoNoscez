@@ -1,6 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
-import { type Arrangement, arrangeNames, findRows, PAID, rowsParent } from '../../../../src/features/home/rows.ts';
+import { PAID } from '../../../../src/features/home/card.ts';
+import { type Arrangement, arrangeNames, findRows, mergeOrder, rowsParent } from '../../../../src/features/home/rows.ts';
 import { $, $$, byName, page, run, textOf } from '../../../support/feature.ts';
 import { saveElsewhere } from './fixtures.ts';
 
@@ -94,6 +95,29 @@ describe('rowsParent', () => {
     );
     expect(rowsParent(container)).toBe(container);
     expect(findRows(container)).toEqual([]);
+  });
+});
+
+describe('mergeOrder', () => {
+  it('puts what is on the page in its new order', () => {
+    expect(mergeOrder(['b', 'a'], ['a', 'b'])).toEqual(['b', 'a']);
+    expect(mergeOrder(['b', 'a'], [])).toEqual(['b', 'a']);
+  });
+
+  it('keeps the place of rows that Roblox has not loaded yet', () => {
+    expect(mergeOrder(['c', 'a'], ['a', 'later', 'c'])).toEqual(['c', 'later', 'a']);
+    expect(mergeOrder(['new', 'a'], ['x', 'a', 'a', 'y'])).toEqual(['x', 'new', 'y', 'a']);
+  });
+
+  it('never loses or doubles a row, and always keeps the order on the page', () => {
+    const names = fc.uniqueArray(fc.constantFrom(...'abcdefgh'));
+    fc.assert(
+      fc.property(names, names, (here, saved) => {
+        const merged = mergeOrder(here, saved);
+        expect([...merged].sort()).toEqual([...new Set([...here, ...saved])].sort());
+        expect(merged.filter((name) => here.includes(name))).toEqual(here);
+      }),
+    );
   });
 });
 

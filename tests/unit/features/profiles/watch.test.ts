@@ -17,6 +17,7 @@ const names = ({ body }: { body: { userIds: number[] } }) => ({
 });
 const snapshot = (ids: number[], changes: Snapshot['changes'] = [], userId = 7): Snapshot => ({
   userId,
+  at: NOW - 3_600_000,
   friends: ids.map((id) => ({ id, name: `old${id}` })),
   changes,
 });
@@ -32,7 +33,7 @@ beforeEach(() => {
 
 async function open(ids: unknown, before: Snapshot | null = null, where = FRIENDS_PAGE, routes = {}) {
   signIn();
-  if (before) await chrome.storage.local.set({ friends: before });
+  if (before) await chrome.storage.local.set({ friends: [before] });
   page(HTML);
   return run('friendWatch', where, { [LIST]: ids, [NAMES]: names, ...routes });
 }
@@ -48,6 +49,7 @@ describe('compare', () => {
   it('has nothing to report at the first look', () => {
     expect(compare(null, 7, [1, 2], known, 100)).toEqual({
       userId: 7,
+      at: 100,
       friends: [
         { id: 1, name: 'one' },
         { id: 2, name: '2' },
@@ -56,15 +58,11 @@ describe('compare', () => {
     });
   });
 
-  it('forgets the list and history of another account', () => {
-    const other = snapshot([5], [{ id: 9, name: 'x', gone: true, at: 1 }], 8);
-    expect(compare(other, 7, [1], known, 100)).toEqual({ userId: 7, friends: [{ id: 1, name: 'one' }], changes: [] });
-  });
-
   it('notes who is gone and who is new, ahead of older changes', () => {
     const older = { id: 9, name: 'nine', gone: false, at: 1 };
     expect(compare(snapshot([1, 2], [older]), 7, [2, 3, 4], known, 100)).toEqual({
       userId: 7,
+      at: 100,
       friends: [
         { id: 2, name: 'old2' },
         { id: 3, name: 'three' },
@@ -94,8 +92,9 @@ describe('friend watch', () => {
     expect(empty()).toBe('Nothing has changed yet. From now on, changes show up here when you visit.');
     expect(textOf($('.rn-friend-changes h2'))).toBe('Changes in your friends list');
     expect($('.rn-friend-changes').nextElementSibling?.id).toBe('friends-web-app');
-    expect(await vault.friends.get()).toEqual({
+    expect((await vault.friends.get())[0]).toEqual({
       userId: 7,
+      at: NOW,
       friends: [
         { id: 1, name: 'user1' },
         { id: 2, name: 'user2' },
@@ -117,7 +116,7 @@ describe('friend watch', () => {
     expect($('.rn-friend-changes a').getAttribute('href')).toBe('/users/1/profile');
     expect($('.rn-friend-changes p').title).toBe(moment(NOW));
     expect(roblox.to(NAMES)[0]?.body).toEqual({ userIds: [3], excludeBannedUsers: false });
-    expect((await vault.friends.get())?.friends).toEqual([
+    expect((await vault.friends.get())[0]?.friends).toEqual([
       { id: 2, name: 'old2' },
       { id: 3, name: 'user3' },
     ]);
@@ -126,7 +125,7 @@ describe('friend watch', () => {
   it('shows five changes at first and keeps hostile names as text', async () => {
     const hostile = '<img src=x onerror=alert(1)>';
     const changes = Array.from({ length: 7 }, (_, index) => ({ id: index + 1, name: hostile, gone: true, at: NOW }));
-    await open(find(50), { userId: 7, friends: [{ id: 50, name: 'x' }], changes });
+    await open(find(50), { userId: 7, at: 1, friends: [{ id: 50, name: 'x' }], changes });
     await panelShown();
     expect(rows()).toHaveLength(5);
     expect(rows()[0]?.[0]).toBe(`@${hostile}`);
@@ -141,12 +140,12 @@ describe('friend watch', () => {
     );
     await panelShown();
     expect(roblox.to(LIST)).toHaveLength(2);
-    expect((await vault.friends.get())?.friends.map((friend) => friend.id)).toEqual([1, 2]);
+    expect((await vault.friends.get())[0]?.friends.map((friend) => friend.id)).toEqual([1, 2]);
   });
 
   it('only keeps the list up to date on the home page', async () => {
     const { vault } = await open(find(2), snapshot([1]), HOME);
-    await vi.waitFor(async () => expect((await vault.friends.get())?.changes).toHaveLength(2));
+    await vi.waitFor(async () => expect((await vault.friends.get())[0]?.changes).toHaveLength(2));
     await settle();
     expect($$('.rn')).toHaveLength(0);
   });
@@ -156,7 +155,7 @@ describe('friend watch', () => {
     const { vault, roblox, errors } = await open(find(), before);
     await vi.waitFor(() => expect(roblox.to(LIST)).toHaveLength(1));
     await settle();
-    expect(await vault.friends.get()).toEqual(before);
+    expect(await vault.friends.get()).toEqual([before]);
     expect(roblox.to(NAMES)).toHaveLength(0);
     expect($$('.rn')).toHaveLength(0);
     expect(errors).toEqual([]);
@@ -166,14 +165,36 @@ describe('friend watch', () => {
     const { vault } = await open(find(), snapshot([1]));
     await panelShown();
     expect(rows()).toEqual([['@old1', 'No longer friends', 'this minute']]);
-    expect((await vault.friends.get())?.friends).toEqual([]);
+    expect((await vault.friends.get())[0]?.friends).toEqual([]);
   });
 
-  it('starts afresh for another account, also with an empty list', async () => {
-    const { vault } = await open(find(), snapshot([1, 2], [], 8));
+  it('keeps a list for each account that is used in this browser', async () => {
+    const theirs = snapshot([1, 2], [{ id: 3, name: 'x', gone: true, at: 1 }], 8);
+    const { vault } = await open(find(), theirs);
     await panelShown();
     expect(rows()).toEqual([]);
-    expect(await vault.friends.get()).toEqual({ userId: 7, friends: [], changes: [] });
+    expect(await vault.friends.get()).toEqual([{ userId: 7, at: NOW, friends: [], changes: [] }, theirs]);
+  });
+
+  it('does not read the list again on every visit to Home', async () => {
+    const recent = { ...snapshot([1]), at: NOW - 60_000 };
+    const { vault, roblox } = await open(find(2), recent, HOME);
+    await settle();
+    expect(roblox.calls).toHaveLength(0);
+    expect(await vault.friends.get()).toEqual([recent]);
+  });
+
+  it('always reads it on the friends page', async () => {
+    await open(find(2), { ...snapshot([1]), at: NOW - 60_000 }, 'https://www.roblox.com/users/7/friends');
+    await panelShown();
+    expect(rows()).toHaveLength(2);
+  });
+
+  it('shows nothing of yours on the friends page of someone else', async () => {
+    const { roblox } = await open(find(2), snapshot([1]), 'https://www.roblox.com/users/8/friends');
+    await settle();
+    expect(roblox.calls).toHaveLength(0);
+    expect($$('.rn')).toHaveLength(0);
   });
 
   it('asks nothing for a visitor who is signed out', async () => {
@@ -192,7 +213,7 @@ describe('friend watch', () => {
     const before = snapshot([1, 2]);
     const { vault, errors } = await open(answer, before);
     await vi.waitFor(() => expect(errors).toMatchObject([{ kind }]));
-    expect(await vault.friends.get()).toEqual(before);
+    expect(await vault.friends.get()).toEqual([before]);
     expect($$('.rn')).toHaveLength(0);
   });
 
@@ -200,7 +221,7 @@ describe('friend watch', () => {
     const before = snapshot([1]);
     const { vault, errors } = await open(find(1, 2), before, FRIENDS_PAGE, { [NAMES]: status(500) });
     await vi.waitFor(() => expect(errors).toHaveLength(1));
-    expect(await vault.friends.get()).toEqual(before);
+    expect(await vault.friends.get()).toEqual([before]);
   });
 
   it('saves nothing when the page is left during the request', async () => {
@@ -215,7 +236,7 @@ describe('friend watch', () => {
     stop();
     answer(find(1));
     await settle();
-    expect(await vault.friends.get()).toBeNull();
+    expect(await vault.friends.get()).toEqual([]);
     expect($$('.rn')).toHaveLength(0);
     expect(errors).toEqual([]);
   });

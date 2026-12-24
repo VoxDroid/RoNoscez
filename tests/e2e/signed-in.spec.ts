@@ -87,6 +87,13 @@ const PROFILE = shell(
   ME,
 );
 
+/** The notes box sits in a closed shadow root, so tests reach it the way people do: with the mouse. */
+const pressNotes = async (page: Page) => {
+  const notes = page.locator('.rn-notes');
+  await expect(notes).toBeVisible();
+  await notes.click({ position: { x: 20, y: 12 } });
+};
+
 test('a profile shows friends in common and keeps a private note', async ({ visit, stored, complaints }) => {
   const page = await visit('/users/5/profile', PROFILE, {
     'users /v1/users/5': { id: 5, name: 'builder', displayName: 'Builder', created: ISO },
@@ -109,12 +116,101 @@ test('a profile shows friends in common and keeps a private note', async ({ visi
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '1 mutual friend' })).toBeFocused();
 
-  await page.getByRole('button', { name: 'Add a note' }).click();
+  await pressNotes(page);
   await page.keyboard.type('Met in Kite Island <b>');
   await expect.poll(() => stored('notes')).toEqual({ 'profile:5': 'Met in Kite Island <b>' });
   await page.reload();
-  await expect(page.getByRole('textbox', { name: 'Note' })).toHaveValue('Met in Kite Island <b>');
+  await pressNotes(page);
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('!');
+  // Leaving right after a key saves that key too.
+  await page.goto('about:blank');
+  await expect.poll(() => stored('notes')).toEqual({ 'profile:5': 'Met in Kite Island <b>!' });
   expect(complaints).toEqual([]);
+});
+
+test('a script in the page can neither read notes and pins nor change them', async ({ visit, store, stored }) => {
+  const notes = { 'profile:5': 'private-words', 'profile:6': 'more-words' };
+  const pins = [{ universeId: 1, placeId: 10, name: 'Pinned Kite' }];
+  await store({ notes, pins });
+  const page = await visit('/users/5/profile', PROFILE);
+  await expect(page.locator('.rn-notes')).toBeVisible();
+  const seen = await page.evaluate(async () => {
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 400));
+    const notes = document.querySelector('.rn-notes') as HTMLElement;
+    const root = String(notes.shadowRoot);
+    notes.click();
+    // Going from profile to profile must not help either.
+    history.pushState(null, '', '/users/6/profile');
+    await wait();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+    await wait();
+    // A made-up card, a made-up pointer and a press by a script.
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<a id="bait" href="/games/999/x"><img><span class="game-card-name">Bait</span></a>',
+    );
+    document.querySelector('#bait')?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    for (const button of document.querySelectorAll<HTMLElement>('.rn button')) button.click();
+    await wait();
+    return { root, text: document.documentElement.outerHTML };
+  });
+  expect(seen.root).toBe('null');
+  for (const secret of ['private-words', 'more-words', 'Pinned Kite']) expect(seen.text).not.toContain(secret);
+  expect(await stored('notes')).toEqual(notes);
+  expect(await stored('pins')).toEqual(pins);
+});
+
+test('two tabs that save at the same moment both keep their note', async ({ visit, stored }) => {
+  const tabs = [await visit('/users/5/profile', PROFILE), await visit('/users/6/profile', PROFILE)] as const;
+  for (const [index, page] of tabs.entries()) {
+    await page.bringToFront();
+    await pressNotes(page);
+    await page.keyboard.type(`note ${index}`);
+  }
+  await expect.poll(() => stored('notes')).toEqual({ 'profile:5': 'note 0', 'profile:6': 'note 1' });
+});
+
+const card = (id: number) =>
+  `<li class="game-card" style="list-style:none"><a class="game-card-link" href="/games/${id}/Name"><div class="game-card-thumb-container" style="width:150px;height:150px;background:#555"></div><span class="game-card-name">Game ${id}</span></a></li>`;
+
+test('the buttons of a card sit on that card, also far down a page and from the keyboard', async ({ visit, stored }) => {
+  const page = await visit(
+    '/charts',
+    shell(`<div style="height:3000px"></div>${card(10)}${card(20)}<div style="height:2000px"></div>`),
+    {
+      'apis /universes/v1/places/20/universe': { universeId: 2 },
+    },
+  );
+  const bar = page.getByRole('toolbar');
+  const second = page.getByRole('link', { name: 'Game 20' });
+  await second.scrollIntoViewIfNeeded();
+  await expect(async () => {
+    await page.mouse.move(5, 5);
+    await second.hover();
+    await expect(bar).toBeVisible({ timeout: 500 });
+  }).toPass();
+  const picture = await second.locator('.game-card-thumb-container').boundingBox();
+  const buttons = await bar.boundingBox();
+  if (!picture || !buttons) throw new Error('Nothing on the screen');
+  expect(buttons.y).toBeGreaterThanOrEqual(picture.y);
+  expect(buttons.y + buttons.height).toBeLessThan(picture.y + picture.height);
+  expect(buttons.x + buttons.width).toBeLessThanOrEqual(picture.x + picture.width);
+
+  await page.mouse.move(5, 5);
+  await page.getByRole('link', { name: 'Game 10' }).focus();
+  await page.keyboard.press('Tab');
+  expect(await focused(page)).toBe('Play');
+  // One stop for all buttons, then on to the next card.
+  await page.keyboard.press('Tab');
+  await expect(second).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowRight');
+  expect(await focused(page)).toBe('Pin');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => stored('pins')).toEqual([{ universeId: 2, placeId: 20, name: 'Game 20' }]);
+  await page.keyboard.press('Escape');
+  await expect(second).toBeFocused();
 });
 
 const EXPERIENCE = shell(
@@ -124,6 +220,7 @@ const EXPERIENCE = shell(
    <div id="game-instances" class="tab-pane"></div><button id="after">After</button>`,
   ME,
 );
+const NEAR = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
 const badge = (id: number, name: string, awarded: number) => ({
   id,
   displayName: name,
@@ -137,7 +234,7 @@ const SERVICES = {
   'games /v2/games/10/servers/Public': {
     data: [
       // Roblox knows who is asking, so its order counts, not the ping of the people inside.
-      { id: 'near', playing: 5, maxPlayers: 10, ping: 200, fps: 60, friendCount: 2 },
+      { id: NEAR, playing: 5, maxPlayers: 10, ping: 200, fps: 60, friendCount: 2 },
       { id: 'far', playing: 5, maxPlayers: 10, ping: 40, fps: 60 },
     ],
   },
@@ -182,11 +279,11 @@ test('an experience: my week, my badges, and the closest server first', async ({
   await expect(page.getByText('1 of 2 won')).toBeVisible();
   await expect(page.locator('.game-badges-list')).toBeHidden();
   const servers = page.locator('.rn-servers .rn-row');
-  await expect(servers).toHaveCount(2);
+  await expect(servers).toHaveCount(3);
   await expect(servers.first()).toContainText('2 friends');
   await watchLauncher(page);
   await servers.first().getByRole('button', { name: 'Join' }).click();
-  expect(await launched(page)).toEqual([[10, 'near']]);
+  expect(await launched(page)).toEqual([[10, NEAR]]);
   await expect.poll(async () => ((await stored('servers')) as unknown[])?.length).toBe(1);
   expect(complaints).toEqual([]);
 });
