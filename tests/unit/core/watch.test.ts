@@ -1,0 +1,169 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { h } from '../../../src/core/dom.ts';
+import { Watcher } from '../../../src/core/watch.ts';
+
+let watcher: Watcher;
+let controller: AbortController;
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+beforeEach(() => {
+  watcher = new Watcher();
+  controller = new AbortController();
+});
+afterEach(() => controller.abort());
+
+describe('each', () => {
+  it('finds what is there, what comes later and what comes deep inside something else', async () => {
+    const found: string[] = [];
+    document.body.append(h('i', { class: 'x', id: 'a' }));
+    watcher.each('.x', (element) => found.push(element.id), controller.signal);
+    expect(found).toEqual(['a']);
+    document.body.append(h('i', { class: 'x', id: 'b' }), h('div', {}, h('p', {}, h('i', { class: 'x', id: 'c' }))), 'text');
+    await settle();
+    expect(found).toEqual(['a', 'b', 'c']);
+  });
+
+  it('reports an element once, even when it is moved', async () => {
+    const found = vi.fn();
+    const element = h('i', { class: 'x' });
+    watcher.each('.x', found, controller.signal);
+    document.body.append(element);
+    await settle();
+    document.body.prepend(element);
+    await settle();
+    expect(found).toHaveBeenCalledOnce();
+  });
+
+  it('ignores what was taken out again at once', async () => {
+    const found = vi.fn();
+    watcher.each('.x', found, controller.signal);
+    const element = h('i', { class: 'x' });
+    document.body.append(element);
+    element.remove();
+    await settle();
+    expect(found).not.toHaveBeenCalled();
+  });
+
+  it('serves several watches, each with its own matches', async () => {
+    const one = vi.fn();
+    const two = vi.fn();
+    watcher.each('.x', one, controller.signal);
+    watcher.each('b', two, controller.signal);
+    const x = h('i', { class: 'x' });
+    const b = h('b', { class: 'x' });
+    document.body.append(x, b);
+    await settle();
+    expect(one.mock.calls).toEqual([[x], [b]]);
+    expect(two.mock.calls).toEqual([[b]]);
+  });
+
+  it('stops with its signal and rests when nobody is watching', async () => {
+    const found = vi.fn();
+    watcher.each('.x', found, controller.signal);
+    expect(watcher.active).toBe(true);
+    controller.abort();
+    expect(watcher.active).toBe(false);
+    document.body.append(h('i', { class: 'x' }));
+    await settle();
+    expect(found).not.toHaveBeenCalled();
+    watcher.each('.x', found, controller.signal);
+    expect(found).not.toHaveBeenCalled();
+  });
+
+  it('a watch that ends inside another one is not called any more', async () => {
+    const second = new AbortController();
+    const late = vi.fn();
+    watcher.each('.x', () => second.abort(), controller.signal);
+    watcher.each('.x', late, second.signal);
+    document.body.append(h('i', { class: 'x' }));
+    await settle();
+    expect(late).not.toHaveBeenCalled();
+  });
+});
+
+describe('first', () => {
+  it('waits for the first match and then stops looking', async () => {
+    const waiting = watcher.first('.x', controller.signal);
+    const element = h('i', { class: 'x' });
+    document.body.append(element, h('i', { class: 'x' }));
+    expect(await waiting).toBe(element);
+    expect(watcher.active).toBe(false);
+  });
+
+  it('takes what is already there, even when there are more', async () => {
+    document.body.append(h('i', { class: 'x', id: 'a' }), h('i', { class: 'x', id: 'b' }));
+    expect((await watcher.first('.x', controller.signal))?.id).toBe('a');
+  });
+
+  it('gives null when it ends first', async () => {
+    const waiting = watcher.first('.x', controller.signal);
+    controller.abort();
+    expect(await waiting).toBeNull();
+    expect(await watcher.first('.x', controller.signal)).toBeNull();
+  });
+});
+
+describe('keep', () => {
+  it('puts a node back when the page drops it', async () => {
+    const anchor = h('div');
+    const node = h('p');
+    document.body.append(anchor);
+    watcher.keep(node, 'after', anchor, controller.signal);
+    expect(anchor.nextSibling).toBe(node);
+    node.remove();
+    await settle();
+    expect(anchor.nextSibling).toBe(node);
+    controller.abort();
+    expect(node.isConnected).toBe(false);
+    expect(watcher.active).toBe(false);
+  });
+
+  it('moves to the new anchor when the page replaced the old one', async () => {
+    const node = h('p');
+    const anchor = h('div', { class: 'home' });
+    document.body.append(anchor);
+    watcher.keep(node, 'prepend', anchor, controller.signal, '.home');
+    anchor.remove();
+    await settle();
+    expect(node.isConnected).toBe(false);
+    const next = h('div', { class: 'home' }, h('i'));
+    document.body.append(next);
+    await settle();
+    expect(next.firstChild).toBe(node);
+  });
+
+  it('waits when it does not know where else to go', async () => {
+    const node = h('p');
+    const anchor = h('div');
+    document.body.append(anchor);
+    watcher.keep(node, 'append', anchor, controller.signal);
+    anchor.remove();
+    document.body.append(h('div'));
+    await settle();
+    expect(node.parentElement).toBe(anchor);
+    expect(node.isConnected).toBe(false);
+  });
+
+  it('gives up after five times instead of fighting the page', async () => {
+    const anchor = h('div');
+    const node = h('p');
+    document.body.append(anchor);
+    watcher.keep(node, 'before', anchor, controller.signal);
+    for (let times = 0; times < 5; times++) {
+      node.remove();
+      await settle();
+      expect(node.isConnected).toBe(true);
+    }
+    node.remove();
+    await settle();
+    expect(node.isConnected).toBe(false);
+    expect(watcher.active).toBe(false);
+  });
+
+  it('does nothing after the end', () => {
+    controller.abort();
+    const node = h('p');
+    watcher.keep(node, 'append', document.body, controller.signal);
+    expect(node.isConnected).toBe(false);
+  });
+});

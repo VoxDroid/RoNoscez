@@ -1,0 +1,67 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ago, day, duration, full, moment, percent, short } from '../../../src/core/format.ts';
+
+const NOW = Date.UTC(2026, 11, 24, 12);
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+describe('numbers', () => {
+  it('writes them in full, short and as a share', () => {
+    expect(full(1234567)).toBe('1,234,567');
+    expect(short(999)).toBe('999');
+    expect(short(12_345_678)).toBe('12.3M');
+    expect(percent(0.865, 1)).toBe('86.5%');
+    expect(percent(0.865)).toBe('87%');
+  });
+
+  it('follows the language of the browser', () => {
+    vi.spyOn(chrome.i18n, 'getUILanguage').mockReturnValue('de-DE');
+    expect(full(1234567)).toBe('1.234.567');
+    expect(short(12_345_678)).toBe('12,3\u00a0Mio.');
+  });
+
+  it('shortens like Roblox in every kind of English', () => {
+    vi.spyOn(chrome.i18n, 'getUILanguage').mockReturnValue('en-GB');
+    expect(short(12_345_678)).toBe('12.3M');
+  });
+});
+
+describe('duration', () => {
+  it.each([
+    [1, '1 min'],
+    [59.4, '59 min'],
+    [59.6, '1 hr'],
+    [60, '1 hr'],
+    [200, '3 hr 20 min'],
+    [6000, '100 hr'],
+  ])('%d minutes', (minutes, text) => {
+    expect(duration(minutes)).toBe(text);
+  });
+});
+
+describe('time', () => {
+  it('writes days and moments', () => {
+    expect(day(NOW)).toBe('Dec 24, 2026');
+    expect(moment(NOW)).toMatch(/^Thursday, December 24, 2026 at \d/);
+  });
+
+  it.each([
+    [0, 'this minute'],
+    [5 * MINUTE, '5 minutes ago'],
+    [3 * HOUR, '3 hours ago'],
+    [DAY, 'yesterday'],
+    [13 * DAY, '13 days ago'],
+    [21 * DAY, '3 weeks ago'],
+    [90 * DAY, '3 months ago'],
+    [729 * DAY, '24 months ago'],
+    [3650 * DAY, '10 years ago'],
+    [-DAY, 'tomorrow'],
+  ])('%d ms ago', (distance, text) => {
+    expect(ago(NOW - distance, NOW)).toBe(text);
+  });
+
+  it('counts from now', () => {
+    expect(ago(Date.now() - 2 * HOUR)).toBe('2 hours ago');
+  });
+});

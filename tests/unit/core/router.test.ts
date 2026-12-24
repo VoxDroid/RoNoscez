@@ -1,0 +1,93 @@
+import * as fc from 'fast-check';
+import { describe, expect, it, vi } from 'vitest';
+import { matchPage, onNavigate, samePage } from '../../../src/core/router.ts';
+
+const at = (path: string) => matchPage(`https://www.roblox.com${path}`);
+
+describe('matchPage', () => {
+  it.each([
+    ['/home', { kind: 'home' }],
+    ['/home/?x=1', { kind: 'home' }],
+    ['/charts', { kind: 'charts' }],
+    ['/charts/top-playing-now?device=all', { kind: 'charts' }],
+    ['/discover', { kind: 'charts' }],
+    ['/games/920587237/Adopt-Me#!/about', { kind: 'experience', id: 920587237 }],
+    ['/games/1', { kind: 'experience', id: 1 }],
+    ['/de/games/1/Name', { kind: 'experience', id: 1 }],
+    ['/pt-br/games/1/Name', { kind: 'experience', id: 1 }],
+    ['/zh-hans/games/1/Name', { kind: 'experience', id: 1 }],
+    ['/users/156/profile', { kind: 'profile', id: 156 }],
+    ['/users/156/profile/', { kind: 'profile', id: 156 }],
+    ['/users/friends', { kind: 'friends' }],
+    ['/users/156/friends#!/friends', { kind: 'friends' }],
+    ['/catalog/1365767/Valkyrie-Helm', { kind: 'item', id: 1365767, type: 'Asset' }],
+    ['/bundles/192/Korblox', { kind: 'item', id: 192, type: 'Bundle' }],
+    ['/catalog', { kind: 'marketplace' }],
+    ['/catalog?Category=1', { kind: 'marketplace' }],
+    ['/communities/7/Roblox', { kind: 'community', id: 7 }],
+    ['/groups/7/Roblox', { kind: 'community', id: 7 }],
+    ['/transactions', { kind: 'transactions' }],
+  ])('%s', (path, page) => {
+    expect(at(path)).toEqual(page);
+  });
+
+  it.each([
+    '/',
+    '/homestead',
+    '/games/start',
+    '/games/0/x',
+    '/games/99999999999999999999/x',
+    '/games/12x',
+    '/users/1',
+    '/users/1/inventory',
+    '/catalogue',
+    '/chartsy',
+    '/my/avatar',
+  ])('%s is none of them', (path) => {
+    expect(at(path)).toEqual({ kind: 'other' });
+  });
+
+  it('never throws and never makes up an id', () => {
+    fc.assert(
+      fc.property(fc.webPath(), (path) => {
+        const page = at(path.startsWith('/') ? path : `/${path}`) as { id?: number };
+        if (page.id !== undefined) expect(path).toContain(String(page.id));
+      }),
+    );
+  });
+});
+
+it('samePage looks at everything that matters', () => {
+  expect(samePage(at('/games/1/a'), at('/games/1/b'))).toBe(true);
+  expect(samePage(at('/games/1/a'), at('/games/2/a'))).toBe(false);
+  expect(samePage(at('/catalog/1/a'), at('/bundles/1/a'))).toBe(false);
+  expect(samePage(at('/home'), at('/charts'))).toBe(false);
+});
+
+describe('onNavigate', () => {
+  it('listens to the Navigation API', () => {
+    const navigation = new EventTarget();
+    vi.stubGlobal('navigation', navigation);
+    const callback = vi.fn();
+    const controller = new AbortController();
+    onNavigate(callback, controller.signal);
+    navigation.dispatchEvent(new Event('currententrychange'));
+    expect(callback).toHaveBeenCalledOnce();
+    controller.abort();
+    navigation.dispatchEvent(new Event('currententrychange'));
+    expect(callback).toHaveBeenCalledOnce();
+  });
+
+  it('uses the older events where there is none', () => {
+    vi.stubGlobal('navigation', undefined);
+    const callback = vi.fn();
+    const controller = new AbortController();
+    onNavigate(callback, controller.signal);
+    dispatchEvent(new Event('popstate'));
+    dispatchEvent(new Event('hashchange'));
+    expect(callback).toHaveBeenCalledTimes(2);
+    controller.abort();
+    dispatchEvent(new Event('popstate'));
+    expect(callback).toHaveBeenCalledTimes(2);
+  });
+});

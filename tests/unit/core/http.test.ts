@@ -1,0 +1,297 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, Http, untilAborted } from '../../../src/core/http.ts';
+import { num, obj } from '../../../src/core/schema.ts';
+import { FakeRoblox, status } from '../../support/roblox.ts';
+
+const URL_A = 'https://games.roblox.com/a';
+const value = obj({ n: num });
+
+let time: number;
+let slept: number[];
+let token: string | null;
+
+function setup(routes: Record<string, unknown>) {
+  const roblox = new FakeRoblox(routes);
+  const http = new Http({
+    fetch: roblox.fetch as typeof fetch,
+    now: () => time,
+    sleep: async (ms) => {
+      slept.push(ms);
+      time += ms;
+    },
+    token: () => token,
+  });
+  return { roblox, http };
+}
+
+beforeEach(() => {
+  time = 1_000_000;
+  slept = [];
+  token = null;
+});
+
+const failure = (promise: Promise<unknown>) =>
+  promise.then(
+    () => expect.unreachable('should have failed'),
+    (error) => error,
+  );
+
+describe('where requests may go', () => {
+  it.each([
+    'https://example.com/a',
+    'http://games.roblox.com/a',
+    'https://games.roblox.com.evil.example/a',
+    'https://evilroblox.com/a',
+    'https://roblox.com/a',
+    'https://a.b.roblox.com/a',
+    'https://games.roblox.com:8443/a',
+  ])('refuses %s without asking anyone', async (url) => {
+    const { http, roblox } = setup({});
+    const error = await failure(http.get(url, value));
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.kind).toBe('forbidden');
+    expect(roblox.calls).toHaveLength(0);
+  });
+});
+
+describe('answers', () => {
+  it('parses what came back', async () => {
+    const { http, roblox } = setup({ 'games /a': { n: 5 } });
+    expect(await http.get(URL_A, value)).toEqual({ n: 5 });
+    expect(roblox.calls[0]?.method).toBe('GET');
+    expect(roblox.calls[0]?.headers).toEqual({});
+  });
+
+  it.each([
+    [401, 'signedOut'],
+    [403, 'forbidden'],
+    [404, 'missing'],
+    [400, 'missing'],
+    [429, 'busy'],
+    [500, 'server'],
+    [503, 'server'],
+  ])('calls status %i "%s"', async (code, kind) => {
+    const { http } = setup({ 'games /a': status(code) });
+    const error = await failure(http.get(URL_A, value));
+    expect(error).toMatchObject({ name: 'ApiError', kind, status: code });
+    expect(error.message).toBe(`${kind} (${code}): /a`);
+  });
+
+  it('says when Roblox could not be reached', async () => {
+    const { http } = setup({
+      'games /a': () => {
+        throw new TypeError('Failed to fetch');
+      },
+    });
+    expect((await failure(http.get(URL_A, value))).message).toBe('network: /a');
+  });
+
+  it('says when the answer looks different or is not JSON', async () => {
+    const { http } = setup({ 'games /a': { n: 'five' }, 'games /b': new Response('<html>') });
+    expect((await failure(http.get(URL_A, value))).kind).toBe('shape');
+    expect((await failure(http.get('https://games.roblox.com/b', value))).kind).toBe('shape');
+  });
+
+  it('does not hide a mistake in our own code', async () => {
+    const { http } = setup({ 'games /a': {} });
+    const parse = () => {
+      throw new RangeError('bug');
+    };
+    expect(await failure(http.get(URL_A, parse))).toBeInstanceOf(RangeError);
+  });
+});
+
+describe('saving answers', () => {
+  it('asks once for callers at the same moment and until the time is up', async () => {
+    const { http, roblox } = setup({ 'games /a': { n: 1 } });
+    await Promise.all([http.get(URL_A, value, { ttl: 100 }), http.get(URL_A, value, { ttl: 100 })]);
+    time += 99;
+    await http.get(URL_A, value);
+    expect(roblox.calls).toHaveLength(1);
+    time += 1;
+    await http.get(URL_A, value);
+    expect(roblox.calls).toHaveLength(2);
+  });
+
+  it('does not save failures', async () => {
+    const { http, roblox } = setup({ 'games /a': status(404) });
+    await failure(http.get(URL_A, value));
+    roblox.routes['games /a'] = { n: 2 };
+    expect(await http.get(URL_A, value)).toEqual({ n: 2 });
+  });
+
+  it('a late failure does not throw away a newer answer', async () => {
+    let fail = (_: Error) => {};
+    const { http, roblox } = setup({ 'games /a': () => new Promise((_, reject) => (fail = reject)) });
+    const first = failure(http.get(URL_A, value));
+    await vi.waitFor(() => expect(roblox.calls).toHaveLength(1));
+    http.forget();
+    roblox.routes['games /a'] = { n: 3 };
+    await http.get(URL_A, value);
+    fail(new Error('late'));
+    await first;
+    await http.get(URL_A, value);
+    expect(roblox.calls).toHaveLength(2);
+  });
+
+  it('forgets only what it is told to', async () => {
+    const { http, roblox } = setup({ 'games /a': { n: 1 }, 'users /b': { n: 1 } });
+    const other = 'https://users.roblox.com/b';
+    await http.get(URL_A, value);
+    await http.get(other, value);
+    http.forget('https://games.roblox.com/');
+    await http.get(URL_A, value);
+    await http.get(other, value);
+    expect(roblox.to('games /a')).toHaveLength(2);
+    expect(roblox.to('users /b')).toHaveLength(1);
+  });
+
+  it('never keeps more than 400 answers and drops the oldest first', async () => {
+    const { http, roblox } = setup({ 'games /*': { n: 1 } });
+    for (let index = 0; index <= 400; index++) await http.get(`https://games.roblox.com/${index}`, value);
+    await http.get('https://games.roblox.com/1', value);
+    expect(roblox.calls).toHaveLength(401);
+    await http.get('https://games.roblox.com/0', value);
+    expect(roblox.calls).toHaveLength(402);
+  });
+});
+
+describe('being polite', () => {
+  it('waits as long as Roblox asks, for the whole host, and then goes on', async () => {
+    let turns = 0;
+    const { http, roblox } = setup({
+      'games /a': () => (++turns === 1 ? status(429, { 'retry-after': '7' }) : { n: 1 }),
+      'games /b': { n: 2 },
+    });
+    expect(await http.get(URL_A, value)).toEqual({ n: 1 });
+    expect(slept).toEqual([7000]);
+    await http.get('https://games.roblox.com/b', value);
+    expect(slept).toEqual([7000]);
+    expect(roblox.calls).toHaveLength(3);
+  });
+
+  it('holds back other requests to a host that is busy', async () => {
+    const { http } = setup({ 'games /a': status(429, { 'retry-after': '20' }), 'games /b': { n: 2 } });
+    await failure(http.get(URL_A, value));
+    const before = slept.length;
+    // The last 429 still counts, although nobody retries for it any more.
+    await http.get('https://games.roblox.com/b', value);
+    expect(slept.length).toBe(before);
+    expect(slept).toEqual([20_000, 20_000]);
+  });
+
+  it('waits longer each time, never more than 30 seconds, and gives up after two retries', async () => {
+    const { http, roblox } = setup({ 'games /a': status(500), 'games /b': status(429, { 'retry-after': '3600' }) });
+    await failure(http.get(URL_A, value));
+    expect(slept).toEqual([1000, 3000]);
+    expect(roblox.calls).toHaveLength(3);
+    slept = [];
+    await failure(http.get('https://games.roblox.com/b', value));
+    expect(slept).toEqual([30_000, 30_000]);
+  });
+
+  it('sends at most six requests to one host at a time, in order', async () => {
+    const waiting: (() => void)[] = [];
+    const { http, roblox } = setup({
+      'games /*': () => new Promise((done) => waiting.push(() => done({ n: 1 }))),
+      'users /x': { n: 1 },
+    });
+    const all = Array.from({ length: 9 }, (_, index) => http.get(`https://games.roblox.com/${index}`, value));
+    await vi.waitFor(() => expect(waiting).toHaveLength(6));
+    await http.get('https://users.roblox.com/x', value);
+    expect(roblox.to('games /*')).toHaveLength(6);
+    waiting[0]?.();
+    await vi.waitFor(() => expect(waiting).toHaveLength(7));
+    expect(roblox.to('games /*').at(-1)?.url.pathname).toBe('/6');
+    for (let index = 1; index < 9; index++) {
+      await vi.waitFor(() => expect(waiting.length).toBeGreaterThan(index));
+      waiting[index]?.();
+    }
+    await Promise.all(all);
+    expect(roblox.to('games /*')).toHaveLength(9);
+  });
+
+  it('frees the place of a request that failed', async () => {
+    const { http } = setup({ 'games /*': status(404) });
+    await Promise.all(Array.from({ length: 20 }, (_, index) => failure(http.get(`https://games.roblox.com/${index}`, value))));
+    expect((await failure(http.get('https://games.roblox.com/last', value))).kind).toBe('missing');
+  });
+});
+
+describe('post', () => {
+  it('sends JSON with the token of the page and is never saved', async () => {
+    token = 'from-page';
+    const { http, roblox } = setup({ 'users /p': { n: 1 } });
+    await http.post('https://users.roblox.com/p', { a: 1 }, value);
+    await http.post('https://users.roblox.com/p', { a: 1 }, value);
+    expect(roblox.calls).toHaveLength(2);
+    expect(roblox.calls[0]).toMatchObject({
+      method: 'POST',
+      body: { a: 1 },
+      headers: { 'content-type': 'application/json', 'x-csrf-token': 'from-page' },
+    });
+  });
+
+  it('works without a token', async () => {
+    const { http, roblox } = setup({ 'users /p': { n: 1 } });
+    await http.post('https://users.roblox.com/p', {}, value);
+    expect(roblox.calls[0]?.headers).not.toHaveProperty('x-csrf-token');
+  });
+
+  it('takes a new token once when Roblox hands one out', async () => {
+    token = 'old';
+    const { http, roblox } = setup({
+      'users /p': (call: { headers: Record<string, string> }) =>
+        call.headers['x-csrf-token'] === 'new' ? { n: 1 } : status(403, { 'x-csrf-token': 'new' }),
+    });
+    expect(await http.post('https://users.roblox.com/p', {}, value)).toEqual({ n: 1 });
+    await http.post('https://users.roblox.com/p', {}, value);
+    expect(roblox.calls.map((call) => call.headers['x-csrf-token'])).toEqual(['old', 'new', 'new']);
+  });
+
+  it('does not go around in circles when the new token is refused too', async () => {
+    const { http, roblox } = setup({ 'users /p': status(403, { 'x-csrf-token': 'again' }) });
+    expect((await failure(http.post('https://users.roblox.com/p', {}, value))).kind).toBe('forbidden');
+    expect(roblox.calls).toHaveLength(2);
+  });
+
+  it('is not repeated after a server error, but is after "too many"', async () => {
+    let turns = 0;
+    const { http, roblox } = setup({ 'users /p': status(500), 'users /q': () => (++turns === 1 ? status(429) : { n: 1 }) });
+    await failure(http.post('https://users.roblox.com/p', {}, value));
+    expect(roblox.calls).toHaveLength(1);
+    expect(await http.post('https://users.roblox.com/q', {}, value)).toEqual({ n: 1 });
+  });
+});
+
+describe('walking away', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('stops waiting without spoiling it for others', async () => {
+    let answer = (_: unknown) => {};
+    const { http, roblox } = setup({ 'games /a': () => new Promise((done) => (answer = done)) });
+    const controller = new AbortController();
+    const mine = failure(http.get(URL_A, value, { signal: controller.signal }));
+    const theirs = http.get(URL_A, value);
+    await vi.waitFor(() => expect(roblox.calls).toHaveLength(1));
+    controller.abort();
+    expect((await mine).name).toBe('AbortError');
+    answer({ n: 9 });
+    expect(await theirs).toEqual({ n: 9 });
+  });
+
+  it('asks nothing when it was over before it began', async () => {
+    const { http, roblox } = setup({ 'games /a': { n: 1 } });
+    await failure(http.get(URL_A, value, { signal: AbortSignal.abort() }));
+    await failure(http.post(URL_A, {}, value, { signal: AbortSignal.abort() }));
+    expect(roblox.calls).toHaveLength(0);
+  });
+
+  it('lets go of the signal when the work is done', async () => {
+    const controller = new AbortController();
+    const remove = vi.spyOn(controller.signal, 'removeEventListener');
+    expect(await untilAborted(Promise.resolve(1), controller.signal)).toBe(1);
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledOnce());
+    expect(await untilAborted(Promise.resolve(2))).toBe(2);
+  });
+});
