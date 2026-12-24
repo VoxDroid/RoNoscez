@@ -1,0 +1,3 @@
+# A package has to be out for three days before it can be installed here. Bad
+# releases are usually found and taken down sooner than that.
+minimumReleaseAge: 4320

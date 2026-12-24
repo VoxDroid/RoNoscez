@@ -9,7 +9,7 @@ importers:
   .:
     devDependencies:
       '@axe-core/playwright':
-        specifier: ^4.14.1
+        specifier: 4.14.1
         version: 4.14.1(playwright-core@1.66.1)
       '@bcoe/v8-coverage':
         specifier: 1.0.2
