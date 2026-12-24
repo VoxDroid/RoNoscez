@@ -71,7 +71,7 @@ What is loaded into every Roblox page, before compression and after:
 
 |                 | Files |     Size | Compressed |
 | --------------- | ----: | -------: | ---------: |
-| RoNoscez 1.0.0  |     3 |    92 kB |      32 kB |
+| RoNoscez 1.0.0  |     3 |   111 kB |      38 kB |
 | BTRoblox 3.7.1  |    31 |   494 kB |     127 kB |
 | RoUtility 1.1.3 |    69 | 2,253 kB |     560 kB |
 

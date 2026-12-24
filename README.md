@@ -13,7 +13,7 @@ adds a server browser, badge dates, price history, quick search and
   add to www.roblox.com, and nothing more.
 - **Safe for your account.** It only reads. It cannot buy, trade, send or
   unfriend.
-- **Fast.** One script of about 80 kB and no framework. The only thing it repeats
+- **Fast.** One script of about 94 kB and no framework. The only thing it repeats
   is one small question every two minutes: which friends are online.
 - **Native.** It uses Roblox's own colors, sizes and wording, in light and dark.
 - **Free.** All of it, with public code.
