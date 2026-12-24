@@ -3,7 +3,7 @@
 Last changed: 24 December 2026
 
 **RoNoscez collects nothing.** There is no server, no analytics and no account.
-Nobody, including the people who make it, can see what you do with it.
+The people who make it get nothing from your browser.
 
 ## What it saves
 
@@ -36,9 +36,9 @@ items or a note while they are on the screen, just as with every extension that
 adds to a website. Nothing suggests that Roblox looks for them.
 
 Notes get some extra care: they sit in a closed part of the page, so tools that
-record pages do not come across them. That is no wall. A script that is after them
-could still find them, or watch which keys you press. Do not write passwords or
-other secrets in a note.
+copy what is in a page do not pick them up. That is no wall. A tool that logs key
+presses sees what you type, and a script that is after your notes can find them.
+Do not write passwords or other secrets in a note.
 
 ## Who it talks to
 

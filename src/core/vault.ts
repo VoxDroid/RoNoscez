@@ -123,7 +123,8 @@ const friend = obj({ id, name });
 const change = obj({ id, name, gone: bool, at: num });
 const watch = obj({ userId: id, at: num, friends: few(friend, 5000), changes: few(change, 200) });
 
-const note = upTo(LONGEST_NOTE);
+/** In the form that a text box gives it back, so that the two can be compared. */
+const note = map(str, (text) => text.replace(/\r\n?/g, '\n').slice(0, LONGEST_NOTE).trim());
 /** Notes by what they are about, without entries that cannot be ours. */
 const notes = map(record(note), (all) =>
   Object.fromEntries(Object.entries(all).filter(([about, text]) => /^(profile|experience|community):\d+$/.test(about) && text)),

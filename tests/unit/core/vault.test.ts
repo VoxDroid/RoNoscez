@@ -175,6 +175,16 @@ describe('notes', () => {
     expect(storage.values).toEqual({ 'note:community:2': 'two' });
   });
 
+  it('are read the way a text box shows them, also when a backup was edited by hand', async () => {
+    storage.values = {
+      'note:profile:1': '  one\r\ntwo\r\n',
+      'note:profile:2': ' \r\n ',
+      'note:profile:3': `${'x'.repeat(1999)} y`,
+    };
+    expect(await vault.note('profile:1').get()).toBe('one\ntwo');
+    expect(await vault.notes()).toEqual({ 'profile:1': 'one\ntwo', 'profile:3': 'x'.repeat(1999) });
+  });
+
   it('leave out what cannot be a note', async () => {
     storage.values = {
       'note:profile:1': 'fine',

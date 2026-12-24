@@ -5,8 +5,11 @@ import { openSettings } from '../../core/settings-page.ts';
 
 /** An entry in the menu behind Roblox's gear, made from the same classes as the others. */
 export const settingsLink: Run<'settingsLink'> = ({ each, place }) => {
+  let done: () => void = () => undefined;
   each('#settings-popover-menu', (menu) => {
+    // Roblox may build the menu again each time it opens. Let go of the old one.
+    done();
     const link = h('button', { type: 'button', class: 'rbx-menu-item rn-menu-entry', onClick: openSettings }, t('page_ronoscez'));
-    place(h('li', {}, link), 'append', menu);
+    done = place(h('li', {}, link), 'append', menu);
   });
 };

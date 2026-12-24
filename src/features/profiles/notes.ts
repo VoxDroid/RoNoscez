@@ -26,9 +26,9 @@ textarea::placeholder { color: var(--rn-faint); opacity: 1; }
 /**
  * A note on a person, an experience or a community. It stays in this browser.
  *
- * Websites record what is in their pages to see how people use them. A closed
- * shadow root keeps notes out of that. It is no wall: a script that is after the
- * notes of RoNoscez can still find them, or watch the keys that are pressed.
+ * A closed shadow root keeps notes out of copies that a website makes of its
+ * pages. It is no wall: scripts of the page can still see which keys are pressed,
+ * and one that is after the notes can find them.
  */
 export const notes: Run<'notes'> = async ({ vault, page, signal, place, first }) => {
   const { kind, id } = page as { kind: keyof typeof WHERE; id: number };

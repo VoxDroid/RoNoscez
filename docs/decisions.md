@@ -57,9 +57,9 @@ their own model with larger eyes.
 
 ### 10. Notes are kept out of the way, not locked away
 
-Notes sit in a closed shadow root, so that tools that record a page do not come
-across them. A script that looks for them can still get them, with `window.find`
-or by listening for keys. Only a frame with a page of the extension would stop
+Notes sit in a closed shadow root, so that tools that copy what is in a page do
+not pick them up. A script can still get them, with `window.find` or by listening
+for keys. Only a frame with a page of the extension would stop
 that. It would need files that websites can load, which makes every visitor with
 RoNoscez recognizable to Roblox, and it would be slower. So the notes stay in the
 page, and [the privacy page](../PRIVACY.md#what-roblox-could-see) says what that

@@ -27,9 +27,12 @@ describe('settings link', () => {
     expect($$('.rn-menu-entry')).toHaveLength(0);
     page(MENU);
     await vi.waitFor(() => expect($$('.rn-menu-entry')).toHaveLength(1));
-    $('#settings-popover-menu').remove();
+    const old = $('#settings-popover-menu');
+    old.remove();
     page(MENU);
     await vi.waitFor(() => expect($$('#settings-popover-menu .rn-menu-entry')).toHaveLength(1));
+    // Otherwise every menu that was ever opened would stay in memory.
+    expect(old.querySelector('.rn-menu-entry')).toBeNull();
   });
 
   it('takes its entry away when it stops', async () => {
