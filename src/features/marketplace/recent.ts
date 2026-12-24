@@ -1,0 +1,65 @@
+import { type Item, priceOf } from '../../api/items.ts';
+import { fill, h } from '../../core/dom.ts';
+import { t } from '../../core/i18n.ts';
+import type { Run } from '../../core/runtime.ts';
+import { promote } from '../../core/vault.ts';
+import { button } from '../../ui/controls.ts';
+import { panel } from '../../ui/layout.ts';
+import { picture } from '../../ui/picture.ts';
+import { robux } from '../../ui/robux.ts';
+import type { ItemPage } from './facts.ts';
+
+const KEPT = 24;
+type Entry = { id: number; type: 'Asset' | 'Bundle'; name: string; at: number };
+
+const same = (a: { id: number; type: string }) => (b: { id: number; type: string }) => a.id === b.id && a.type === b.type;
+
+/** A row with the items that were looked at last, kept in this browser. */
+export const recentItems: Run<'recentItems'> = async ({ api, vault, page, signal, place, first }) => {
+  const before = await vault.items.get();
+  const visiting = page.kind === 'item' ? (page as ItemPage) : null;
+  if (visiting) {
+    const { name } = await api.items.get(visiting.id, visiting.type, signal);
+    const entry = { id: visiting.id, type: visiting.type, name, at: Date.now() };
+    await vault.items.update((saved) => promote(saved, entry, same(entry), KEPT));
+  }
+  const others = before.filter((entry) => !visiting || !same(visiting)(entry)).slice(0, 12);
+  if (others.length === 0) return;
+
+  const { root, body, actions } = panel(t('recentItems'), 'recent-items');
+  const prices = new Map<string, Item>();
+  const tile = (entry: Entry) => {
+    const item = prices.get(`${entry.type}:${entry.id}`);
+    const price = item && priceOf(item);
+    return h(
+      'li',
+      {},
+      h(
+        'a',
+        { class: 'rn-tile', href: `/${entry.type === 'Asset' ? 'catalog' : 'bundles'}/${entry.id}/item`, title: entry.name },
+        picture(api.thumbnails.get(entry.type === 'Asset' ? 'Asset' : 'BundleThumbnail', entry.id)),
+        h('span', { class: 'rn-tile-name' }, entry.name),
+        h('span', { class: 'rn-tile-numbers' }, item && (price ? robux(price) : t(price === 0 ? 'free' : 'offSale'))),
+      ),
+    );
+  };
+  const draw = () => fill(body, h('ul', { class: 'rn-tiles' }, others.map(tile)));
+  actions.append(
+    button({
+      label: t('clear'),
+      kind: 'quiet',
+      size: 'small',
+      onClick: () => {
+        root.remove();
+        void vault.items.set([]);
+      },
+    }),
+  );
+  draw();
+  if (visiting) place(root, 'after', await first('#item-list-container-recommendations'));
+  else place(root, 'after', await first('.catalog-header'));
+  // Names and pictures are enough to be useful, so prices may arrive or fail later.
+  const items = await api.items.many(others, signal).catch(() => []);
+  for (const item of items) prices.set(`${item.itemType}:${item.id}`, item);
+  draw();
+};
