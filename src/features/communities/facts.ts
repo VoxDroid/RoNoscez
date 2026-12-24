@@ -1,0 +1,58 @@
+import type { Work } from '../../api/communities.ts';
+import { fill, h } from '../../core/dom.ts';
+import { ago, day, full, moment, short } from '../../core/format.ts';
+import { plural, t } from '../../core/i18n.ts';
+import type { Run } from '../../core/runtime.ts';
+import { button } from '../../ui/controls.ts';
+import { moreList, pill } from '../../ui/layout.ts';
+import { copyText, openDialog } from '../../ui/overlays.ts';
+import { picture } from '../../ui/picture.ts';
+
+/** Exact numbers under the name of a community, and everything it has made. */
+export const communityFacts: Run<'communityFacts'> = async ({ api, page, signal, place, first }) => {
+  const { id } = page as { id: number };
+  const header = await first('.group-profile-header');
+  const slots = Array.from({ length: 3 }, () => h('span', { class: 'rn-slot' }));
+  const [members, created, visits] = slots as [HTMLElement, HTMLElement, HTMLElement];
+  const copy = button({ label: t('communityId', id), icon: 'copy', size: 'small', onClick: () => void copyText(String(id)) });
+  place(h('div', { class: 'rn rn-pills' }, slots, copy), 'append', header);
+
+  const show = (works: Work[]) =>
+    openDialog(
+      t('experiences'),
+      moreList(
+        works,
+        (work) =>
+          h(
+            'article',
+            { class: 'rn-row' },
+            picture(api.thumbnails.get('GameIcon', work.id)),
+            h(
+              'div',
+              { class: 'rn-row-text' },
+              h('a', { href: `/games/${work.rootPlace.id}/experience` }, work.name),
+              h('p', { title: moment(work.updated) }, t('updatedAgo', ago(work.updated))),
+            ),
+            h('div', { class: 'rn-row-side' }, h('strong', {}, full(work.placeVisits)), h('small', {}, t('visits'))),
+          ),
+        12,
+        'rn-rows',
+      ),
+      signal,
+    );
+
+  await Promise.all([
+    api.communities.get(id, signal).then(({ memberCount }) => fill(members, pill(plural('members', memberCount), 'users'))),
+    api.communities
+      .created(id, signal)
+      .then((time) => time && fill(created, pill(t('createdOn', day(time)), 'clock', `${moment(time)} (${ago(time)})`))),
+    api.communities.experiences(id, signal).then(({ data }) => {
+      if (data.length === 0) return;
+      const works = [...data].sort((a, b) => b.placeVisits - a.placeVisits);
+      const total = works.reduce((sum, work) => sum + work.placeVisits, 0);
+      const open = button({ label: t('totalVisits', short(total)), icon: 'play', size: 'small', onClick: () => show(works) });
+      open.title = plural('experienceCount', works.length);
+      fill(visits, open);
+    }),
+  ]);
+};
