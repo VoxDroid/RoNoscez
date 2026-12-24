@@ -81,6 +81,25 @@ describe('each', () => {
   });
 });
 
+describe('the observer', () => {
+  it('watches the page once while something needs it, and rests as soon as nothing does', () => {
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+    const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
+    const second = new AbortController();
+    watcher.each('.x', () => undefined, controller.signal);
+    const takeOut = watcher.keep(h('p'), 'append', document.body, second.signal);
+    watcher.each('.y', () => undefined, second.signal);
+    expect(observe).toHaveBeenCalledOnce();
+    second.abort();
+    expect(watcher.active).toBe(true);
+    expect(disconnect).not.toHaveBeenCalled();
+    controller.abort();
+    expect(watcher.active).toBe(false);
+    expect(disconnect).toHaveBeenCalledOnce();
+    takeOut();
+  });
+});
+
 describe('first', () => {
   it('waits for the first match and then stops looking', async () => {
     const waiting = watcher.first('.x', controller.signal);

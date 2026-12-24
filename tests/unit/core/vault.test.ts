@@ -64,6 +64,24 @@ it('does not listen for a feature that has already ended', () => {
   expect(storage.onChanged.size).toBe(0);
 });
 
+it('keeps every kind of data under its own name, empty at first', async () => {
+  const empty = {
+    settings: {},
+    pins: [],
+    hidden: [],
+    notes: {},
+    servers: [],
+    items: [],
+    rows: { order: [], hidden: [] },
+    friends: null,
+  };
+  for (const [name, cell] of Object.entries(vault)) {
+    expect(cell.key).toBe(name);
+    expect(await cell.get()).toEqual(empty[name as keyof typeof empty]);
+  }
+  expect(Object.keys(vault).sort()).toEqual(Object.keys(empty).sort());
+});
+
 describe('promote', () => {
   it('puts the entry first, once, and keeps the list short', () => {
     expect(promote([1, 2, 3], 2, (other) => other === 2, 5)).toEqual([2, 1, 3]);

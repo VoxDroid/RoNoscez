@@ -18,6 +18,12 @@ it('waits until the element is close to the screen', async () => {
   expect(FakeIntersections.all.size).toBe(0);
 });
 
+it('looks a little further than the screen', () => {
+  const create = vi.spyOn(globalThis, 'IntersectionObserver');
+  void whenVisible(h('div'), new AbortController().signal);
+  expect(create.mock.calls[0]?.[1]).toEqual({ rootMargin: '300px' });
+});
+
 it('stops looking when the feature ends', () => {
   FakeIntersections.visible = false;
   const controller = new AbortController();

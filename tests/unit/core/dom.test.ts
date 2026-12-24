@@ -48,6 +48,12 @@ describe('safeUrl', () => {
   });
 });
 
+it('leaves other attributes that sound like an address alone', () => {
+  expect(h('div', { 'data-src': 'a:b', 'data-href': 'a:b', hreflang: 'de' }).outerHTML).toBe(
+    '<div data-src="a:b" data-href="a:b" hreflang="de"></div>',
+  );
+});
+
 describe('svg, append and fill', () => {
   it('makes elements that draw', () => {
     const image = svg('svg', { viewBox: '0 0 1 1' }, svg('path'));

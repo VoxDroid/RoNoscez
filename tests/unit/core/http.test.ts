@@ -170,14 +170,66 @@ describe('being polite', () => {
     expect(roblox.calls).toHaveLength(3);
   });
 
-  it('holds back other requests to a host that is busy', async () => {
-    const { http } = setup({ 'games /a': status(429, { 'retry-after': '20' }), 'games /b': { n: 2 } });
-    await failure(http.get(URL_A, value));
-    const before = slept.length;
-    // The last 429 still counts, although nobody retries for it any more.
-    await http.get('https://games.roblox.com/b', value);
-    expect(slept.length).toBe(before);
+  it('holds back other requests to a busy host, and only to that one', async () => {
+    const wakers: (() => void)[] = [];
+    const roblox = new FakeRoblox({
+      'games /a': status(429, { 'retry-after': '20' }),
+      'games /b': { n: 2 },
+      'users /c': { n: 3 },
+    });
+    const http = new Http({
+      fetch: roblox.fetch as typeof fetch,
+      now: () => time,
+      sleep: (ms) => {
+        slept.push(ms);
+        return new Promise((wake) => wakers.push(wake));
+      },
+      token: () => null,
+    });
+    void http.get(URL_A, value).catch(() => undefined);
+    await vi.waitFor(() => expect(slept).toEqual([20_000]));
+    const other = http.get('https://games.roblox.com/b', value);
+    expect(await http.get('https://users.roblox.com/c', value)).toEqual({ n: 3 });
     expect(slept).toEqual([20_000, 20_000]);
+    expect(roblox.to('games /b')).toHaveLength(0);
+    time += 20_000;
+    wakers[1]?.();
+    expect(await other).toEqual({ n: 2 });
+  });
+
+  it('does not hold others back after a server error', async () => {
+    const { http } = setup({ 'games /a': status(500), 'games /b': { n: 2 } });
+    await failure(http.get(URL_A, value));
+    slept = [];
+    await http.get('https://games.roblox.com/b', value);
+    expect(slept).toEqual([]);
+  });
+
+  it('does not repeat an answer that will not change', async () => {
+    const { http, roblox } = setup({ 'games /a': status(404), 'games /b': status(403) });
+    await failure(http.get(URL_A, value));
+    await failure(http.get('https://games.roblox.com/b', value));
+    expect(roblox.calls).toHaveLength(2);
+    expect(slept).toEqual([]);
+  });
+
+  it('still has all its tries after it took a new token', async () => {
+    let turns = 0;
+    const { http, roblox } = setup({ 'users /p': () => (++turns === 1 ? status(403, { 'x-csrf-token': 'new' }) : status(429)) });
+    await failure(http.post('https://users.roblox.com/p', {}, value));
+    expect(roblox.calls).toHaveLength(4);
+  });
+
+  it('sends the cookies of Roblox along, as the page itself does', async () => {
+    const fetch = vi.fn(async () => new Response('{"n":1}'));
+    const http = new Http({
+      fetch: fetch as unknown as typeof globalThis.fetch,
+      now: () => time,
+      sleep: async () => undefined,
+      token: () => null,
+    });
+    await http.get(URL_A, value);
+    expect(fetch).toHaveBeenCalledWith(URL_A, { method: 'GET', headers: {}, credentials: 'include' });
   });
 
   it('waits longer each time, never more than 30 seconds, and gives up after two retries', async () => {
@@ -292,6 +344,7 @@ describe('walking away', () => {
     const remove = vi.spyOn(controller.signal, 'removeEventListener');
     expect(await untilAborted(Promise.resolve(1), controller.signal)).toBe(1);
     await vi.waitFor(() => expect(remove).toHaveBeenCalledOnce());
+    expect(remove.mock.calls[0]?.[0]).toBe('abort');
     expect(await untilAborted(Promise.resolve(2))).toBe(2);
   });
 });
