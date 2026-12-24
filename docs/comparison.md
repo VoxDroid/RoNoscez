@@ -30,9 +30,10 @@ RoNoscez with more than it uses.
 
 ## What the others do that RoNoscez does not
 
-These are left out on purpose, because they break Roblox's rules, put the account at
-risk, or need a server or permission that RoNoscez does without. Be sure you can
-live without them before you switch:
+The first five are left out on purpose, because they break Roblox's rules, put the
+account at risk, or need a server or permission that RoNoscez does without. The
+last two are simply not there. Be sure you can live without all of them before you
+switch:
 
 - **Server country, uptime and version.** See below.
 - **Anything that changes your account:** wearing more accessories than the
@@ -76,37 +77,41 @@ What is loaded into every Roblox page, before compression and after:
 | RoUtility 1.1.3 |    69 | 2,253 kB |     560 kB |
 
 What a visit costs, signed out, with the settings that each extension starts with.
-Every number is the median of seven visits with a new browser profile, taken in
+Every number is the median of five visits with a new browser profile, taken in
 turns on 24 December 2026 with Chromium on Windows. "Busy" is the work of the page
 on its main thread in the first eight seconds, Roblox's own work included.
 
 | Page          | Extension |     Busy | Memory | Requests |
 | ------------- | --------- | -------: | -----: | -------: |
-| An experience | none      | 7,953 ms |  76 MB |      283 |
-|               | RoNoscez  | 7,945 ms |  84 MB |      286 |
-|               | BTRoblox  | 8,154 ms |  76 MB |      286 |
-|               | RoUtility | 4,149 ms |  77 MB |      315 |
-| A profile     | none      | 4,280 ms |  76 MB |      225 |
-|               | RoNoscez  | 4,673 ms |  86 MB |      229 |
-|               | BTRoblox  | 8,249 ms | 135 MB |      486 |
-|               | RoUtility | 5,285 ms |  75 MB |      288 |
-| Charts        | none      | 5,111 ms |  83 MB |      534 |
-|               | RoNoscez  | 5,036 ms |  83 MB |      534 |
-|               | BTRoblox  | 6,125 ms | 109 MB |      536 |
-|               | RoUtility | 5,402 ms |  96 MB |      544 |
+| An experience | none      | 8,328 ms |  77 MB |      283 |
+|               | RoNoscez  | 9,521 ms |  82 MB |      287 |
+|               | BTRoblox  | 9,003 ms |  76 MB |      283 |
+|               | RoUtility | 5,786 ms |  77 MB |      321 |
+| A profile     | none      | 4,633 ms |  76 MB |      225 |
+|               | RoNoscez  | 4,546 ms |  86 MB |      228 |
+|               | BTRoblox  | 4,579 ms |  76 MB |      224 |
+|               | RoUtility | 5,535 ms |  76 MB |      288 |
+| Charts        | none      | 5,243 ms |  83 MB |      540 |
+|               | RoNoscez  | 5,092 ms |  83 MB |      539 |
+|               | BTRoblox  | 5,435 ms |  83 MB |      540 |
+|               | RoUtility | 5,695 ms |  95 MB |      549 |
 
 How to read this:
 
-- Roblox itself does most of the work, and visits differ. Differences of a few
-  hundred milliseconds mean nothing. RoNoscez cannot make a page faster than no
-  extension.
+- Roblox itself does most of the work, and visits differ a lot: ten visits to the
+  page of an experience without any extension took between 5.8 and 9.2 seconds.
+  Differences of less than a second mean little, and RoNoscez cannot make a page
+  faster than no extension.
+- The code of RoNoscez itself takes about 80 ms on the page of an experience. The
+  browser's profiler counted that in ten visits. In the same visits the whole page
+  took 7.4 seconds with it and 7.1 without, again as medians.
 - RoNoscez is not the lightest everywhere: on the page of an experience, the page
-  does about half the work with RoUtility. We have not found out why.
+  does about a third less work with RoUtility. We have not found out why.
 - The extensions do different things, so this is not a contest of equal work.
 - The others were not measured. RoPro, RoGold, RoQoL and BetterBLOX are closed,
   and the rest would have to be built first.
 
-Measure it yourself with `node tests/bench/bench.ts 7 name=folder`, where the
+Measure it yourself with `node tests/bench/bench.ts 5 name=folder`, where the
 folder is an unpacked extension.
 
 ## Roblox's rules
