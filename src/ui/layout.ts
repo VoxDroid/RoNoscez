@@ -1,0 +1,128 @@
+import { type Child, fill, h } from '../core/dom.ts';
+import { ApiError } from '../core/http.ts';
+import { type MessageKey, t } from '../core/i18n.ts';
+import { button } from './controls.ts';
+import { type IconName, icon } from './icons.ts';
+
+export interface Panel {
+  root: HTMLElement;
+  body: HTMLElement;
+  /** Room for buttons at the end of the heading. */
+  actions: HTMLElement;
+  /** The small text after the heading. */
+  detail: HTMLElement;
+}
+
+/** A titled part of a page, spaced like the ones Roblox makes. */
+export function panel(title: string, id: string): Panel {
+  const heading = `rn-${id}-title`;
+  const body = h('div', { class: 'rn-panel-body' });
+  const actions = h('div', { class: 'rn-panel-actions' });
+  const detail = h('span', { class: 'rn-panel-detail' });
+  const root = h(
+    'section',
+    { class: `rn rn-panel rn-${id}`, 'aria-labelledby': heading },
+    h('header', { class: 'rn-panel-header' }, h('h2', { id: heading }, title), detail, actions),
+    body,
+  );
+  return { root, body, actions, detail };
+}
+
+export interface Fact {
+  label: string;
+  value: Child;
+  /** A longer version of the value, shown while hovering. */
+  hint?: string | undefined;
+  icon?: IconName;
+}
+
+export function fact({ label, value, hint, icon: name }: Fact): HTMLElement {
+  return h('div', { class: 'rn-fact', title: hint }, h('dt', {}, name && icon(name, 16), label), h('dd', {}, value));
+}
+
+export function facts(...entries: (Fact | null)[]): HTMLElement {
+  return h(
+    'dl',
+    { class: 'rn-facts' },
+    entries.map((entry) => entry && fact(entry)),
+  );
+}
+
+export function pill(text: Child, name?: IconName, hint?: string): HTMLElement {
+  return h('span', { class: 'rn-pill', title: hint }, name && icon(name, 16), text);
+}
+
+/** Grey shapes in place of content that is on its way. */
+export function skeleton(lines: number, shape: 'row' | 'tile' = 'row'): HTMLElement {
+  return h(
+    'div',
+    { class: `rn-skeleton rn-skeleton-${shape}`, role: 'status', 'aria-label': t('loading') },
+    Array.from({ length: lines }, () => h('span')),
+  );
+}
+
+export function empty(text: string, name: IconName = 'owl'): HTMLElement {
+  return h('div', { class: 'rn-empty' }, icon(name, 28), h('p', {}, text));
+}
+
+/** Says what went wrong in plain words, with a way to try again when it can help. */
+export function failure(error: unknown, retry?: () => void): HTMLElement {
+  const kind = error instanceof ApiError ? error.kind : 'server';
+  const canHelp = kind === 'network' || kind === 'busy' || kind === 'server';
+  return h(
+    'div',
+    { class: 'rn-empty', role: 'alert' },
+    icon('warning', 28),
+    h('p', {}, t(`error_${kind}` satisfies MessageKey)),
+    canHelp && retry && button({ label: t('tryAgain'), icon: 'refresh', size: 'small', onClick: retry }),
+  );
+}
+
+export interface LoadOptions<T> {
+  into: Element;
+  signal: AbortSignal;
+  load: () => Promise<T>;
+  show: (value: T) => Child;
+  waiting?: () => Child;
+}
+
+/**
+ * Loads something into an element and takes care of the whole journey: a
+ * placeholder first, then the content, or a message with a retry button.
+ */
+export async function loadInto<T>(options: LoadOptions<T>): Promise<void> {
+  const { into, signal, load, show, waiting = () => skeleton(3) } = options;
+  fill(into, waiting());
+  into.setAttribute('aria-busy', 'true');
+  try {
+    const value = await load();
+    if (!signal.aborted) fill(into, show(value));
+  } catch (error) {
+    if (!signal.aborted)
+      fill(
+        into,
+        failure(error, () => void loadInto(options)),
+      );
+  }
+  into.removeAttribute('aria-busy');
+}
+
+/** Shows a long list in steps, so that a page never builds thousands of rows. */
+export function moreList<T>(entries: readonly T[], row: (entry: T) => HTMLElement, step: number, className: string): HTMLElement {
+  const list = h('ul', { class: className });
+  const root = h('div', {}, list);
+  let shown = 0;
+  const more = button({ label: t('showMore'), onClick: () => grow() });
+  more.classList.add('rn-wide');
+  const grow = () => {
+    const next = entries.slice(shown, shown + step).map((entry) => h('li', {}, row(entry)));
+    shown += next.length;
+    list.append(...next);
+    if (shown >= entries.length) more.remove();
+    // Keyboard users carry on at the first new row instead of losing their place.
+    if (shown > next.length) next[0]?.querySelector<HTMLElement>('a, button')?.focus();
+  };
+  if (entries.length > step) root.append(more);
+  grow();
+  return root;
+}

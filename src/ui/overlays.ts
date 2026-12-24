@@ -1,0 +1,140 @@
+import { type Child, h } from '../core/dom.ts';
+import { t } from '../core/i18n.ts';
+import { button } from './controls.ts';
+import { type IconName, icon } from './icons.ts';
+
+/**
+ * A modal on the browser's own <dialog>: focus stays inside, Escape closes it
+ * and focus goes back to where it came from, all without extra code.
+ */
+export function openDialog(title: string, body: Child, signal: AbortSignal, className = ''): HTMLDialogElement {
+  const dialog = h(
+    'dialog',
+    { class: `rn rn-dialog ${className}`, 'aria-labelledby': 'rn-dialog-title' },
+    h(
+      'header',
+      {},
+      h('h2', { id: 'rn-dialog-title' }, title),
+      button({ label: t('close'), icon: 'close', kind: 'quiet', iconOnly: true, onClick: () => dialog.close() }),
+    ),
+    h('div', { class: 'rn-dialog-body' }, body),
+  );
+  closeOnBackdrop(dialog);
+  showModal(dialog, signal);
+  return dialog;
+}
+
+export function showModal(dialog: HTMLDialogElement, signal: AbortSignal): void {
+  const stop = () => dialog.close();
+  signal.addEventListener('abort', stop, { once: true });
+  dialog.addEventListener('close', () => {
+    signal.removeEventListener('abort', stop);
+    dialog.remove();
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+/** A press that starts on the backdrop closes; one that ends there does not. */
+export function closeOnBackdrop(dialog: HTMLDialogElement): void {
+  dialog.addEventListener('pointerdown', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+}
+
+export interface MenuItem {
+  label: string;
+  detail?: string;
+  icon?: IconName;
+  onSelect: () => void;
+}
+
+/** A menu under a button, with arrow keys, Home, End and Escape. */
+export function openMenu(anchor: HTMLElement, items: readonly MenuItem[], signal: AbortSignal): void {
+  const done = new AbortController();
+  const scope = { signal: AbortSignal.any([signal, done.signal]) };
+  const close = (refocus: boolean) => {
+    done.abort();
+    if (refocus) anchor.focus();
+  };
+  const entries = items.map((item) =>
+    h(
+      'button',
+      {
+        type: 'button',
+        role: 'menuitem',
+        tabindex: -1,
+        onClick: () => {
+          close(true);
+          item.onSelect();
+        },
+      },
+      item.icon && icon(item.icon),
+      h('span', {}, item.label, item.detail && h('small', {}, item.detail)),
+    ),
+  );
+  const menu = h('div', { class: 'rn rn-menu', role: 'menu' }, entries);
+
+  scope.signal.addEventListener('abort', () => {
+    menu.remove();
+    anchor.setAttribute('aria-expanded', 'false');
+  });
+  menu.addEventListener('keydown', (event) => {
+    const index = entries.indexOf(document.activeElement as HTMLButtonElement);
+    const last = entries.length - 1;
+    const target = { ArrowDown: index === last ? 0 : index + 1, ArrowUp: index <= 0 ? last : index - 1, Home: 0, End: last }[
+      event.key
+    ];
+    if (target !== undefined) entries[target]?.focus();
+    else if (event.key === 'Escape' || event.key === 'Tab') close(event.key === 'Escape');
+    else return;
+    if (event.key !== 'Tab') event.preventDefault();
+    event.stopPropagation();
+  });
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (!menu.contains(event.target as Node) && !anchor.contains(event.target as Node)) close(false);
+    },
+    { ...scope, capture: true },
+  );
+  addEventListener('scroll', () => close(false), { ...scope, passive: true, capture: true });
+  addEventListener('resize', () => close(false), scope);
+
+  anchor.setAttribute('aria-expanded', 'true');
+  (anchor.closest('dialog') ?? document.body).append(menu);
+  putNear(menu, anchor);
+  entries[0]?.focus({ preventScroll: true });
+}
+
+/** Places a floating element under its anchor, or above when there is no room. */
+export function putNear(floating: HTMLElement, anchor: Element, gap = 4): void {
+  const edge = 8;
+  const at = anchor.getBoundingClientRect();
+  const { width, height } = floating.getBoundingClientRect();
+  const below = at.bottom + gap;
+  const top = below + height > innerHeight - edge && at.top - gap - height > edge ? at.top - gap - height : below;
+  const left = Math.max(edge, Math.min(at.left, innerWidth - width - edge));
+  floating.style.top = `${Math.round(top)}px`;
+  floating.style.left = `${Math.round(left)}px`;
+}
+
+let current: HTMLElement | null = null;
+
+/** One short message at the bottom of the screen. A new one replaces the old. */
+export function toast(message: string, name: IconName = 'check'): void {
+  current?.remove();
+  const note = h('div', { class: 'rn rn-toast', role: 'status' }, icon(name), message);
+  current = note;
+  (document.querySelector('dialog.rn[open]') ?? document.body).append(note);
+  setTimeout(() => note.remove(), 3200);
+}
+
+export async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(t('copied'));
+  } catch {
+    toast(t('copyFailed'), 'warning');
+  }
+}

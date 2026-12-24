@@ -1,0 +1,413 @@
+/*
+ * Names for Roblox's own design tokens. On roblox.com every value comes from
+ * the site, so light, dark and future themes are followed without any work
+ * here. The second value of each is for the settings page, which has no tokens.
+ */
+.rn {
+  --rn-text: var(--color-content-emphasis, light-dark(#202227, #f7f7f8));
+  --rn-soft: var(--color-content-default, light-dark(#494d5a, #d5d7dd));
+  --rn-faint: var(--color-content-muted, light-dark(#6a6f81, #a2a6b4));
+  --rn-page: var(--color-surface-0, light-dark(#fff, #121215));
+  --rn-raised: var(--color-surface-100, light-dark(#f7f7f8, #191a1f));
+  --rn-float: var(--color-surface-200, light-dark(#fff, #212227));
+  --rn-fill: var(--color-shift-200, light-dark(rgb(27 37 75 / 8%), rgb(208 217 251 / 8%)));
+  --rn-fill-strong: var(--color-shift-300, light-dark(rgb(27 37 75 / 12%), rgb(208 217 251 / 12%)));
+  --rn-hover: var(--color-state-hover, light-dark(rgb(27 37 75 / 6%), rgb(208 217 251 / 8%)));
+  --rn-line: var(--color-stroke-default, light-dark(rgb(27 37 75 / 12%), rgb(208 217 251 / 12%)));
+  --rn-accent: var(--color-action-emphasis-background, #335fff);
+  --rn-on-accent: var(--color-action-emphasis-foreground, #fff);
+  --rn-good: light-dark(#0b7a4b, #4cc790);
+  --rn-fair: light-dark(#8a5a00, #f0b84c);
+  --rn-bad: light-dark(#c4302b, #ff8a80);
+  --rn-ease: var(--ease-standard-out, cubic-bezier(0.2, 0, 0, 1));
+  --rn-shadow: 0 8px 28px rgb(0 0 0 / 24%), 0 1px 3px rgb(0 0 0 / 16%);
+
+  box-sizing: border-box;
+  color: var(--rn-soft);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* Roblox sets its theme with a class and not with color-scheme. */
+.light-theme .rn {
+  color-scheme: light;
+}
+
+.dark-theme .rn {
+  color-scheme: dark;
+}
+
+/* A fresh start for everything inside, because Roblox styles bare elements. */
+.rn
+  :where(
+    h2,
+    h3,
+    p,
+    dl,
+    dt,
+    dd,
+    ul,
+    li,
+    figure,
+    figcaption,
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    header,
+    article,
+    strong,
+    small,
+    span,
+    label
+  ) {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  text-align: start;
+  text-transform: none;
+}
+
+.rn ul {
+  list-style: none;
+}
+
+.rn strong {
+  color: var(--rn-text);
+  font-weight: 600;
+}
+
+.rn small {
+  color: var(--rn-faint);
+  font-size: 12px;
+}
+
+.rn [hidden],
+.rn[hidden] {
+  display: none !important;
+}
+
+.rn a {
+  color: var(--rn-text);
+  text-decoration: none;
+}
+
+.rn :is(a, button, input, select, textarea, [tabindex]):focus-visible,
+.rn-button:focus-visible {
+  outline: 2px solid var(--rn-accent);
+  outline-offset: 2px;
+}
+
+.rn-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.rn-icon {
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rn-icon-fill {
+  fill: currentcolor;
+  stroke: none;
+}
+
+/* Buttons and fields */
+
+.rn .rn-button,
+.rn-button.rn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  color: var(--rn-text);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms var(--rn-ease),
+    opacity 120ms;
+}
+
+.rn .rn-standard {
+  background: var(--rn-fill-strong);
+}
+
+.rn .rn-primary {
+  background: var(--rn-accent);
+  color: var(--rn-on-accent);
+}
+
+.rn .rn-button:hover:not(:disabled) {
+  background-image: linear-gradient(var(--rn-hover), var(--rn-hover));
+}
+
+.rn .rn-button:active:not(:disabled) {
+  opacity: 0.75;
+}
+
+.rn .rn-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rn .rn-small,
+.rn-small.rn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.rn .rn-quiet.rn-small {
+  padding: 0 8px;
+}
+
+.rn .rn-square {
+  width: 40px;
+  padding: 0;
+}
+
+.rn .rn-square.rn-small {
+  width: 32px;
+  padding: 0;
+}
+
+.rn .rn-wide {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.rn .rn-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.rn .rn-select select {
+  height: 32px;
+  padding: 0 30px 0 12px;
+  border-radius: 8px;
+  background: var(--rn-fill);
+  color: var(--rn-text);
+  font-size: 13px;
+  font-weight: 600;
+  appearance: none;
+  cursor: pointer;
+}
+
+.rn .rn-select option {
+  background: var(--rn-float);
+  color: var(--rn-text);
+}
+
+.rn .rn-select .rn-icon {
+  position: absolute;
+  right: 9px;
+  pointer-events: none;
+}
+
+.rn .rn-toggle {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--rn-fill-strong);
+  cursor: pointer;
+  transition: background-color 160ms var(--rn-ease);
+}
+
+.rn .rn-toggle::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+  content: "";
+  transition: translate 160ms var(--rn-ease);
+}
+
+.rn .rn-toggle[aria-checked="true"] {
+  background: var(--rn-accent);
+}
+
+.rn .rn-toggle[aria-checked="true"]::after {
+  translate: 20px;
+}
+
+.rn .rn-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--rn-fill);
+  color: var(--rn-faint);
+}
+
+.rn .rn-search:focus-within {
+  outline: 2px solid var(--rn-accent);
+}
+
+.rn .rn-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  color: var(--rn-text);
+  outline: none;
+}
+
+/* Lists */
+
+.rn .rn-rows {
+  display: grid;
+  gap: 2px;
+}
+
+.rn .rn-two {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  column-gap: 16px;
+}
+
+.rn .rn-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px;
+  border-radius: 8px;
+}
+
+.rn .rn-row:hover {
+  background: var(--rn-hover);
+}
+
+.rn .rn-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.rn .rn-row-text > :is(a, strong) {
+  display: block;
+  overflow: hidden;
+  color: var(--rn-text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rn .rn-row-text > a:hover {
+  text-decoration: underline;
+}
+
+.rn .rn-row-text > p {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--rn-faint);
+  font-size: 12px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.rn .rn-row-side {
+  display: grid;
+  flex: none;
+  justify-items: end;
+}
+
+.rn .rn-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 16px;
+  color: var(--rn-faint);
+  text-align: center;
+}
+
+.rn .rn-picture {
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--rn-fill);
+}
+
+.rn .rn-picture-round {
+  border-radius: 50%;
+}
+
+.rn .rn-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: rn-appear 200ms var(--rn-ease);
+}
+
+.rn-toast {
+  position: fixed;
+  z-index: 100000;
+  bottom: 24px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(480px, calc(100vw - 32px));
+  padding: 10px 16px;
+  border: 1px solid var(--rn-line);
+  border-radius: 10px;
+  background: var(--rn-float);
+  box-shadow: var(--rn-shadow);
+  color: var(--rn-text);
+  translate: -50%;
+  animation: rn-rise 180ms var(--rn-ease);
+}
+
+@keyframes rn-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rn-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rn,
+  .rn *,
+  .rn *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
