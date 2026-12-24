@@ -1,0 +1,237 @@
+import { currentUser } from '../../api/users.ts';
+import { fill, h } from '../../core/dom.ts';
+import { plural, t } from '../../core/i18n.ts';
+import type { Context, Run } from '../../core/runtime.ts';
+import { openSettings } from '../../core/settings-page.ts';
+import { type IconName, icon } from '../../ui/icons.ts';
+import { closeOnBackdrop, showModal } from '../../ui/overlays.ts';
+
+export interface Result {
+  title: string;
+  detail: string;
+  icon: IconName;
+  href: string;
+  /** Does something other than following the address. */
+  run?: () => void;
+}
+
+interface Group {
+  name: string;
+  results: Result[];
+}
+
+/** Places on Roblox that are worth a shortcut. */
+export function pages(user: number | null): Result[] {
+  const list: [title: string, href: string, icon: IconName][] = [
+    [t('page_home'), '/home', 'home'],
+    [t('page_charts'), '/charts', 'signal'],
+    [t('page_marketplace'), '/catalog', 'bag'],
+    [t('page_communities'), '/communities', 'users'],
+  ];
+  if (user) {
+    list.push(
+      [t('page_profile'), `/users/${user}/profile`, 'users'],
+      [t('page_friends'), '/users/friends', 'users'],
+      [t('page_avatar'), '/my/avatar', 'badge'],
+      [t('page_inventory'), `/users/${user}/inventory`, 'bag'],
+      [t('page_trades'), '/trades', 'refresh'],
+      [t('page_transactions'), '/transactions', 'coin'],
+      [t('page_messages'), '/my/messages', 'note'],
+      [t('page_settings'), '/my/account', 'check'],
+    );
+  }
+  return [
+    ...list.map(([title, href, name]) => ({ title, href, icon: name, detail: '' })),
+    { title: t('page_ronoscez'), detail: '', icon: 'owl', href: '#', run: openSettings },
+  ];
+}
+
+/** All words have to appear, in any order. */
+export function matches(text: string, title: string): boolean {
+  const target = title.toLowerCase();
+  return text
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => target.includes(word));
+}
+
+const DELAY = 160;
+const SESSION = crypto.randomUUID();
+
+/** Everything that is known without asking Roblox. */
+async function local(context: Context<'palette'>, text: string): Promise<Group[]> {
+  const pinned = await context.vault.pins.get();
+  const items = await context.vault.items.get();
+  const experiences = pinned.map(
+    (pin): Result => ({ title: pin.name, detail: '', icon: 'pinned', href: `/games/${pin.placeId}/experience` }),
+  );
+  const seen = items.map(
+    (item): Result => ({
+      title: item.name,
+      detail: '',
+      icon: 'bag',
+      href: `/${item.type === 'Asset' ? 'catalog' : 'bundles'}/${item.id}/item`,
+    }),
+  );
+  const fits = (result: Result) => matches(text, result.title);
+  return [
+    { name: t('pinnedExperiences'), results: experiences.filter(fits).slice(0, 5) },
+    { name: t('pages'), results: pages(currentUser()).filter(fits) },
+    { name: t('recentItems'), results: text ? seen.filter(fits).slice(0, 5) : [] },
+  ];
+}
+
+/** What Roblox finds. A part that fails is left out; the others still show. */
+async function remote({ api }: Context<'palette'>, text: string, signal: AbortSignal): Promise<Group[]> {
+  const [games, user, groups] = await Promise.allSettled([
+    api.search.experiences(text, SESSION, signal),
+    /^\w{3,20}$/.test(text) ? api.search.user(text, signal) : null,
+    api.search.communities(text, signal),
+  ]);
+  const value = <T>(result: PromiseSettledResult<T>) => (result.status === 'fulfilled' ? result.value : null);
+  const person = value(user);
+  return [
+    {
+      name: t('experiences'),
+      results: (value(games) ?? []).slice(0, 6).map((game) => ({
+        title: game.name,
+        detail: plural('peoplePlaying', game.playerCount),
+        icon: 'play',
+        href: `/games/${game.rootPlaceId}/experience`,
+      })),
+    },
+    {
+      name: t('people'),
+      results: person
+        ? [{ title: person.displayName, detail: `@${person.name}`, icon: 'users', href: `/users/${person.id}/profile` }]
+        : [],
+    },
+    {
+      name: t('page_communities'),
+      results: (value(groups) ?? []).slice(0, 4).map((group) => ({
+        title: group.name,
+        detail: plural('members', group.memberCount),
+        icon: 'users',
+        href: `/communities/${group.id}/community`,
+      })),
+    },
+  ];
+}
+
+export const palette: Run<'palette'> = (context) => {
+  const { signal } = context;
+  let dialog: HTMLDialogElement | null = null;
+
+  const open = () => {
+    const list = h('div', { class: 'rn-palette-list', role: 'listbox', id: 'rn-palette-list', 'aria-label': t('results') });
+    let options: HTMLAnchorElement[] = [];
+    let active = 0;
+    let search = new AbortController();
+    let timer = 0;
+
+    const mark = (index: number) => {
+      options[active]?.setAttribute('aria-selected', 'false');
+      active = options.length > 0 ? (index + options.length) % options.length : 0;
+      const option = options[active];
+      option?.setAttribute('aria-selected', 'true');
+      option?.scrollIntoView({ block: 'nearest' });
+      input.setAttribute('aria-activedescendant', option?.id ?? '');
+    };
+    const draw = (groups: Group[], note: string) => {
+      options = [];
+      const parts = groups
+        .filter((group) => group.results.length > 0)
+        .map((group) =>
+          h(
+            'div',
+            { role: 'group', 'aria-label': group.name },
+            h('h3', { 'aria-hidden': 'true' }, group.name),
+            group.results.map((result) => {
+              const option = h(
+                'a',
+                {
+                  role: 'option',
+                  id: `rn-option-${options.length}`,
+                  href: result.href,
+                  tabindex: -1,
+                  'aria-selected': 'false',
+                  onClick: (event: MouseEvent) => {
+                    if (!result.run) return;
+                    event.preventDefault();
+                    dialog?.close();
+                    result.run();
+                  },
+                },
+                icon(result.icon),
+                h('span', {}, result.title),
+                h('small', {}, result.detail),
+              );
+              options.push(option);
+              return option;
+            }),
+          ),
+        );
+      fill(list, parts, note && h('p', { class: 'rn-palette-note', role: 'status' }, note));
+      mark(0);
+    };
+    const update = async () => {
+      search.abort();
+      search = new AbortController();
+      const { signal: mine } = search;
+      const text = input.value.trim();
+      const known = await local(context, text);
+      if (mine.aborted) return;
+      if (text.length < 2) return draw(known, '');
+      draw(known, t('searching'));
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const found = await remote(context, text, mine);
+        if (mine.aborted) return;
+        const kept = active;
+        const groups = [...known, ...found];
+        draw(groups, groups.some((group) => group.results.length > 0) ? '' : t('noResults', text));
+        mark(kept);
+      }, DELAY) as unknown as number;
+    };
+
+    const input = h('input', {
+      type: 'text',
+      role: 'combobox',
+      placeholder: t('paletteHint'),
+      'aria-label': t('paletteHint'),
+      'aria-controls': 'rn-palette-list',
+      'aria-expanded': 'true',
+      autocomplete: 'off',
+      spellcheck: 'false',
+      onInput: () => void update(),
+      onKeydown: (event: KeyboardEvent) => {
+        if (event.key === 'ArrowDown') mark(active + 1);
+        else if (event.key === 'ArrowUp') mark(active - 1);
+        else if (event.key === 'Enter') options[active]?.click();
+        else return;
+        event.preventDefault();
+      },
+    });
+    dialog = h('dialog', { class: 'rn rn-palette', 'aria-label': t('palette') }, h('label', {}, icon('search'), input), list);
+    dialog.addEventListener('close', () => {
+      search.abort();
+      clearTimeout(timer);
+      dialog = null;
+    });
+    closeOnBackdrop(dialog);
+    showModal(dialog, signal);
+    input.focus();
+    void update();
+  };
+
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key?.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (dialog) dialog.close();
+      else open();
+    },
+    { signal, capture: true },
+  );
+};
