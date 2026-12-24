@@ -9,7 +9,12 @@
     "node": ">=22.18"
   },
   "packageManager": "pnpm@10.30.1",
-  "scripts": {},
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "dev": "node scripts/build.ts --watch",
+    "check": "biome check . && tsc -p .",
+    "format": "biome check --write ."
+  },
   "devDependencies": {
     "@bcoe/v8-coverage": "1.0.2",
     "@biomejs/biome": "2.6.12",

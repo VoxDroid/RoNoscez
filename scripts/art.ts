@@ -11,16 +11,27 @@ const root = resolve(import.meta.dirname, '..');
 const raw = join(root, 'artifacts', 'art');
 const blender =
   process.env.BLENDER ??
-  ['C:/Program Files/Blender Foundation/Blender 5.1/blender.exe', '/usr/bin/blender', '/Applications/Blender.app/Contents/MacOS/Blender'].find(
-    existsSync,
-  ) ??
+  [
+    'C:/Program Files/Blender Foundation/Blender 5.1/blender.exe',
+    '/usr/bin/blender',
+    '/Applications/Blender.app/Contents/MacOS/Blender',
+  ].find(existsSync) ??
   'blender';
 
 function render(script: string, out: string): void {
   console.log(`Rendering ${script}`);
   execFileSync(
     blender,
-    ['--background', '--factory-startup', '--python-exit-code', '1', '--python', join(root, 'design', 'blender', script), '--', out],
+    [
+      '--background',
+      '--factory-startup',
+      '--python-exit-code',
+      '1',
+      '--python',
+      join(root, 'design', 'blender', script),
+      '--',
+      out,
+    ],
     { stdio: ['ignore', 'ignore', 'inherit'] },
   );
 }
