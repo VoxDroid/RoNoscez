@@ -35,6 +35,18 @@ describe('settings link', () => {
     expect(old.querySelector('.rn-menu-entry')).toBeNull();
   });
 
+  it('also knows the newer menu, but only the one behind the gear', async () => {
+    const newer = (href: string) => `<div class="nav-foundation-menu" role="menu"><a role="menuitem" href="${href}">x</a></div>`;
+    page(newer('https://www.roblox.com/upgrades/robux') + newer('https://www.roblox.com/my/account'));
+    const send = vi.spyOn(chrome.runtime, 'sendMessage');
+    await run('settingsLink', '/home');
+    expect($$('.rn-nav-entry')).toHaveLength(1);
+    const entry = $('.nav-foundation-menu:last-child > .rn-nav-entry');
+    expect(entry.getAttribute('role')).toBe('menuitem');
+    entry.click();
+    expect(send).toHaveBeenCalledExactlyOnceWith('ronoscez:settings');
+  });
+
   it('takes its entry away when it stops', async () => {
     page(MENU);
     const { stop } = await run('settingsLink', '/home');

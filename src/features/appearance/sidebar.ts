@@ -1,0 +1,70 @@
+import { h } from '../../core/dom.ts';
+import { t } from '../../core/i18n.ts';
+import type { Run } from '../../core/runtime.ts';
+import { button } from '../../ui/controls.ts';
+import { slide } from '../../ui/motion.ts';
+
+/** On the page, for the parts next to the menu. */
+const FOLDED = 'data-rn-folded';
+/** On the menu itself. Its many rules would otherwise make the browser look at every element of the page. */
+const MENU = 'data-rn-menu';
+
+/** Everything around an element inside of another one, and the element itself. */
+export function around(element: Element, inside: Element): Element[] {
+  const parts = [element];
+  for (let at = element; at !== inside && at.parentElement; at = at.parentElement) {
+    parts.push(...[...at.parentElement.children].filter((other) => other !== at));
+  }
+  return parts;
+}
+
+/** What has to move with the edge of the menu. */
+function parts(): Element[] {
+  const main = document.querySelector('#container-main');
+  // This list stays in place while the page scrolls, which it only can while nothing around it moves.
+  const list = main?.querySelector('.groups-list-sidebar');
+  const footer = document.querySelectorAll('#footer-container > *');
+  return [...(main ? (list ? around(list, main) : [main]) : []), ...footer];
+}
+
+/**
+ * Folds Roblox's menu on the left to its icons. The menu itself is not laid out
+ * again, it is only shown up to a line.
+ */
+export const sideBar: Run<'sideBar'> = async ({ vault, options, signal, each, place }) => {
+  const root = document.documentElement;
+  let folded = false;
+  const toggle = button({ label: t('foldMenu'), icon: 'sidebar', kind: 'quiet', iconOnly: true, onClick: () => press() });
+
+  const show = () => {
+    root.toggleAttribute(FOLDED, folded);
+    for (const menu of document.querySelectorAll('.left-nav'))
+      menu.setAttribute(MENU, folded ? (options.peek ? 'peek' : 'folded') : 'open');
+    toggle.setAttribute('aria-expanded', String(!folded));
+  };
+  const change = (next: boolean) => {
+    if (next === folded) return;
+    folded = next;
+    slide(parts(), show);
+    // Roblox counts again how many tiles fit when the window changes. That can wait until everything moves.
+    requestAnimationFrame(() => setTimeout(() => dispatchEvent(new Event('resize'))));
+  };
+  const press = () => {
+    change(!folded);
+    const now = folded;
+    void vault.view.update((view) => ({ ...view, folded: now }));
+  };
+
+  vault.view.onChange((view) => change(view.folded), signal);
+  signal.addEventListener('abort', () => {
+    root.removeAttribute(FOLDED);
+    for (const menu of document.querySelectorAll('.left-nav')) menu.removeAttribute(MENU);
+  });
+  folded = (await vault.view.get()).folded;
+  if (signal.aborted) return;
+  each('.left-nav', show);
+  show();
+  each('#header .rbx-navbar-header .navbar-header', (logo) => {
+    place(h('span', { class: 'rn rn-fold' }, toggle), 'before', logo);
+  });
+};

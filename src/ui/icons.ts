@@ -5,6 +5,7 @@ import { svg } from '../core/dom.ts';
  * next to Roblox's own set. "~" in front of a path means filled, not stroked.
  */
 const PATHS = {
+  sidebar: ['M5.75 4.5h12.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5.75a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z', 'M9.5 4.5v15'],
   bag: ['M5.5 8.5h13l1 10a2 2 0 0 1-2 2.2h-11a2 2 0 0 1-2-2.2z', 'M8.75 11V7.25a3.25 3.25 0 0 1 6.5 0V11'],
   badge: ['M12 3.25a6 6 0 1 1 0 12 6 6 0 0 1 0-12z', 'm8.5 14.5-1.25 6.25L12 18.25l4.75 2.5-1.25-6.25'],
   check: ['m5 12.75 4.5 4.5L19 7.25'],

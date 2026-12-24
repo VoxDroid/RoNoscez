@@ -1,0 +1,99 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Membership } from '../../../../src/api/users.ts';
+import { places } from '../../../../src/features/communities/list.ts';
+import { $, $$, byName, choose, page, run, signIn, textOf } from '../../../support/feature.ts';
+
+const MINE = 'groups /v2/users/7/groups/roles';
+const WHERE = 'https://www.roblox.com/communities/1/A';
+const group = (id: number, memberCount: number, role: string, rank?: number) => ({
+  group: { id, name: `C${id}`, memberCount },
+  role: { name: role, rank },
+});
+const ROUTES = { [MINE]: { data: [group(1, 10, 'Member', 1), group(2, 500, 'Owner', 255), group(3, 90, 'Fan')] } };
+const link = (id: number | string) =>
+  `<a class="groups-list-item" href="/communities/${id}/x#!/about"><div class="group-list-item-info"><span>C</span><span>10 members</span></div></a>`;
+const HTML = `<div class="groups-list-search"></div>
+  <div class="groups-list-items-container"><div class="list">${[1, 2, 3, 99].map(link).join('')}<a class="groups-list-item">odd</a></div></div>`;
+const orders = () => $$('a.groups-list-item').map((item) => item.style.order);
+const roles = () => $$('a.groups-list-item').map((item) => textOf(item.querySelector('.rn-role')));
+const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+async function open(html = HTML, me = 7) {
+  if (me) signIn(me);
+  page(html);
+  return run('communityList', WHERE, ROUTES);
+}
+
+describe('the list of your communities', () => {
+  it('shows your role and keeps the order of Roblox at first', async () => {
+    const { errors } = await open();
+    await vi.waitFor(() => expect(roles()).toEqual(['· Member', '· Owner', '· Fan', '', '']));
+    expect(orders()).toEqual(['', '', '', '', '']);
+    expect($('.groups-list-search').nextElementSibling?.className).toContain('rn-communities-sort');
+    expect(errors).toEqual([]);
+  });
+
+  it('sorts by members and by rank, and remembers it', async () => {
+    const { vault } = await open();
+    await vi.waitFor(() => byName('Sort'));
+    choose('Sort', 'members');
+    expect(orders()).toEqual(['2', '0', '1', '3', '3']);
+    expect($('.list').className).toContain('rn-column');
+    choose('Sort', 'rank');
+    expect(orders()).toEqual(['1', '0', '2', '3', '3']);
+    await vi.waitFor(async () => expect((await vault.view.get()).communities).toBe('rank'));
+    choose('Sort', 'name');
+    expect(orders()).toEqual(['', '', '', '', '']);
+  });
+
+  it('starts as it was left, also for entries that come later', async () => {
+    await chrome.storage.local.set({ view: { communities: 'members' } });
+    await open('<div class="groups-list-search"></div>');
+    await vi.waitFor(() => expect(byName<HTMLSelectElement>('Sort').value).toBe('members'));
+    page(`<div class="groups-list-items-container"><div>${link(3)}</div></div>`);
+    await vi.waitFor(() => expect(orders()).toEqual(['1']));
+  });
+
+  it('ignores an order it does not know', async () => {
+    await chrome.storage.local.set({ view: { communities: 'magic' } });
+    await open();
+    await vi.waitFor(() => expect(byName<HTMLSelectElement>('Sort').value).toBe('name'));
+  });
+
+  it('puts everything back when turned off', async () => {
+    const { stop } = await open();
+    await vi.waitFor(() => byName('Sort'));
+    choose('Sort', 'members');
+    stop();
+    expect(orders()).toEqual(['', '', '', '', '']);
+    expect($$('.rn, .rn-role, .rn-column')).toHaveLength(0);
+  });
+
+  it('adds nothing when signed out', async () => {
+    await open(HTML, 0);
+    await settle();
+    expect($$('.rn')).toHaveLength(0);
+  });
+
+  it('adds nothing when the page is left while it reads what was saved', async () => {
+    const { vault, roblox, stop } = await open('');
+    let answer: (view: { folded: boolean; communities: string }) => void = () => undefined;
+    vi.spyOn(vault.view, 'get').mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    page(HTML);
+    await vi.waitFor(() => expect(roblox.calls).toHaveLength(1));
+    await settle();
+    stop();
+    answer({ folded: false, communities: 'rank' });
+    await settle();
+    expect($$('.rn')).toHaveLength(0);
+  });
+});
+
+it('puts the larger community first among equal ranks', () => {
+  const one = (id: number, memberCount: number, rank: number): Membership => ({ id, name: '', memberCount, role: '', rank });
+  expect([...places([one(1, 5, 1), one(2, 9, 1), one(3, 1, 2)], 'rank').keys()]).toEqual([3, 2, 1]);
+});

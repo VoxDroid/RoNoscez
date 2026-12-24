@@ -8,6 +8,7 @@ export type Page =
   | { kind: 'item'; id: number; type: 'Asset' | 'Bundle' }
   | { kind: 'marketplace' }
   | { kind: 'community'; id: number }
+  | { kind: 'communities' }
   | { kind: 'transactions' }
   | { kind: 'trades' }
   | { kind: 'inventory'; id: number }
@@ -33,6 +34,7 @@ const ROUTES: Route[] = [
   [/^\/bundles\/(\d+)(?:\/|$)/i, (id) => ({ kind: 'item', id, type: 'Bundle' })],
   [/^\/catalog\/?$/i, () => ({ kind: 'marketplace' })],
   [/^\/(?:communities|groups)\/(\d+)(?:\/|$)/i, (id) => ({ kind: 'community', id })],
+  [/^\/communities\/?$/i, () => ({ kind: 'communities' })],
   [/^\/transactions\/?$/i, () => ({ kind: 'transactions' })],
   [/^\/(?:trades|users\/\d+\/trade)\/?$/i, () => ({ kind: 'trades' })],
   [/^\/users\/(\d+)\/inventory\/?$/i, (id) => ({ kind: 'inventory', id })],

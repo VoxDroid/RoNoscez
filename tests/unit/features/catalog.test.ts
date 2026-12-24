@@ -12,6 +12,7 @@ const messages: Record<string, string> = en;
 const KINDS = new Set<PageKind>(
   [
     '/home',
+    '/communities',
     '/charts',
     '/games/1/x',
     '/users/1/profile',

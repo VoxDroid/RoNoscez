@@ -2,6 +2,7 @@ import { type Child, h } from '../core/dom.ts';
 import { t } from '../core/i18n.ts';
 import { button } from './controls.ts';
 import { type IconName, icon } from './icons.ts';
+import { gone, leave } from './motion.ts';
 
 /**
  * A modal on the browser's own <dialog>: focus stays inside, Escape closes it
@@ -30,7 +31,11 @@ export function showModal(dialog: HTMLDialogElement, signal: AbortSignal): void 
   signal.addEventListener('abort', stop, { once: true });
   dialog.addEventListener('close', () => {
     signal.removeEventListener('abort', stop);
-    dialog.remove();
+    gone(dialog);
+  });
+  // A tip of Roblox that is open takes the Escape key for itself, and the browser then leaves the dialog open.
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && event.defaultPrevented) dialog.close();
   });
   document.body.append(dialog);
   dialog.showModal();
@@ -89,7 +94,7 @@ export function openMenu(anchor: HTMLElement, items: readonly MenuItem[], signal
   );
 
   scope.signal.addEventListener('abort', () => {
-    menu.remove();
+    leave(menu);
     openMenus.delete(anchor);
     anchor.setAttribute('aria-expanded', 'false');
   });
@@ -150,7 +155,7 @@ export function toast(message: string, name: IconName = 'check'): void {
   const note = h('div', { class: 'rn rn-toast' }, icon(name), message);
   current = note;
   host.append(note);
-  setTimeout(() => note.remove(), 3200);
+  setTimeout(() => leave(note), 3200);
   announce(host, message);
 }
 

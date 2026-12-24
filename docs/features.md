@@ -1,6 +1,6 @@
 # Features
 
-RoNoscez has 37 features. Each one has its own switch, and a change works at
+RoNoscez has 42 features. Each one has its own switch, and a change works at
 once in every open Roblox tab. Three things that change how the site looks, and
 the friends list check, are off until you turn them on.
 
@@ -68,18 +68,23 @@ RoNoscez does not show the country of a server.
 
 ## Communities
 
-| Feature               | What it does                                                                                    |
-| --------------------- | ----------------------------------------------------------------------------------------------- |
-| **Community details** | Exact number of members, date of creation, total visits, and every experience of the community. |
+| Feature                    | What it does                                                                                                                                                     |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Community details**      | Exact number of members, date of creation, total visits, how many people are playing right now, and every experience of the community.                           |
+| **Your communities**       | Shows your role in the list of your communities, and sorts it by name, members or rank. Needs an account.                                                        |
+| **Ranks**                  | Every rank of a community from the top down, how many people have it, and which one is yours.                                                                    |
+| **Friends in a community** | A button that finds out which of your friends are in a community, and as what. It asks Roblox once for each friend, so only when you press it. Needs an account. |
 
 ## Look
 
-| Feature                 | What it does                                                                  |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| **Colors** (off)        | Your own accent color, and true black for dark mode.                          |
-| **Declutter** (off)     | Hides the "Get the app" links, the "Buy Robux" link or the footer. Never ads. |
-| **Streamer mode** (off) | Blurs your balance, names and notifications. Point at something to read it.   |
-| **Settings link**       | Adds RoNoscez to the menu behind the gear on Roblox.                          |
+| Feature                 | What it does                                                                                                                                                                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Colors** (off)        | Your own accent color, and true black for dark mode.                                                                                                                                                                                                       |
+| **Declutter** (off)     | Hides the "Get the app" links, the "Buy Robux" link or the footer. Never ads.                                                                                                                                                                              |
+| **Streamer mode** (off) | Blurs your balance, names and notifications. Point at something to read it.                                                                                                                                                                                |
+| **Foldable menu**       | A button next to the logo folds the menu on the left to its icons, and the page gets the room. It stays that way on every page. Rest the pointer on it to open it for a moment. Only in windows wide enough for Roblox to show the menu. Needs an account. |
+| **Smooth motion**       | Roblox's own menus come in softly, and cards lift a little under the pointer. Never when your system asks for less motion.                                                                                                                                 |
+| **Settings link**       | Adds RoNoscez to the menu behind the gear on Roblox.                                                                                                                                                                                                       |
 
 ## Last online
 

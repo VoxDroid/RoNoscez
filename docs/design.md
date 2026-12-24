@@ -15,7 +15,14 @@ wrong.
 - Brand colors only for the eye and for the one button of a page that matters most.
 - Do not write "RoNoscez" on panels.
 - Show a skeleton of the final size while loading, so nothing jumps.
-- No animation above 200 ms, and none for people who asked for less motion.
+- Motion shows where something came from or went, and never makes anybody wait:
+  120 ms for a change of color, about 200 ms for something that opens, 260 ms for
+  the menu on the left, and up to 600 ms only for the line of a chart that draws
+  itself. All of it starts fast and ends slowly, `cubic-bezier(0.2, 0, 0, 1)`.
+- Only `translate`, `scale`, `opacity` and `clip-path` move, not sizes or margins,
+  so the page is not laid out again for every frame.
+- What opens with motion also closes with it, a little faster.
+- No motion for people who asked their system for less.
 
 ## Words
 

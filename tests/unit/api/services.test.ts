@@ -496,7 +496,7 @@ describe('users', () => {
         { assetId: 2, assetName: 'Cap', created: ISO },
       ),
     });
-    expect(await api.users.communities(5)).toEqual([{ id: 7, name: 'Club', memberCount: 0, role: 'Member' }]);
+    expect(await api.users.communities(5)).toEqual([{ id: 7, name: 'Club', memberCount: 0, role: 'Member', rank: 0 }]);
     expect(await api.users.owns(5, 'Bundle', 9)).toBe(true);
     expect(await api.users.shelves(5)).toEqual([
       { id: 41, name: 'Hair' },

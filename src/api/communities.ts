@@ -1,10 +1,13 @@
 import type { Http } from '../core/http.ts';
-import { date, type Infer, id, num, obj, or, some, str } from '../core/schema.ts';
+import { bool, date, type Infer, id, num, obj, or, some, str } from '../core/schema.ts';
 import { allPages, HOUR, MINUTE, pageOf, url } from './shared.ts';
 
 const community = obj({ id, name: str, memberCount: num });
 const work = obj({ id, name: str, rootPlace: obj({ id }), placeVisits: or(num, 0), created: date, updated: date });
 
+const rank = obj({ name: str, rank: num, memberCount: or(num, 0), isBase: or(bool, false) });
+
+export type Rank = Infer<typeof rank>;
 export type Community = Infer<typeof community>;
 export type Work = Infer<typeof work>;
 
@@ -17,6 +20,19 @@ export function communities(http: Http) {
       const shape = obj({ data: some(obj({ created: date })) });
       const { data } = await http.get(url('groups', '/v2/groups', { groupIds: groupId }), shape, { ttl: HOUR, signal });
       return data[0]?.created ?? null;
+    },
+
+    /** The ranks, the highest first. */
+    async ranks(groupId: number, signal?: AbortSignal): Promise<Rank[]> {
+      const { roles } = await http.get(url('groups', `/v1/groups/${groupId}/roles`), obj({ roles: some(rank) }), {
+        ttl: 5 * MINUTE,
+        signal,
+      });
+      // Rank 0 is for visitors. The base role counts everybody once more, next to a role of the same rank.
+      const real = roles.filter(
+        (role) => role.rank > 0 && !(role.isBase && roles.some((other) => other !== role && other.rank === role.rank)),
+      );
+      return real.sort((a, b) => b.rank - a.rank);
     },
 
     experiences: (groupId: number, signal?: AbortSignal) =>

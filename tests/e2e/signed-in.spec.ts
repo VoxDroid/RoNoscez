@@ -419,3 +419,102 @@ test('a profile says when a friend was last online', async ({ visit, store, comp
   await expect(pill).toHaveAttribute('title', /Playing Kite Island/);
   expect(complaints).toEqual([]);
 });
+
+const MENU = `<style>
+  body{overflow:auto scroll}
+  #header{position:fixed;z-index:1010;inset:0 0 auto;height:40px}
+  .left-nav{position:fixed;top:40px;left:0;width:289px;height:600px;z-index:1001}
+  .left-nav>div{width:289px;height:100%;overflow-y:auto}
+  .left-nav ul{list-style:none;margin:0;padding:0 16px}
+  .left-nav li a{display:flex;align-items:center;position:relative;width:256px;height:40px}
+  .size-1000{width:40px;height:40px;margin-left:4px}
+  #container-main{margin-left:289px;height:3000px}
+  </style>
+  <div class="rbx-navbar-header" style="display:flex"><div style="display:flex"><div class="navbar-header"><a id="logo">Logo</a></div></div></div>`;
+const NAV = `<div class="left-nav"><div><nav><ul>
+  <li><a href="/home"><span class="size-1000">H</span><span>Home page</span></a></li>
+  <li><a href="/friends"><span class="size-1000">F</span><span>Friends</span></a></li></ul></nav></div></div>`;
+const withMenu = (content: string) =>
+  shell(content, ME)
+    .replace('<div id="header">', `<div id="wrap" class="logged-in">${NAV}</div><div id="header">${MENU}`)
+    .replace('id="container-main"', 'id="container-main" class="container-main"')
+    .replace('<body class="', '<body class="logged-in ');
+
+test('the menu folds to its icons, opens under the pointer, and stays folded on the next page', async ({ visit, complaints }) => {
+  const page = await visit('/home', withMenu('<p id="text">text</p>'));
+  const left = (selector: string) =>
+    page.evaluate((name) => document.querySelector(name)?.getBoundingClientRect().left, selector);
+  const edge = () => page.evaluate(() => document.querySelector('.left-nav')?.getBoundingClientRect().right);
+  const toggle = page.getByRole('button', { name: 'Menu on the left' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const icon = await left('.size-1000');
+  await toggle.click();
+  await expect.poll(edge).toBe(80);
+  await expect.poll(() => left('#container-main')).toBe(80);
+  // The icons stay exactly where they were, and nothing sticks out to the right.
+  expect(await left('.size-1000')).toBe(icon);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.mouse.move(40, 65);
+  await expect.poll(edge).toBe(289);
+  expect(await left('#container-main')).toBe(80);
+  await page.mouse.move(700, 300);
+  await expect.poll(edge).toBe(80);
+  await page.reload();
+  await expect.poll(edge).toBe(80);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await expect(toggle).toBeHidden();
+  await expect.poll(edge).toBe(289);
+  expect(complaints).toEqual([]);
+});
+
+test('your communities are sorted on the screen and by the Tab key, and a dialog closes with Escape', async ({
+  visit,
+  complaints,
+}) => {
+  const item = (id: number) =>
+    `<a class="groups-list-item" href="/communities/${id}/x"><div class="group-list-item-info"><b>C${id}</b><p>members</p></div></a>`;
+  const group = (id: number, memberCount: number, role: string, rank: number) => ({
+    group: { id, name: `C${id}`, memberCount },
+    role: { name: role, rank },
+  });
+  const page = await visit(
+    '/communities/1/x',
+    shell(
+      `<div class="groups-list-search">search</div><div class="groups-list-items-container"><div>${[1, 2, 3].map(item).join('')}</div></div>
+       <div class="group-profile-header"><h1>C1</h1></div>`,
+      ME,
+    ),
+    {
+      'groups /v2/users/7/groups/roles': { data: [group(1, 5, 'Fan', 1), group(2, 900, 'Owner', 255), group(3, 50, 'Staff', 9)] },
+      'groups /v1/groups/1/roles': { roles: [{ name: 'Fan', rank: 1, memberCount: 5 }] },
+      'groups /v1/groups/1': { id: 1, name: 'C1', memberCount: 5 },
+      'groups /v2/groups': { data: [] },
+      'games /v2/groups/1/games': { data: [] },
+    },
+  );
+  // By hand, because the extension does not listen to what a script in the page does.
+  await page.getByLabel('Sort').focus();
+  await page.keyboard.press('m');
+  await expect(page.getByLabel('Sort')).toHaveValue('members');
+  const seen = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('a.groups-list-item')]
+        .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+        .map((entry) => entry.textContent),
+    );
+  expect(await seen()).toEqual(['C2members · Owner', 'C3members · Staff', 'C1members · Fan']);
+  await page.getByLabel('Sort').focus();
+  await page.keyboard.press('Tab');
+  expect(await focused(page)).toBe('C2members · Owner');
+  // As a tip of Roblox does.
+  await page.evaluate(() =>
+    document.addEventListener('keydown', (event) => event.key === 'Escape' && event.preventDefault(), true),
+  );
+  await page.getByRole('button', { name: '1 rank' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Fan 1 · you');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('dialog.rn')).toHaveCount(0);
+  expect(complaints).toEqual([]);
+});

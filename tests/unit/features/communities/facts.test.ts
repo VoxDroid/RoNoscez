@@ -6,6 +6,7 @@ import { status } from '../../../support/roblox.ts';
 const WHERE = 'https://www.roblox.com/communities/33/Name';
 const INFO = 'groups /v1/groups/33';
 const MADE = 'groups /v2/groups';
+const GAMES = 'games /v1/games';
 const WORKS = 'games /v2/groups/33/games';
 const NOW = Date.parse('2026-06-15T12:00:00Z');
 const HEADER = '<div class="group-profile-header"><h1>Name</h1></div>';
@@ -22,6 +23,7 @@ const work = (id: number, name: string, placeVisits: number | undefined) => ({
 const ROUTES = {
   [INFO]: { id: 33, name: 'Name', memberCount: 12_345 },
   [MADE]: { data: [{ created: '2019-03-02T12:00:00Z' }] },
+  [GAMES]: { data: [] },
   [WORKS]: { data: [work(1, 'Small', 500), work(2, 'Big', 1_000_000), work(3, 'Mid', 4000)] },
 };
 
@@ -74,7 +76,7 @@ describe('community facts', () => {
     [10_000, ['10,000 members']],
   ])('repeats %i members only where Roblox rounds them', async (memberCount, expected) => {
     const { roblox } = await open({ [INFO]: { id: 33, name: 'Name', memberCount } });
-    await vi.waitFor(() => expect(roblox.calls).toHaveLength(3));
+    await vi.waitFor(() => expect(roblox.to(MADE)).toHaveLength(1));
     await vi.waitFor(() => expect(chips()).toEqual([...expected, 'Since Mar 2, 2019', '1M visits', 'ID 33']));
   });
 
@@ -84,6 +86,23 @@ describe('community facts', () => {
     const { roblox } = await ready({ [WORKS]: endless });
     expect(roblox.to(WORKS)).toHaveLength(10);
     expect(chips()[2]).toBe('1K+ visits');
+  });
+
+  it('adds up who is playing right now', async () => {
+    const game = (id: number, playing: number) => ({
+      id,
+      rootPlaceId: id * 100,
+      name: `G${id}`,
+      creator: { id: 1, name: 'C', type: 'Group' },
+      visits: 5,
+      playing,
+      maxPlayers: 10,
+      created: '2024-01-01T12:00:00Z',
+      updated: '2024-01-01T12:00:00Z',
+    });
+    await open({ [GAMES]: { data: [game(1, 1200), game(2, 34)] } });
+    await vi.waitFor(() => expect(chips()).toContain('1,234 playing'));
+    expect($$('.rn-pill').at(-1)?.title).toBe('Everybody who is in an experience of this community right now');
   });
 
   it('writes zero visits as 0', async () => {

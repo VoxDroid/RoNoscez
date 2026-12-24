@@ -158,6 +158,14 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
     servers: new Cell(area, 'servers', few(joined, 20), [], history),
     items: new Cell(area, 'items', few(item, 24), [], history),
     rows: new Cell(area, 'rows', obj({ order: few(name, 200), hidden: few(name, 200) }), { order: [], hidden: [] }, chosen),
+    /** How the pages were left: the menu folded, the communities sorted. */
+    view: new Cell(
+      area,
+      'view',
+      obj({ folded: or(bool, false), communities: or(name, 'name') }),
+      { folded: false, communities: 'name' },
+      chosen,
+    ),
     /** One entry for each account that was used in this browser. */
     friends: new Cell(area, 'friends', few(watch, 10), [], history),
     /** When friends were last seen online. */

@@ -79,6 +79,19 @@ const catalog = {
   spending: { section: 'marketplace', pages: ['transactions'], on: true, options: {} },
   exactRobux: { section: 'marketplace', pages: 'all', on: true, options: {} },
   communityFacts: { section: 'communities', pages: ['community'], on: true, options: {} },
+  communityList: { section: 'communities', pages: ['community', 'communities'], on: true, options: {} },
+  communityRanks: { section: 'communities', pages: ['community'], on: true, options: {} },
+  communityFriends: { section: 'communities', pages: ['community'], on: true, options: {} },
+  sideBar: { section: 'appearance', pages: 'all', on: true, options: { peek: { type: 'toggle', default: true } } },
+  motion: {
+    section: 'appearance',
+    pages: 'all',
+    on: true,
+    options: {
+      popups: { type: 'toggle', default: true },
+      cards: { type: 'toggle', default: true },
+    },
+  },
   theme: {
     section: 'appearance',
     pages: 'all',

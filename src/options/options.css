@@ -125,6 +125,14 @@ main {
   padding: 40px 56px 64px;
 }
 
+main > section {
+  animation: rn-appear 180ms var(--rn-ease);
+}
+
+.side nav a {
+  transition: background-color 120ms;
+}
+
 .rn .section-head {
   margin: 32px 0 14px;
 }

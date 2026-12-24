@@ -45,7 +45,7 @@ describe('friends who own an item', () => {
 
   it('counts whom it cannot know about', async () => {
     await look({ [owns(4)]: () => status(404) });
-    await vi.waitFor(() => expect(body()).toContain('2 friends keep their inventory private.'));
+    await vi.waitFor(() => expect(body()).toContain('2 friends keep this private.'));
   });
 
   it('says when nobody does', async () => {

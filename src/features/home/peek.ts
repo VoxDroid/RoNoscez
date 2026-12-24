@@ -3,6 +3,7 @@ import { ago, full, percent, short } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { facts } from '../../ui/layout.ts';
+import { leave } from '../../ui/motion.ts';
 import { putNear } from '../../ui/overlays.ts';
 import { rating } from '../experiences/facts.ts';
 import { type Card, onCard } from './card.ts';
@@ -21,7 +22,7 @@ export const cardPeek: Run<'cardPeek'> = ({ api, signal }) => {
   const close = () => {
     turn++;
     clearTimeout(timer);
-    window?.remove();
+    if (window) leave(window);
     window = null;
     described?.removeAttribute('aria-describedby');
     described = null;

@@ -27,7 +27,7 @@ wrong numbers. The code is in [`src/api`](../src/api).
 | `inventory`  | `/v1/users/{id}/assets/collectibles`                                                  | limited items                                                                                | 5 min      |
 | `avatar`     | `/v2/avatar/users/{id}/avatar`                                                        | the current outfit                                                                           | 5 min      |
 | `apis`       | `/profile-insights-api/v1/multiProfileInsights` (POST) ✱                              | mutual friends, since when you are friends, how old an account is; up to 50 people at a time | 5 min      |
-| `groups`     | `/v2/users/{id}/groups/roles`                                                         | communities in common                                                                        | 5 min      |
+| `groups`     | `/v2/users/{id}/groups/roles`                                                         | communities in common, your role and rank, friends in a community                            | 5 min      |
 | `inventory`  | `/v1/users/{id}/items/{type}/{id}/is-owned`                                           | friends who own an item                                                                      | 10 min     |
 | `inventory`  | `/v1/users/{id}/categories`                                                           | which lists an inventory has                                                                 | 1 h        |
 | `inventory`  | `/v2/users/{id}/inventory/{type}`                                                     | inventory search                                                                             | 5 min      |
@@ -42,6 +42,7 @@ wrong numbers. The code is in [`src/api`](../src/api).
 | `apis`       | `/transaction-records/v1/users/{id}/transactions` ✱                                   | your purchases                                                                               | 5 min      |
 | `apis`       | `/search-api/omni-search`                                                             | search                                                                                       | 1 min      |
 | `groups`     | `/v1/groups/{id}`, `/v2/groups`                                                       | community and its date                                                                       | 5 min, 1 h |
+| `groups`     | `/v1/groups/{id}/roles`                                                               | ranks of a community                                                                         | 5 min      |
 | `groups`     | `/v1/groups/search/lookup`                                                            | communities by name                                                                          | 1 min      |
 | `thumbnails` | `/v1/batch` (POST)                                                                    | pictures, up to 100 at a time                                                                | 1 h        |
 

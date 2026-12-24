@@ -11,13 +11,15 @@ import { shelf } from '../../ui/shelf.ts';
 
 /** From here on Roblox writes "10K+". */
 const ROUNDED = 10_000;
+/** The most visited experiences, whose players are added up. The rest hardly count. */
+const BUSIEST = 100;
 
 /** Exact numbers under the name of a community, and everything it has made. */
 export const communityFacts: Run<'communityFacts'> = async ({ api, page, signal, place, first }) => {
   const { id } = page as { id: number };
   const header = await first('.group-profile-header');
-  const slots = Array.from({ length: 3 }, () => h('span', { class: 'rn-slot' }));
-  const [members, created, visits] = slots as [HTMLElement, HTMLElement, HTMLElement];
+  const slots = Array.from({ length: 4 }, () => h('span', { class: 'rn-slot' }));
+  const [members, created, visits, playing] = slots as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
   const copy = button({ label: t('communityId', id), icon: 'copy', size: 'small', onClick: () => void copyText(String(id)) });
   shelf(place, header, slots, copy);
 
@@ -53,7 +55,7 @@ export const communityFacts: Run<'communityFacts'> = async ({ api, page, signal,
     api.communities
       .created(id, signal)
       .then((time) => time && fill(created, pill(t('createdOn', day(time)), 'clock', `${moment(time)} (${ago(time)})`))),
-    api.communities.experiences(id, signal).then(({ data, complete }) => {
+    api.communities.experiences(id, signal).then(async ({ data, complete }) => {
       if (data.length === 0) return;
       const works = [...data].sort((a, b) => b.placeVisits - a.placeVisits);
       const total = works.reduce((sum, work) => sum + work.placeVisits, 0);
@@ -65,6 +67,9 @@ export const communityFacts: Run<'communityFacts'> = async ({ api, page, signal,
       });
       open.title = plural('experienceCount', works.length);
       fill(visits, open);
+      const now = await Promise.all(works.slice(0, BUSIEST).map((work) => api.experiences.get(work.id)));
+      const players = now.reduce((sum, details) => sum + (details?.playing ?? 0), 0);
+      if (players > 0) fill(playing, pill(t('playingNow', full(players)), 'users', t('playingNowHint')));
     }),
   ]);
 };

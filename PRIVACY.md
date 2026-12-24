@@ -13,6 +13,7 @@ In your browser, in the extension's own storage. Websites cannot open it:
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | Settings that differ from the defaults                   | when you change them                                                                |
 | Pinned and hidden experiences, order of the rows on Home | when you choose them                                                                |
+| Whether the menu is folded, order of your communities    | when you change them                                                                |
 | Private notes                                            | when you write them                                                                 |
 | The last servers you joined through RoNoscez             | when you join; can be turned off                                                    |
 | The last items you looked at                             | when you open an item; can be turned off                                            |

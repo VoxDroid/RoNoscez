@@ -68,6 +68,7 @@ const DYNAMIC: Record<string, readonly string[]> = {
   error: httpKinds,
   sort: mapped('sort'),
   show: mapped('show'),
+  communities: mapped('communities'),
   prefer: mapped('prefer'),
   join: choices('quickJoin', 'prefer'),
   joinAbout: choices('quickJoin', 'prefer'),

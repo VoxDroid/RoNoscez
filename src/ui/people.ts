@@ -4,8 +4,8 @@ import { h } from '../core/dom.ts';
 import { moreList } from './layout.ts';
 import { picture } from './picture.ts';
 
-/** A list of people, with their picture and a link to their profile. */
-export function people(api: Pick<Api, 'thumbnails'>, list: readonly Person[]): HTMLElement {
+/** A list of people, with their picture, a link to their profile and room for one detail. */
+export function people(api: Pick<Api, 'thumbnails'>, list: readonly Person[], detail?: (person: Person) => string): HTMLElement {
   return moreList(
     list,
     (person) =>
@@ -19,6 +19,7 @@ export function people(api: Pick<Api, 'thumbnails'>, list: readonly Person[]): H
           h('a', { href: `/users/${person.id}/profile` }, person.displayName),
           h('p', {}, `@${person.name}`),
         ),
+        detail && h('div', { class: 'rn-row-side' }, h('small', {}, detail(person))),
       ),
     20,
     'rn-rows',

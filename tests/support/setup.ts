@@ -37,6 +37,8 @@ beforeEach(() => {
   vi.stubGlobal('chrome', fakeChrome());
   vi.stubGlobal('IntersectionObserver', FakeIntersections);
   FakeIntersections.visible = true;
+  // Nothing moves in the made-up browser.
+  Element.prototype.getAnimations = () => [];
   document.documentElement.innerHTML = '<head></head><body class="rbx-body light-theme"></body>';
   history.replaceState(null, '', 'https://www.roblox.com/home');
 });

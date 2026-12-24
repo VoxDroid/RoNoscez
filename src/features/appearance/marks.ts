@@ -15,3 +15,4 @@ function mark<I extends FeatureId>(attribute: string): (context: Context<I>) => 
 
 export const declutter: Run<'declutter'> = mark('data-rn-declutter');
 export const streamerMode: Run<'streamerMode'> = mark('data-rn-streamer');
+export const motion: Run<'motion'> = mark('data-rn-motion');

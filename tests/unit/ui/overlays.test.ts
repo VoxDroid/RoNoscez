@@ -75,6 +75,19 @@ describe('openDialog', () => {
     expect(dialog.open).toBe(false);
   });
 
+  it('closes with Escape, also when the page takes that key for itself', () => {
+    const dialog = openDialog('x', null, live());
+    press(dialog, 'a');
+    press(dialog, 'Escape');
+    // This much is up to the browser.
+    expect(dialog.open).toBe(true);
+    const taken = (event: Event) => event.preventDefault();
+    addEventListener('keydown', taken, { capture: true });
+    press(dialog, 'Escape');
+    removeEventListener('keydown', taken, { capture: true });
+    expect(dialog.open).toBe(false);
+  });
+
   it('works for a dialog made elsewhere', () => {
     const dialog = h('dialog', {}, h('input'));
     closeOnBackdrop(dialog);

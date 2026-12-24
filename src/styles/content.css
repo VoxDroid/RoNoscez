@@ -222,6 +222,7 @@
 .rn meter::-webkit-meter-optimum-value {
   border-radius: 3px;
   background: var(--rn-accent);
+  transition: width 240ms var(--rn-ease);
 }
 
 .rn .rn-progress::-moz-progress-bar,
@@ -276,11 +277,11 @@
   width: 100%;
   height: auto;
   aspect-ratio: 1;
-  transition: filter 120ms;
+  transition: translate 200ms var(--rn-ease);
 }
 
 .rn .rn-tile:hover .rn-picture {
-  filter: brightness(1.08);
+  translate: 0 -3px;
 }
 
 .rn .rn-tile-name {
@@ -328,12 +329,49 @@
   border-radius: 16px;
   background: var(--rn-page);
   box-shadow: var(--rn-shadow);
+  opacity: 0;
+  translate: 0 12px;
+  scale: 0.98;
+}
+
+/* Opens and closes with the same move, together with what is behind it. */
+.rn-dialog,
+.rn-dialog::backdrop,
+.rn-palette,
+.rn-palette::backdrop {
+  transition:
+    opacity 180ms var(--rn-ease, ease-out),
+    translate 220ms var(--rn-ease, ease-out),
+    scale 220ms var(--rn-ease, ease-out),
+    overlay 180ms allow-discrete,
+    display 180ms allow-discrete;
+}
+
+:is(.rn-dialog, .rn-palette)[open] {
+  opacity: 1;
+  translate: 0;
+  scale: 1;
 }
 
 .rn-dialog[open] {
   display: flex;
   flex-direction: column;
-  animation: rn-rise 180ms var(--rn-ease);
+}
+
+:is(.rn-dialog, .rn-palette)[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  :is(.rn-dialog, .rn-palette)[open] {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.98;
+  }
+
+  :is(.rn-dialog, .rn-palette)[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 .rn-wide-dialog {
@@ -343,6 +381,7 @@
 .rn-dialog::backdrop,
 .rn-palette::backdrop {
   background: rgb(0 0 0 / 55%);
+  opacity: 0;
 }
 
 .rn-dialog > header {
@@ -469,7 +508,6 @@
 
 .rn-palette {
   margin-top: 12vh;
-  animation: rn-rise 140ms var(--rn-ease);
 }
 
 .rn-palette > label {
@@ -552,6 +590,13 @@
   display: block;
   width: 100%;
   height: 100%;
+  animation: rn-draw 600ms var(--rn-ease);
+}
+
+@keyframes rn-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
 }
 
 .rn-chart-line {
@@ -709,6 +754,187 @@
   display: none;
 }
 
+/* Communities */
+
+.rn-column {
+  display: flex;
+  flex-direction: column;
+  /* The Tab key follows what is seen, not the order in the page. */
+  reading-flow: flex-visual;
+}
+
+.rn.rn-communities-sort {
+  display: flex;
+  margin-top: 8px;
+}
+
+.rn-communities-sort .rn-select,
+.rn-communities-sort select {
+  width: 100%;
+}
+
+/*
+ * The menu on the left. Its icons are in the middle of the first 80 pixels, so
+ * folding only moves the line up to which it can be seen: the menu goes to the
+ * left, and what is in it goes to the right by just as much.
+ */
+.rn-fold {
+  display: none;
+}
+
+@media (min-width: 1141px) {
+  .rn.rn-fold {
+    display: block;
+    margin: 0 4px 0 6px;
+  }
+
+  .rbx-navbar-header > div:has(> .rn-fold) {
+    width: auto;
+    margin-right: 20px;
+  }
+
+  /*
+   * Roblox has a variable for this width, but changing it at the top would make
+   * the browser look at every element again. Only these use it.
+   */
+  [data-rn-folded] .logged-in .container-main {
+    margin-left: 80px !important;
+  }
+
+  [data-rn-folded] .logged-in :is(.container-footer, .security-banner, .groups-list-sidebar, .group-cover-photo-fullwidth) {
+    --left-nav-reserved-width: 80px !important;
+  }
+
+  /* What slides in from the side must not make the page scroll to the side. */
+  #wrap,
+  #footer-container {
+    overflow-x: clip;
+  }
+
+  [data-rn-menu] {
+    overflow: clip !important;
+    background: var(--color-surface-0);
+
+    &,
+    & > div {
+      transition: translate 260ms cubic-bezier(0.2, 0, 0, 1) !important;
+    }
+
+    & nav > ul > li > :is(a, button) {
+      clip-path: inset(-4px round 8px);
+      transition: clip-path 260ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    & nav > ul > li > a > .size-1800 {
+      transform-origin: 0 50%;
+      transition: scale 260ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    & nav > ul > li > :is(a, button) > :not([role="presentation"], .size-1000, .size-1800),
+    & nav > ul > li > a > img {
+      transition: opacity 160ms;
+    }
+
+    /* What is waiting is a dot on the icon while the number is out of sight. */
+    & a:has(.foundation-web-status-indicator) > .size-1000::after {
+      position: absolute;
+      top: 6px;
+      left: 32px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--color-action-emphasis-background, #335fff);
+      box-shadow: 0 0 0 2px var(--color-surface-0, #fff);
+      content: "";
+      scale: 0;
+      transition: scale 200ms cubic-bezier(0.2, 0, 0, 1);
+    }
+  }
+
+  [data-rn-menu]:not([data-rn-menu="open"])::after {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 1px;
+    background: var(--color-stroke-default, transparent);
+    content: "";
+  }
+
+  [data-rn-menu="folded"],
+  [data-rn-menu="peek"]:not(:hover, :has(:focus-visible)) {
+    translate: -209px;
+
+    & > div {
+      translate: 209px;
+    }
+
+    & nav > ul > li > :is(a, button):has(> .size-1000) {
+      clip-path: inset(0 calc(100% - 48px) 0 0 round 8px);
+    }
+
+    & nav > ul > li > :is(a, button) > :not([role="presentation"], .size-1000, .size-1800),
+    & nav > ul > li > a > img {
+      opacity: 0;
+    }
+
+    & nav > ul > li > a > .size-1800 {
+      scale: 0.667;
+    }
+
+    & a:has(.foundation-web-status-indicator) > .size-1000::after {
+      scale: 1;
+    }
+  }
+
+  /* Under the pointer or the Tab key it opens over the page, which stays where it is. */
+  [data-rn-menu="peek"]:is(:hover, :has(:focus-visible)) {
+    box-shadow: 0 0 28px rgb(0 0 0 / 24%);
+
+    &,
+    & > div,
+    & nav > ul > li > *,
+    & nav > ul > li > * > * {
+      transition-delay: 120ms !important;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-rn-menu],
+  [data-rn-menu] *,
+  [data-rn-menu] *::after {
+    transition-duration: 1ms !important;
+  }
+}
+
+/* Smooth motion on Roblox's own pages */
+
+@keyframes rn-drop {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-rn-motion~="popups"] [data-radix-popper-content-wrapper] > * {
+    animation: rn-drop 160ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  [data-rn-motion~="popups"] .search-landing-container {
+    animation: rn-appear 140ms;
+  }
+
+  [data-rn-motion~="cards"] :is(.game-card-thumb-container, .item-card-thumb-container) {
+    transition: translate 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  [data-rn-motion~="cards"]
+    :is(.game-card-link, .item-card-link, .item-card-container):hover
+    :is(.game-card-thumb-container, .item-card-thumb-container) {
+    translate: 0 -3px;
+  }
+}
+
 /* Where RoNoscez shows the same thing with more to it, Roblox's own steps aside. */
 .rn-replaced,
 .rn-instead ~ .game-badges-list,
@@ -721,6 +947,27 @@
   border: 0;
   background: none;
   text-align: start;
+}
+
+/* With the measures of Roblox's newer menus. */
+.rn.rn-nav-entry {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--rn-text);
+  font-family: inherit;
+  font-size: 16px;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+
+.rn.rn-nav-entry:is(:hover, :focus-visible) {
+  background: var(--rn-hover);
 }
 
 /* On the line of the heading, without pushing anything down. */

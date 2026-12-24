@@ -36,7 +36,7 @@ export function currentUser(): number | null {
   return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
-const membership = obj({ group: obj({ id, name: str, memberCount: or(num, 0) }), role: obj({ name: str }) });
+const membership = obj({ group: obj({ id, name: str, memberCount: or(num, 0) }), role: obj({ name: str, rank: or(num, 0) }) });
 const owned = obj({ assetId: id, assetName: str, created: date });
 
 export interface Membership {
@@ -44,6 +44,7 @@ export interface Membership {
   name: string;
   memberCount: number;
   role: string;
+  rank: number;
 }
 
 /** One kind of thing in an inventory. */
@@ -169,7 +170,7 @@ export function users(http: Http) {
         ttl: 5 * MINUTE,
         signal,
       });
-      return data.map(({ group, role }) => ({ ...group, role: role.name }));
+      return data.map(({ group, role }) => ({ ...group, role: role.name, rank: role.rank }));
     },
 
     owns: (userId: number, type: 'Asset' | 'Bundle', itemId: number, signal?: AbortSignal): Promise<boolean> =>

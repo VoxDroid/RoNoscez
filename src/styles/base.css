@@ -168,7 +168,8 @@
   cursor: pointer;
   transition:
     background-color 120ms var(--rn-ease),
-    opacity 120ms;
+    opacity 120ms,
+    scale 160ms var(--rn-ease);
 }
 
 .rn .rn-standard {
@@ -190,7 +191,8 @@
 }
 
 .rn .rn-button:active:not(:disabled) {
-  opacity: 0.75;
+  opacity: 0.8;
+  scale: 0.96;
 }
 
 .rn .rn-button:disabled {
@@ -456,12 +458,75 @@
   }
 }
 
+@keyframes rn-sink {
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.rn-leaving {
+  pointer-events: none;
+  animation: rn-sink 120ms ease-in forwards;
+}
+
+/* Rows and tiles come in one after the other, but nobody waits for the last. */
+.rn :is(.rn-rows, .rn-tiles) > li {
+  transition:
+    opacity 240ms var(--rn-ease),
+    translate 240ms var(--rn-ease);
+  transition-delay: 160ms;
+
+  &:nth-child(12n + 1) {
+    transition-delay: 0ms;
+  }
+
+  &:nth-child(12n + 2) {
+    transition-delay: 20ms;
+  }
+
+  &:nth-child(12n + 3) {
+    transition-delay: 40ms;
+  }
+
+  &:nth-child(12n + 4) {
+    transition-delay: 60ms;
+  }
+
+  &:nth-child(12n + 5) {
+    transition-delay: 80ms;
+  }
+
+  &:nth-child(12n + 6) {
+    transition-delay: 100ms;
+  }
+
+  &:nth-child(12n + 7) {
+    transition-delay: 120ms;
+  }
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+.rn .rn-facts {
+  animation: rn-appear 240ms var(--rn-ease);
+}
+
+.rn .rn-row {
+  transition: background-color 120ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rn,
+  .rn::backdrop,
   .rn *,
   .rn *::before,
   .rn *::after {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
+    transition-delay: 0s !important;
   }
 }

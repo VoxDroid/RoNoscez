@@ -303,7 +303,7 @@ describe('search', () => {
     await search('server');
     await go('#communities');
     expect(byName<HTMLInputElement>('Search settings').value).toBe('');
-    expect(titles()).toEqual(['Community details']);
+    expect(titles()).toEqual(['Community details', 'Your communities', 'Ranks', 'Friends in a community']);
     expect(current()).toEqual(['Communities']);
   });
 
