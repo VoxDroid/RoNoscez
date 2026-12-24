@@ -1,3 +1,4 @@
+import { currentUser } from '../../api/users.ts';
 import { h } from '../../core/dom.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
@@ -65,6 +66,7 @@ export const sideBar: Run<'sideBar'> = async ({ vault, options, signal, each, pl
   each('.left-nav', show);
   show();
   each('#header .rbx-navbar-header .navbar-header', (logo) => {
-    place(h('span', { class: 'rn rn-fold' }, toggle), 'before', logo);
+    // Roblox has this menu only for people who are signed in.
+    if (currentUser()) place(h('span', { class: 'rn rn-fold' }, toggle), 'before', logo);
   });
 };

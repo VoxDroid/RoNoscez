@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { around } from '../../../../src/features/appearance/sidebar.ts';
-import { $, $$, byName, page, run } from '../../../support/feature.ts';
+import { $, $$, byName, page, run, signIn } from '../../../support/feature.ts';
 
 const HOME = 'https://www.roblox.com/home';
 const HTML = `<div id="header"><div class="rbx-navbar-header"><div><div class="navbar-header"></div></div></div></div>
@@ -11,7 +11,8 @@ const menu = () => $('.left-nav').getAttribute('data-rn-menu');
 const toggle = () => byName('Menu on the left');
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
-async function open(options = {}, content = HTML) {
+async function open(options = {}, content = HTML, me = 7) {
+  if (me) signIn(me);
   page(content);
   return run('sideBar', HOME, {}, options);
 }
@@ -52,6 +53,12 @@ describe('the menu on the left', () => {
     await vi.waitFor(() => expect(html.hasAttribute('data-rn-folded')).toBe(true));
     page(HTML);
     await vi.waitFor(() => expect(menu()).toBe('folded'));
+  });
+
+  it('has no button when signed out, because there is no menu', async () => {
+    await open({}, HTML, 0);
+    await settle();
+    expect($$('.rn')).toHaveLength(0);
   });
 
   it('follows another tab', async () => {
