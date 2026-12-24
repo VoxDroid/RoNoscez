@@ -7,6 +7,7 @@ import { money } from './money.ts';
 import { search } from './search.ts';
 import { servers } from './servers.ts';
 import { thumbnails } from './thumbnails.ts';
+import { trades } from './trades.ts';
 import { users } from './users.ts';
 
 /**
@@ -25,6 +26,7 @@ export function createApi(http: Http) {
     search: search(http),
     servers: servers(http),
     thumbnails: thumbnails(http),
+    trades: trades(http),
     users: users(http),
   };
 }

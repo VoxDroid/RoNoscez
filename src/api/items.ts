@@ -1,6 +1,6 @@
 import type { Http } from '../core/http.ts';
 import { arr, bool, date, type Infer, id, maybe, num, obj, oneOf, or, some, str } from '../core/schema.ts';
-import { HOUR, MINUTE, pageOf, url } from './shared.ts';
+import { HOUR, MINUTE, type PageOf, pageOf, url } from './shared.ts';
 
 const type = oneOf('Asset', 'Bundle');
 
@@ -22,6 +22,9 @@ const item = obj({
   itemRestrictions: or(arr(str), []),
 });
 
+/** One copy of a limited item. The owner is null when that person keeps their inventory private. */
+const copy = obj({ serialNumber: or(num, null), owner: or(obj({ id, type: oneOf('User') }), null), updated: date });
+
 const point = obj({ value: num, date });
 const history = obj({ priceDataPoints: some(point), volumeDataPoints: some(point) });
 
@@ -30,6 +33,12 @@ const NEVER_SOLD = 1;
 
 export type ItemType = Infer<typeof type>;
 export type Item = Infer<typeof item>;
+export interface Copy {
+  serial: number | null;
+  owner: number | null;
+  /** When it last changed hands. */
+  since: number;
+}
 export type Point = Infer<typeof point>;
 
 /** Limited items are the ones that people can sell to each other. */
@@ -66,6 +75,21 @@ export function items(http: Http) {
     async bundles(assetId: number, signal?: AbortSignal): Promise<{ id: number; name: string }[]> {
       const address = url('catalog', `/v1/assets/${assetId}/bundles`, { limit: 100, sortOrder: 'Asc' });
       return (await http.get(address, pageOf(obj({ id, name: str })), { ttl: 10 * MINUTE, signal })).data;
+    },
+
+    /** The copies of a limited item, a hundred at a time. */
+    async copies(assetId: number, sortOrder: 'Asc' | 'Desc', cursor: string | null, signal?: AbortSignal): Promise<PageOf<Copy>> {
+      const address = url('inventory', `/v2/assets/${assetId}/owners`, { limit: 100, sortOrder, cursor });
+      const { data, next } = await http.get(address, pageOf(copy), { ttl: 5 * MINUTE, signal });
+      return {
+        data: data.map(({ serialNumber, owner, updated }) => ({
+          // Older copies have none, or a zero.
+          serial: serialNumber || null,
+          owner: owner?.id ?? null,
+          since: updated,
+        })),
+        next,
+      };
     },
 
     /** When an asset last changed. Bundles do not have this. */

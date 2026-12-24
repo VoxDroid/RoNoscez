@@ -52,6 +52,27 @@ describe('pinned experiences', () => {
     ]);
   });
 
+  it('stays below the title of the page', async () => {
+    page('<div id="HomeContainer"><div class="section"><h1>Home</h1></div><div id="first"></div></div>');
+    await save(pin(1));
+    await run('pins', HOME, routes());
+    await drawn();
+    expect($('.section').nextElementSibling?.classList.contains('rn-pins')).toBe(true);
+  });
+
+  it('says when something was updated in the last three days', async () => {
+    homePage();
+    await save(pin(1), pin(2));
+    const updated = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    await run(
+      'pins',
+      HOME,
+      routes({ [GAMES]: { data: [experience(1, { updated: updated(2) }), experience(2, { updated: updated(4) })] } }),
+    );
+    await vi.waitFor(() => expect($$('.rn-news').map(textOf)).toEqual(['Updated 2 days ago']));
+    expect($('.rn-news').closest('a')?.title).toBe('Pin 1');
+  });
+
   it('adds pictures, ratings and players, asking once for all of them', async () => {
     homePage();
     await save(pin(1), pin(2));

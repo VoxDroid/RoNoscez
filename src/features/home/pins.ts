@@ -1,11 +1,14 @@
 import { fill, h } from '../../core/dom.ts';
-import { percent, short } from '../../core/format.ts';
+import { ago, moment, percent, short } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { icon } from '../../ui/icons.ts';
 import { moreList, panel } from '../../ui/layout.ts';
 import { picture } from '../../ui/picture.ts';
 import { rating } from '../experiences/facts.ts';
+
+/** For how long an update counts as news. */
+const NEWS = 3 * 24 * 60 * 60_000;
 
 type Pin = { universeId: number; placeId: number; name: string };
 
@@ -22,6 +25,9 @@ export const pins: Run<'pins'> = async ({ api, vault, page, signal, place, first
           numbers,
           share !== null && h('span', { title: t('rating') }, icon('check', 14), percent(share)),
           details && h('span', { title: t('playing') }, icon('users', 14), short(details.playing)),
+          details &&
+            Date.now() - details.updated < NEWS &&
+            h('span', { class: 'rn-news', title: moment(details.updated) }, t('updatedAgo', ago(details.updated))),
         );
       })
       // The tile still works as a link without its numbers.
@@ -41,6 +47,13 @@ export const pins: Run<'pins'> = async ({ api, vault, page, signal, place, first
   };
   draw(await vault.pins.get());
   vault.pins.onChange(draw, signal);
-  if (page.kind === 'home') place(root, 'prepend', await first('#HomeContainer'));
-  else place(root, 'before', await first('.games-list-container'));
+  if (page.kind !== 'home') {
+    place(root, 'before', await first('.games-list-container'));
+    return;
+  }
+  const home = await first('#HomeContainer');
+  // Below the title of the page, if it has one.
+  const title = home.querySelector(':scope > .section:has(h1)');
+  if (title) place(root, 'after', title);
+  else place(root, 'prepend', home);
 };

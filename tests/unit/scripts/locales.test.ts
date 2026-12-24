@@ -74,6 +74,8 @@ const DYNAMIC: Record<string, readonly string[]> = {
   requests: mapped('requests'),
   wear: mapped('wear'),
   transactions: mapped('transactions'),
+  trades: mapped('trades'),
+  tradeStatus: mapped('tradeStatus'),
   prefer: mapped('prefer'),
   join: choices('quickJoin', 'prefer'),
   joinAbout: choices('quickJoin', 'prefer'),

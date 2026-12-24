@@ -1,0 +1,127 @@
+import { describe, expect, it, vi } from 'vitest';
+import { $, $$, byName, choose, page, run, signIn, textOf } from '../../../support/feature.ts';
+import { type Call, status } from '../../../support/roblox.ts';
+
+const WHERE = 'https://www.roblox.com/catalog/100/x';
+const PAGE = '<div id="asset-resale-data-container"></div>';
+const DETAILS = 'catalog /v1/catalog/items/100/details';
+const OWNERS = 'inventory /v2/assets/100/owners';
+const PEOPLE = 'users /v1/users';
+const LOOK = 'See who owns this';
+const limited = (...itemRestrictions: string[]) => ({ id: 100, itemType: 'Asset', name: 'Hat', itemRestrictions });
+const copy = (serialNumber: number | null, owner: number | null, type = 'User') => ({
+  serialNumber,
+  owner: owner && { id: owner, type },
+  updated: '2020-06-01T12:00:00Z',
+});
+const PAGES: Record<string, object> = {
+  Asc: { data: [copy(0, 1), copy(1234, 2), copy(3, null), copy(4, 9), copy(5, 1)], nextPageCursor: 'p2' },
+  'Asc p2': { data: [copy(6, 2), copy(7, 5, 'Group')], nextPageCursor: null },
+  Desc: { data: [copy(99, null)], nextPageCursor: 'same' },
+  'Desc same': { data: [copy(98, 1)], nextPageCursor: 'same' },
+};
+const owners = ({ url }: Call) =>
+  PAGES[[url.searchParams.get('sortOrder'), url.searchParams.get('cursor')].filter(Boolean).join(' ')];
+// Roblox does not know number 9 any more.
+const people = ({ body }: Call) => ({
+  data: (body as { userIds: number[] }).userIds
+    .filter((id) => id !== 9)
+    .map((id) => ({ id, name: `u${id}`, displayName: `User ${id}` })),
+});
+const ROUTES = { [DETAILS]: limited('Limited'), [OWNERS]: owners, [PEOPLE]: people };
+const rows = () => $$('.rn-item-owners article').map((row) => [textOf($('a', row)), textOf($('.rn-row-side', row))]);
+const note = () => textOf($('.rn-item-owners .rn-note'));
+const pause = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+async function open(routes: Record<string, unknown> = {}) {
+  signIn();
+  page(PAGE);
+  const running = await run('itemOwners', WHERE, { ...ROUTES, ...routes });
+  await vi.waitFor(() => byName(LOOK));
+  expect(running.roblox.to(OWNERS)).toHaveLength(0);
+  byName(LOOK).click();
+  return running;
+}
+
+describe('the owners of a limited item', () => {
+  it('lists those who show it, and counts the others', async () => {
+    const { roblox, errors } = await open();
+    await vi.waitFor(() =>
+      expect(rows()).toEqual([
+        ['User 1', 'Since Jun 1, 2020'],
+        ['User 2', '#1,234Since Jun 1, 2020'],
+        ['User 1', '#5Since Jun 1, 2020'],
+      ]),
+    );
+    expect(note()).toBe('2 of 5 copies belong to people who keep that private.');
+    byName('Read more').click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(4));
+    expect(note()).toBe('3 of 7 copies belong to people who keep that private.');
+    expect(byName('Read more').hidden).toBe(true);
+    // Somebody whose name is known is not asked for again.
+    expect(roblox.to(PEOPLE).map(({ body }) => (body as { userIds: number[] }).userIds)).toEqual([[1, 2, 9]]);
+    expect(errors).toEqual([]);
+  });
+
+  it('starts at the other end when asked, and says when nobody shows it', async () => {
+    await open();
+    await vi.waitFor(() => expect(rows()).toHaveLength(3));
+    choose('Sort', 'Desc');
+    await vi.waitFor(() => expect(textOf($('.rn-item-owners'))).toContain('Nobody here shows what they own.'));
+    byName('Read more').click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(1));
+    // The same page again would never end.
+    expect(byName('Read more').hidden).toBe(true);
+  });
+
+  it('drops the answer that was on its way when the order changes', async () => {
+    const waiting: (() => void)[] = [];
+    await open({
+      [OWNERS]: (call: Call) =>
+        call.url.searchParams.get('sortOrder') === 'Asc'
+          ? new Promise((resolve) => waiting.push(() => resolve(PAGES['Asc'])))
+          : owners(call),
+    });
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    choose('Sort', 'Desc');
+    waiting[0]?.();
+    await vi.waitFor(() => expect(note()).toContain('1 of 1'));
+    await pause();
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('drops the names that come too late as well', async () => {
+    const waiting: (() => void)[] = [];
+    await open({ [PEOPLE]: (call: Call) => new Promise((resolve) => waiting.push(() => resolve(people(call)))) });
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    choose('Sort', 'Desc');
+    waiting[0]?.();
+    await vi.waitFor(() => expect(note()).toContain('1 of 1'));
+    await pause();
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('can try again', async () => {
+    let broken = true;
+    await open({ [OWNERS]: (call: Call) => (broken ? status(500) : owners(call)) });
+    await vi.waitFor(() => expect($$('.rn-item-owners [role=alert]')).toHaveLength(1));
+    broken = false;
+    byName('Try again').click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(3));
+    expect($$('.rn-item-owners [role=alert]')).toHaveLength(0);
+  });
+
+  it.each([
+    ['an item that is not limited', WHERE, { [DETAILS]: limited() }, true],
+    ['a limited item of another creator, which Roblox keeps to itself', WHERE, { [DETAILS]: limited('Collectible') }, true],
+    ['a bundle', 'https://www.roblox.com/bundles/100/x', {}, true],
+    ['somebody who is not signed in', WHERE, {}, false],
+  ])('is not there for %s', async (_, where, routes, signedIn) => {
+    if (signedIn) signIn();
+    page(PAGE);
+    const { roblox } = await run('itemOwners', where, { ...ROUTES, ...routes });
+    await pause();
+    expect($$('.rn')).toHaveLength(0);
+    expect(roblox.to(OWNERS)).toHaveLength(0);
+  });
+});

@@ -307,6 +307,54 @@
   gap: 3px;
 }
 
+.rn .rn-tile-numbers {
+  flex-wrap: wrap;
+}
+
+.rn .rn-news {
+  color: var(--rn-text);
+}
+
+.rn .rn-faces {
+  gap: 0;
+}
+
+.rn .rn-faces .rn-picture {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-right: -6px;
+  box-shadow: 0 0 0 2px var(--rn-page);
+}
+
+.rn .rn-tile:hover .rn-faces .rn-picture {
+  translate: none;
+}
+
+.rn .rn-faces > span:last-child {
+  display: block;
+  overflow: hidden;
+  margin-left: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rn .rn-swap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--rn-faint);
+  font-size: 12px;
+}
+
+.rn .rn-swap .rn-picture {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+
 /* What is on, in the list of what you have. */
 .rn .rn-tile[aria-pressed="true"] .rn-picture {
   outline: 2px solid var(--rn-text);
@@ -699,7 +747,7 @@
 
 /* Single features */
 
-.rn-pins,
+.rn-pins:has(+ .games-list-container),
 .catalog-header + .rn-recent-items {
   margin-inline: 10px;
 }
@@ -1134,7 +1182,8 @@
 
 [data-rn-declutter~="download"] :is(.download-app-nav-item, #download-the-app-container, .app-download-banner),
 [data-rn-declutter~="robux"] :is(#nav-robux-buy, .robux-menu-btn, a.buy-robux, #buy-robux-popover),
-[data-rn-declutter~="footer"] :is(#footer-container, footer.container-footer) {
+[data-rn-declutter~="footer"] :is(#footer-container, footer.container-footer),
+[data-rn-declutter~="counts"] .left-nav nav .foundation-web-status-indicator {
   display: none !important;
 }
 

@@ -22,16 +22,19 @@ import { hiddenExperiences } from './home/hidden.ts';
 import { palette } from './home/palette.ts';
 import { cardPeek } from './home/peek.ts';
 import { pins } from './home/pins.ts';
+import { friendsPlaying } from './home/playing.ts';
 import { homeRows } from './home/rows.ts';
 import { avatarSearch } from './marketplace/avatar.ts';
 import { exactRobux } from './marketplace/balance.ts';
 import { itemBundles } from './marketplace/bundles.ts';
+import { itemOwners } from './marketplace/copies.ts';
 import { itemFacts } from './marketplace/facts.ts';
 import { itemHistory } from './marketplace/history.ts';
 import { inventorySearch } from './marketplace/inventory.ts';
 import { friendsOwn } from './marketplace/owners.ts';
 import { recentItems } from './marketplace/recent.ts';
 import { spending } from './marketplace/spending.ts';
+import { tradeList } from './marketplace/tradeList.ts';
 import { tradeSearch } from './marketplace/tradeSearch.ts';
 import { tradeBalance } from './marketplace/trades.ts';
 import { transactions } from './marketplace/transactions.ts';
@@ -55,6 +58,9 @@ import { quickJoin } from './servers/quick.ts';
 export const features: Features = {
   motion,
   wearMore,
+  friendsPlaying,
+  itemOwners,
+  tradeList,
   itemBundles,
   tradeSearch,
   transactions,

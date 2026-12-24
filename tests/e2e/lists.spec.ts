@@ -148,3 +148,65 @@ test('an entry of the menu can be hidden, and stays hidden', async ({ visit, com
   await expect(next.getByRole('link', { name: 'Messages' })).toBeHidden();
   expect(complaints).toEqual([]);
 });
+
+test('all trades say what was in them, and are found by an item', async ({ visit, complaints }) => {
+  const item = (itemName: string, recentAveragePrice: number) => ({
+    itemName,
+    itemTarget: { itemType: 'Asset', targetId: '5' },
+    recentAveragePrice,
+  });
+  const trade = (id: number, displayName: string) => ({
+    id,
+    user: { id: id + 10, name: displayName.toLowerCase(), displayName },
+    created: ISO,
+    status: 'Completed',
+  });
+  const offers = (mine: object, theirs: object) => ({
+    participantAOffer: { user: { id: 7 }, robux: 0, items: [mine] },
+    participantBOffer: { user: { id: 9 }, robux: 0, items: [theirs] },
+  });
+  const page = await visit(
+    '/trades',
+    shell('<div class="trade-row-list"><div class="trades-header"><h1>Trades</h1></div></div>', ME),
+    {
+      'trades /v1/trades/Completed': { data: [trade(1, 'Ann'), trade(2, 'Bob')], nextPageCursor: null },
+      'trades /v2/trades/1': offers(item('Red Hat', 100), item('Crown', 150)),
+      'trades /v2/trades/2': offers(item('Sword', 90), item('Shoes', 40)),
+    },
+  );
+  await page.getByRole('button', { name: 'All trades' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('You get 50 more')).toBeVisible();
+  await expect(dialog.getByText('You get 50 less')).toBeVisible();
+  await dialog.getByRole('searchbox').fill('crown');
+  await expect(dialog.getByText('1 of 2')).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Bob' })).toHaveCount(0);
+  expect(complaints).toEqual([]);
+});
+
+test('Home shows what friends play, and the numbers in the menu can be hidden', async ({ visit, store, complaints }) => {
+  await store({ settings: { declutter: { on: true, download: false, robux: false, counts: true } } });
+  const playing = (id: number, lastLocation: string, rootPlaceId: number) => ({
+    id,
+    userPresence: { lastLocation, rootPlaceId },
+  });
+  const page = await visit(
+    '/home',
+    shell(
+      `<div class="left-nav"><nav><ul><li><a href="/x">Friends <b class="foundation-web-status-indicator">231</b></a></li></ul></nav></div>
+       <div id="HomeContainer"><div class="friend-carousel-container"><h2>Friends</h2></div></div>`,
+      ME,
+    ),
+    {
+      'friends /v1/users/7/friends/online': { data: [playing(1, 'Tower', 10), playing(2, 'Kite', 20), playing(3, 'Kite', 20)] },
+      'users /v1/users': { data: [1, 2, 3].map((id) => ({ id, name: `u${id}`, displayName: `User ${id}` })) },
+      'apis /universes/v1/places/': { universeId: 1 },
+    },
+  );
+  const row = page.getByRole('region', { name: 'Friends are playing' });
+  await expect(row.locator('.rn-tile-name')).toHaveText(['Kite', 'Tower']);
+  await expect(row.getByText('2 friends')).toBeVisible();
+  await expect(row.getByText('User 1')).toBeVisible();
+  await expect(page.getByText('231')).toBeHidden();
+  expect(complaints).toEqual([]);
+});

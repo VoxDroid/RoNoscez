@@ -14,6 +14,9 @@ function amount(element: Element | undefined): number | null {
   return /^\d[\d.,\s]*$/.test(text) ? Number(text.replace(/\D/g, '')) : null;
 }
 
+/** What arrives of Robux that somebody gives. */
+export const afterFee = (robux: number) => robux - Math.ceil(FEE * robux);
+
 export interface Worth {
   /** What it costs the one who gives it. */
   given: number;
@@ -32,7 +35,7 @@ export function worthOf(offer: Element): Worth | null {
   const left = amount(lines[last - 1]);
   const items = [...offer.querySelectorAll('.text-robux-tile, .text-robux')].reduce((sum, item) => sum + (amount(item) ?? 0), 0);
   const robux = given - items;
-  return left === robux - Math.ceil(FEE * robux) ? { given, received: items + left } : null;
+  return left === afterFee(robux) ? { given, received: items + left } : null;
 }
 
 /** Who gets more out of a trade, in one line above both offers. */
