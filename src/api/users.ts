@@ -1,5 +1,5 @@
 import type { Http } from '../core/http.ts';
-import { arr, bool, date, type Infer, id, num, obj, or, some, str } from '../core/schema.ts';
+import { arr, bool, date, type Infer, id, num, obj, or, record, some, str } from '../core/schema.ts';
 import { allPages, MINUTE, pageOf, url } from './shared.ts';
 
 const user = obj({ id, name: str, displayName: str, created: date, isBanned: or(bool, false) });
@@ -56,6 +56,29 @@ export function users(http: Http) {
         return { data: page.PageItems, next: page.NextCursor || null };
       }, 30);
       return list.data.map((friend) => friend.id);
+    },
+
+    /** Friends that the person who is signed in shares with somebody. */
+    async mutual(userId: number, signal?: AbortSignal): Promise<{ id: number; name: string; displayName: string }[]> {
+      const person = obj({ username: str, displayName: str });
+      const insight = obj({ mutualFriendInsight: obj({ mutualFriends: record(person) }) });
+      const shape = obj({ userInsights: some(obj({ profileInsights: some(insight) })) });
+      const body = { userIds: [userId], rankingStrategy: 'tc_info_boost' };
+      const { userInsights } = await http.post(url('apis', '/profile-insights-api/v1/multiProfileInsights'), body, shape, {
+        signal,
+      });
+      return userInsights
+        .flatMap((user) => user.profileInsights)
+        .flatMap((entry) => Object.entries(entry.mutualFriendInsight.mutualFriends))
+        .map(([key, { username, displayName }]) => ({ id: Number(key), name: username, displayName }));
+    },
+
+    /** Minutes that this person played each experience in the last seven days, as Roblox counts them. */
+    async week(signal?: AbortSignal): Promise<Map<number, number>> {
+      const shape = obj({ universeWeeklyScreentimes: some(obj({ universeId: id, weeklyMinutes: num })) });
+      const address = url('apis', '/parental-controls-api/v1/parental-controls/get-top-weekly-screentime-by-universe');
+      const { universeWeeklyScreentimes } = await http.get(address, shape, { ttl: 5 * MINUTE, signal });
+      return new Map(universeWeeklyScreentimes.map((entry) => [entry.universeId, entry.weeklyMinutes]));
     },
 
     async names(userIds: number[], signal?: AbortSignal): Promise<Map<number, string>> {

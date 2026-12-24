@@ -12,12 +12,14 @@ import { hiddenExperiences } from './home/hidden.ts';
 import { palette } from './home/palette.ts';
 import { cardPeek } from './home/peek.ts';
 import { pins } from './home/pins.ts';
+import { homeRows } from './home/rows.ts';
 import { exactRobux } from './marketplace/balance.ts';
 import { itemFacts } from './marketplace/facts.ts';
 import { itemHistory } from './marketplace/history.ts';
 import { recentItems } from './marketplace/recent.ts';
 import { spending } from './marketplace/spending.ts';
 import { profileFacts } from './profiles/facts.ts';
+import { mutualFriends } from './profiles/mutual.ts';
 import { notes } from './profiles/notes.ts';
 import { outfitValue } from './profiles/outfit.ts';
 import { friendWatch } from './profiles/watch.ts';
@@ -37,8 +39,10 @@ export const features: Features = {
   experiencePlaces,
   friendWatch,
   hiddenExperiences,
+  homeRows,
   itemFacts,
   itemHistory,
+  mutualFriends,
   notes,
   outfitValue,
   palette,

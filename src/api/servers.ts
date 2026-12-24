@@ -2,7 +2,14 @@ import type { Http } from '../core/http.ts';
 import { type Infer, num, obj, or, str } from '../core/schema.ts';
 import { type PageOf, pageOf, url } from './shared.ts';
 
-const server = obj({ id: str, playing: or(num, 0), maxPlayers: num, ping: or(num, null), fps: or(num, null) });
+const server = obj({
+  id: str,
+  playing: or(num, 0),
+  maxPlayers: num,
+  ping: or(num, null),
+  fps: or(num, null),
+  friendCount: or(num, 0),
+});
 
 export type Server = Infer<typeof server>;
 

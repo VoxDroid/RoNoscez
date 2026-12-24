@@ -72,6 +72,7 @@ export function createVault(area: chrome.storage.StorageArea) {
     notes: new Cell(area, 'notes', record(str), {}),
     servers: new Cell(area, 'servers', some(joined), []),
     items: new Cell(area, 'items', some(item), []),
+    rows: new Cell(area, 'rows', obj({ order: some(str), hidden: some(str) }), { order: [], hidden: [] }),
     friends: new Cell(area, 'friends', maybe(watch), null),
   };
 }

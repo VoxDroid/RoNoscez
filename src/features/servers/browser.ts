@@ -56,6 +56,7 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
           h('strong', {}, t('playersOf', full(server.playing), full(server.maxPlayers))),
           h('meter', { min: 0, max: server.maxPlayers, value: server.playing, 'aria-hidden': 'true' }),
         ),
+        server.friendCount > 0 && pill(plural('friendsHere', server.friendCount), 'users'),
         server.ping !== null &&
           h('span', { class: `rn-pill rn-ping-${pingLevel(server.ping)}`, title: t('pingHint') }, t('ping', full(server.ping))),
         server.fps !== null &&

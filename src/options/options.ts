@@ -194,7 +194,7 @@ async function data(vault: Vault, settings: Settings, redraw: () => void): Promi
             label: t('reset'),
             size: 'small',
             onClick: () =>
-              void settings.reset().then(() => {
+              void Promise.all([settings.reset(), vault.rows.set({ order: [], hidden: [] })]).then(() => {
                 redraw();
                 toast(t('resetDone'));
               }),

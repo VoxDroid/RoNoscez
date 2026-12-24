@@ -1,6 +1,7 @@
 import type { Experience, Votes } from '../../api/experiences.ts';
+import { currentUser } from '../../api/users.ts';
 import { h } from '../../core/dom.ts';
-import { ago, day, full, moment, percent, short } from '../../core/format.ts';
+import { ago, day, duration, full, moment, percent, short } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { promote } from '../../core/vault.ts';
@@ -34,6 +35,10 @@ function ratingFact(votes: Votes | null): Fact | null {
     value: percent(share, 1),
     hint: t('ratingHint', full(votes.upVotes), full(votes.downVotes)),
   };
+}
+
+function weekFact(minutes: number | undefined): Fact | null {
+  return minutes ? { label: t('yourWeek'), value: duration(minutes), hint: t('yourWeekHint') } : null;
 }
 
 export const experienceFacts: Run<'experienceFacts'> = async (context) => {
@@ -78,11 +83,17 @@ export const experienceFacts: Run<'experienceFacts'> = async (context) => {
   await loadInto({
     into: body,
     signal,
-    load: () => Promise.all([api.experiences.get(universeId), api.experiences.votes(universeId).catch(() => null)]),
-    show: ([details, votes]) =>
+    load: () =>
+      Promise.all([
+        api.experiences.get(universeId),
+        api.experiences.votes(universeId).catch(() => null),
+        currentUser() ? api.users.week(signal).catch(() => null) : null,
+      ]),
+    show: ([details, votes, week]) =>
       details
         ? facts(
             ratingFact(votes),
+            weekFact(week?.get(universeId)),
             { label: t('updated'), value: ago(details.updated), hint: moment(details.updated) },
             { label: t('created'), value: day(details.created), hint: moment(details.created) },
             { label: t('visitsPerDay'), value: short(visitsPerDay(details)), hint: t('visitsPerDayHint', full(details.visits)) },

@@ -22,6 +22,17 @@ export function percent(share: number, digits = 0): string {
   return share.toLocaleString(locale(), { style: 'percent', maximumFractionDigits: digits });
 }
 
+/** 200 minutes become "3 hr 20 min". */
+export function duration(minutes: number): string {
+  const part = (value: number, unit: 'hour' | 'minute') =>
+    value.toLocaleString(locale(), { style: 'unit', unit, unitDisplay: 'short' });
+  const whole = Math.round(minutes);
+  const hours = Math.floor(whole / 60);
+  const rest = whole % 60;
+  if (hours === 0) return part(rest, 'minute');
+  return rest === 0 ? part(hours, 'hour') : `${part(hours, 'hour')} ${part(rest, 'minute')}`;
+}
+
 export function day(time: number): string {
   return new Date(time).toLocaleDateString(locale(), { dateStyle: 'medium' });
 }
