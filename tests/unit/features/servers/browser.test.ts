@@ -88,6 +88,44 @@ describe('pingLevel', () => {
 });
 
 describe('server browser', () => {
+  it('shows a few of the players, friends first and with their name', async () => {
+    const asked: Record<string, unknown>[] = [];
+    await ready({
+      [LIST]: pages([
+        server('one', {
+          playerTokens: ['STRANGER', 'FRIEND', 7],
+          players: [{ id: 42, displayName: 'Kim', playerToken: 'FRIEND' }, { id: 'odd' }],
+        }),
+        server('two', { playerTokens: null, players: null }),
+      ]),
+      'thumbnails /v1/batch': ({ body }: { body: Record<string, unknown>[] }) => {
+        asked.push(...body);
+        return {
+          data: body.map(({ requestId, token }) => ({
+            requestId,
+            state: 'Completed',
+            imageUrl: `https://tr.rbxcdn.com/${token ?? 'kim'}`,
+          })),
+        };
+      },
+    });
+    await vi.waitFor(() => expect($$('.rn-inside img')).toHaveLength(2));
+    const [friend, stranger] = [...$('.rn-inside').children] as HTMLElement[];
+    expect([friend?.getAttribute('href'), friend?.title, friend?.getAttribute('aria-label')]).toEqual([
+      '/users/42/profile',
+      'Kim',
+      'Kim',
+    ]);
+    expect(friend?.querySelector('img')?.src).toBe('https://tr.rbxcdn.com/kim');
+    expect([stranger?.tagName, stranger?.title]).toEqual(['SPAN', 'Roblox does not say who this is']);
+    expect(stranger?.querySelector('img')?.src).toBe('https://tr.rbxcdn.com/STRANGER');
+    expect(asked.map(({ type, targetId, token }) => [type, targetId, token])).toEqual([
+      ['AvatarHeadShot', 42, undefined],
+      ['AvatarHeadShot', 0, 'STRANGER'],
+    ]);
+    expect(rows()[1]?.querySelector('.rn-inside')).toBeNull();
+  });
+
   it('lists servers with the best connection first and says what is wrong with them', async () => {
     const { errors, roblox } = await ready({
       [LIST]: {

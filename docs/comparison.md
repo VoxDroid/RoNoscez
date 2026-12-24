@@ -46,6 +46,8 @@ permission that RoNoscez does without:
 - **Anything that changes your account:** bulk unfriending, declining trades,
   managing groups. The one exception is wearing up to ten accessories, and
   [this is why](decisions.md#2-read-only-with-one-exception).
+- **Finding out who the strangers in a server are**, or when somebody was online
+  who hides it. [Why](features.md#players-in-a-server).
 - **Playtime** by experience, except for Roblox's own count of this week. A
   count of its own would mean following you all the time.
 - **Notifications** for trades, friends or items. They need one more permission.

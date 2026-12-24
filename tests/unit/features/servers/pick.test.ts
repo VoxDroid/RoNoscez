@@ -14,6 +14,8 @@ const server = (id: string, extra: Partial<Server> = {}): Server => ({
   ping: 60,
   fps: 60,
   friendCount: 0,
+  playerTokens: [],
+  players: [],
   ...extra,
 });
 

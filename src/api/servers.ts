@@ -1,6 +1,9 @@
 import type { Http } from '../core/http.ts';
-import { type Infer, num, obj, or, str } from '../core/schema.ts';
+import { type Infer, num, obj, or, some, str } from '../core/schema.ts';
 import { type PageOf, pageOf, url } from './shared.ts';
+
+/** Roblox names the friends in a server, and nobody else. */
+const friend = obj({ id: num, displayName: str, playerToken: str });
 
 const server = obj({
   id: str,
@@ -9,6 +12,9 @@ const server = obj({
   ping: or(num, null),
   fps: or(num, null),
   friendCount: or(num, 0),
+  /** Lead to the pictures of a few players, but not to who they are. Only with an account. */
+  playerTokens: or(some(str), []),
+  players: or(some(friend), []),
 });
 
 export type Server = Infer<typeof server>;

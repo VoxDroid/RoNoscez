@@ -69,7 +69,7 @@ describe('on a profile', () => {
     const { roblox } = await open(PROFILE, HEADER);
     await vi.waitFor(() => expect(textOf(pill())).toBe('Not seen online yet'));
     expect(openness()).toBe('0');
-    expect(pill()?.title).toContain('Roblox no longer says');
+    expect(pill()?.title).toContain('Friends who hide their status');
     expect(roblox.to(STATUS)[0]?.url.searchParams.get('userIds')).toBe('42');
   });
 

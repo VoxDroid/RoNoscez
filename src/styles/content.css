@@ -339,6 +339,37 @@
   white-space: nowrap;
 }
 
+/* A few of the players in a server. */
+.rn .rn-inside {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 4px 0 6px;
+}
+
+.rn .rn-inside > * {
+  flex: none;
+  margin-right: -4px;
+  border-radius: 50%;
+  transition: scale 160ms var(--rn-ease);
+}
+
+.rn .rn-inside .rn-picture {
+  display: block;
+  width: 24px;
+  height: 24px;
+  box-shadow: 0 0 0 2px var(--rn-page);
+}
+
+.rn .rn-inside > a .rn-picture {
+  box-shadow: 0 0 0 2px var(--rn-good);
+}
+
+/* Close enough to recognize somebody. */
+.rn .rn-inside > :is(:hover, :focus-visible) {
+  z-index: 1;
+  scale: 2.4;
+}
+
 .rn .rn-swap {
   display: flex;
   flex-wrap: wrap;

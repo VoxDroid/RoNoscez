@@ -32,7 +32,7 @@ list of what an avatar wears, so a mistake would take things off. That is why:
 It does not change Roblox's own editor, as other extensions do. That needs code
 inside of Roblox's page, which breaks whenever the page changes.
 
-[A test](../tests/unit/api/changes.test.ts) lists every request that could change
+[A test](../tests/unit/scripts/changes.test.ts) lists every request that could change
 something, so a second one cannot slip in.
 
 ### 3. No framework

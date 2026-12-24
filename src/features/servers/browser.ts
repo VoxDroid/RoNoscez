@@ -9,6 +9,7 @@ import { button, select } from '../../ui/controls.ts';
 import { eye } from '../../ui/eye.ts';
 import { empty, failure, loadInto, panel, pill } from '../../ui/layout.ts';
 import { copyText } from '../../ui/overlays.ts';
+import { picture } from '../../ui/picture.ts';
 import { experienceMeta } from '../experiences/meta.ts';
 import { byPing, nearest, openness, type Prefer, room, SLOW_FPS } from './pick.ts';
 import { joinAndRemember } from './remember.ts';
@@ -44,8 +45,26 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
     }),
   ];
 
-  const row = (server: Server) =>
-    h(
+  /** Friends come first, with their name and profile. The others are only a face. */
+  const faces = ({ players, playerTokens }: Server) => {
+    const known = new Set(players.map((player) => player.playerToken));
+    return [
+      ...players.map((player) =>
+        h(
+          'a',
+          { href: `/users/${player.id}/profile`, title: player.displayName, 'aria-label': player.displayName },
+          picture(api.thumbnails.get('AvatarHeadShot', player.id), 'round'),
+        ),
+      ),
+      ...playerTokens
+        .filter((token) => !known.has(token))
+        .map((token) => h('span', { title: t('unnamedPlayer') }, picture(api.thumbnails.player(token), 'round'))),
+    ];
+  };
+
+  const row = (server: Server) => {
+    const inside = faces(server);
+    return h(
       'li',
       {},
       h(
@@ -56,6 +75,7 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
           'div',
           { class: 'rn-row-text' },
           h('strong', {}, t('playersOf', full(server.playing), full(server.maxPlayers))),
+          inside.length > 0 && h('div', { class: 'rn-inside' }, inside),
           h('meter', { min: 0, max: server.maxPlayers, value: server.playing, 'aria-hidden': 'true' }),
         ),
         server.friendCount > 0 && pill(plural('friendsHere', server.friendCount), 'users'),
@@ -67,6 +87,7 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
         ...actionsFor(server.id),
       ),
     );
+  };
 
   const recent = h('div', { class: 'rn-recent' });
   const drawRecent = async () => {

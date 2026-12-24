@@ -20,10 +20,10 @@ the friends list check, are off until you turn them on.
 
 ## Servers
 
-| Feature            | What it does                                                                                                                                                                                                                                                                               |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Server browser** | Servers with their average ping, players and free places. Signed in, the list starts with the servers that Roblox itself expects to be closest to you. Filter by free places, join any server, copy a link to it, or go back to one you joined before. Servers that run slowly are marked. |
-| **Quick join**     | A button under Play that finds a good server for you: best connection, quiet or busy. Its menu also takes you back to your last server.                                                                                                                                                    |
+| Feature            | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Server browser** | Servers with their average ping, players and free places. Signed in, you also see the faces of a few players, larger under the pointer; friends come with their name and a link to their profile. [Why only friends](#players-in-a-server). Signed in, the list starts with the servers that Roblox itself expects to be closest to you. Filter by free places, join any server, copy a link to it, or go back to one you joined before. Servers that run slowly are marked. |
+| **Quick join**     | A button under Play that finds a good server for you: best connection, quiet or busy. Its menu also takes you back to your last server.                                                                                                                                                                                                                                                                                                                                      |
 
 RoNoscez does not show the country of a server.
 [Why not](comparison.md#why-there-is-no-server-region).
@@ -106,7 +106,8 @@ Roblox used to say when somebody was last online. It stopped, so no extension ca
 look it up any more. RoNoscez writes it down itself: while Roblox is open in your
 browser, it asks every two minutes which of your friends are online, and
 remembers the time and the experience. That is why it can only know what happened
-since you installed it, and why a friend can be "Not seen online yet".
+since you installed it, and why a friend can be "Not seen online yet". Friends who
+hide their status never show up as online, and RoNoscez leaves it at that.
 
 It misses what happens while Roblox is closed. If you want that too, turn on
 **Also look while Roblox is closed** in the settings. Your browser then asks for
@@ -119,6 +120,14 @@ closed if your browser blocks third-party cookies or if you use Roblox in a
 Firefox container.
 
 The times stay in your browser. Nobody else gets them, not even your friends.
+
+## Players in a server
+
+Roblox gives a signed-in browser the pictures of about five players of each
+server, and says who they are only for your friends. So RoNoscez can show faces,
+but not a complete list, and no names of strangers. Some extensions find out
+names by comparing pictures. RoNoscez does not, because that is how people get
+followed from server to server.
 
 ## Your data
 
