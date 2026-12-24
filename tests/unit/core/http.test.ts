@@ -229,7 +229,25 @@ describe('being polite', () => {
       token: () => null,
     });
     await http.get(URL_A, value);
-    expect(fetch).toHaveBeenCalledWith(URL_A, { method: 'GET', headers: {}, credentials: 'include', redirect: 'error' });
+    expect(fetch).toHaveBeenCalledWith(URL_A, {
+      method: 'GET',
+      headers: {},
+      credentials: 'include',
+      redirect: 'error',
+      signal: expect.any(AbortSignal),
+    });
+  });
+
+  it('gives up on an answer that never comes, and lets the next one through', async () => {
+    const patience = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(patience.signal);
+    const never = (_: string, { signal }: RequestInit) =>
+      new Promise<Response>((_answer, reject) => signal?.addEventListener('abort', () => reject(signal.reason)));
+    const http = new Http({ fetch: never as typeof fetch, now: () => time, sleep: async () => undefined });
+    const asked = failure(http.get(URL_A, value));
+    await vi.waitFor(() => expect(timeout).toHaveBeenCalledExactlyOnceWith(30_000));
+    patience.abort();
+    expect(await asked).toMatchObject({ kind: 'network' });
   });
 
   it('does not send what nobody waits for any more', async () => {

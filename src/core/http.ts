@@ -53,6 +53,7 @@ interface Lane {
 const PER_HOST = 6;
 const MAX_CACHED = 400;
 const RETRIES = 2;
+/** For a pause that Roblox asks for, and for an answer that may never come. */
 const LONGEST_WAIT = 30_000;
 
 /**
@@ -168,6 +169,7 @@ export class Http {
         credentials: 'include',
         // The token must never follow a redirect to somewhere else.
         redirect: 'error',
+        signal: AbortSignal.timeout(LONGEST_WAIT),
         ...(body && { body }),
       });
     } catch {
