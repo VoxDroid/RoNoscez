@@ -24,8 +24,18 @@ export class FakeStorage {
   values: Record<string, unknown> = {};
   onChanged = new FakeEvent<[Changes]>();
 
-  async get(key: string): Promise<Record<string, unknown>> {
+  async get(key: string | null): Promise<Record<string, unknown>> {
+    if (key === null) return structuredClone(this.values);
     return key in this.values ? { [key]: structuredClone(this.values[key]) } : {};
+  }
+
+  async remove(keys: string | string[]): Promise<void> {
+    const changes: Changes = {};
+    for (const key of [keys].flat()) {
+      if (key in this.values) changes[key] = { oldValue: this.values[key] };
+      delete this.values[key];
+    }
+    if (Object.keys(changes).length > 0) this.onChanged.fire(changes);
   }
 
   async set(entries: Record<string, unknown>): Promise<void> {

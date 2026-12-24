@@ -270,7 +270,9 @@ describe('your data', () => {
   const seed = () => ({
     pins: [experience(1, 'Pinned one'), experience(2, HOSTILE)],
     hidden: [experience(3, 'Hidden one')],
-    notes: { 'profile:5': HOSTILE, 'experience:6': 'fun', 'community:7': 'nice' },
+    'note:profile:5': HOSTILE,
+    'note:experience:6': 'fun',
+    'note:community:7': 'nice',
     servers: [{ placeId: 10, serverId: 'a', name: 'x', at: 1 }],
     items: [{ id: 9, type: 'Asset', name: 'Hat', at: 2 }],
     friends: [{ userId: 1, at: 1, friends: [{ id: 2, name: 'b' }], changes: [] }],
@@ -316,7 +318,8 @@ describe('your data', () => {
 
     byName('Remove Experience 6: fun').click();
     await vi.waitFor(() => expect(entries('Private notes')).toHaveLength(2));
-    expect(stored()['notes']).toEqual({ 'profile:5': HOSTILE, 'community:7': 'nice' });
+    expect(stored()).not.toHaveProperty('note:experience:6');
+    expect(stored()).toMatchObject({ 'note:profile:5': HOSTILE, 'note:community:7': 'nice' });
   });
 
   it('removes two entries that are pressed one right after the other', async () => {
@@ -417,7 +420,7 @@ describe('backup', () => {
   it('saves one file with everything, named after the day', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2031-05-04T12:00:00Z'));
-    await open('#privacy', { notes: { 'profile:5': 'hi' } });
+    await open('#privacy', { 'note:profile:5': 'hi' });
     const blobs: Blob[] = [];
     const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
       blobs.push(blob as Blob);

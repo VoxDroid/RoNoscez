@@ -2,7 +2,11 @@ import { bool, id, map, num, obj, oneOf, type Parser, record, some, str } from '
 
 export const LONGEST_NAME = 200;
 export const LONGEST_NOTE = 2000;
-const LARGEST_BACKUP = 8_000_000;
+/** More than the browser lets an extension save, so that every backup fits. */
+const LARGEST_BACKUP = 20_000_000;
+/** How long to wait for another tab before going on without it. */
+const PATIENCE = 1000;
+const NOTE = 'note:';
 
 export interface CellOptions {
   /** Called when something could not be saved, as with a full disk. */
@@ -11,10 +15,25 @@ export interface CellOptions {
   frozen?: boolean;
 }
 
-/** Tabs share the storage, so a change has to wait until other tabs are done with theirs. */
-function alone<T>(name: string, work: () => Promise<T>): Promise<T> {
+/**
+ * Tabs share the storage, so a change waits until other tabs are done with theirs.
+ * These locks belong to the website, though. A page that holds on to one can make
+ * a change wait, but not stop it.
+ */
+async function alone<T>(name: string, work: () => Promise<T>): Promise<T> {
   const { locks } = navigator as { locks?: LockManager };
-  return locks ? (locks.request(`ronoscez:${name}`, work) as Promise<T>) : work();
+  if (!locks) return work();
+  let started = false;
+  const begin = () => {
+    started = true;
+    return work();
+  };
+  try {
+    return (await locks.request(`ronoscez:${name}`, { signal: AbortSignal.timeout(PATIENCE) }, begin)) as T;
+  } catch (error) {
+    if (started) throw error;
+    return work();
+  }
 }
 
 /** One saved value, checked every time it is read or written. */
@@ -39,23 +58,18 @@ export class Cell<T> {
     return this.#read(stored[this.key]);
   }
 
-  async set(value: T): Promise<void> {
-    try {
-      await this.#area.set({ [this.key]: this.parse(value) });
-    } catch (error) {
-      this.#options.failed?.();
-      throw error;
-    }
+  set(value: T): Promise<void> {
+    return this.#tell(() => this.#write(value));
   }
 
   /** Changes run one after the other, so that two quick ones both count. */
   update(change: (value: T) => T): Promise<T> {
     const work = async () => {
       const value = change(await this.get());
-      if (!this.#options.frozen) await this.set(value);
+      if (!this.#options.frozen) await this.#write(value);
       return value;
     };
-    const next = this.#tail.then(() => alone(this.key, work));
+    const next = this.#tail.then(() => this.#tell(() => alone(this.key, work)));
     this.#tail = next.catch(() => undefined);
     return next;
   }
@@ -68,6 +82,22 @@ export class Cell<T> {
     };
     this.#area.onChanged.addListener(listener);
     signal.addEventListener('abort', () => this.#area.onChanged.removeListener(listener), { once: true });
+  }
+
+  async #write(value: T): Promise<void> {
+    // What is empty does not need to be saved.
+    if (value === this.#empty) await this.#area.remove(this.key);
+    else await this.#area.set({ [this.key]: this.parse(value) });
+  }
+
+  /** Reading can fail too: after an update of the extension, old tabs lose their storage. */
+  async #tell<R>(work: () => Promise<R>): Promise<R> {
+    try {
+      return await work();
+    } catch (error) {
+      this.#options.failed?.();
+      throw error;
+    }
   }
 
   #read(value: unknown): T {
@@ -93,6 +123,12 @@ const friend = obj({ id, name });
 const change = obj({ id, name, gone: bool, at: num });
 const watch = obj({ userId: id, at: num, friends: few(friend, 5000), changes: few(change, 200) });
 
+const note = upTo(LONGEST_NOTE);
+/** Notes by what they are about, without entries that cannot be ours. */
+const notes = map(record(note), (all) =>
+  Object.fromEntries(Object.entries(all).filter(([about, text]) => /^(profile|experience|community):\d+$/.test(about) && text)),
+);
+
 const optionValue: Parser<string | boolean> = (value, path) => (typeof value === 'boolean' ? value : name(value, path));
 
 export interface VaultOptions {
@@ -109,12 +145,17 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
     settings: new Cell(area, 'settings', record(record(optionValue)), {}, chosen),
     pins: new Cell(area, 'pins', few(experience, 500), [], chosen),
     hidden: new Cell(area, 'hidden', few(experience, 500), [], chosen),
-    notes: new Cell(area, 'notes', record(upTo(LONGEST_NOTE)), {}, chosen),
     servers: new Cell(area, 'servers', few(joined, 20), [], history),
     items: new Cell(area, 'items', few(item, 24), [], history),
     rows: new Cell(area, 'rows', obj({ order: few(name, 200), hidden: few(name, 200) }), { order: [], hidden: [] }, chosen),
     /** One entry for each account that was used in this browser. */
     friends: new Cell(area, 'friends', few(watch, 10), [], history),
+    /** Every note is saved on its own, so that saving one can never touch another. */
+    note: (about: string) => new Cell(area, NOTE + about, note, '', chosen),
+    async notes(): Promise<Record<string, string>> {
+      const mine = Object.entries(await area.get(null)).filter(([key, text]) => key.startsWith(NOTE) && typeof text === 'string');
+      return notes(Object.fromEntries(mine.map(([key, text]) => [key.slice(NOTE.length), text])), 'notes');
+    },
   };
 }
 
@@ -125,11 +166,13 @@ export function promote<T>(list: readonly T[], entry: T, same: (other: T) => boo
   return [entry, ...list.filter((other) => !same(other))].slice(0, limit);
 }
 
-/** A backup file: every cell by name, plus a version for later changes. */
+const cellsOf = (vault: Vault): Cell<unknown>[] =>
+  Object.values(vault).filter((part) => part instanceof Cell) as unknown as Cell<unknown>[];
+
+/** A backup file: every cell by name and all notes, plus a version for later changes. */
 export async function exportVault(vault: Vault): Promise<string> {
-  const entries = Object.entries(vault) as [string, Cell<unknown>][];
-  const data = await Promise.all(entries.map(async ([name, cell]) => [name, await cell.get()] as const));
-  return JSON.stringify({ app: 'RoNoscez', version: 1, data: Object.fromEntries(data) }, null, 2);
+  const data = await Promise.all(cellsOf(vault).map(async (cell) => [cell.key, await cell.get()] as const));
+  return JSON.stringify({ app: 'RoNoscez', version: 1, data: { ...Object.fromEntries(data), notes: await vault.notes() } });
 }
 
 /**
@@ -141,8 +184,15 @@ export async function importVault(vault: Vault, area: chrome.storage.StorageArea
   try {
     const file = obj({ app: oneOf('RoNoscez'), version: num, data: record((value) => value) })(JSON.parse(content));
     if (file.version !== 1) return false;
-    const known = (Object.entries(vault) as [string, Cell<unknown>][]).filter(([key]) => Object.hasOwn(file.data, key));
-    await area.set(Object.fromEntries(known.map(([key, cell]) => [cell.key, cell.parse(file.data[key])])));
+    const known = cellsOf(vault).filter(({ key }) => Object.hasOwn(file.data, key));
+    const next = Object.fromEntries(known.map(({ key, parse }) => [key, parse(file.data[key])]));
+    let old: string[] = [];
+    if (Object.hasOwn(file.data, 'notes')) {
+      for (const [about, text] of Object.entries(notes(file.data['notes'], 'notes'))) next[NOTE + about] = text;
+      old = Object.keys(await vault.notes()).map((about) => NOTE + about);
+    }
+    await area.set(next);
+    await area.remove(old.filter((key) => !Object.hasOwn(next, key)));
     return true;
   } catch {
     return false;

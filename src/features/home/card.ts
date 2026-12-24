@@ -25,24 +25,35 @@ export function cardAt(target: EventTarget | null): Card | null {
   return { link, placeId, name, thumb };
 }
 
+export interface CardListener {
+  enter: (card: Card) => void;
+  leave: () => void;
+  /** The card is somewhere else on the screen now. */
+  moved: () => void;
+  /** Whether this belongs to what was added for the card. */
+  inside: (node: Node | null) => boolean;
+}
+
 /**
  * Follows the pointer and the keyboard from card to card with a handful of
  * listeners on the document, however many cards there are.
  */
-export function onCard(
-  enter: (card: Card) => void,
-  leave: () => void,
-  inside: (node: Node) => boolean,
-  signal: AbortSignal,
-): void {
+export function onCard({ enter, leave, moved, inside }: CardListener, signal: AbortSignal): void {
   let current: HTMLAnchorElement | null = null;
   const end = () => {
     if (current) leave();
     current = null;
   };
+  /** Whether somebody is at the card with the keyboard. */
+  const held = () => current !== null && (current.matches(':focus-visible') || inside(document.activeElement));
   const move = (event: Event) => {
     if (!event.isTrusted) return;
     if (event.target instanceof Node && inside(event.target)) return;
+    if (event.type === 'pointerover' && held()) {
+      // A page that scrolls under a resting mouse looks like a mouse that moves. Wait for a real one.
+      document.addEventListener('pointermove', move, { signal, passive: true, once: true });
+      return;
+    }
     const card = cardAt(event.target);
     if (card?.link === current) return;
     end();
@@ -56,7 +67,10 @@ export function onCard(
     'scroll',
     (event) => {
       // Only when the card itself moves. Roblox has carousels that scroll by themselves.
-      if ((event.target as Node).contains(current)) end();
+      if (!current || !(event.target as Node).contains(current)) return;
+      // The browser scrolls to a card that gets the focus. What came with it has to follow.
+      if (held()) moved();
+      else end();
     },
     { signal, passive: true, capture: true },
   );

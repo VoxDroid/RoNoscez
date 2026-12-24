@@ -113,6 +113,18 @@ describe('peek', () => {
     expect(windows()).toHaveLength(0);
   });
 
+  it('stays with a card that has the focus when the page scrolls to it', async () => {
+    const link = addCard(20, 'One');
+    await run('cardPeek', HOME, routes());
+    link.focus();
+    document.dispatchEvent(new Event('scroll'));
+    await rest();
+    expect(windows()).toHaveLength(1);
+    vi.spyOn(link, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 40, 150, 150));
+    document.dispatchEvent(new Event('scroll'));
+    expect([windows()[0]?.style.left, windows()[0]?.style.top]).toEqual(['100px', '198px']);
+  });
+
   it('is tied to its card for screen readers, and goes with Escape', async () => {
     const link = addCard(20, 'One');
     await run('cardPeek', HOME, routes());

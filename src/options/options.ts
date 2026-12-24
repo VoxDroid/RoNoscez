@@ -135,7 +135,7 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
   const [pins, hidden, notes, servers, items, friends] = await Promise.all([
     vault.pins.get(),
     vault.hidden.get(),
-    vault.notes.get(),
+    vault.notes(),
     vault.servers.get(),
     vault.items.get(),
     vault.friends.get(),
@@ -145,11 +145,11 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
       label: entry.name,
       remove: () => vault[cell].update((now) => now.filter((other) => other.universeId !== entry.universeId)),
     }));
-  const written = Object.entries(notes).map(([key, note]): Entry => {
-    const [kind, id] = key.split(':');
+  const written = Object.entries(notes).map(([about, note]): Entry => {
+    const [kind, id] = about.split(':');
     return {
       label: `${t(`noteOn_${kind}` as MessageKey, String(id))}: ${note}`,
-      remove: () => vault.notes.update(({ [key]: _, ...others }) => others),
+      remove: () => vault.note(about).set(''),
     };
   });
   /** Something that is only counted here, with a button to forget it. */

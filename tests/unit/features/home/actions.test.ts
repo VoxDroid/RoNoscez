@@ -79,6 +79,15 @@ describe('card buttons', () => {
     expect(bar().hidden).toBe(true);
   });
 
+  it('stays at a card with the focus when the page scrolls to it', async () => {
+    const link = addCard(20, 'One');
+    await run('cardActions', HOME);
+    link.focus();
+    vi.spyOn($('.game-card-thumb-container', link), 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 40, 150, 150));
+    document.dispatchEvent(new Event('scroll'));
+    expect([bar().hidden, bar().style.top, bar().style.left]).toEqual([false, '46px', '244px']);
+  });
+
   it('offers no Hide while hiding is switched off, or on a card that somebody paid for', async () => {
     const shown = () => $$('button:not([hidden])', bar()).map((button) => button.getAttribute('aria-label'));
     const link = addCard(20, 'One');

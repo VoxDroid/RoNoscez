@@ -186,7 +186,7 @@
   "addNote": "Add a note",
   "notSaved": "This could not be saved. Reload the page and try again.",
   "note": "Private note",
-  "notePlaceholder": "Only you can see this. It stays in this browser.",
+  "notePlaceholder": "Stays in this browser. RoNoscez never sends it anywhere.",
 
   "friendChanges": "Changes in your friends list",
   "friendGone": "No longer friends",
@@ -298,7 +298,7 @@
   "f_mutualFriends": "Mutual friends",
   "f_mutualFriends_about": "The friends you share with somebody, on their profile.",
   "f_notes": "Private notes",
-  "f_notes_about": "Write a note on a person, an experience or a community. Only you see it.",
+  "f_notes_about": "Write a note on a person, an experience or a community. It stays in this browser.",
   "f_friendWatch": "Friend changes",
   "f_friendWatch_about": "Notices who joined or left your friends list since your last visit.",
   "f_itemFacts": "Item details",

@@ -25,7 +25,7 @@ function type(text: string) {
 }
 
 async function open(notes: Record<string, string> = {}, where = PROFILE, html = HEADER) {
-  await chrome.storage.local.set({ notes });
+  await chrome.storage.local.set(Object.fromEntries(Object.entries(notes).map(([about, text]) => [`note:${about}`, text])));
   page(html);
   const running = await run('notes', where);
   await vi.waitFor(() => expect($$('.rn-notes')).toHaveLength(1));
@@ -38,7 +38,7 @@ describe('notes', () => {
     expect($('.user-profile-header').lastElementChild?.classList.contains('rn-notes')).toBe(true);
     expect([add().hidden, box().hidden]).toEqual([false, true]);
     expect(box().getAttribute('aria-label')).toBe('Private note');
-    expect(box().placeholder).toBe('Only you can see this. It stays in this browser.');
+    expect(box().placeholder).toBe('Stays in this browser. RoNoscez never sends it anywhere.');
     expect(box().getAttribute('maxlength')).toBe('2000');
 
     add().click();
@@ -47,7 +47,7 @@ describe('notes', () => {
     expect(textOf(add())).toBe('Add a note');
 
     type('  trades fairly  ');
-    await vi.waitFor(async () => expect(await vault.notes.get()).toEqual({ 'profile:42': 'trades fairly' }));
+    await vi.waitFor(async () => expect(await vault.notes()).toEqual({ 'profile:42': 'trades fairly' }));
     // The text is left as typed, spaces and all, while someone is writing.
     expect(box().value).toBe('  trades fairly  ');
     box().blur();
@@ -55,7 +55,7 @@ describe('notes', () => {
     expect(errors).toEqual([]);
   });
 
-  it('is out of reach for the scripts of the page', async () => {
+  it('is not part of what the page sees of itself', async () => {
     await open({ 'profile:42': 'secret' });
     expect($('.rn-notes').shadowRoot).toBeNull();
     expect(document.documentElement.outerHTML).not.toContain('secret');
@@ -73,7 +73,7 @@ describe('notes', () => {
     box().blur();
     await settle();
     expect(writes).toHaveBeenCalledOnce();
-    expect(await vault.notes.get()).toEqual({ 'profile:42': 'Hey' });
+    expect(await vault.notes()).toEqual({ 'profile:42': 'Hey' });
   });
 
   it.each([
@@ -84,21 +84,18 @@ describe('notes', () => {
     add().click();
     type('last words');
     leave(stop);
-    await vi.waitFor(async () => expect(await vault.notes.get()).toEqual({ 'profile:42': 'last words' }));
+    await vi.waitFor(async () => expect(await vault.notes()).toEqual({ 'profile:42': 'last words' }));
   });
 
-  it('writes at once when the page closes, without losing the notes of other tabs', async () => {
-    const { vault } = await open({ 'profile:1': 'first' });
-    await vault.notes.set({ 'profile:1': 'first', 'profile:2': 'second' });
+  it('writes at once when the page closes, without reading first and without touching other notes', async () => {
+    await open({ 'profile:1': 'first' });
     add().click();
     type('third');
     const read = vi.spyOn(chrome.storage.local, 'get');
     const write = vi.spyOn(chrome.storage.local, 'set');
     window.dispatchEvent(new Event('pagehide'));
     // Not a moment later: by then the page is gone.
-    expect(write).toHaveBeenCalledExactlyOnceWith({
-      notes: { 'profile:1': 'first', 'profile:2': 'second', 'profile:42': 'third' },
-    });
+    expect(write).toHaveBeenCalledExactlyOnceWith({ 'note:profile:42': 'third' });
     expect(read).not.toHaveBeenCalled();
   });
 
@@ -106,12 +103,15 @@ describe('notes', () => {
     const { vault } = await open({ 'profile:42': 'old' });
     vi.spyOn(chrome.storage.local, 'set').mockImplementationOnce(() => Promise.reject(new Error('full')));
     box().focus();
-    type('');
+    type('new');
     box().blur();
     await settle();
-    expect(await vault.notes.get()).toEqual({ 'profile:42': 'old' });
+    expect(await vault.notes()).toEqual({ 'profile:42': 'old' });
+    // What another tab saves must not take away the words that exist only here.
+    await vault.note('profile:42').set('theirs');
+    expect(box().value).toBe('new');
     window.dispatchEvent(new Event('pagehide'));
-    await vi.waitFor(async () => expect(await vault.notes.get()).toEqual({}));
+    await vi.waitFor(async () => expect(await vault.notes()).toEqual({ 'profile:42': 'new' }));
   });
 
   it('closes an empty box again', async () => {
@@ -121,7 +121,7 @@ describe('notes', () => {
     box().blur();
     expect([add().hidden, box().hidden]).toEqual([false, true]);
     await settle();
-    expect(await vault.notes.get()).toEqual({});
+    expect(await vault.notes()).toEqual({});
   });
 
   it('shows a saved note, and deletes it when the text is cleared', async () => {
@@ -130,26 +130,49 @@ describe('notes', () => {
     expect([add().hidden, box().hidden]).toEqual([true, false]);
     box().focus();
     type('');
-    await vi.waitFor(async () => expect(await vault.notes.get()).toEqual({ 'profile:43': 'other' }));
+    await vi.waitFor(async () => expect(await vault.notes()).toEqual({ 'profile:43': 'other' }));
     box().blur();
     expect([add().hidden, box().hidden]).toEqual([false, true]);
   });
 
   it('follows changes made in another tab', async () => {
     const { vault } = await open();
-    await vault.notes.set({ 'profile:42': 'from elsewhere' });
+    await vault.note('profile:42').set('from elsewhere');
     expect(box().value).toBe('from elsewhere');
     expect(box().hidden).toBe(false);
-    await vault.notes.set({});
+    await vault.note('profile:42').set('');
     expect(box().value).toBe('');
     expect([add().hidden, box().hidden]).toEqual([false, true]);
+  });
+
+  it('takes over a change from another tab while the box is only in use, not changed', async () => {
+    const { vault } = await open({ 'profile:42': 'mine' });
+    box().focus();
+    await vault.note('profile:42').set('theirs');
+    expect(box().value).toBe('theirs');
+    // Deleted elsewhere: the next key must not bring the old text back.
+    await chrome.storage.local.clear();
+    expect(box().value).toBe('');
+    expect(box().hidden).toBe(false);
+    type('!');
+    await vi.waitFor(async () => expect(await vault.notes()).toEqual({ 'profile:42': '!' }));
   });
 
   it('never changes the text under someone who is typing', async () => {
     const { vault } = await open({ 'profile:42': 'mine' });
     box().focus();
-    await vault.notes.set({ 'profile:42': 'theirs' });
-    expect(box().value).toBe('mine');
+    type('mine and more');
+    await vault.note('profile:42').set('theirs');
+    expect(box().value).toBe('mine and more');
+    await vi.waitFor(async () => expect(await vault.notes()).toEqual({ 'profile:42': 'mine and more' }));
+  });
+
+  it('looks again when the browser wakes up a sleeping tab', async () => {
+    await open({ 'profile:42': 'old' });
+    // A sleeping tab hears nothing.
+    (chrome.storage.local as unknown as FakeStorage).values = { 'note:profile:42': 'new' };
+    window.dispatchEvent(new Event('pageshow'));
+    await vi.waitFor(() => expect(box().value).toBe('new'));
   });
 
   // Storage takes a moment to write. Leaving the box right after a key must not lose that key.
@@ -171,8 +194,9 @@ describe('notes', () => {
     box().blur();
     release();
     await settle();
+    expect(box().value).toBe('Hello world');
     expect(writes).toHaveBeenCalledTimes(2);
-    expect(await vault.notes.get()).toEqual({ 'profile:42': 'Hello world' });
+    expect(await vault.notes()).toEqual({ 'profile:42': 'Hello world' });
   });
 
   it('keeps a hostile note as text', async () => {
@@ -202,7 +226,7 @@ describe('notes', () => {
     expect(placed($('.rn-notes'))).toBe(true);
     add().click();
     type('note');
-    await vi.waitFor(async () => expect(await vault.notes.get()).toEqual({ [key]: 'note' }));
+    await vi.waitFor(async () => expect(await vault.notes()).toEqual({ [key]: 'note' }));
   });
 
   it('waits for the header', async () => {
@@ -220,7 +244,7 @@ describe('notes', () => {
     await vault.settings.update((saved) => ({ ...saved, notes: { on: false } }));
     expect($$('.rn')).toHaveLength(0);
     expect(events.size).toBe(1);
-    expect(await vault.notes.get()).toEqual({ 'profile:42': 'kept' });
+    expect(await vault.notes()).toEqual({ 'profile:42': 'kept' });
     expect(textOf($('.user-profile-header'))).toBe('Someone');
   });
 });

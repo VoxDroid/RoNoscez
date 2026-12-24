@@ -45,24 +45,24 @@ export const cardActions: Run<'cardActions'> = ({ api, vault, options, isOn, sig
   if (options.pin) add(t('pin'), 'pin', () => void save('pins'));
   const hide = options.hide && add(t('hide'), 'eyeOff', () => void save('hidden'));
 
-  onCard(
-    (next) => {
-      card = next;
-      if (!bar.isConnected) place(bar, 'append', document.body);
-      // A button that would do nothing is worse than none.
-      if (hide) hide.hidden = !isOn('hiddenExperiences') || isPaid(card.link);
-      const box = card.thumb.getBoundingClientRect();
-      bar.setAttribute('aria-label', card.name);
-      bar.hidden = false;
-      bar.style.top = `${Math.round(box.top + 6)}px`;
-      bar.style.left = `${Math.round(box.right - 6)}px`;
-    },
-    () => {
-      bar.hidden = true;
-    },
-    (node) => bar.contains(node),
-    signal,
-  );
+  const line = () => {
+    const box = card.thumb.getBoundingClientRect();
+    bar.style.top = `${Math.round(box.top + 6)}px`;
+    bar.style.left = `${Math.round(box.right - 6)}px`;
+  };
+  const enter = (next: Card) => {
+    card = next;
+    if (!bar.isConnected) place(bar, 'append', document.body);
+    // A button that would do nothing is worse than none.
+    if (hide) hide.hidden = !isOn('hiddenExperiences') || isPaid(card.link);
+    bar.setAttribute('aria-label', card.name);
+    bar.hidden = false;
+    line();
+  };
+  const leave = () => {
+    bar.hidden = true;
+  };
+  onCard({ enter, leave, moved: line, inside: (node) => bar.contains(node) }, signal);
   // The buttons are at the end of the page, so Tab has to be led to them. They are one stop, not three.
   document.addEventListener(
     'keydown',

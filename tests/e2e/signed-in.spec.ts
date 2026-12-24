@@ -118,21 +118,21 @@ test('a profile shows friends in common and keeps a private note', async ({ visi
 
   await pressNotes(page);
   await page.keyboard.type('Met in Kite Island <b>');
-  await expect.poll(() => stored('notes')).toEqual({ 'profile:5': 'Met in Kite Island <b>' });
+  await expect.poll(() => stored('note:profile:5')).toBe('Met in Kite Island <b>');
   await page.reload();
   await pressNotes(page);
   await page.keyboard.press('Control+End');
   await page.keyboard.type('!');
   // Leaving right after a key saves that key too.
   await page.goto('about:blank');
-  await expect.poll(() => stored('notes')).toEqual({ 'profile:5': 'Met in Kite Island <b>!' });
+  await expect.poll(() => stored('note:profile:5')).toBe('Met in Kite Island <b>!');
   expect(complaints).toEqual([]);
 });
 
-test('a script in the page can neither read notes and pins nor change them', async ({ visit, store, stored }) => {
-  const notes = { 'profile:5': 'private-words', 'profile:6': 'more-words' };
+test('a script in the page does not come across notes and pins, and cannot change them', async ({ visit, store, stored }) => {
+  const notes = { 'note:profile:5': 'private-words', 'note:profile:6': 'more-words' };
   const pins = [{ universeId: 1, placeId: 10, name: 'Pinned Kite' }];
-  await store({ notes, pins });
+  await store({ ...notes, pins });
   const page = await visit('/users/5/profile', PROFILE);
   await expect(page.locator('.rn-notes')).toBeVisible();
   const seen = await page.evaluate(async () => {
@@ -157,18 +157,44 @@ test('a script in the page can neither read notes and pins nor change them', asy
   });
   expect(seen.root).toBe('null');
   for (const secret of ['private-words', 'more-words', 'Pinned Kite']) expect(seen.text).not.toContain(secret);
-  expect(await stored('notes')).toEqual(notes);
+  for (const [key, note] of Object.entries(notes)) expect(await stored(key)).toBe(note);
   expect(await stored('pins')).toEqual(pins);
 });
 
-test('two tabs that save at the same moment both keep their note', async ({ visit, stored }) => {
-  const tabs = [await visit('/users/5/profile', PROFILE), await visit('/users/6/profile', PROFILE)] as const;
-  for (const [index, page] of tabs.entries()) {
-    await page.bringToFront();
-    await pressNotes(page);
-    await page.keyboard.type(`note ${index}`);
-  }
-  await expect.poll(() => stored('notes')).toEqual({ 'profile:5': 'note 0', 'profile:6': 'note 1' });
+test('two tabs with the same note do not undo each other', async ({ visit, stored, worker }) => {
+  const one = await visit('/users/5/profile', PROFILE);
+  await pressNotes(one);
+  await one.keyboard.type('first');
+  await expect.poll(() => stored('note:profile:5')).toBe('first');
+  const two = await visit('/users/5/profile', PROFILE);
+  await pressNotes(two);
+  await two.keyboard.press('Control+End');
+  await two.keyboard.type(' second');
+  await expect.poll(() => stored('note:profile:5')).toBe('first second');
+  // The cursor is still in the first tab's box.
+  await one.bringToFront();
+  await one.keyboard.press('Control+End');
+  await one.keyboard.type('!');
+  await expect.poll(() => stored('note:profile:5')).toBe('first second!');
+  await worker.evaluate(() => chrome.storage.local.clear());
+  await one.keyboard.type('new');
+  await expect.poll(() => stored('note:profile:5')).toBe('new');
+});
+
+test('a page that keeps the locks to itself cannot stop anything from being saved', async ({ visit, stored }) => {
+  const page = await visit('/games/10/Kite-Island', EXPERIENCE, SERVICES);
+  await page.evaluate(() => void navigator.locks.request('ronoscez:pins', () => new Promise(() => undefined)));
+  await page.locator('.rn-experience-facts').getByRole('button', { name: 'Pin' }).click();
+  await expect.poll(async () => ((await stored('pins')) as unknown[])?.length).toBe(1);
+});
+
+test('an old tab says that it cannot save any more after the extension was updated', async ({ visit, worker }) => {
+  const page = await visit('/users/5/profile', PROFILE);
+  await pressNotes(page);
+  await worker.evaluate(() => chrome.runtime.reload()).catch(() => undefined);
+  await page.waitForTimeout(1000);
+  await page.keyboard.type('too late');
+  await expect(page.locator('.rn-toast')).toContainText('could not be saved');
 });
 
 const card = (id: number) =>
@@ -211,6 +237,19 @@ test('the buttons of a card sit on that card, also far down a page and from the 
   await expect.poll(() => stored('pins')).toEqual([{ universeId: 2, placeId: 20, name: 'Game 20' }]);
   await page.keyboard.press('Escape');
   await expect(second).toBeFocused();
+
+  // The browser scrolls to a card that gets the focus from far away. The buttons come along.
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement).blur();
+    scrollTo(0, 0);
+  });
+  await expect(bar).toBeHidden();
+  await second.focus();
+  await page.waitForTimeout(500);
+  await expect(bar).toBeVisible();
+  const box = await second.locator('.game-card-thumb-container').boundingBox();
+  const moved = await bar.boundingBox();
+  expect(Math.abs((moved?.y ?? -999) - (box?.y ?? 0))).toBeLessThan(20);
 });
 
 const EXPERIENCE = shell(

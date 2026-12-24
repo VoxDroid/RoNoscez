@@ -25,7 +25,7 @@ test('search finds a setting, and the menu leads back', async ({ settings }) => 
 });
 
 test('a backup brings everything back after deleting it', async ({ settings, store, stored }) => {
-  await store({ pins: [{ universeId: 1, placeId: 10, name: 'Kite <Island>' }], notes: { 'profile:5': 'hi' } });
+  await store({ pins: [{ universeId: 1, placeId: 10, name: 'Kite <Island>' }], 'note:profile:5': 'hi' });
   await settings.getByRole('link', { name: 'Your data' }).click();
   await expect(settings.getByText('Kite <Island>')).toBeVisible();
   const saving = settings.waitForEvent('download');
@@ -53,7 +53,7 @@ test('a backup brings everything back after deleting it', async ({ settings, sto
   await expect(settings.getByRole('status')).toContainText('not');
   expect(await stored('pins')).toBeUndefined();
   await load(backup);
-  await expect.poll(() => stored('notes')).toEqual({ 'profile:5': 'hi' });
+  await expect.poll(() => stored('note:profile:5')).toBe('hi');
   await expect(settings.getByText('Kite <Island>')).toBeVisible();
 });
 

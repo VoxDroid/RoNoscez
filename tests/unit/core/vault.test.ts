@@ -34,7 +34,7 @@ describe('Cell', () => {
 
   it('waits for other tabs, which share the storage but not this queue', async () => {
     const waiting = new Map<string, Promise<unknown>>();
-    const request = vi.fn((name: string, work: () => Promise<unknown>) => {
+    const request = vi.fn((name: string, _: LockOptions, work: () => Promise<unknown>) => {
       const next = (waiting.get(name) ?? Promise.resolve()).then(work);
       waiting.set(name, next);
       return next;
@@ -45,6 +45,46 @@ describe('Cell', () => {
     vi.unstubAllGlobals();
     expect(storage.values['n']).toBe(6);
     expect(request.mock.calls.every(([name]) => name === 'ronoscez:n')).toBe(true);
+  });
+
+  it('does not wait for ever for a lock that somebody else keeps', async () => {
+    const patience = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(patience.signal);
+    const request = (_: string, { signal }: LockOptions) =>
+      new Promise((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason)));
+    vi.stubGlobal('navigator', { locks: { request } });
+    const saved = new Cell(storage.area, 'n', num, 0).update((now) => now + 1);
+    await vi.waitFor(() => expect(timeout).toHaveBeenCalledExactlyOnceWith(1000));
+    expect(storage.values).toEqual({});
+    patience.abort();
+    expect(await saved).toBe(1);
+    vi.unstubAllGlobals();
+    expect(storage.values).toEqual({ n: 1 });
+  });
+
+  it('does not try a second time without the lock when saving itself failed', async () => {
+    const failed = vi.fn();
+    vi.stubGlobal('navigator', { locks: { request: async (_: string, __: LockOptions, work: () => unknown) => work() } });
+    const write = vi.spyOn(storage, 'set').mockRejectedValue(new Error('full'));
+    await expect(new Cell(storage.area, 'n', num, 0, { failed }).update(() => 1)).rejects.toThrow('full');
+    vi.unstubAllGlobals();
+    expect(write).toHaveBeenCalledOnce();
+    expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it('says so too when an old tab may not even read any more', async () => {
+    const failed = vi.fn();
+    vi.spyOn(storage, 'get').mockRejectedValue(new Error('Extension context invalidated.'));
+    await expect(new Cell(storage.area, 'n', num, 0, { failed }).update(() => 1)).rejects.toThrow('invalidated');
+    expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it('leaves nothing behind when the value is empty again', async () => {
+    const cell = new Cell(storage.area, 'n', num, 0);
+    await cell.set(1);
+    await cell.set(0);
+    expect(storage.values).toEqual({});
+    expect(await cell.get()).toBe(0);
   });
 
   it('works where the browser has no locks', async () => {
@@ -108,17 +148,45 @@ it('keeps every kind of data under its own name, empty at first', async () => {
     settings: {},
     pins: [],
     hidden: [],
-    notes: {},
     servers: [],
     items: [],
     rows: { order: [], hidden: [] },
     friends: [],
   };
-  for (const [name, cell] of Object.entries(vault)) {
+  const { note, notes, ...cells } = vault;
+  for (const [name, cell] of Object.entries(cells)) {
     expect(cell.key).toBe(name);
     expect(await cell.get()).toEqual(empty[name as keyof typeof empty]);
   }
-  expect(Object.keys(vault).sort()).toEqual(Object.keys(empty).sort());
+  expect(Object.keys(cells).sort()).toEqual(Object.keys(empty).sort());
+  expect(note('profile:5').key).toBe('note:profile:5');
+  expect(await note('profile:5').get()).toBe('');
+  expect(await notes()).toEqual({});
+});
+
+describe('notes', () => {
+  it('are saved one by one, so that saving one never touches another', async () => {
+    await vault.note('profile:1').set('one');
+    const write = vi.spyOn(storage, 'set');
+    await vault.note('community:2').set('two');
+    expect(write).toHaveBeenCalledExactlyOnceWith({ 'note:community:2': 'two' });
+    expect(await vault.notes()).toEqual({ 'profile:1': 'one', 'community:2': 'two' });
+    await vault.note('profile:1').set('');
+    expect(storage.values).toEqual({ 'note:community:2': 'two' });
+  });
+
+  it('leave out what cannot be a note', async () => {
+    storage.values = {
+      'note:profile:1': 'fine',
+      'note:profile:2': 5,
+      'note:profile:3': '',
+      'note:profile:x': 'no number',
+      'note:other:4': 'no such page',
+      'note:': 'nothing',
+      pins: [],
+    };
+    expect(await vault.notes()).toEqual({ 'profile:1': 'fine' });
+  });
 });
 
 describe('limits', () => {
@@ -133,8 +201,8 @@ describe('limits', () => {
       expect(pins).toHaveLength(500);
       expect([pins[0]?.universeId, pins[0]?.name.length]).toEqual([1, 200]);
     }
-    await vault.notes.set({ 'profile:1': long });
-    expect((await vault.notes.get())['profile:1']).toHaveLength(2000);
+    await vault.note('profile:1').set(long);
+    expect((await vault.notes())['profile:1']).toHaveLength(2000);
   });
 
   it('keeps few servers, items, rows, accounts and changes', async () => {
@@ -185,7 +253,7 @@ it('erases also what another tab was saving at that moment', async () => {
   const done = eraseVault(storage.area);
   await vi.advanceTimersByTimeAsync(10);
   expect(storage.values).toEqual({});
-  await storage.set({ notes: { 'profile:1': 'back again' } });
+  await storage.set({ 'note:profile:1': 'back again' });
   await vi.advanceTimersByTimeAsync(500);
   await done;
   expect(storage.values).toEqual({});
@@ -201,7 +269,7 @@ describe('promote', () => {
 describe('backup', () => {
   it('brings everything back on another computer', async () => {
     await vault.pins.set([pin(1), pin(2)]);
-    await vault.notes.set({ 'profile:1': 'Good trader' });
+    await vault.note('profile:1').set('Good trader');
     await vault.settings.set({ theme: { on: true, accent: '#ff0000' } });
     await vault.friends.set([{ userId: 7, at: 5, friends: [{ id: 1, name: 'a' }], changes: [] }]);
     const text = await exportVault(vault);
@@ -212,10 +280,28 @@ describe('backup', () => {
 
   it('leaves alone what the file does not mention, and ignores what it does not know', async () => {
     await vault.pins.set([pin(1)]);
-    const file = { app: 'RoNoscez', version: 1, data: { notes: { 'profile:2': 'x' }, evil: 'y' } };
-    expect(await importVault(vault, storage.area, JSON.stringify(file))).toBe(true);
-    expect(await vault.pins.get()).toEqual([pin(1)]);
-    expect(storage.values).not.toHaveProperty('evil');
+    await vault.note('profile:1').set('mine');
+    const load = (data: object) => importVault(vault, storage.area, JSON.stringify({ app: 'RoNoscez', version: 1, data }));
+    expect(await load({ evil: 'y', hidden: [] })).toBe(true);
+    expect(storage.values).toEqual({ pins: [pin(1)], hidden: [], 'note:profile:1': 'mine' });
+  });
+
+  it('replaces the notes when the file has some', async () => {
+    await vault.note('profile:1').set('old');
+    await vault.note('profile:2').set('old');
+    const data = { notes: { 'profile:2': 'new', 'profile:3': 'new', settings: 'not a note' } };
+    const file = JSON.stringify({ app: 'RoNoscez', version: 1, data });
+    expect(await importVault(vault, storage.area, file)).toBe(true);
+    expect(storage.values).toEqual({ 'note:profile:2': 'new', 'note:profile:3': 'new' });
+  });
+
+  it('can always load what it saved, however much that is', async () => {
+    // As many of the longest notes as a browser lets an extension save.
+    const text = 'x'.repeat(2000);
+    storage.values = Object.fromEntries(Array.from({ length: 5200 }, (_, index) => [`note:profile:${index + 1}`, text]));
+    const file = await exportVault(vault);
+    expect(file.length).toBeGreaterThan(10_485_760);
+    expect(await importVault(vault, storage.area, file)).toBe(true);
   });
 
   it.each([
@@ -243,7 +329,7 @@ describe('backup', () => {
 
   it('does not even read a file that cannot be a backup', async () => {
     const read = vi.spyOn(JSON, 'parse');
-    expect(await importVault(vault, storage.area, ' '.repeat(8_000_001))).toBe(false);
+    expect(await importVault(vault, storage.area, ' '.repeat(20_000_001))).toBe(false);
     expect(read).not.toHaveBeenCalled();
   });
 

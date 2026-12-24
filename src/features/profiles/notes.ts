@@ -24,23 +24,23 @@ textarea::placeholder { color: var(--rn-faint); opacity: 1; }
 `;
 
 /**
- * A note that only you can see, on a person, an experience or a community.
+ * A note on a person, an experience or a community. It stays in this browser.
  *
- * What people write about each other must not leak to the site, and everything
- * else in a page can be read by the scripts of that page. So notes sit in a
- * closed shadow root, which only this code can look into.
+ * Websites record what is in their pages to see how people use them. A closed
+ * shadow root keeps notes out of that. It is no wall: a script that is after the
+ * notes of RoNoscez can still find them, or watch the keys that are pressed.
  */
 export const notes: Run<'notes'> = async ({ vault, page, signal, place, first }) => {
   const { kind, id } = page as { kind: keyof typeof WHERE; id: number };
   const [selector, where] = WHERE[kind];
   const anchor = await first(selector);
-  const key = `${kind}:${id}`;
+  const note = vault.note(`${kind}:${id}`);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
-  /** What is saved here, or null when that is not certain. */
+  /** What is saved, or null when that is not certain. */
   let kept: string | null = '';
-  /** All notes, as of the last change in any tab. */
-  let all: Record<string, string> = {};
+  /** How many saves are on their way. */
+  let saving = 0;
 
   const add = h('button', { type: 'button', onClick: () => edit(true) }, icon('note', 16), t('addNote'));
   const text = h('textarea', {
@@ -50,7 +50,7 @@ export const notes: Run<'notes'> = async ({ vault, page, signal, place, first })
     rows: 3,
     onInput: () => {
       clearTimeout(timer);
-      timer = setTimeout(() => save(), PAUSE);
+      timer = setTimeout(save, PAUSE);
     },
     onBlur: () => {
       save();
@@ -66,32 +66,35 @@ export const notes: Run<'notes'> = async ({ vault, page, signal, place, first })
     add.hidden = !text.hidden;
     if (open) text.focus();
   };
-  const save = (last = false) => {
+  const save = () => {
     clearTimeout(timer);
-    // Read now, because the text can be drawn again before it is this save's turn.
     const value = text.value.trim();
     if (value === kept) return;
     kept = value;
-    const change = ({ [key]: _, ...others }: Record<string, string>) => (value ? { ...others, [key]: value } : others);
-    // A page that is closing has no time left to read first. It does get to write.
-    const saved = last ? vault.notes.set(change(all)) : vault.notes.update(change);
-    saved.catch(() => {
-      // It is not saved, so the next chance has to try again.
-      kept = null;
-    });
+    saving++;
+    note
+      .set(value)
+      .catch(() => {
+        // It is not saved, so the next chance has to try again.
+        kept = null;
+      })
+      .finally(() => {
+        saving--;
+      });
   };
-  const draw = (saved: Record<string, string>) => {
-    all = saved;
-    // Another tab must not change the text under someone who is typing.
-    if (shadow.activeElement === text) return;
-    text.value = saved[key] ?? '';
-    kept = text.value;
-    edit(false);
+  const draw = (saved: string) => {
+    // Words that are not saved yet, or are on their way, are newer than this.
+    if (saving > 0 || text.value.trim() !== kept) return;
+    if (saved !== kept) text.value = saved;
+    kept = saved;
+    edit(shadow.activeElement === text);
   };
-  draw(await vault.notes.get());
-  vault.notes.onChange(draw, signal);
+  draw(await note.get());
+  note.onChange(draw, signal);
+  // A tab that the browser had put to sleep may have missed a change.
+  addEventListener('pageshow', () => void note.get().then(draw), { signal });
   // Whatever was typed last must not get lost when the page goes away.
-  signal.addEventListener('abort', () => save());
-  addEventListener('pagehide', () => save(true), { signal });
+  signal.addEventListener('abort', save);
+  addEventListener('pagehide', save, { signal });
   place(root, where, anchor);
 };

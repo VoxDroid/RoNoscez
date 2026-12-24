@@ -155,12 +155,29 @@ describe('keep', () => {
     const node = h('p');
     const anchor = h('div');
     document.body.append(anchor);
-    watcher.keep(node, 'append', anchor, controller.signal);
+    watcher.keep(node, 'after', anchor, controller.signal);
     anchor.remove();
+    node.remove();
     document.body.append(h('div'));
     await settle();
     expect(node.parentElement).toBeNull();
     expect(watcher.active).toBe(false);
+  });
+
+  it('leaves a node where it is when Roblox takes it away with its surroundings and puts them back', async () => {
+    const node = h('p');
+    const anchor = h('b');
+    const header = h('div', {}, anchor);
+    document.body.append(header);
+    watcher.keep(node, 'after', anchor, controller.signal);
+    header.remove();
+    document.body.append(h('div'));
+    await settle();
+    document.body.append(header);
+    await settle();
+    expect(node.isConnected).toBe(true);
+    controller.abort();
+    expect(node.isConnected).toBe(false);
   });
 
   it('gives up after five times instead of fighting the page', async () => {

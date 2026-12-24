@@ -128,7 +128,8 @@ export class Watcher {
       if (!kept.anchor.isConnected) {
         // Without a selector there is nothing to wait for: a new anchor gets a new node.
         if (!kept.selector) {
-          kept.remove();
+          // One that went along with its surroundings stays there. Roblox may put them back.
+          if (!kept.node.parentNode) kept.remove();
           continue;
         }
         const next = (this.#root as ParentNode).querySelector(kept.selector);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cardAt, onCard } from '../../../../src/features/home/card.ts';
+import { type Card, type CardListener, cardAt, onCard } from '../../../../src/features/home/card.ts';
 import { $, page } from '../../../support/feature.ts';
 import { addCard, addElsewhere, hover } from './fixtures.ts';
 
@@ -60,15 +60,11 @@ describe('cardAt', () => {
 });
 
 describe('onCard', () => {
-  function follow(inside: (node: Node) => boolean = () => false) {
+  function follow(inside: CardListener['inside'] = () => false) {
     const calls: string[] = [];
     const controller = new AbortController();
-    onCard(
-      (card) => calls.push(`enter ${card.placeId}`),
-      () => calls.push('leave'),
-      inside,
-      controller.signal,
-    );
+    const enter = (card: Card) => calls.push(`enter ${card.placeId}`);
+    onCard({ enter, leave: () => calls.push('leave'), moved: () => calls.push('moved'), inside }, controller.signal);
     return { calls, controller };
   }
 
@@ -127,6 +123,34 @@ describe('onCard', () => {
     $('ul').dispatchEvent(new Event('scroll'));
     hover(link);
     expect(calls).toEqual(['enter 1', 'leave', 'enter 1']);
+  });
+
+  it('goes along when a card with the focus moves, or one whose buttons have it', () => {
+    const link = addCard(1, 'One');
+    const own = document.createElement('button');
+    document.body.append(own);
+    const { calls } = follow((node) => node === own);
+    link.focus();
+    document.dispatchEvent(new Event('scroll'));
+    own.focus();
+    document.dispatchEvent(new Event('scroll'));
+    own.blur();
+    document.dispatchEvent(new Event('scroll'));
+    expect(calls).toEqual(['enter 1', 'moved', 'moved', 'leave']);
+  });
+
+  it('stays with the keyboard until the mouse really moves', () => {
+    const one = addCard(1, 'One');
+    const two = addCard(2, 'Two');
+    const { calls } = follow();
+    one.focus();
+    hover(two);
+    hover(addElsewhere());
+    expect(calls).toEqual(['enter 1']);
+    two.dispatchEvent(new Event('pointermove', { bubbles: true }));
+    expect(calls).toEqual(['enter 1', 'leave', 'enter 2']);
+    one.dispatchEvent(new Event('pointermove', { bubbles: true }));
+    expect(calls).toHaveLength(3);
   });
 
   it('stays while something else scrolls, such as a carousel that moves by itself', () => {
