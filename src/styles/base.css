@@ -6,7 +6,8 @@
 .rn {
   --rn-text: var(--color-content-emphasis, light-dark(#202227, #f7f7f8));
   --rn-soft: var(--color-content-default, light-dark(#494d5a, #d5d7dd));
-  --rn-faint: var(--color-content-muted, light-dark(#6a6f81, #a2a6b4));
+  /* Roblox's muted colour is too weak for small text on a tinted surface, so it gets a little help. */
+  --rn-faint: color-mix(in oklab, var(--color-content-muted, light-dark(#6a6f81, #a2a6b4)) 80%, var(--rn-text));
   --rn-page: var(--color-surface-0, light-dark(#fff, #121215));
   --rn-raised: var(--color-surface-100, light-dark(#f7f7f8, #191a1f));
   --rn-float: var(--color-surface-200, light-dark(#fff, #212227));

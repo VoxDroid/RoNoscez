@@ -1,0 +1,113 @@
+import { AxeBuilder } from '@axe-core/playwright';
+import type { BrowserContext, Page } from '@playwright/test';
+import { expect, test } from './support.ts';
+
+const EXPERIENCE = '/games/920587237/Adopt-Me';
+
+async function open(context: BrowserContext, path: string): Promise<Page> {
+  const page = await context.newPage();
+  await page.goto(`https://www.roblox.com${path}`, { waitUntil: 'domcontentloaded' });
+  return page;
+}
+
+/** Every part of the page that RoNoscez drew, checked for WCAG 2.2 AA in both themes. */
+async function accessible(page: Page): Promise<void> {
+  for (const theme of ['light-theme', 'dark-theme']) {
+    await page.evaluate((name) => {
+      document.body.classList.remove('light-theme', 'dark-theme');
+      document.body.classList.add(name);
+    }, theme);
+    const { violations } = await new AxeBuilder({ page })
+      .include('.rn')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    const found = violations.flatMap((rule) =>
+      rule.nodes.map((node) => `${theme} ${rule.id}: ${node.target.join(' ')} ${node.failureSummary}`),
+    );
+    expect(found).toEqual([]);
+  }
+}
+
+test('an experience', async ({ context, complaints }) => {
+  const page = await open(context, EXPERIENCE);
+  const facts = page.locator('.rn-experience-facts');
+  await expect(facts.locator('.rn-fact')).toHaveCount(6);
+  await expect(facts).toContainText('383310974');
+  await facts.scrollIntoViewIfNeeded();
+  await page.locator('.rn-badges').scrollIntoViewIfNeeded();
+  await expect(page.locator('.rn-badges .rn-row').first()).toBeVisible();
+  await expect(page.locator('.game-badges-list')).toBeHidden();
+  await accessible(page);
+  await facts.getByRole('button', { name: 'Pin' }).click();
+  await expect(facts.getByRole('button', { name: 'Unpin' })).toBeFocused();
+  expect(complaints).toEqual([]);
+  const charts = await open(context, '/charts');
+  await expect(charts.locator('.rn-pins .rn-tile')).toHaveCount(1);
+});
+
+test('its servers and passes', async ({ context, complaints }) => {
+  const page = await open(context, `${EXPERIENCE}#!/game-instances`);
+  await expect(page.locator('.rn-servers .rn-row').first()).toBeVisible();
+  const count = await page.locator('.rn-servers .rn-row').count();
+  expect(count).toBeGreaterThan(5);
+  await accessible(page);
+  await page.goto(`https://www.roblox.com${EXPERIENCE}#!/store`);
+  await expect(page.locator('.rn-passes')).toBeVisible();
+  await accessible(page);
+  expect(complaints).toEqual([]);
+});
+
+test('a profile', async ({ context, complaints }) => {
+  const page = await open(context, '/users/156/profile');
+  await expect(page.locator('.user-profile-header .rn-pills')).toContainText('2006');
+  await expect(page.locator('.user-profile-header')).toContainText('RAP');
+  await accessible(page);
+  expect(complaints).toEqual([]);
+});
+
+test('a limited item', async ({ context, complaints }) => {
+  const page = await open(context, '/catalog/1365767/Valkyrie-Helm');
+  await expect(page.locator('.rn-chart')).toBeVisible();
+  const plot = page.locator('.rn-chart-plot');
+  const caption = page.locator('.rn-chart figcaption');
+  const newest = await caption.textContent();
+  await plot.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(caption).not.toHaveText(newest ?? '');
+  await accessible(page);
+  expect(complaints).toEqual([]);
+});
+
+test('a community and the marketplace', async ({ context, complaints }) => {
+  const page = await open(context, '/communities/7/Roblox');
+  await expect(page.locator('.group-profile-header .rn-pills')).toContainText('members');
+  await accessible(page);
+  await open(context, '/catalog/1365767/Valkyrie-Helm').then((item) => expect(item.locator('.rn-chart')).toBeVisible());
+  const market = await open(context, '/catalog');
+  await expect(market.locator('.rn-recent-items .rn-tile')).toHaveCount(1);
+  await market.locator('.rn-recent-items').getByRole('button', { name: 'Clear' }).click();
+  await expect(market.locator('.rn-recent-items')).toHaveCount(0);
+  expect(complaints).toEqual([]);
+});
+
+test('charts: numbers on hover, and hiding an experience', async ({ context, complaints, stored }) => {
+  const page = await open(context, '/charts');
+  const card = page.locator('a.game-card-link').nth(2);
+  const address = (await card.getAttribute('href'))?.match(/\/games\/\d+\//)?.[0] ?? '';
+  await card.hover();
+  await expect(page.locator('.rn-peek')).toBeVisible();
+  await page.locator('.rn-card-actions').getByRole('button', { name: 'Hide' }).click();
+  await expect.poll(async () => ((await stored('hidden')) as unknown[] | undefined)?.length).toBe(1);
+  await expect(page.locator(`a.game-card-link[href*="${address}"]`).locator('visible=true')).toHaveCount(0);
+  expect(complaints).toEqual([]);
+});
+
+test('quick search finds an experience', async ({ context, complaints }) => {
+  const page = await open(context, '/charts');
+  await expect(page.locator('a.game-card-link').first()).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await page.getByRole('dialog').getByRole('combobox').fill('adopt me');
+  await expect(page.getByRole('option').filter({ hasText: 'Adopt Me' }).first()).toBeVisible();
+  await accessible(page);
+  expect(complaints).toEqual([]);
+});
