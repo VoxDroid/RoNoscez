@@ -37,6 +37,16 @@ describe('the person behind a link', () => {
     expect(personAt($('.x'))).toBeNull();
   });
 
+  it('is one person for the whole tile of a friend on Home', () => {
+    page(
+      '<div class="friends-carousel-tile"><p class="gap"></p><a id="face" href="/users/9/profile"></a><a id="name" href="/users/9/profile"></a></div>' +
+        '<div class="friends-carousel-tile"><p class="add"></p></div>',
+    );
+    const found = { link: $('#face'), id: 9, tile: $('.friends-carousel-tile') };
+    for (const part of ['.gap', '#face', '#name']) expect(personAt($(part))).toEqual(found);
+    expect(personAt($('.add'))).toBeNull();
+  });
+
   it('is nobody outside of elements', () => {
     expect(personAt(document)).toBeNull();
   });
@@ -72,6 +82,62 @@ describe('peeking at people', () => {
     hover($('#ann'));
     await rest();
     expect(read()).toHaveLength(3);
+  });
+
+  describe('when a friend was last online', () => {
+    const HOUR = 3_600_000;
+    const line = () => document.querySelector('.rn-peek-presence');
+    const openness = () => $('.rn-peek .rn-eye').getAttribute('data-open');
+    const since = { friendshipAgeInsight: { friendsSinceDateTime: { seconds: 1_700_000_000 } } };
+    const FRIEND = { ...ROUTES, [INSIGHTS]: { userInsights: [{ targetUser: 9, profileInsights: [since] }] } };
+
+    async function look(
+      person: { ago: number; game: string | null } | null,
+      routes: Record<string, unknown> = ROUTES,
+      on = true,
+    ) {
+      const at = Date.now();
+      const people = person ? { '7:9': { at: at - person.ago, game: person.game, placeId: null } } : {};
+      await chrome.storage.local.set({ seen: { userId: 7, at, asked: at, people } });
+      signIn(7);
+      page(LINK);
+      await run('personPeek', HOME, routes, {}, on ? ['lastOnline'] : []);
+      hover($('#ann'));
+      await rest();
+    }
+
+    it('says how long ago, at what time, and what they played', async () => {
+      await look({ ago: HOUR, game: 'Tower' });
+      expect(textOf(line())).toMatch(/^Last online 1 hour ago · .+Playing Tower$/);
+      expect(openness()).toBe('1');
+    });
+
+    it('nearly closes the eye after a day', async () => {
+      await look({ ago: 25 * HOUR, game: null });
+      expect(line()?.querySelector('small')).toBeNull();
+      expect(openness()).toBe('0');
+    });
+
+    it('says who is there right now', async () => {
+      await look({ ago: 0, game: 'Tower' });
+      expect(textOf(line())).toBe('Online nowTower');
+      expect(line()?.classList.contains('rn-good')).toBe(true);
+      expect(openness()).toBe('2');
+    });
+
+    it('says that a friend was not seen yet', async () => {
+      await look(null, FRIEND);
+      expect(textOf(line())).toBe('Not seen online yet');
+    });
+
+    it.each([
+      ['of people who are not your friends', null, ROUTES, true],
+      ['when that is turned off', { ago: HOUR, game: null }, FRIEND, false],
+    ])('says nothing %s', async (_, person, routes, on) => {
+      await look(person, routes, on);
+      expect($$('.rn-peek')).toHaveLength(1);
+      expect(line()).toBeNull();
+    });
   });
 
   it('does not ask what is shared when signed out', async () => {

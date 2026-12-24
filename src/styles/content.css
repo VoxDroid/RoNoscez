@@ -511,6 +511,11 @@
   opacity: 0;
 }
 
+/* Only what is inside of a window can be in focus, not the window. */
+.rn.rn-dialog:focus-visible {
+  outline: none;
+}
+
 .rn-dialog > header {
   display: flex;
   align-items: center;
@@ -880,6 +885,12 @@
   margin-bottom: 10px;
 }
 
+.rn .rn-peek-person > div,
+.rn .rn-peek-presence > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .rn.rn-request {
   display: flex;
   flex-wrap: wrap;
@@ -1177,6 +1188,117 @@
 }
 
 /* On the line of the heading, without pushing anything down. */
+.rn .rn-peek-presence {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 2px;
+  padding: 8px 10px;
+  border-radius: 12px 0;
+  background: var(--rn-fill);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rn .rn-peek-presence small {
+  display: block;
+  color: var(--rn-faint);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.rn .rn-lead {
+  margin-bottom: 14px;
+}
+
+.rn .rn-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.rn .rn-arranged {
+  gap: 4px;
+}
+
+.rn .rn-arranged > li {
+  position: relative;
+  min-height: 60px;
+  padding: 8px 12px 8px 4px;
+  border-radius: 12px;
+  background: var(--rn-fill);
+  transition: none;
+}
+
+.rn .rn-arranged > .rn-from-below {
+  animation: rn-from-below 180ms var(--rn-ease);
+}
+
+.rn .rn-arranged > .rn-from-above {
+  animation: rn-from-above 180ms var(--rn-ease);
+}
+
+@keyframes rn-from-below {
+  from {
+    translate: 0 64px;
+  }
+}
+
+@keyframes rn-from-above {
+  from {
+    translate: 0 -64px;
+  }
+}
+
+.rn .rn-carrying > li {
+  transition: translate 160ms var(--rn-ease);
+}
+
+.rn .rn-carrying > .rn-lifted {
+  z-index: 1;
+  background: var(--rn-float);
+  box-shadow:
+    0 0 0 2px var(--rn-accent),
+    var(--rn-shadow);
+  transition: none;
+}
+
+.rn .rn-grip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 32px;
+  margin-right: -12px;
+  color: var(--rn-faint);
+  cursor: grab;
+  touch-action: none;
+}
+
+.rn .rn-carrying .rn-grip {
+  cursor: grabbing;
+}
+
+.rn .rn-glimpse {
+  display: flex;
+  flex: none;
+  width: 72px;
+}
+
+.rn .rn-glimpse img {
+  width: 36px;
+  height: 36px;
+  margin-right: -18px;
+  border-radius: 8px;
+  background: var(--rn-page);
+  box-shadow: 0 0 0 2px var(--rn-page);
+  object-fit: cover;
+}
+
+.rn .rn-left-out :is(.rn-glimpse, .rn-row-text) {
+  opacity: 0.45;
+}
+
 .rn-arrange {
   display: flex;
   justify-content: flex-end;

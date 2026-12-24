@@ -15,8 +15,8 @@ const HOME = shell(
 /** Element ids from top to bottom, as they are on the screen. */
 const topDown = (page: Page) =>
   page.evaluate(() =>
-    ['friends', 'continue', 'ads', 'picks']
-      .map((id) => ({ id, box: (document.getElementById(id) as HTMLElement).getBoundingClientRect() }))
+    [...document.querySelectorAll('#HomeContainer [id]')]
+      .map((element) => ({ id: element.id, box: element.getBoundingClientRect() }))
       .filter(({ box }) => box.height > 0)
       .sort((a, b) => a.box.top - b.box.top)
       .map(({ id }) => id),
@@ -41,6 +41,60 @@ test('Home keeps the order and the hidden rows that were chosen', async ({ visit
   await page.getByRole('button', { name: 'Arrange rows' }).click();
   await page.getByRole('button', { name: 'Back to Roblox’s order' }).click();
   expect(await topDown(page)).toEqual(['friends', 'continue', 'ads', 'picks']);
+  expect(complaints).toEqual([]);
+});
+
+test('rows can be dragged into another order, and long titles fit', async ({ visit, context, stored, complaints }) => {
+  const face = (tone: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><rect width="60" height="60" fill="#${tone}"/></svg>`;
+  await context.route('https://tr.rbxcdn.com/**', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: face(route.request().url().slice(-6)) }),
+  );
+  const row = (id: string, title: string, tones: string[]) =>
+    `<div id="${id}"><div data-testid="section-header">${title}</div>${tones.map((tone) => `<img src="https://tr.rbxcdn.com/${tone}">`).join('')}</div>`;
+  const page = await visit(
+    '/home',
+    shell(
+      `<div id="HomeContainer">${[
+        row('friends', '<h2>Friends (12)</h2>', ['cc8877', '88aacc', 'ddbb66']),
+        row('standout', '<h2>Standout Games</h2><span>Curated games shaping what’s next for Roblox and everybody on it</span>', [
+          '55aa77',
+          '9977cc',
+        ]),
+        row('continue', '<h2>Continue</h2>', ['778899']),
+        row('favorites', '<h2>Favorites</h2>', []),
+      ].join('')}</div>`,
+      ME,
+    ),
+  );
+  await page.getByRole('button', { name: 'Arrange rows' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Standout Games', { exact: true })).toBeVisible();
+  const body = dialog.locator('.rn-dialog-body');
+  expect(await body.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  const order = () => dialog.locator('strong').allTextContents();
+  const middle = async (index: number) => {
+    const box = await dialog.locator('.rn-grip').nth(index).boundingBox();
+    return [(box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2] as const;
+  };
+  const drag = async (from: number, to: number) => {
+    await page.mouse.move(...(await middle(from)));
+    const [x, y] = await middle(to);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 8 });
+  };
+  await drag(0, 2);
+  // Nothing is decided while the row is still in the hand.
+  expect(await stored('rows')).toBeUndefined();
+  await page.mouse.up();
+  expect(await order()).toEqual(['Standout Games', 'Continue', 'Friends', 'Favorites']);
+  expect(await topDown(page)).toEqual(['standout', 'continue', 'friends', 'favorites']);
+  await drag(3, 0);
+  await page.mouse.up();
+  expect(await order()).toEqual(['Favorites', 'Standout Games', 'Continue', 'Friends']);
+  await drag(1, 1);
+  await page.mouse.up();
+  expect(await order()).toEqual(['Favorites', 'Standout Games', 'Continue', 'Friends']);
   expect(complaints).toEqual([]);
 });
 

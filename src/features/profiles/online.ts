@@ -5,10 +5,16 @@ import { ApiError } from '../../core/http.ts';
 import { t } from '../../core/i18n.ts';
 import { EVERY, isOnline, look, type Seen, type Sighting, sighting } from '../../core/online.ts';
 import type { Run } from '../../core/runtime.ts';
-import { eye } from '../../ui/eye.ts';
+import { eye, type Open } from '../../ui/eye.ts';
 import { shelf } from '../../ui/shelf.ts';
 
 const DAY = 24 * 60 * 60_000;
+
+/** The eye is open for who is there, and closes a day after they left. */
+export function openness(person: Sighting | undefined, now: boolean): Open {
+  if (now) return 2;
+  return person && Date.now() - person.at < DAY ? 1 : 0;
+}
 
 /** When your friends were last online: on their profile, in your friends list and on Home. */
 export const lastOnline: Run<'lastOnline'> = async ({ api, vault, page, signal, each, follow, place, first }) => {
@@ -72,8 +78,7 @@ export const lastOnline: Run<'lastOnline'> = async ({ api, vault, page, signal, 
       const person = sighting(seen, me, id);
       const now = person !== undefined && isOnline(seen, person, Date.now());
       const text = now ? t('onlineNow') : person ? t('lastOnline', ago(person.at)) : t('notSeen');
-      const open = now ? 2 : person && Date.now() - person.at < DAY ? 1 : 0;
-      fill(slot, h('span', { class: 'rn-pill rn-seen', title: hint(person) }, eye(open, 20), text));
+      fill(slot, h('span', { class: 'rn-pill rn-seen', title: hint(person) }, eye(openness(person, now), 20), text));
     };
     drawings.add(draw);
     draw();

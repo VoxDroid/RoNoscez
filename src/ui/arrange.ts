@@ -2,6 +2,7 @@ import { fill, h } from '../core/dom.ts';
 import { t } from '../core/i18n.ts';
 import type { Cell } from '../core/vault.ts';
 import { button, toggle } from './controls.ts';
+import { icon } from './icons.ts';
 import { openDialog } from './overlays.ts';
 
 export interface Row {
@@ -9,6 +10,10 @@ export interface Row {
   name: string;
   /** What people read, when that is something else. */
   label?: string;
+  /** What Roblox says about it, in smaller letters. */
+  about?: string;
+  /** Some of the pictures in it, by which people know it. */
+  pictures?: () => string[];
   element: HTMLElement;
   /** Somebody paid for it, so Roblox's rules do not let an extension hide it. */
   paid: boolean;
@@ -17,6 +22,12 @@ export interface Row {
 export interface Arrangement {
   order: string[];
   hidden: string[];
+}
+
+/** Takes one name out and puts it back in at another place. */
+export function moveName(names: readonly string[], from: number, to: number): string[] {
+  const rest = names.toSpliced(from, 1);
+  return rest.toSpliced(to, 0, names[from] as string);
 }
 
 /** Sorts what is in the order. Anything new stays where Roblox put it. */
@@ -93,10 +104,11 @@ export async function arranger({ cell, title, signal, parentNow, findRows }: Arr
   };
 
   const open = () => {
-    const list = h('ul', { class: 'rn-rows' });
+    const list = h('ul', { class: 'rn-rows rn-arranged' });
     const parent = parentNow();
     const rows = parent ? findRows(parent) : [];
-    const labels = new Map(rows.map((row) => [row.name, row.label ?? row.name]));
+    const known = new Map(rows.map((row) => [row.name, row]));
+    const labelOf = (name: string) => known.get(name)?.label ?? name;
     let names = arrangeNames(
       rows.map((row) => row.name),
       saved.order,
@@ -106,18 +118,66 @@ export async function arranger({ cell, title, signal, parentNow, findRows }: Arr
       apply();
       void cell.set(next);
     };
-    const move = (name: string, step: -1 | 1) => {
-      const from = names.indexOf(name);
-      names = names.with(from, names[from + step] as string).with(from + step, name);
+    const put = (from: number, to: number) => {
+      names = moveName(names, from, to);
       save({ ...saved, order: mergeOrder(names, saved.order) });
       draw();
+    };
+    const move = (name: string, step: -1 | 1) => {
+      const from = names.indexOf(name);
+      put(from, from + step);
       const moved = list.children[from + step] as HTMLElement;
+      moved.classList.add(step === 1 ? 'rn-from-above' : 'rn-from-below');
+      list.children[from]?.classList.add(step === 1 ? 'rn-from-below' : 'rn-from-above');
       const buttons = moved.querySelectorAll<HTMLButtonElement>('.rn-square');
       (buttons[step === 1 ? 1 : 0]?.disabled ? buttons[step === 1 ? 0 : 1] : buttons[step === 1 ? 1 : 0])?.focus();
     };
+    /** Carries a row with the pointer. The others step aside, and nothing is saved before it is let go. */
+    const lift = (name: string, event: PointerEvent) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      const grip = event.currentTarget as HTMLElement;
+      const items = [...list.children] as HTMLElement[];
+      const from = names.indexOf(name);
+      const item = items[from] as HTMLElement;
+      const top = () => list.getBoundingClientRect().top;
+      const start = event.clientY - top();
+      const middles = items.map((other) => {
+        const box = other.getBoundingClientRect();
+        return box.top - top() + box.height / 2;
+      });
+      const step = item.offsetHeight + 4;
+      let to = from;
+      const done = new AbortController();
+      const end = (keep: boolean) => {
+        done.abort();
+        list.classList.remove('rn-carrying');
+        item.classList.remove('rn-lifted');
+        for (const other of items) other.style.removeProperty('translate');
+        if (keep && to !== from) put(from, to);
+      };
+      const follow = (now: PointerEvent) => {
+        const way = now.clientY - top() - start;
+        // A row makes room as soon as the edge that comes first is over its middle.
+        const edge = (middles[from] as number) + way + (Math.sign(way) * step) / 2;
+        to = middles.filter((other, index) => index !== from && other < edge).length;
+        for (const [index, other] of items.entries()) {
+          const aside = index > from && index <= to ? -step : index < from && index >= to ? step : 0;
+          other.style.translate = `0 ${index === from ? way : aside}px`;
+        }
+        // In a long list, the way goes on beyond the edge.
+        item.scrollIntoView({ block: 'nearest' });
+      };
+      grip.setPointerCapture(event.pointerId);
+      list.classList.add('rn-carrying');
+      item.classList.add('rn-lifted');
+      grip.addEventListener('pointermove', follow, { signal: done.signal });
+      grip.addEventListener('pointerup', () => end(true), { signal: done.signal });
+      grip.addEventListener('pointercancel', () => end(false), { signal: done.signal });
+    };
     const arrow = (name: string, step: -1 | 1, off: boolean) => {
       const element = button({
-        label: t(step === -1 ? 'moveUp' : 'moveDown', String(labels.get(name))),
+        label: t(step === -1 ? 'moveUp' : 'moveDown', labelOf(name)),
         icon: step === -1 ? 'up' : 'chevron',
         kind: 'quiet',
         size: 'small',
@@ -127,41 +187,54 @@ export async function arranger({ cell, title, signal, parentNow, findRows }: Arr
       element.disabled = off;
       return element;
     };
-    const draw = () =>
+    const original = button({
+      label: t('originalOrder'),
+      size: 'small',
+      onClick: () => {
+        save({ order: [], hidden: [] });
+        names = rows.map((row) => row.name);
+        draw();
+      },
+    });
+    const anyPictures = rows.some((row) => row.pictures?.().length);
+    const draw = () => {
+      original.disabled = saved.order.length + saved.hidden.length === 0;
       fill(
         list,
         names.map((name, index) => {
-          const paid = rows.some((row) => row.name === name && row.paid);
-          return h(
+          const { paid, about, pictures } = known.get(name) as Row;
+          const shown = pictures?.() ?? [];
+          const entry = h(
             'li',
-            { class: 'rn-row' },
-            h('div', { class: 'rn-row-text' }, h('strong', {}, labels.get(name)), paid && h('p', {}, t('rowPaid'))),
+            { class: `rn-row ${saved.hidden.includes(name) ? 'rn-left-out' : ''}` },
+            h('span', { class: 'rn-grip', onPointerdown: (event: PointerEvent) => lift(name, event) }, icon('grip')),
+            anyPictures &&
+              h(
+                'span',
+                { class: 'rn-glimpse' },
+                shown.map((src) => h('img', { src, alt: '', draggable: 'false' })),
+              ),
+            h(
+              'div',
+              { class: 'rn-row-text' },
+              h('strong', { title: labelOf(name) }, labelOf(name)),
+              (paid || about) && h('p', {}, paid ? t('rowPaid') : about),
+            ),
             arrow(name, -1, index === 0),
             arrow(name, 1, index === names.length - 1),
             !paid &&
-              toggle(t('showRow', String(labels.get(name))), !saved.hidden.includes(name), (on) =>
-                save({ ...saved, hidden: on ? saved.hidden.filter((other) => other !== name) : [...saved.hidden, name] }),
-              ),
+              toggle(t('showRow', labelOf(name)), !saved.hidden.includes(name), (on) => {
+                save({ ...saved, hidden: on ? saved.hidden.filter((other) => other !== name) : [...saved.hidden, name] });
+                entry.classList.toggle('rn-left-out', !on);
+                original.disabled = saved.order.length + saved.hidden.length === 0;
+              }),
           );
+          return entry;
         }),
       );
+    };
     draw();
-    openDialog(
-      title,
-      [
-        list,
-        button({
-          label: t('originalOrder'),
-          size: 'small',
-          onClick: () => {
-            save({ order: [], hidden: [] });
-            names = rows.map((row) => row.name);
-            draw();
-          },
-        }),
-      ],
-      signal,
-    );
+    openDialog(title, [h('p', { class: 'rn-lead' }, t('arrangeAbout')), list, h('div', { class: 'rn-foot' }, original)], signal);
   };
 
   signal.addEventListener('abort', clear);

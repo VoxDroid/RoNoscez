@@ -6,6 +6,12 @@ import { putNear } from './overlays.ts';
 /** Long enough to skip what the pointer only passes over. */
 export const PAUSE = 450;
 
+interface PeekCard {
+  link: HTMLAnchorElement;
+  /** Something of Roblox that opens its own menu below. The window goes above it. */
+  tile?: Element | undefined;
+}
+
 interface PeekOptions<C> {
   find: (target: EventTarget | null) => C | null;
   /** What to show about it, or null for nothing. */
@@ -13,7 +19,7 @@ interface PeekOptions<C> {
 }
 
 /** A small window next to a link, with more about where it leads. */
-export function peek<C extends { link: HTMLAnchorElement }>({ find, draw }: PeekOptions<C>, signal: AbortSignal): void {
+export function peek<C extends PeekCard>({ find, draw }: PeekOptions<C>, signal: AbortSignal): void {
   let timer = 0;
   let window: HTMLElement | null = null;
   let turn = 0;
@@ -29,7 +35,7 @@ export function peek<C extends { link: HTMLAnchorElement }>({ find, draw }: Peek
     described = null;
   };
   const line = () => {
-    if (window) putNear(window, card.link, 8);
+    if (window) putNear(window, card.tile ?? card.link, 8, card.tile !== undefined);
   };
   const enter = (next: C) => {
     card = next;

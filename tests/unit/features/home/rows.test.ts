@@ -168,6 +168,97 @@ describe('findRows', () => {
   });
 });
 
+describe('dragging a row', () => {
+  const grip = (index: number) => $$('dialog .rn-grip')[index] as HTMLElement;
+  const send = (target: Element, type: string, clientY: number, button = 0) =>
+    target.dispatchEvent(new PointerEvent(type, { clientY, button, pointerId: 1, cancelable: true }));
+
+  /** Rows of 60 px with 4 px between them, because happy-dom does not lay anything out. */
+  function layOut(): void {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(60);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const index = this.matches('.rn-row') ? [...(this.parentElement?.children ?? [])].indexOf(this) : 0;
+      return new DOMRect(0, 100 + index * 64, 500, 60);
+    });
+    HTMLElement.prototype.setPointerCapture = () => undefined;
+  }
+  const ways = () => $$('dialog .rn-row').map((entry) => entry.style.translate);
+
+  it('makes room while it is carried, and saves when it is let go', async () => {
+    home();
+    layOut();
+    await openDialog();
+    const held = grip(0);
+    send(held, 'pointerdown', 130);
+    send(held, 'pointermove', 150);
+    expect(ways()).toEqual(['0 20px', '0 0px', '0 0px']);
+    send(held, 'pointermove', 200);
+    expect(ways()).toEqual(['0 70px', '0 -64px', '0 0px']);
+    expect($$('dialog .rn-lifted')).toHaveLength(1);
+    expect(await stored()).toBeUndefined();
+    send(held, 'pointerup', 200);
+    expect(listed()).toEqual(['Continue', 'Friends', 'Recommended For You']);
+    expect(ways()).toEqual(['', '', '']);
+    await vi.waitFor(async () => expect((await stored())?.order).toEqual(['Continue', 'Friends', 'Recommended For You']));
+  });
+
+  it('works upwards too', async () => {
+    home();
+    layOut();
+    await openDialog();
+    const held = grip(2);
+    send(held, 'pointerdown', 258);
+    send(held, 'pointermove', 120);
+    expect(ways()).toEqual(['0 64px', '0 64px', '0 -138px']);
+    send(held, 'pointerup', 120);
+    expect(listed()).toEqual(['Recommended For You', 'Friends', 'Continue']);
+  });
+
+  it('changes nothing when it is called off, put back, or done with another button', async () => {
+    home();
+    layOut();
+    await openDialog();
+    send(grip(0), 'pointerdown', 130);
+    send(grip(0), 'pointermove', 260);
+    send(grip(0), 'pointercancel', 260);
+    expect(listed()).toEqual(['Friends', 'Continue', 'Recommended For You']);
+    send(grip(0), 'pointerdown', 130);
+    send(grip(0), 'pointerup', 130);
+    send(grip(0), 'pointerdown', 130, 2);
+    expect($$('dialog .rn-lifted')).toHaveLength(0);
+    expect(await stored()).toBeUndefined();
+  });
+});
+
+describe('what the window says about a row', () => {
+  it('is its title, the line below it, and some of its pictures', async () => {
+    home(
+      '<div id="friends"><div data-testid="section-header"><h2>Standout Games (4)</h2><span>Picked for you</span></div>' +
+        ['a', 'b', 'c', 'd'].map((name) => `<img src="https://tr.rbxcdn.com/${name}">`).join('') +
+        `<img src="data:,x"></div>${row('continue', 'Continue')}`,
+    );
+    await openDialog();
+    const [first, second] = $$('dialog .rn-row');
+    expect(textOf(first?.querySelector('strong') as Element)).toBe('Standout Games');
+    expect(textOf(first?.querySelector('p') as Element)).toBe('Picked for you');
+    expect([...(first?.querySelectorAll('img') ?? [])].map((image) => image.src.slice(-1))).toEqual(['a', 'b', 'c']);
+    expect(second?.querySelector('p, img')).toBeNull();
+  });
+
+  it('offers the way back only when something was changed', async () => {
+    home();
+    await openDialog();
+    const back = byName<HTMLButtonElement>('Back to Roblox’s order');
+    expect(back.disabled).toBe(true);
+    byName('Show Friends').click();
+    expect(back.disabled).toBe(false);
+    expect($$('dialog .rn-left-out')).toHaveLength(1);
+    byName('Show Friends').click();
+    expect(back.disabled).toBe(true);
+    expect($$('dialog .rn-left-out')).toHaveLength(0);
+  });
+});
+
 describe('arrangeNames', () => {
   it.each([
     [['A', 'B', 'C'], [], ['A', 'B', 'C']],

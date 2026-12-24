@@ -285,13 +285,13 @@ describe('openMenu', () => {
 
 describe('putNear', () => {
   // happy-dom lays nothing out: the sizes are given. The window is 1024 x 768.
-  function place(anchor: DOMRect, size: { width: number; height: number }, gap?: number) {
+  function place(anchor: DOMRect, size: { width: number; height: number }, gap?: number, above?: boolean) {
     const floating = h('div');
     const button = h('button');
     vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(anchor);
     vi.spyOn(floating, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, size.width, size.height));
     if (gap === undefined) putNear(floating, button);
-    else putNear(floating, button, gap);
+    else putNear(floating, button, gap, above);
     return [floating.style.top, floating.style.left];
   }
   const size = { width: 200, height: 100 };
@@ -303,6 +303,11 @@ describe('putNear', () => {
 
   it('goes above when there is no room under it', () => {
     expect(place(new DOMRect(50, 700, 80, 30), size)).toEqual(['596px', '50px']);
+  });
+
+  it('goes above when that is asked for and there is room', () => {
+    expect(place(new DOMRect(50, 300, 80, 30), size, 8, true)).toEqual(['192px', '50px']);
+    expect(place(new DOMRect(50, 100, 80, 30), size, 8, true)).toEqual(['138px', '50px']);
   });
 
   it('stays under when there is room on neither side', () => {
