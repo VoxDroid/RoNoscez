@@ -200,6 +200,7 @@ describe('items', () => {
       ({ itemRestrictions: [], lowestResalePrice: 0, isOffSale: false, price: 10, ...change }) as unknown as Item;
     expect(isLimited(entry({ itemRestrictions: ['LimitedUnique'] }))).toBe(true);
     expect(isLimited(entry({ itemRestrictions: ['Collectible'] }))).toBe(true);
+    expect(isLimited(entry({ itemRestrictions: ['ThirteenPlus', 'Limited'] }))).toBe(true);
     expect(isLimited(entry({ itemRestrictions: ['ThirteenPlus'] }))).toBe(false);
     expect(priceOf(entry({}))).toBe(10);
     expect(priceOf(entry({ price: 0 }))).toBe(0);

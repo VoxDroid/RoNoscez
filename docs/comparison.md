@@ -64,7 +64,47 @@ get the good connection, but not the name of the country.
 
 ## Speed
 
-<!-- bench -->
+What is loaded into every Roblox page, before compression and after:
+
+|                 | Files |     Size | Compressed |
+| --------------- | ----: | -------: | ---------: |
+| RoNoscez 1.0.0  |     3 |    92 kB |      32 kB |
+| BTRoblox 3.7.1  |    31 |   494 kB |     127 kB |
+| RoUtility 1.1.3 |    69 | 2,253 kB |     560 kB |
+
+What a visit costs, signed out, with the settings that each extension starts with.
+Every number is the median of seven visits with a new browser profile, taken in
+turns on 24 December 2026 with Chromium on Windows. "Busy" is the work of the page
+on its main thread in the first eight seconds, Roblox's own work included.
+
+| Page          | Extension |     Busy | Memory | Requests |
+| ------------- | --------- | -------: | -----: | -------: |
+| An experience | none      | 7,953 ms |  76 MB |      283 |
+|               | RoNoscez  | 7,945 ms |  84 MB |      286 |
+|               | BTRoblox  | 8,154 ms |  76 MB |      286 |
+|               | RoUtility | 4,149 ms |  77 MB |      315 |
+| A profile     | none      | 4,280 ms |  76 MB |      225 |
+|               | RoNoscez  | 4,673 ms |  86 MB |      229 |
+|               | BTRoblox  | 8,249 ms | 135 MB |      486 |
+|               | RoUtility | 5,285 ms |  75 MB |      288 |
+| Charts        | none      | 5,111 ms |  83 MB |      534 |
+|               | RoNoscez  | 5,036 ms |  83 MB |      534 |
+|               | BTRoblox  | 6,125 ms | 109 MB |      536 |
+|               | RoUtility | 5,402 ms |  96 MB |      544 |
+
+How to read this:
+
+- Roblox itself does most of the work, and visits differ. Differences of a few
+  hundred milliseconds mean nothing. RoNoscez cannot make a page faster than no
+  extension.
+- RoNoscez is not the lightest everywhere: on the page of an experience, the page
+  does about half the work with RoUtility. We have not found out why.
+- The extensions do different things, so this is not a contest of equal work.
+- The others were not measured. RoPro, RoGold, RoQoL and BetterBLOX are closed,
+  and the rest would have to be built first.
+
+Measure it yourself with `node tests/bench/bench.ts 7 name=folder`, where the
+folder is an unpacked extension.
 
 ## Roblox's rules
 

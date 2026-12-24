@@ -182,11 +182,25 @@ describe('notes', () => {
       'note:profile:3': '',
       'note:profile:x': 'no number',
       'note:other:4': 'no such page',
+      'note:my-profile:5': 'something in front',
+      'note:profile:6 or 7': 'something behind',
       'note:': 'nothing',
       pins: [],
     };
     expect(await vault.notes()).toEqual({ 'profile:1': 'fine' });
   });
+});
+
+it('writes history by default, and says so when anything cannot be saved', async () => {
+  await vault.items.update(() => [{ id: 1, type: 'Asset', name: 'Hat', at: 1 }]);
+  expect(await vault.items.get()).toHaveLength(1);
+  const failed = vi.fn();
+  const watched = createVault(storage.area, { failed });
+  vi.spyOn(storage, 'set').mockRejectedValue(new Error('full'));
+  await expect(watched.pins.set([pin(1)])).rejects.toThrow('full');
+  await expect(watched.items.set([])).rejects.toThrow('full');
+  await expect(watched.note('profile:1').set('a')).rejects.toThrow('full');
+  expect(failed).toHaveBeenCalledTimes(3);
 });
 
 describe('limits', () => {

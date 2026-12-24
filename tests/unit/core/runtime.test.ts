@@ -55,6 +55,18 @@ describe('what runs where', () => {
     expect(palette.mock.calls[0]?.[0].signal.aborted).toBe(false);
   });
 
+  it('lets a feature ask whether another one is on', async () => {
+    let isOn: Context<FeatureId>['isOn'] = () => false;
+    const { settings } = await start('/games/1/x', {
+      palette: (context) => {
+        isOn = context.isOn;
+      },
+    });
+    expect([isOn('hiddenExperiences'), isOn('theme')]).toEqual([true, false]);
+    await settings.set('hiddenExperiences', 'on', false);
+    expect(isOn('hiddenExperiences')).toBe(false);
+  });
+
   it('follows the settings at once, for the feature that changed only', async () => {
     const theme = vi.fn();
     const palette = vi.fn();
