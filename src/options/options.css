@@ -1,173 +1,275 @@
 @import "../styles/base.css";
 
 @font-face {
-  font-family: Unbounded;
-  font-weight: 800;
-  src: url("/fonts/unbounded.woff2") format("woff2");
+  font-family: Figtree;
+  font-weight: 400 700;
+  src: url("/fonts/figtree.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Gabarito;
+  font-weight: 700;
+  src: url("/fonts/gabarito.woff2") format("woff2");
 }
 
 html {
   color-scheme: light dark;
+  background: light-dark(#dcd7e8, #14121a);
 }
 
+/* Dusk: the colors of RoNoscez with the light turned down. */
 body.rn {
-  display: grid;
-  --rn-page: light-dark(#fff, #100726);
-  --rn-raised: light-dark(#f5f2ff, #1c1140);
-  --rn-float: light-dark(#fff, #251852);
-  --rn-text: light-dark(#170b45, #fff);
-  --rn-soft: light-dark(#3b3163, #e0d9fb);
-  --rn-faint: light-dark(#5d5387, #b4a8dc);
-  --rn-fill: light-dark(#ece8ff, #2a1c5c);
-  --rn-fill-strong: light-dark(#d8ceff, #3a2a78);
-  --rn-line: light-dark(#ddd5ff, #33256a);
-  --rn-accent: light-dark(#4a2be0, #ffb81f);
+  --rn-field: light-dark(#dcd7e8, #14121a);
+  --rn-page: light-dark(#f1eff4, #1e1b25);
+  --rn-raised: light-dark(#faf9fb, #292532);
+  --rn-float: light-dark(#faf9fb, #2d2937);
+  --rn-text: light-dark(#2b2735, #ebe8f1);
+  --rn-soft: light-dark(#4d475b, #c1bbce);
+  --rn-faint: light-dark(#5f596d, #a59eb5);
+  --rn-fill: light-dark(#e4e0ec, #322d3e);
+  --rn-fill-strong: light-dark(#cfc8df, #453e56);
+  --rn-line: light-dark(#d9d4e3, #3a3547);
+  --rn-accent: light-dark(#6457b0, #a89cf0);
+  --rn-iris: #6e62b6;
+  --rn-petal: #cbc2e6;
+  --rn-saffron: #ecb84f;
+  --rn-pupil: #231b45;
+  --display: Gabarito, Figtree, sans-serif;
+  --top: 76px;
 
-  grid-template-columns: 320px minmax(0, 1fr);
+  display: grid;
+  grid-template-rows: auto 1fr;
   min-height: 100vh;
   margin: 0;
-  background: var(--rn-page);
-  font-family: "Builder Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  background: var(--rn-field);
+  font-family: Figtree, "Segoe UI", system-ui, sans-serif;
 }
 
-.side {
+/* What is on every page: the name, the way around, and the search */
+.top {
   position: sticky;
+  z-index: 1;
   top: 0;
   display: flex;
-  flex-direction: column;
-  gap: 20px;
-  align-self: start;
+  align-items: center;
+  gap: 28px;
   box-sizing: border-box;
-  height: 100vh;
-  padding: 36px 24px 0;
-  overflow: hidden auto;
-  background: var(--rn-iris);
-  color: #fff;
-}
-
-.side :is(a, input):focus-visible,
-.rn.rn .side .rn-search:focus-within {
-  outline-color: var(--rn-saffron);
-}
-
-.side .rn-eye-lid {
-  fill: #fff;
-}
-
-.rn .side .rn-search {
-  height: 44px;
-  border-radius: 20px 0;
-  background: #fff;
-  color: #5d5387;
-}
-
-.rn .side input {
-  color: var(--rn-pupil);
-}
-
-/* It looks over the edge of the window. */
-.watching {
-  flex: 1 0 auto;
-  height: 0;
-  margin: 12px 0 0 -4px;
-}
-
-.watching .rn-eye-lid {
-  fill: var(--rn-petal);
+  height: var(--top);
+  padding: 0 32px;
+  background: var(--rn-field);
 }
 
 .rn .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 0 0 4px;
-  color: #fff;
-  font:
-    800 23px / 1.2 Unbounded,
-    sans-serif;
-  letter-spacing: -0.04em;
+  gap: 10px;
+  margin: 0;
+  color: var(--rn-text);
+  font: 700 22px / 1 var(--display);
 }
 
-.side .rn-search {
-  flex: none;
-}
-
-.side nav {
-  display: grid;
+.top nav {
+  display: flex;
+  flex: 1;
   gap: 2px;
 }
 
-.side nav a {
+.rn .top nav a {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 4px 14px;
-  border-radius: 20px 0;
-  color: #fff;
+  padding: 9px 13px;
+  border-radius: 14px 0;
+  color: var(--rn-soft);
   font-size: 15px;
   font-weight: 600;
-}
-
-.side nav a:hover {
-  background: rgb(255 255 255 / 14%);
-}
-
-.rn .side nav a[aria-current] {
-  background: var(--rn-saffron);
-  color: var(--rn-pupil);
-}
-
-main {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 960px;
-  padding: 40px 56px 64px;
-}
-
-main > section {
-  animation: rn-appear 180ms var(--rn-ease);
-}
-
-.side nav a {
+  white-space: nowrap;
   transition: background-color 120ms;
 }
 
-.rn .section-head {
-  margin: 32px 0 14px;
+.top nav a > svg {
+  display: none;
 }
 
-main > :first-child .section-head {
-  margin-top: 0;
+.top nav a:hover {
+  background: color-mix(in srgb, var(--rn-page) 50%, transparent);
+}
+
+.rn .top nav a[aria-current] {
+  background: var(--rn-page);
+  color: var(--rn-text);
+}
+
+.rn .top .rn-search {
+  flex: 0 1 230px;
+  height: 40px;
+  border-radius: 14px 0;
+  background: var(--rn-page);
+}
+
+.rn .top input {
+  color: var(--rn-text);
+}
+
+/* On the left where a setting is on Roblox, on the right what it does */
+main > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 100%;
+}
+
+.place {
+  position: sticky;
+  top: var(--top);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: calc(100vh - var(--top));
+  padding: 16px 44px 28px 32px;
+  overflow: hidden;
 }
 
 .rn .section-head h2 {
   color: var(--rn-text);
-  font:
-    800 30px / 1.15 Unbounded,
-    sans-serif;
-  letter-spacing: -0.04em;
+  font: 700 clamp(40px, 4.6vw, 64px) / 1 var(--display);
+  letter-spacing: -0.025em;
 }
 
 .rn .section-head p {
-  margin-top: 8px;
+  margin-top: 10px;
   color: var(--rn-soft);
-  font-size: 16px;
+  font-size: 17px;
 }
 
-.rn .cards {
-  display: grid;
-  overflow: hidden;
-  border-radius: 36px 0;
-  background: var(--rn-raised);
+.sketch {
+  flex: 1;
+  min-height: 0;
+  margin-top: 28px;
+}
+
+.sketch > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.sketch .sheet {
+  fill: var(--rn-page);
+}
+
+.sketch .roblox {
+  fill: var(--rn-line);
+}
+
+.sketch .edge {
+  stroke: var(--rn-line);
+}
+
+.sketch .part {
+  cursor: pointer;
+}
+
+.sketch .room {
+  fill: var(--rn-page);
+  stroke: var(--rn-fill-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+  transition:
+    fill 200ms var(--rn-ease),
+    stroke 200ms var(--rn-ease);
+}
+
+.sketch .marks {
+  fill: var(--rn-fill-strong);
+  opacity: 0.55;
+  transition:
+    fill 200ms var(--rn-ease),
+    opacity 200ms var(--rn-ease);
+}
+
+.sketch .marks .line {
+  fill: none;
+  stroke: var(--rn-fill-strong);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+  transition: stroke 200ms var(--rn-ease);
+}
+
+.sketch .marks .soft {
+  opacity: 0.5;
+}
+
+.sketch [data-on="true"] .room {
+  fill: light-dark(#d5cdec, #3d3560);
+  stroke: transparent;
+}
+
+.sketch [data-on="true"] .marks {
+  fill: var(--rn-accent);
+  opacity: 1;
+}
+
+.sketch [data-on="true"] .marks .line {
+  stroke: var(--rn-accent);
+}
+
+/* One of them is meant: it gets the color of the eye. */
+.sketch .part.pointed .room {
+  fill: var(--rn-saffron);
+  stroke: transparent;
+}
+
+.sketch .part.pointed .marks {
+  fill: var(--rn-pupil);
+  opacity: 1;
+}
+
+.sketch .part.pointed .marks .line {
+  stroke: var(--rn-pupil);
+}
+
+.rn .caption {
+  margin-top: 14px;
+  color: var(--rn-soft);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* It looks over the edge of the window. */
+.watching {
+  flex: 1;
+  margin: 40px 0 0 -8px;
+}
+
+/* This large, the bright lid of the dark theme would be a lamp. */
+.watching .rn-eye-lid {
+  fill: var(--rn-iris);
+}
+
+.watching .rn-eye {
+  width: min(100%, 560px);
+  height: auto;
+}
+
+.cards {
+  box-sizing: border-box;
+  padding: 36px clamp(16px, 3vw, 48px) 40px clamp(16px, 2.4vw, 36px);
+  border-radius: 56px 0 0;
+  background: var(--rn-page);
+  animation: rn-appear 180ms var(--rn-ease);
 }
 
 .rn .setting {
-  padding: 16px 24px;
+  padding: 14px 18px;
+  border-radius: 24px 0;
 }
 
-.setting + .setting {
-  border-top: 1px solid var(--rn-line);
+.rn .feature {
+  transition: background-color 120ms;
+}
+
+.rn .feature:is(:hover, .pointed) {
+  background: var(--rn-raised);
 }
 
 .line {
@@ -181,23 +283,93 @@ main > :first-child .section-head {
   min-width: 0;
 }
 
+.feature > .line {
+  align-items: start;
+}
+
+.feature > .line > :first-child {
+  cursor: pointer;
+}
+
 .rn .setting h3 {
   color: var(--rn-text);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 650;
 }
 
 .setting p {
+  max-width: 62ch;
+  margin-top: 1px;
   color: var(--rn-faint);
+  font-size: 14.5px;
+}
+
+/* The switch is the eye: shut, or wide open. */
+.rn .feature > .line > .rn-toggle {
+  order: -1;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px 0;
+  background: var(--rn-fill);
+}
+
+.rn .feature > .line > .rn-toggle::before {
+  top: 6px;
+  left: 6px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--rn-faint);
+  box-shadow: none;
+  scale: 1 0.1;
+}
+
+/* The pupil is the n of the name. */
+.rn .feature > .line > .rn-toggle::after {
+  box-sizing: border-box;
+  top: 13px;
+  left: 13px;
+  width: 18px;
+  height: 17px;
+  border: 5px solid var(--rn-pupil);
+  border-bottom: 0;
+  border-radius: 9px 9px 0 0;
+  background: none;
+  scale: 1 0;
+}
+
+.rn .feature > .line > .rn-toggle[aria-checked="true"] {
+  background: light-dark(var(--rn-iris), var(--rn-petal));
+}
+
+.rn .feature > .line > .rn-toggle[aria-checked="true"]::before {
+  background: var(--rn-saffron);
+  translate: 0;
+  scale: 1;
+}
+
+.rn .feature > .line > .rn-toggle[aria-checked="true"]::after {
+  translate: 0;
+  scale: 1;
 }
 
 .options {
   display: grid;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 10px 14px;
-  border-radius: 16px 0;
-  background: var(--rn-page);
+  gap: 6px;
+  margin: 10px 0 2px 60px;
+}
+
+.options .line {
+  min-height: 34px;
+}
+
+.rn .options .rn-toggle {
+  border-radius: 14px 0;
+}
+
+.options > .line > span {
+  color: var(--rn-soft);
+  font-size: 14.5px;
 }
 
 .rn input[type="color"] {
@@ -242,57 +414,123 @@ main > :first-child .section-head {
 }
 
 .rn .colophon {
-  margin-top: 24px;
+  margin: 28px 18px 0;
   color: var(--rn-faint);
   font-size: 13px;
 }
 
-@media (max-width: 860px) {
+main > .rn-empty {
+  margin: 0 32px;
+}
+
+/* Too little room for the search next to the menu */
+@media (max-width: 1240px) {
   body.rn {
-    grid-template: max-content max-content / minmax(0, 1fr);
-    align-content: start;
+    --top: 116px;
   }
 
-  .side {
+  .top {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 8px 24px;
+  }
+
+  .top nav {
+    order: 1;
+    flex: 1 0 100%;
+    margin-left: -13px;
+  }
+
+  .rn .brand {
+    flex: 1;
+  }
+}
+
+/* Too little room for the picture */
+@media (max-width: 960px) {
+  main > section {
+    display: block;
+  }
+
+  .place {
     position: static;
-    flex-flow: row wrap;
-    align-items: center;
-    gap: 14px 16px;
     height: auto;
-    padding: 16px;
+    padding: 12px 32px 24px;
   }
 
+  .sketch,
+  .rn .caption,
   .watching {
     display: none;
   }
 
-  .rn .brand {
-    gap: 10px;
-    margin: 0;
-    font-size: 18px;
+  .rn .section-head h2 {
+    font-size: 36px;
   }
 
-  .rn .side .rn-search {
+  .cards {
+    min-height: 60vh;
+    border-radius: 40px 0 0;
+  }
+}
+
+@media (max-width: 800px) {
+  body.rn {
+    align-content: start;
+  }
+
+  .top {
+    position: static;
+    height: auto;
+    padding: 14px 16px 6px;
+  }
+
+  .top nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0;
+  }
+
+  .rn .top nav a {
+    flex-direction: column;
+    gap: 3px;
+    padding: 7px 2px;
+    font-size: 12.5px;
+  }
+
+  .top nav a > svg {
+    display: block;
+  }
+
+  .rn .brand {
+    flex: none;
+    font-size: 19px;
+  }
+
+  .rn .top .rn-search {
     flex: 1;
   }
 
-  .side nav {
-    flex: 1 0 100%;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
+  .place {
+    padding: 10px 20px 18px;
   }
 
-  .rn .side nav a {
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    padding: 6px 2px;
-    font-size: 12px;
-    text-align: center;
+  .rn .section-head h2 {
+    font-size: 30px;
   }
 
-  main {
-    padding: 28px 16px 48px;
+  .rn .section-head p {
+    margin-top: 4px;
+    font-size: 15px;
+  }
+
+  .cards {
+    padding: 16px 6px 28px;
+    border-radius: 32px 0 0;
+  }
+
+  .rn .setting {
+    padding: 12px 14px;
   }
 }
 

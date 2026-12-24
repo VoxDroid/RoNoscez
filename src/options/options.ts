@@ -10,6 +10,7 @@ import { eye } from '../ui/eye.ts';
 import { type IconName, icon } from '../ui/icons.ts';
 import { empty } from '../ui/layout.ts';
 import { toast } from '../ui/overlays.ts';
+import { type Sketch, sketch } from './sketch.ts';
 
 type View = Section | 'privacy';
 const VIEWS: readonly View[] = [...SECTIONS, 'privacy'];
@@ -65,7 +66,13 @@ function optionControl(settings: Settings, id: FeatureId, key: string, spec: Opt
   return input;
 }
 
-function feature(settings: Settings, id: FeatureId): HTMLElement {
+interface Row {
+  root: HTMLElement;
+  /** Turns it on or off, as its switch does. */
+  press: () => void;
+}
+
+function feature(settings: Settings, id: FeatureId, map: Sketch): Row {
   const title = text(`f_${id}`);
   const specs = Object.entries(CATALOG[id].options);
   const options = h(
@@ -75,13 +82,33 @@ function feature(settings: Settings, id: FeatureId): HTMLElement {
       h('div', { class: 'line' }, h('span', {}, text(`f_${id}_o_${key}`)), optionControl(settings, id, key, spec)),
     ),
   );
-  const flip = toggle(title, settings.on(id), (on) => {
+  const change = (on: boolean) => {
     options.hidden = !on;
+    map.light(id, on);
     // The permission goes back with it, so this has to be chosen again.
     if (id === 'lastOnline' && !on) options.querySelector('[role=switch]')?.setAttribute('aria-checked', 'false');
     void settings.set(id, 'on', on);
-  });
-  return h('div', { class: 'setting' }, line(title, text(`f_${id}_about`), flip), specs.length > 0 && options);
+  };
+  const flip = toggle(title, settings.on(id), change);
+  const press = () => {
+    const on = flip.getAttribute('aria-checked') !== 'true';
+    flip.setAttribute('aria-checked', String(on));
+    change(on);
+  };
+  const point = () => {
+    map.show(CATALOG[id].section);
+    map.point(id);
+  };
+  const root = h(
+    'div',
+    { class: 'setting feature', onPointerenter: point, onPointerleave: () => map.point(null), onFocusin: point },
+    line(title, text(`f_${id}_about`), flip),
+    specs.length > 0 && options,
+  );
+  // The words belong to the switch, so they are a larger place to press.
+  (root.querySelector('.line > div') as HTMLElement).addEventListener('click', (event) => event.isTrusted && press());
+  map.light(id, settings.on(id));
+  return { root, press };
 }
 
 function head(view: View): HTMLElement {
@@ -202,7 +229,8 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
   return h(
     'section',
     {},
-    head('privacy'),
+    // Nothing of this is on Roblox, so there is no picture of it, only the one who keeps it.
+    h('div', { class: 'place' }, head('privacy'), h('div', { class: 'watching' }, eye(2, 320))),
     h(
       'div',
       { class: 'cards' },
@@ -274,12 +302,44 @@ export async function start(root: HTMLElement): Promise<void> {
   let query = '';
 
   const current = (): View => VIEWS.find((view) => `#${view}` === location.hash) ?? 'experiences';
-  const cards = (ids: readonly FeatureId[]) =>
-    h(
-      'div',
-      { class: 'cards' },
-      ids.map((id) => feature(settings, id)),
+  const rows = new Map<FeatureId, Row>();
+  const caption = h('p', { class: 'caption', 'aria-hidden': 'true' }, t('sketchHint'));
+  const map = sketch({
+    on: (id) => settings.on(id),
+    over: (id) => {
+      map.point(id);
+      caption.textContent = id ? text(`f_${id}`) : t('sketchHint');
+      for (const [other, row] of rows) row.root.classList.toggle('pointed', other === id);
+    },
+    press: (id) => {
+      const row = rows.get(id);
+      if (row) {
+        row.press();
+        row.root.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      // A search leaves settings out of the list, but not out of the picture.
+      const on = !settings.on(id);
+      map.light(id, on);
+      void settings.set(id, 'on', on);
+    },
+  });
+  /** The settings, next to a picture of where they are on Roblox. */
+  const features = (ids: readonly FeatureId[], top?: HTMLElement) => {
+    rows.clear();
+    map.show(CATALOG[ids[0] as FeatureId].section);
+    for (const id of ids) rows.set(id, feature(settings, id, map));
+    return h(
+      'section',
+      {},
+      h('div', { class: 'place' }, top, map.root, caption),
+      h(
+        'div',
+        { class: 'cards' },
+        [...rows.values()].map((row) => row.root),
+      ),
     );
+  };
 
   const links = VIEWS.map((view) =>
     h('a', { href: `#${view}`, onClick: () => query && leaveSearch() }, icon(ICONS[view]), text(`section_${view}`)),
@@ -297,14 +357,19 @@ export async function start(root: HTMLElement): Promise<void> {
     }
     if (query) {
       const found = FEATURE_IDS.filter((id) => words(id).toLowerCase().includes(query));
-      fill(main, found.length > 0 ? cards(found) : empty(t('noSettings', query), 'search'));
+      fill(main, found.length > 0 ? features(found) : empty(t('noSettings', query), 'search'));
     } else if (view === 'privacy') {
       const section = await data(vault, settings, draw);
       // Something else may have been chosen while the storage was read.
       if (mine !== turn) return;
       fill(main, section);
-    } else fill(main, h('section', {}, head(view), cards(FEATURE_IDS.filter((id) => CATALOG[id].section === view))));
-    main.append(h('p', { class: 'colophon' }, t('about', chrome.runtime.getManifest().version)));
+    } else {
+      const here = FEATURE_IDS.filter((id) => CATALOG[id].section === view);
+      fill(main, features(here, head(view)));
+    }
+    (main.querySelector('.cards') ?? main).append(
+      h('p', { class: 'colophon' }, t('about', chrome.runtime.getManifest().version)),
+    );
   };
 
   const search = searchBox(t('searchSettings'), (value) => {
@@ -328,12 +393,11 @@ export async function start(root: HTMLElement): Promise<void> {
   fill(
     root,
     h(
-      'div',
-      { class: 'side' },
-      h('h1', { class: 'brand' }, eye(2, 36), 'RoNoscez'),
-      search,
+      'header',
+      { class: 'top' },
+      h('h1', { class: 'brand' }, eye(2, 32), 'RoNoscez'),
       h('nav', { 'aria-label': t('settings') }, links),
-      h('div', { class: 'watching' }, eye(2, 320)),
+      search,
     ),
     main,
   );

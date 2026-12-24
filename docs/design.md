@@ -44,18 +44,37 @@ because a picture alone says nothing to a screen reader.
 
 ## Brand
 
-| Name    | Value     | For                                   |
-| ------- | --------- | ------------------------------------- |
-| Iris    | `#4A2BE0` | the mark, the sidebar of the settings |
-| Petal   | `#D8CEFF` | the lid of the eye, quiet surfaces    |
-| Saffron | `#FFB81F` | the iris of the eye, the main button  |
-| Pupil   | `#170B45` | text on saffron and petal, the pupil  |
+| Name    | Value     | For                                  |
+| ------- | --------- | ------------------------------------ |
+| Iris    | `#4A2BE0` | the mark                             |
+| Petal   | `#D8CEFF` | the lid of the eye, quiet surfaces   |
+| Saffron | `#FFB81F` | the iris of the eye, the main button |
+| Pupil   | `#170B45` | text on saffron and petal, the pupil |
 
 Everything is flat: no shadows, gradients or 3D.
 
-Headings of the settings page are set in Unbounded, which is
-[free to use](../assets/fonts/OFL.txt) and part of the extension. Pages of Roblox
-keep Roblox's font.
+## The settings page
+
+It has its own look, called **Dusk**: the brand colors with the light turned down,
+on lilac grays, in light and in dark. The values are at the top of
+[`options.css`](../src/options/options.css). Nothing on it is pure white or a
+strong color over a large area.
+
+- **The sketch.** On the left is a picture of Roblox with every feature where it is
+  on the site: filled when it is on, dashed when it is off, saffron when it is the
+  one you point at. A new feature needs a place in
+  [`sketch.ts`](../src/options/sketch.ts), and a test says so.
+- **The switch is the eye.** It is shut, or wide open with the n for a pupil. The
+  words next to it are part of the switch.
+- **The leaf** is the shape of everything that can be pressed, and of the list
+  itself.
+
+The sketch is a shortcut and says nothing that the list does not, so screen
+readers and the keyboard skip it. It goes away when the window is too narrow.
+
+Headings are set in Gabarito, whose arches look like the pupil, and the rest in
+Figtree. Both are [free to use](../assets/fonts/OFL.txt) and part of the extension.
+Pages of Roblox keep Roblox's font.
 
 ## Artwork
 

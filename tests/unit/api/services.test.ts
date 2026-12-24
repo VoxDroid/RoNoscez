@@ -283,11 +283,15 @@ describe('servers', () => {
       'games /v2/games/20/servers/Public': { data: [{ id: 'b', maxPlayers: 8, playing: 3, ping: 40, fps: 60, friendCount: 1 }] },
     });
     const { data } = await api.servers.list(20, 'fewest', null);
-    expect(data).toEqual([{ id: 'a', maxPlayers: 8, playing: 0, ping: null, fps: null, friendCount: 0 }]);
+    expect(data).toEqual([
+      { id: 'a', maxPlayers: 8, playing: 0, ping: null, fps: null, friendCount: 0, playerTokens: [], players: [] },
+    ]);
     await api.servers.list(20, 'most', 'c');
     expect(roblox.calls.map((call) => call.url.searchParams.get('sortOrder'))).toEqual(['Asc', 'Desc']);
     expect(roblox.calls[1]?.url.searchParams.get('cursor')).toBe('c');
-    expect(await api.servers.nearest(20)).toEqual([{ id: 'b', maxPlayers: 8, playing: 3, ping: 40, fps: 60, friendCount: 1 }]);
+    expect(await api.servers.nearest(20)).toEqual([
+      { id: 'b', maxPlayers: 8, playing: 3, ping: 40, fps: 60, friendCount: 1, playerTokens: [], players: [] },
+    ]);
     expect(roblox.calls[2]?.url.searchParams.get('orderBy')).toBe('BestLatency');
   });
 

@@ -561,6 +561,7 @@
 
   "settings": "Settings",
   "searchSettings": "Search settings",
+  "sketchHint": "Press a part to turn it on or off",
   "noSettings": "No setting matches “$1”.",
   "remove": "Remove $1",
   "data_pins": "Pinned experiences",
