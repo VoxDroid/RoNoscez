@@ -27,6 +27,7 @@ async function bundle(browser: Browser): Promise<void> {
     legalComments: 'none',
     minify: !values.coverage,
     sourcemap: values.coverage ? 'inline' : false,
+    external: ['/fonts/*'],
     logLevel: 'warning',
   };
   await Promise.all([
@@ -39,7 +40,7 @@ async function bundle(browser: Browser): Promise<void> {
     build({ ...shared, entryPoints: { content: 'src/styles/content.css', options: 'src/options/options.css' } }),
     cp('src/options/options.html', `${out}/options.html`),
     cp('assets/icons', `${out}/icons`, { recursive: true }),
-    cp('assets/sections', `${out}/sections`, { recursive: true }),
+    cp('assets/fonts', `${out}/fonts`, { recursive: true }),
     cp('LICENSE', `${out}/LICENSE`),
     writeFile(`${out}/manifest.json`, `${JSON.stringify(manifest(browser), null, 2)}\n`),
   ]);

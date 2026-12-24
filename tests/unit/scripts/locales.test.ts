@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { manifest } from '../../../scripts/manifest.ts';
@@ -198,10 +198,6 @@ describe('the code and the messages', () => {
 describe('the catalogue', () => {
   it.each(catalogueKeys())('has the text "%s"', (key) => {
     expect(messages[key]).toBeTruthy();
-  });
-
-  it('has a picture for every section of the settings page', () => {
-    for (const view of DYNAMIC['section'] ?? []) expect(existsSync(resolve(`assets/sections/${view}.webp`))).toBe(true);
   });
 
   it('has no text for a feature or an option that does not exist', () => {

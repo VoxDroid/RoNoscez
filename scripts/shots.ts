@@ -1,6 +1,6 @@
 /**
- * Takes the pictures of the README on Roblox itself, signed out, and makes the
- * owl for its heading. Usage: node scripts/shots.ts   (after a build)
+ * Takes the pictures of the README on Roblox itself, signed out.
+ * Usage: node scripts/shots.ts   (after a build)
  */
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -11,12 +11,6 @@ import sharp from 'sharp';
 const out = resolve('docs/images');
 const extension = resolve('dist/chrome');
 await mkdir(out, { recursive: true });
-
-await sharp(resolve('artifacts/art/icon.png'))
-  .trim()
-  .resize(320, 320, { fit: 'contain', background: '#0000' })
-  .webp()
-  .toFile(join(out, 'owl.webp'));
 
 const profile = await mkdtemp(join(tmpdir(), 'ronoscez-shots-'));
 const context = await chromium.launchPersistentContext(profile, {
