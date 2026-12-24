@@ -15,7 +15,15 @@
     "check": "biome check . && tsc -p .",
     "format": "biome check --write .",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run",
+    "test:browser": "node scripts/build.ts && playwright test --project=made-up",
+    "test:live": "node scripts/build.ts && playwright test --project=live",
+    "test:firefox": "node scripts/build.ts && node tests/e2e/firefox.ts",
+    "lint:package": "web-ext lint --source-dir dist/firefox --no-config-discovery --warnings-as-errors",
+    "size": "node scripts/size.ts",
+    "bench": "node scripts/build.ts && node tests/bench/bench.ts 5 RoNoscez=dist/chrome",
+    "package": "node scripts/build.ts && node scripts/size.ts && web-ext build -s dist/chrome -a dist -n ronoscez-chrome.zip -o --no-config-discovery && web-ext build -s dist/firefox -a dist -n ronoscez-firefox.zip -o --no-config-discovery"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
