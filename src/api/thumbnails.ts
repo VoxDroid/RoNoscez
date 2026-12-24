@@ -1,0 +1,24 @@
+import { Batch } from '../core/batch.ts';
+import type { Http } from '../core/http.ts';
+import { obj, or, some, str } from '../core/schema.ts';
+import { url } from './shared.ts';
+
+export type ThumbnailKind = 'GameIcon' | 'AvatarHeadShot' | 'BadgeIcon' | 'Asset' | 'BundleThumbnail' | 'GamePass' | 'GroupIcon';
+
+export function thumbnails(http: Http) {
+  const batch = new Batch<string, string>(async (keys) => {
+    const body = keys.map((key) => {
+      const [type, targetId] = key.split(':');
+      return { requestId: key, type, targetId: Number(targetId), size: '150x150', format: 'Webp' };
+    });
+    const shape = obj({ data: some(obj({ requestId: str, state: str, imageUrl: or(str, '') })) });
+    const { data } = await http.post(url('thumbnails', '/v1/batch'), body, shape);
+    const ready = data.filter((entry) => entry.state === 'Completed' && entry.imageUrl.startsWith('https://'));
+    return new Map(ready.map((entry) => [entry.requestId, entry.imageUrl]));
+  }, 100);
+
+  return {
+    /** A 150 px picture, or null while Roblox is still making or checking it. */
+    get: (kind: ThumbnailKind, id: number) => batch.get(`${kind}:${id}`),
+  };
+}

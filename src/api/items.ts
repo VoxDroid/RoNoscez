@@ -1,0 +1,68 @@
+import type { Http } from '../core/http.ts';
+import { arr, bool, date, type Infer, id, maybe, num, obj, oneOf, or, some, str } from '../core/schema.ts';
+import { HOUR, MINUTE, url } from './shared.ts';
+
+const type = oneOf('Asset', 'Bundle');
+
+const item = obj({
+  id,
+  itemType: type,
+  name: str,
+  itemCreatedUtc: or(date, null),
+  creatorName: or(str, ''),
+  creatorType: or(oneOf('User', 'Group'), 'User'),
+  creatorTargetId: or(num, 0),
+  price: maybe(num),
+  lowestResalePrice: or(num, 0),
+  favoriteCount: or(num, 0),
+  isOffSale: or(bool, false),
+  totalQuantity: or(num, 0),
+  unitsAvailableForConsumption: or(num, 0),
+  collectibleItemId: maybe(str),
+  itemRestrictions: or(arr(str), []),
+});
+
+const point = obj({ value: num, date });
+const history = obj({ priceDataPoints: some(point), volumeDataPoints: some(point) });
+
+export type ItemType = Infer<typeof type>;
+export type Item = Infer<typeof item>;
+export type Point = Infer<typeof point>;
+
+/** Limited items are the ones that people can sell to each other. */
+export function isLimited(entry: Item): boolean {
+  return entry.itemRestrictions.some((name) => /limited|collectible/i.test(name));
+}
+
+/** What an item costs today, or null when nobody can buy it. */
+export function priceOf(entry: Item): number | null {
+  if (entry.lowestResalePrice > 0) return entry.lowestResalePrice;
+  return entry.isOffSale ? null : entry.price;
+}
+
+export function items(http: Http) {
+  return {
+    get: (itemId: number, itemType: ItemType, signal?: AbortSignal) =>
+      http.get(url('catalog', `/v1/catalog/items/${itemId}/details`, { itemType }), item, { ttl: MINUTE, signal }),
+
+    async many(entries: { id: number; type: ItemType }[], signal?: AbortSignal): Promise<Item[]> {
+      if (entries.length === 0) return [];
+      const body = { items: entries.map((entry) => ({ itemType: entry.type, id: entry.id })) };
+      return (await http.post(url('catalog', '/v1/catalog/items/details'), body, obj({ data: some(item) }), { signal })).data;
+    },
+
+    /** When an asset last changed. Bundles do not have this. */
+    async updated(assetId: number, signal?: AbortSignal): Promise<number> {
+      const address = url('economy', `/v2/assets/${assetId}/details`);
+      return (await http.get(address, obj({ Updated: date }), { ttl: HOUR, signal })).Updated;
+    },
+
+    /** Daily average price and number of sales, oldest first. */
+    async history(collectibleItemId: string, signal?: AbortSignal): Promise<{ prices: Point[]; sales: Point[] }> {
+      const address = url('apis', `/marketplace-sales/v1/item/${encodeURIComponent(collectibleItemId)}/resale-data`);
+      const { priceDataPoints, volumeDataPoints } = await http.get(address, history, { ttl: 10 * MINUTE, signal });
+      const oldestFirst = (a: Point, b: Point) => a.date - b.date;
+      return { prices: priceDataPoints.sort(oldestFirst), sales: volumeDataPoints.sort(oldestFirst) };
+    },
+  };
+}
