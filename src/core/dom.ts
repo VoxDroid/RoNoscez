@@ -1,0 +1,71 @@
+/**
+ * Element building without a framework and without innerHTML. Text always goes
+ * in as text nodes, so a user name such as "<img onerror=…>" stays a name.
+ */
+export type Child = Node | string | number | false | null | undefined | readonly Child[];
+
+type Listener = (event: never) => void;
+
+export interface Props {
+  class?: string;
+  /** Extra attributes. `true` sets an empty attribute; false and null leave it out. */
+  [attribute: string]: string | number | boolean | null | undefined | Listener;
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+export function append(parent: Node, child: Child): void {
+  if (child === null || child === undefined || child === false) return;
+  if (isList(child)) {
+    for (const entry of child) append(parent, entry);
+    return;
+  }
+  parent.appendChild(typeof child === 'object' ? child : document.createTextNode(String(child)));
+}
+
+function isList(child: Child): child is readonly Child[] {
+  return Array.isArray(child);
+}
+
+function apply(element: Element, props: Props): void {
+  for (const [key, value] of Object.entries(props)) {
+    if (value === null || value === undefined || value === false) continue;
+    if (typeof value === 'function') {
+      element.addEventListener(key.slice(2).toLowerCase(), value as unknown as EventListener);
+    } else if (/^(href|src)$/.test(key)) {
+      element.setAttribute(key, safeUrl(String(value)));
+    } else {
+      element.setAttribute(key, value === true ? '' : String(value));
+    }
+  }
+}
+
+/** Only links that a page may safely follow. Anything else becomes "#". */
+export function safeUrl(value: string): string {
+  return /^(https:\/\/|\/(?!\/)|#)/.test(value) ? value : '#';
+}
+
+export function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Props = {},
+  ...children: Child[]
+): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  apply(element, props);
+  append(element, children);
+  return element;
+}
+
+export function svg(tag: string, props: Props = {}, ...children: Child[]): SVGElement {
+  const element = document.createElementNS(SVG, tag) as SVGElement;
+  apply(element, props);
+  append(element, children);
+  return element;
+}
+
+/** Replaces everything inside an element in one step. */
+export function fill(element: Element, ...children: Child[]): void {
+  const fragment = document.createDocumentFragment();
+  append(fragment, children);
+  element.replaceChildren(fragment);
+}

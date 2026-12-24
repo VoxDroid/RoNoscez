@@ -1,0 +1,125 @@
+import type { PageKind } from './core/router.ts';
+
+/**
+ * Every feature, described once. The settings page is built from this list and
+ * the content script uses it to decide what runs where, so a feature that is
+ * not in here does not exist.
+ */
+export type Section = 'experiences' | 'servers' | 'home' | 'profiles' | 'marketplace' | 'communities' | 'appearance';
+
+export type OptionSpec =
+  | { type: 'toggle'; default: boolean }
+  | { type: 'choice'; values: readonly string[]; default: string }
+  | { type: 'color'; default: string };
+
+export interface FeatureSpec {
+  section: Section;
+  /** Where the feature runs. 'all' keeps it alive while the address changes. */
+  pages: readonly PageKind[] | 'all';
+  on: boolean;
+  options: Readonly<Record<string, OptionSpec>>;
+}
+
+const catalog = {
+  experienceFacts: { section: 'experiences', pages: ['experience'], on: true, options: {} },
+  experienceBadges: { section: 'experiences', pages: ['experience'], on: true, options: {} },
+  experiencePasses: { section: 'experiences', pages: ['experience'], on: true, options: {} },
+  experiencePlaces: { section: 'experiences', pages: ['experience'], on: true, options: {} },
+  serverBrowser: {
+    section: 'servers',
+    pages: ['experience'],
+    on: true,
+    options: {
+      sort: { type: 'choice', values: ['ping', 'fewest', 'most'], default: 'ping' },
+      remember: { type: 'toggle', default: true },
+    },
+  },
+  quickJoin: {
+    section: 'servers',
+    pages: ['experience'],
+    on: true,
+    options: {
+      prefer: { type: 'choice', values: ['ping', 'fewest', 'most'], default: 'ping' },
+      remember: { type: 'toggle', default: true },
+    },
+  },
+  palette: { section: 'home', pages: 'all', on: true, options: {} },
+  cardPeek: { section: 'home', pages: 'all', on: true, options: {} },
+  cardActions: {
+    section: 'home',
+    pages: 'all',
+    on: true,
+    options: {
+      play: { type: 'toggle', default: true },
+      pin: { type: 'toggle', default: true },
+      hide: { type: 'toggle', default: true },
+    },
+  },
+  pins: { section: 'home', pages: ['home', 'charts'], on: true, options: {} },
+  hiddenExperiences: { section: 'home', pages: 'all', on: true, options: {} },
+  profileFacts: { section: 'profiles', pages: ['profile'], on: true, options: {} },
+  outfitValue: { section: 'profiles', pages: ['profile'], on: true, options: {} },
+  notes: { section: 'profiles', pages: ['profile', 'experience', 'community'], on: true, options: {} },
+  friendWatch: { section: 'profiles', pages: ['friends', 'home'], on: false, options: {} },
+  itemFacts: { section: 'marketplace', pages: ['item'], on: true, options: {} },
+  itemHistory: { section: 'marketplace', pages: ['item'], on: true, options: {} },
+  recentItems: { section: 'marketplace', pages: ['item', 'marketplace'], on: true, options: {} },
+  spending: { section: 'marketplace', pages: ['transactions'], on: true, options: {} },
+  exactRobux: { section: 'marketplace', pages: 'all', on: true, options: {} },
+  communityFacts: { section: 'communities', pages: ['community'], on: true, options: {} },
+  theme: {
+    section: 'appearance',
+    pages: 'all',
+    on: false,
+    options: {
+      accent: { type: 'color', default: '#335fff' },
+      black: { type: 'toggle', default: false },
+    },
+  },
+  declutter: {
+    section: 'appearance',
+    pages: 'all',
+    on: false,
+    options: {
+      download: { type: 'toggle', default: true },
+      robux: { type: 'toggle', default: true },
+      sponsored: { type: 'toggle', default: true },
+      footer: { type: 'toggle', default: false },
+    },
+  },
+  streamerMode: {
+    section: 'appearance',
+    pages: 'all',
+    on: false,
+    options: {
+      balance: { type: 'toggle', default: true },
+      names: { type: 'toggle', default: true },
+      alerts: { type: 'toggle', default: true },
+    },
+  },
+  settingsLink: { section: 'appearance', pages: 'all', on: true, options: {} },
+} as const satisfies Record<string, FeatureSpec>;
+
+export type FeatureId = keyof typeof catalog;
+
+type ValueOf<S> = S extends { type: 'toggle' }
+  ? boolean
+  : S extends { type: 'choice'; values: readonly (infer V)[] }
+    ? V
+    : string;
+
+export type OptionsOf<I extends FeatureId> = {
+  readonly [K in keyof (typeof catalog)[I]['options']]: ValueOf<(typeof catalog)[I]['options'][K]>;
+};
+
+export const CATALOG: Readonly<Record<FeatureId, FeatureSpec>> = catalog;
+export const FEATURE_IDS = Object.keys(catalog) as FeatureId[];
+export const SECTIONS: readonly Section[] = [
+  'experiences',
+  'servers',
+  'home',
+  'profiles',
+  'marketplace',
+  'communities',
+  'appearance',
+];

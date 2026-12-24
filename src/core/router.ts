@@ -1,0 +1,66 @@
+export type Page =
+  | { kind: 'home' }
+  | { kind: 'charts' }
+  | { kind: 'experience'; id: number }
+  | { kind: 'profile'; id: number }
+  | { kind: 'friends' }
+  | { kind: 'item'; id: number; type: 'Asset' | 'Bundle' }
+  | { kind: 'marketplace' }
+  | { kind: 'community'; id: number }
+  | { kind: 'transactions' }
+  | { kind: 'other' };
+
+export type PageKind = Page['kind'];
+
+type Route = [pattern: RegExp, build: (id: number) => Page];
+
+// Roblox puts a language in front of public pages, as in /de/games/1/Name.
+const LOCALE = /^\/[a-z]{2}(?:-[a-z]{2,4})?(?=\/)/i;
+
+const ROUTES: Route[] = [
+  [/^\/home\/?$/i, () => ({ kind: 'home' })],
+  [/^\/(?:charts|discover)(?:\/|$)/i, () => ({ kind: 'charts' })],
+  [/^\/games\/(\d+)(?:\/|$)/i, (id) => ({ kind: 'experience', id })],
+  [/^\/users\/(\d+)\/profile\/?$/i, (id) => ({ kind: 'profile', id })],
+  [/^\/users\/(?:\d+\/)?friends\/?$/i, () => ({ kind: 'friends' })],
+  [/^\/catalog\/(\d+)(?:\/|$)/i, (id) => ({ kind: 'item', id, type: 'Asset' })],
+  [/^\/bundles\/(\d+)(?:\/|$)/i, (id) => ({ kind: 'item', id, type: 'Bundle' })],
+  [/^\/catalog\/?$/i, () => ({ kind: 'marketplace' })],
+  [/^\/(?:communities|groups)\/(\d+)(?:\/|$)/i, (id) => ({ kind: 'community', id })],
+  [/^\/transactions\/?$/i, () => ({ kind: 'transactions' })],
+];
+
+export function matchPage(url: string | URL): Page {
+  const path = new URL(url).pathname.replace(LOCALE, '');
+  for (const [pattern, build] of ROUTES) {
+    const match = pattern.exec(path);
+    if (!match) continue;
+    const id = match[1] === undefined ? 1 : Number(match[1]);
+    if (Number.isSafeInteger(id) && id > 0) return build(id);
+  }
+  return { kind: 'other' };
+}
+
+/** Two pages are the same place when a feature would show the same thing. */
+export function samePage(a: Page, b: Page): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+interface NavigationLike extends EventTarget {
+  currentEntry: unknown;
+}
+
+/**
+ * Calls back after every address change, including the ones that Roblox makes
+ * with history.pushState, which a content script cannot see in any other way
+ * without polling or patching the page.
+ */
+export function onNavigate(callback: () => void, signal: AbortSignal): void {
+  const navigation = (globalThis as { navigation?: NavigationLike }).navigation;
+  if (navigation) {
+    navigation.addEventListener('currententrychange', callback, { signal });
+    return;
+  }
+  addEventListener('popstate', callback, { signal });
+  addEventListener('hashchange', callback, { signal });
+}
