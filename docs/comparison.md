@@ -32,8 +32,8 @@ RoNoscez with more than it uses.
 
 **RoNoscez does not have every feature of the others.** Merging what RoValra,
 RoSeal, BTRoblox, ReBTRoblox, RoUtility, Roblox+ and Rotector have gives roughly
-285 features. By our own count RoNoscez has 51 of them in full and 19 in part. Of
-the other 215, about 75 are left out on purpose, and about 140 could be built the
+285 features. By our own count RoNoscez has 55 of them in full and 18 in part. Of
+the other 212, about 75 are left out on purpose, and about 137 could be built the
 way RoNoscez works but are not. The count is a judgement, made by reading
 code and settings, so take it as give or take a tenth.
 
@@ -58,13 +58,11 @@ permission that RoNoscez does without:
 
 The most useful of what is missing:
 
-- **Menu:** hiding the counts next to its entries.
 - **Avatar:** moving, turning and sizing accessories freely, more layers of
   clothing than the editor allows, exact skin colors.
 - **Profiles:** what somebody wears by category.
-- **Items:** the list of owners.
-- **Trades:** search by item, and the value of all trades in the list.
-- **Home:** rows for what friends play and what was updated.
+- **Home:** a row with every experience you know that was updated, not only the
+  pinned ones.
 - **Other languages.** RoNoscez speaks English only.
 
 If those matter to you, RoValra and ReBTRoblox are free, have public code and do
@@ -94,7 +92,7 @@ What is loaded into every Roblox page, before compression and after:
 
 |                 | Files |     Size | Compressed |
 | --------------- | ----: | -------: | ---------: |
-| RoNoscez 1.0.0  |     3 |   147 kB |      49 kB |
+| RoNoscez 1.0.0  |     3 |   156 kB |      52 kB |
 | BTRoblox 3.7.1  |    31 |   494 kB |     127 kB |
 | RoUtility 1.1.3 |    69 | 2,253 kB |     560 kB |
 
