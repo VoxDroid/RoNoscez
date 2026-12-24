@@ -1,0 +1,275 @@
+import { CATALOG, FEATURE_IDS, type FeatureId, type OptionSpec, SECTIONS, type Section } from '../catalog.ts';
+import { fill, h } from '../core/dom.ts';
+import { type MessageKey, plural, t } from '../core/i18n.ts';
+import { type OptionValue, Settings } from '../core/settings.ts';
+import { createVault, exportVault, importVault, type Vault } from '../core/vault.ts';
+import { button, searchBox, select, toggle } from '../ui/controls.ts';
+import { empty } from '../ui/layout.ts';
+import { toast } from '../ui/overlays.ts';
+
+type View = Section | 'privacy';
+const VIEWS: readonly View[] = [...SECTIONS, 'privacy'];
+
+const text = (key: string) => t(key as MessageKey);
+
+/** A line with a title, an explanation and something to press. */
+function line(title: string, about: string, ...controls: Node[]): HTMLElement {
+  return h('div', { class: 'line' }, h('div', {}, h('h3', {}, title), about && h('p', {}, about)), controls);
+}
+
+function optionControl(settings: Settings, id: FeatureId, key: string, spec: OptionSpec): HTMLElement {
+  const label = text(`f_${id}_o_${key}`);
+  const value = (settings.options(id) as Record<string, OptionValue>)[key];
+  const save = (next: OptionValue) => void settings.set(id, key, next);
+  if (spec.type === 'toggle') return toggle(label, value === true, save);
+  if (spec.type === 'choice') {
+    const choices = spec.values.map((choice) => ({ value: choice, label: text(`f_${id}_o_${key}_${choice}`) }));
+    return select(label, choices, String(value), save);
+  }
+  const input = h('input', { type: 'color', 'aria-label': label, value: String(value), onChange: () => save(input.value) });
+  return input;
+}
+
+function feature(settings: Settings, id: FeatureId): HTMLElement {
+  const title = text(`f_${id}`);
+  const specs = Object.entries(CATALOG[id].options);
+  const options = h(
+    'div',
+    { class: 'options', hidden: !settings.on(id) },
+    specs.map(([key, spec]) =>
+      h('div', { class: 'line' }, h('span', {}, text(`f_${id}_o_${key}`)), optionControl(settings, id, key, spec)),
+    ),
+  );
+  const flip = toggle(title, settings.on(id), (on) => {
+    options.hidden = !on;
+    void settings.set(id, 'on', on);
+  });
+  return h('div', { class: 'setting' }, line(title, text(`f_${id}_about`), flip), specs.length > 0 && options);
+}
+
+function head(view: View): HTMLElement {
+  return h(
+    'header',
+    { class: 'section-head' },
+    h('img', { src: `/sections/${view}.webp`, width: 56, height: 56, alt: '' }),
+    h('div', {}, h('h2', {}, text(`section_${view}`)), h('p', {}, text(`section_${view}_about`))),
+  );
+}
+
+interface Entry {
+  label: string;
+  remove: () => Promise<unknown>;
+}
+
+function saved(title: string, about: string, entries: readonly Entry[], redraw: () => void): HTMLElement {
+  const list = h(
+    'ul',
+    { class: 'entries' },
+    entries.map(({ label, remove }) =>
+      h(
+        'li',
+        {},
+        h('span', {}, label),
+        button({
+          label: t('remove', label),
+          icon: 'close',
+          kind: 'quiet',
+          size: 'small',
+          iconOnly: true,
+          onClick: () => void remove().then(redraw),
+        }),
+      ),
+    ),
+  );
+  const count = entries.length > 0 ? plural('entries', entries.length) : t('data_nothing');
+  return h('div', { class: 'setting' }, line(title, [about, count].filter(Boolean).join(' ')), entries.length > 0 && list);
+}
+
+function pickFile(): Promise<File | undefined> {
+  return new Promise((resolve) => {
+    const input = h('input', { type: 'file', accept: '.json', onChange: () => resolve(input.files?.[0]) });
+    input.click();
+  });
+}
+
+function download(name: string, content: string): void {
+  const address = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+  const link = h('a', { download: name });
+  link.href = address;
+  link.click();
+  URL.revokeObjectURL(address);
+}
+
+async function data(vault: Vault, settings: Settings, redraw: () => void): Promise<HTMLElement> {
+  const [pins, hidden, notes, servers, items, friends] = await Promise.all([
+    vault.pins.get(),
+    vault.hidden.get(),
+    vault.notes.get(),
+    vault.servers.get(),
+    vault.items.get(),
+    vault.friends.get(),
+  ]);
+  const experiences = (cell: 'pins' | 'hidden', list: typeof pins): Entry[] =>
+    list.map((entry) => ({
+      label: entry.name,
+      remove: () => vault[cell].update((now) => now.filter((other) => other.universeId !== entry.universeId)),
+    }));
+  const written = Object.entries(notes).map(([key, note]): Entry => {
+    const [kind, id] = key.split(':');
+    return {
+      label: `${t(`noteOn_${kind}` as MessageKey, String(id))}: ${note}`,
+      remove: () => vault.notes.update(({ [key]: _, ...others }) => others),
+    };
+  });
+  /** Something that is only counted here, with a button to forget it. */
+  const kept = (title: string, about: string, count: number, forget: () => Promise<unknown>) =>
+    h(
+      'div',
+      { class: 'setting' },
+      line(
+        title,
+        `${about} ${count > 0 ? plural('entries', count) : t('data_nothing')}`,
+        ...(count > 0 ? [button({ label: t('clear'), size: 'small', onClick: () => void forget().then(redraw) })] : []),
+      ),
+    );
+
+  const save = async () => download(`ronoscez-${new Date().toISOString().slice(0, 10)}.json`, await exportVault(vault));
+  const load = async () => {
+    const file = await pickFile();
+    if (!file) return;
+    const worked = await importVault(vault, await file.text());
+    if (worked) await settings.load();
+    redraw();
+    toast(t(worked ? 'backupLoaded' : 'backupBad'), worked ? 'check' : 'warning');
+  };
+  const erase = button({
+    label: t('erase'),
+    size: 'small',
+    onClick: () => {
+      if (!erase.classList.contains('danger')) {
+        erase.classList.add('danger');
+        erase.textContent = t('eraseSure');
+        return;
+      }
+      void (async () => {
+        await chrome.storage.local.clear();
+        await settings.load();
+        redraw();
+        toast(t('eraseDone'));
+      })();
+    },
+  });
+
+  return h(
+    'section',
+    {},
+    head('privacy'),
+    h(
+      'div',
+      { class: 'cards' },
+      saved(t('data_pins'), '', experiences('pins', pins), redraw),
+      saved(t('data_hidden'), '', experiences('hidden', hidden), redraw),
+      saved(t('data_notes'), '', written, redraw),
+      kept(t('data_history'), t('data_history_about'), servers.length + items.length, () =>
+        Promise.all([vault.servers.set([]), vault.items.set([])]),
+      ),
+      kept(t('data_friends'), t('data_friends_about'), friends?.friends.length ?? 0, () => vault.friends.set(null)),
+      h(
+        'div',
+        { class: 'setting' },
+        line(
+          t('backup'),
+          t('backup_about'),
+          button({ label: t('backupLoad'), size: 'small', onClick: () => void load() }),
+          button({ label: t('backupSave'), size: 'small', onClick: () => void save() }),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'setting' },
+        line(
+          t('reset'),
+          t('reset_about'),
+          button({
+            label: t('reset'),
+            size: 'small',
+            onClick: () =>
+              void settings.reset().then(() => {
+                redraw();
+                toast(t('resetDone'));
+              }),
+          }),
+        ),
+      ),
+      h('div', { class: 'setting' }, line(t('erase'), t('erase_about'), erase)),
+    ),
+  );
+}
+
+/** Draws the settings into the page. The toolbar window shows the same thing, only narrower. */
+export async function start(root: HTMLElement): Promise<void> {
+  const vault = createVault(chrome.storage.local);
+  const settings = await new Settings(vault.settings).load();
+  const main = h('main');
+  let query = '';
+
+  const current = (): View => VIEWS.find((view) => `#${view}` === location.hash) ?? 'experiences';
+  const cards = (ids: readonly FeatureId[]) =>
+    h(
+      'div',
+      { class: 'cards' },
+      ids.map((id) => feature(settings, id)),
+    );
+
+  const links = VIEWS.map((view) =>
+    h(
+      'a',
+      { href: `#${view}` },
+      h('img', { src: `/sections/${view}.webp`, width: 32, height: 32, alt: '' }),
+      text(`section_${view}`),
+    ),
+  );
+  const draw = async () => {
+    const view = current();
+    for (const [index, link] of links.entries()) {
+      if (!query && VIEWS[index] === view) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    if (query) {
+      const found = FEATURE_IDS.filter((id) => `${text(`f_${id}`)} ${text(`f_${id}_about`)}`.toLowerCase().includes(query));
+      fill(main, found.length > 0 ? cards(found) : empty(t('noSettings', query), 'search'));
+    } else if (view === 'privacy') fill(main, await data(vault, settings, () => void draw()));
+    else fill(main, h('section', {}, head(view), cards(FEATURE_IDS.filter((id) => CATALOG[id].section === view))));
+    main.append(h('p', { class: 'colophon' }, t('about', chrome.runtime.getManifest().version)));
+  };
+
+  const search = searchBox(t('searchSettings'), (value) => {
+    query = value.toLowerCase();
+    void draw();
+  });
+  addEventListener('hashchange', () => {
+    query = '';
+    (search.querySelector('input') as HTMLInputElement).value = '';
+    void draw();
+  });
+  settings.onChange(() => {
+    // Something else changed a setting, unless the person is busy with one right here.
+    if (!document.hasFocus() || !main.contains(document.activeElement)) void draw();
+  }, new AbortController().signal);
+
+  document.title = `RoNoscez · ${t('settings')}`;
+  document.documentElement.lang = chrome.i18n.getUILanguage();
+  document.documentElement.classList.toggle('popup', location.search === '?popup');
+  fill(
+    root,
+    h(
+      'div',
+      { class: 'side' },
+      h('h1', { class: 'brand' }, h('img', { src: '/icons/48.png', width: 36, height: 36, alt: '' }), 'RoNoscez'),
+      search,
+      h('nav', { 'aria-label': t('settings') }, links),
+    ),
+    main,
+  );
+  await draw();
+}

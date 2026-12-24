@@ -1,0 +1,230 @@
+@import "../styles/base.css";
+
+html {
+  color-scheme: light dark;
+}
+
+body.rn {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 720px);
+  gap: 48px;
+  justify-content: center;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0 24px;
+  background: var(--rn-page);
+  font-family: "Builder Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+.side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-self: start;
+  max-height: 100vh;
+  padding: 32px 0;
+  overflow-y: auto;
+}
+
+.rn .brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px;
+  color: var(--rn-text);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.side .rn-search {
+  flex: none;
+}
+
+.side nav {
+  display: grid;
+  gap: 2px;
+}
+
+.side nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.side nav a:hover {
+  background: var(--rn-hover);
+}
+
+.side nav a[aria-current] {
+  background: var(--rn-fill-strong);
+}
+
+main {
+  padding: 32px 0 64px;
+}
+
+.rn .section-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 24px 0 12px;
+}
+
+main > :first-child .section-head {
+  margin-top: 0;
+}
+
+.section-head img {
+  flex: none;
+}
+
+.rn .section-head h2 {
+  color: var(--rn-text);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.section-head p {
+  color: var(--rn-faint);
+}
+
+.rn .cards {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--rn-line);
+  border-radius: 14px;
+  background: var(--rn-raised);
+}
+
+.rn .setting {
+  padding: 14px 16px;
+}
+
+.setting + .setting {
+  border-top: 1px solid var(--rn-line);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.line > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.rn .setting h3 {
+  color: var(--rn-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.setting p {
+  color: var(--rn-faint);
+}
+
+.options {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 0 0 14px;
+  border-left: 2px solid var(--rn-line);
+}
+
+.rn input[type="color"] {
+  width: 44px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.rn input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.rn input[type="color"]::-webkit-color-swatch {
+  border: 1px solid var(--rn-line);
+  border-radius: 8px;
+}
+
+.rn .entries {
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+
+.rn .entries li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.entries li > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rn .danger {
+  background: var(--rn-bad);
+  color: light-dark(#fff, #1b1b1f);
+}
+
+.rn .colophon {
+  margin-top: 24px;
+  color: var(--rn-faint);
+  font-size: 12px;
+}
+
+@media (max-width: 860px) {
+  body.rn {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    align-content: start;
+  }
+
+  .side {
+    position: static;
+    padding: 20px 0 0;
+  }
+
+  .side nav {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+
+  .rn .side nav a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 6px 2px;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  main {
+    padding-top: 24px;
+  }
+}
+
+/* The window under the toolbar button */
+.popup {
+  width: 420px;
+  height: 600px;
+}
+
+.popup body.rn {
+  min-height: 0;
+  padding: 0 16px;
+}
