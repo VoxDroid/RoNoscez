@@ -146,7 +146,11 @@ describe('item details', () => {
   it('is removed when turned off, also while it is still loading', async () => {
     page(PAGE);
     let late: (value: unknown) => void = () => undefined;
-    const { errors } = await run('itemFacts', ASSET, routes({ [DETAILS]: () => new Promise((resolve) => (late = resolve)) }));
+    const { errors } = await run(
+      'itemFacts',
+      ASSET,
+      routes({ [DETAILS]: () => new Promise((resolve) => (late = resolve)), 'catalog /v1/assets/100/bundles': { data: [] } }),
+    );
     await vi.waitFor(() => expect($$('.rn-item-facts [role=status]')).toHaveLength(1));
     const body = $('.rn-item-facts .rn-panel-body');
     expect(body.getAttribute('aria-busy')).toBe('true');
@@ -156,5 +160,27 @@ describe('item details', () => {
     await pause(10);
     expect($$('dl', body)).toHaveLength(0);
     expect(errors).toEqual([]);
+  });
+
+  it.each([
+    [{ price: 250 }, 'Robux 250'],
+    [{ price: 0 }, 'Free'],
+  ])('says what something cost before it went off sale: %o', async (entry, text) => {
+    page(PAGE);
+    await run('itemFacts', ASSET, routes({}, { isOffSale: true, itemRestrictions: [], ...entry }));
+    await loaded();
+    expect(facts()[0]).toEqual(['Last price', text]);
+  });
+
+  it.each([
+    ['is for sale', { itemRestrictions: [] }],
+    ['is a limited item', { isOffSale: true }],
+    ['was never for sale', { isOffSale: true, itemRestrictions: [], price: 1 }],
+    ['has no price', { isOffSale: true, itemRestrictions: [], price: null }],
+  ])('has no last price when it %s', async (_, entry) => {
+    page(PAGE);
+    await run('itemFacts', ASSET, routes({}, entry));
+    await loaded();
+    expect(labels()).not.toContain('Last price');
   });
 });

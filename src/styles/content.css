@@ -307,6 +307,55 @@
   gap: 3px;
 }
 
+/* What is on, in the list of what you have. */
+.rn .rn-tile[aria-pressed="true"] .rn-picture {
+  outline: 2px solid var(--rn-text);
+  outline-offset: 2px;
+}
+
+.rn .rn-tile:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rn .rn-worn {
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 72px;
+  margin: 8px 0 20px;
+}
+
+.rn .rn-worn .rn-tile-name {
+  font-size: 11px;
+}
+
+.rn.rn-wear {
+  display: grid;
+  padding: 12px 0 0;
+}
+
+/* Always in reach, however long the list is. */
+.rn .rn-wear-bar {
+  position: sticky;
+  bottom: -20px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 16px -20px -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--rn-line);
+  background: var(--rn-float);
+}
+
+.rn .rn-wear-bar > div {
+  grid-column: 1 / -1;
+}
+
+.rn .rn-wear-bar > div:empty {
+  display: none;
+}
+
 /* One row, however wide the window is. The rest is a scroll away. */
 .rn-recent-items .rn-tiles {
   grid-template-columns: none;
@@ -736,7 +785,13 @@
   padding: 0 0 12px;
 }
 
-.rn-friend-list {
+.rn.rn-trade-search {
+  display: grid;
+  gap: 6px;
+  padding: 0 0 10px;
+}
+
+.rn-above {
   margin-bottom: 12px;
 }
 

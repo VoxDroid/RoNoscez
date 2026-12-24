@@ -1,4 +1,4 @@
-import { isLimited } from '../../api/items.ts';
+import { isLimited, lastPrice } from '../../api/items.ts';
 import { ago, day, full, moment } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Page } from '../../core/router.ts';
@@ -24,8 +24,10 @@ export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, fi
       Promise.all([api.items.get(id, type, signal), type === 'Asset' ? api.items.updated(id, signal).catch(() => null) : null]),
     show: ([item, updated]) => {
       const left = item.unitsAvailableForConsumption;
+      const before = lastPrice(item);
       return facts(
         isLimited(item) && item.price ? { label: t('originalPrice'), value: robux(item.price) } : null,
+        before === null ? null : { label: t('lastPrice'), value: before === 0 ? t('free') : robux(before) },
         item.itemCreatedUtc === null
           ? null
           : {

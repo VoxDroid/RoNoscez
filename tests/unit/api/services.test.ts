@@ -240,8 +240,9 @@ describe('money', () => {
         agent: { name: 'Seller' },
         details: { name: 'Hat', type: 'Asset', place: { name: 'Game', universeId: 0 } },
         currency: { amount: -5 },
+        isPending: false,
       },
-      { created: TIME, agent: null, details: { name: '', type: '', place: null }, currency: { amount: -1 } },
+      { created: TIME, agent: null, details: { name: '', type: '', place: null }, currency: { amount: -1 }, isPending: false },
     ]);
     expect(query(roblox.calls[1])).toEqual({ transactionType: 'Purchase', itemPricingType: 'PaidAndLimited', limit: '100' });
   });

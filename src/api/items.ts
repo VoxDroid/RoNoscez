@@ -1,6 +1,6 @@
 import type { Http } from '../core/http.ts';
 import { arr, bool, date, type Infer, id, maybe, num, obj, oneOf, or, some, str } from '../core/schema.ts';
-import { HOUR, MINUTE, url } from './shared.ts';
+import { HOUR, MINUTE, pageOf, url } from './shared.ts';
 
 const type = oneOf('Asset', 'Bundle');
 
@@ -25,6 +25,9 @@ const item = obj({
 const point = obj({ value: num, date });
 const history = obj({ priceDataPoints: some(point), volumeDataPoints: some(point) });
 
+/** What Roblox writes for things that were never for sale, such as prizes. */
+const NEVER_SOLD = 1;
+
 export type ItemType = Infer<typeof type>;
 export type Item = Infer<typeof item>;
 export type Point = Infer<typeof point>;
@@ -32,6 +35,12 @@ export type Point = Infer<typeof point>;
 /** Limited items are the ones that people can sell to each other. */
 export function isLimited(entry: Item): boolean {
   return entry.itemRestrictions.some((name) => /limited|collectible/i.test(name));
+}
+
+/** What something cost before it went off sale, or null. */
+export function lastPrice(entry: Item): number | null {
+  const { price } = entry;
+  return entry.isOffSale && !isLimited(entry) && price !== null && price !== NEVER_SOLD ? price : null;
 }
 
 /** What an item costs today, or null when nobody can buy it. */
@@ -51,6 +60,12 @@ export function items(http: Http) {
       if (entries.length === 0) return [];
       const body = { items: entries.map((entry) => ({ itemType: entry.type, id: entry.id })) };
       return (await http.post(url('catalog', '/v1/catalog/items/details'), body, obj({ data: some(item) }), { signal })).data;
+    },
+
+    /** The bundles that an asset is part of. */
+    async bundles(assetId: number, signal?: AbortSignal): Promise<{ id: number; name: string }[]> {
+      const address = url('catalog', `/v1/assets/${assetId}/bundles`, { limit: 100, sortOrder: 'Asc' });
+      return (await http.get(address, pageOf(obj({ id, name: str })), { ttl: 10 * MINUTE, signal })).data;
     },
 
     /** When an asset last changed. Bundles do not have this. */

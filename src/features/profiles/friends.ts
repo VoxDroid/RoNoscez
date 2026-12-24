@@ -145,11 +145,7 @@ export const friendList: Run<'friendList'> = async ({ api, vault, page, signal, 
     void loadInto({ into: body, signal: here, load: () => load(here), show });
   };
   place(
-    h(
-      'div',
-      { class: 'rn rn-pills rn-friend-list' },
-      button({ label: t('friendList'), icon: 'users', size: 'small', onClick: open }),
-    ),
+    h('div', { class: 'rn rn-pills rn-above' }, button({ label: t('friendList'), icon: 'users', size: 'small', onClick: open })),
     'before',
     app,
   );

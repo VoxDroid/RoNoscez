@@ -1,6 +1,6 @@
 # Features
 
-RoNoscez has 49 features. Each one has its own switch, and a change works at
+RoNoscez has 53 features. Each one has its own switch, and a change works at
 once in every open Roblox tab. Three things that change how the site looks, and
 the friends list check, are off until you turn them on.
 
@@ -60,13 +60,17 @@ RoNoscez does not show the country of a server.
 
 | Feature                   | What it does                                                                                                                                                                                                                                                                  |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Item details**          | Dates, copies, original price, favorites and ID.                                                                                                                                                                                                                              |
+| **Item details**          | Dates, copies, original price, the last price of what is off sale, favorites and ID.                                                                                                                                                                                                                              |
 | **Price history**         | A chart for limited items over 30 days, 90 days, a year or all time, with sales and whether today's price is above or below what people usually pay. Works with the arrow keys.                                                                                               |
 | **Recently viewed items** | The last items you looked at, on item pages and in the Marketplace.                                                                                                                                                                                                           |
 | **Friends who own it**    | A button on every item that finds out which of your friends own it. It asks Roblox once for each friend, so only when you press it. Needs an account.                                                                                                                         |
 | **Inventory search**      | Searches a whole inventory by name, yours or somebody else's, sorts it, and shows since when each thing is there.                                                                                                                                                             |
 | **Avatar search**         | A search box in the avatar editor. The items stay Roblox's own, so you put them on as always.                                                                                                                                                                                 |
+| **Wear up to 10 accessories** | A window in the avatar editor to wear several hats at once, or any mix of accessories up to ten, where Roblox's editor stops at three hats and one of everything else. Clothes, body and animations stay as they are. It changes your avatar only when you press Save. When you put something on in Roblox's own editor later, it may go back to its own limits. Needs an account. |
 | **Trade balance**         | Which side of a trade is worth more, and by how much, above the offers. It uses the average prices that Roblox shows, and takes off the 30% that Roblox keeps of Robux you get, which Roblox's own total does not. If the numbers on the page do not add up, it says nothing. |
+| **Bundles of an item** | The bundles that contain an item, which is often the only way to get it. |
+| **Trade search** | A search box above your trades that finds one by the name of the other person. |
+| **All transactions** | A window on the Transactions page with your purchases, sales, community payouts and more in one list. Search it, and save what you see as a table for a spreadsheet. Nothing leaves your browser. Needs an account. |
 | **Your spending**         | On the Transactions page, adds up your purchases by experience and by year. It starts only when you press the button. Needs an account.                                                                                                                                       |
 | **Exact Robux**           | Your full balance at the top of the page instead of a rounded one. Needs an account.                                                                                                                                                                                          |
 

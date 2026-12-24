@@ -1,0 +1,38 @@
+import { h } from '../../core/dom.ts';
+import { full } from '../../core/format.ts';
+import { t } from '../../core/i18n.ts';
+import type { Run } from '../../core/runtime.ts';
+import { searchBox } from '../../ui/controls.ts';
+
+const OUT = 'data-rn-out';
+
+/** Finds a trade by the name of the other person. Roblox loads more rows as the list scrolls, and those are sifted too. */
+export const tradeSearch: Run<'tradeSearch'> = async ({ signal, each, place, first }) => {
+  const list = await first('#trade-row-scroll-container');
+  let text = '';
+  const rows = () => [...list.querySelectorAll('.trade-row')];
+  const status = h('p', { class: 'rn-note', role: 'status' });
+  const sift = () => {
+    let found = 0;
+    for (const row of rows()) {
+      const fits = (row.querySelector('.text-lead') ?? row).textContent.toLowerCase().includes(text);
+      row.toggleAttribute(OUT, !fits);
+      if (fits) found++;
+    }
+    status.textContent = text ? t('foundOf', full(found), full(rows().length)) : '';
+  };
+  const search = searchBox(t('searchTrades'), (value) => {
+    text = value.trim().toLowerCase();
+    sift();
+  });
+  const bar = h('div', { class: 'rn rn-trade-search' }, search, status);
+  bar.hidden = true;
+  place(bar, 'before', list);
+  each('#trade-row-scroll-container .trade-row', () => {
+    bar.hidden = false;
+    if (text) sift();
+  });
+  signal.addEventListener('abort', () => {
+    for (const row of rows()) row.removeAttribute(OUT);
+  });
+};

@@ -5,6 +5,7 @@ import { language, type MessageKey, plural, t } from '../core/i18n.ts';
 import { type OptionValue, Settings } from '../core/settings.ts';
 import { createVault, eraseVault, exportVault, importVault, type Vault } from '../core/vault.ts';
 import { button, linkButton, searchBox, select, toggle } from '../ui/controls.ts';
+import { download } from '../ui/download.ts';
 import { eye } from '../ui/eye.ts';
 import { type IconName, icon } from '../ui/icons.ts';
 import { empty } from '../ui/layout.ts';
@@ -154,14 +155,6 @@ function pickFile(): Promise<File | undefined> {
   });
 }
 
-function download(name: string, content: string): void {
-  const address = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
-  const link = h('a', { download: name });
-  link.href = address;
-  link.click();
-  URL.revokeObjectURL(address);
-}
-
 async function data(vault: Vault, settings: Settings, redraw: () => Promise<void>): Promise<HTMLElement> {
   const [pins, hidden, notes, servers, items, friends, seen] = await Promise.all([
     vault.pins.get(),
@@ -196,7 +189,8 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
       ),
     );
 
-  const save = async () => download(`ronoscez-${new Date().toISOString().slice(0, 10)}.json`, await exportVault(vault));
+  const save = async () =>
+    download(`ronoscez-${new Date().toISOString().slice(0, 10)}.json`, await exportVault(vault), 'application/json');
   const load = async () => {
     const file = await pickFile();
     if (!file) return;

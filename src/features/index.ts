@@ -25,13 +25,17 @@ import { pins } from './home/pins.ts';
 import { homeRows } from './home/rows.ts';
 import { avatarSearch } from './marketplace/avatar.ts';
 import { exactRobux } from './marketplace/balance.ts';
+import { itemBundles } from './marketplace/bundles.ts';
 import { itemFacts } from './marketplace/facts.ts';
 import { itemHistory } from './marketplace/history.ts';
 import { inventorySearch } from './marketplace/inventory.ts';
 import { friendsOwn } from './marketplace/owners.ts';
 import { recentItems } from './marketplace/recent.ts';
 import { spending } from './marketplace/spending.ts';
+import { tradeSearch } from './marketplace/tradeSearch.ts';
 import { tradeBalance } from './marketplace/trades.ts';
+import { transactions } from './marketplace/transactions.ts';
+import { wearMore } from './marketplace/wear.ts';
 import { sharedCommunities } from './profiles/communities.ts';
 import { connections } from './profiles/connections.ts';
 import { profileFacts } from './profiles/facts.ts';
@@ -50,6 +54,10 @@ import { quickJoin } from './servers/quick.ts';
 /** The code behind every entry in the catalogue. The type makes sure none is missing. */
 export const features: Features = {
   motion,
+  wearMore,
+  itemBundles,
+  tradeSearch,
+  transactions,
   connections,
   friendList,
   savedOutfits,

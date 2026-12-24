@@ -20,6 +20,7 @@ function bought(amount: number, date: string, place: string | null = null, agent
     currency: { amount },
     agent: agent === null ? null : { name: agent },
     details: { name: 'Thing', type: 'Asset', place: place === null ? null : { name: place, universeId: 1 } },
+    isPending: false,
   };
 }
 
