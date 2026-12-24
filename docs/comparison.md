@@ -1,6 +1,6 @@
 # Compared with other extensions
 
-Checked on 24 December 2026. Facts about other extensions come from their store
+Checked on 24 December 2026, speed on 25 December. Facts about other extensions come from their store
 pages, and for the ones with public code from their code. If something here is
 wrong or out of date, please open an issue.
 
@@ -98,35 +98,34 @@ What is loaded into every Roblox page, before compression and after:
 
 What a visit costs, signed out, with the settings that each extension starts with.
 Every number is the median of five visits with a new browser profile, taken in
-turns on 24 December 2026 with Chromium on Windows. "Busy" is the work of the page
+turns on 25 December 2026 with Chromium on Windows. "Busy" is the work of the page
 on its main thread in the first eight seconds, Roblox's own work included.
 
 | Page          | Extension |     Busy | Memory | Requests |
 | ------------- | --------- | -------: | -----: | -------: |
-| An experience | none      | 8,328 ms |  77 MB |      283 |
-|               | RoNoscez  | 9,521 ms |  82 MB |      287 |
-|               | BTRoblox  | 9,003 ms |  76 MB |      283 |
-|               | RoUtility | 5,786 ms |  77 MB |      321 |
-| A profile     | none      | 4,633 ms |  76 MB |      225 |
-|               | RoNoscez  | 4,546 ms |  86 MB |      228 |
-|               | BTRoblox  | 4,579 ms |  76 MB |      224 |
-|               | RoUtility | 5,535 ms |  76 MB |      288 |
-| Charts        | none      | 5,243 ms |  83 MB |      540 |
-|               | RoNoscez  | 5,092 ms |  83 MB |      539 |
-|               | BTRoblox  | 5,435 ms |  83 MB |      540 |
-|               | RoUtility | 5,695 ms |  95 MB |      549 |
+| An experience | none      | 5,971 ms |  77 MB |      282 |
+|               | RoNoscez  | 6,007 ms |  85 MB |      285 |
+|               | BTRoblox  | 6,763 ms |  90 MB |      286 |
+|               | RoUtility | 3,476 ms |  77 MB |      313 |
+| A profile     | none      | 2,987 ms |  76 MB |      223 |
+|               | RoNoscez  | 3,078 ms |  85 MB |      230 |
+|               | BTRoblox  | 5,720 ms | 146 MB |      484 |
+|               | RoUtility | 3,654 ms |  66 MB |      275 |
+| Charts        | none      | 3,984 ms |  84 MB |      531 |
+|               | RoNoscez  | 3,954 ms |  85 MB |      531 |
+|               | BTRoblox  | 4,723 ms | 109 MB |      533 |
+|               | RoUtility | 4,785 ms |  95 MB |      538 |
 
 How to read this:
 
 - Roblox itself does most of the work, and visits differ a lot: ten visits to the
-  page of an experience without any extension took between 5.8 and 9.2 seconds.
-  Differences of less than a second mean little, and RoNoscez cannot make a page
-  faster than no extension.
-- The code of RoNoscez itself takes about 80 ms on the page of an experience. The
-  browser's profiler counted that in ten visits. In the same visits the whole page
-  took 7.4 seconds with it and 7.1 without, again as medians.
+  page of an experience without any extension took between 5.8 and 9.2 seconds on
+  another day. Differences of less than a second mean little, and RoNoscez cannot
+  make a page faster than no extension.
+- With RoNoscez, a page was busy for at most 0.1 seconds longer than without any
+  extension, and used up to 9 MB more memory.
 - RoNoscez is not the lightest everywhere: on the page of an experience, the page
-  does about a third less work with RoUtility. We have not found out why.
+  does over a third less work with RoUtility. We have not found out why.
 - The extensions do different things, so this is not a contest of equal work.
 - The others were not measured. RoPro, RoGold, RoQoL and BetterBLOX are closed,
   and the rest would have to be built first.
