@@ -1,6 +1,6 @@
 import { users } from './api/users.ts';
 import { FRIENDS_ACCESS } from './core/access.ts';
-import { Http } from './core/http.ts';
+import { ApiError, Http } from './core/http.ts';
 import { EVERY, look } from './core/online.ts';
 import { Settings } from './core/settings.ts';
 import { OPEN_SETTINGS } from './core/settings-page.ts';
@@ -14,14 +14,17 @@ import { createVault } from './core/vault.ts';
 const ALARM = 'online';
 const vault = createVault(chrome.storage.local);
 
-async function schedule(): Promise<void> {
+const wanted = (settings: Settings) => settings.on('lastOnline') && settings.options('lastOnline').background;
+
+/** Whether the timer should run. `tidy` also takes away what is left over when it should not. */
+async function schedule(tidy: boolean): Promise<void> {
   const settings = await new Settings(vault.settings).load();
-  const wanted = settings.on('lastOnline') && settings.options('lastOnline').background;
   const allowed = await chrome.permissions.contains(FRIENDS_ACCESS);
-  if (wanted && allowed) {
+  if (wanted(settings) && allowed) {
     if (!(await chrome.alarms.get(ALARM))) await chrome.alarms.create(ALARM, { periodInMinutes: EVERY / 60_000 });
     return;
   }
+  if (!tidy) return;
   await chrome.alarms.clear(ALARM);
   // Keeps no permission that nothing needs, and shows no switch as on that cannot work.
   if (allowed) await chrome.permissions.remove(FRIENDS_ACCESS);
@@ -29,6 +32,7 @@ async function schedule(): Promise<void> {
 }
 
 chrome.alarms.onAlarm.addListener(async () => {
+  if (!wanted(await new Settings(vault.settings).load())) return;
   // The last person who used Roblox here. Without one there are no friends to look for.
   const { userId } = await vault.seen.get();
   if (!userId) return;
@@ -37,22 +41,28 @@ chrome.alarms.onAlarm.addListener(async () => {
     now: Date.now,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   });
-  // Signed out, offline or busy: the next look is two minutes away.
-  await look({ users: users(http) }, vault, userId).catch(() => undefined);
+  await look({ users: users(http) }, vault, userId).catch(async (error) => {
+    // Offline or busy: the next look is two minutes away. Signed out: there is nobody
+    // to look for until somebody opens Roblox again.
+    if (error instanceof ApiError && error.kind === 'signedOut') await vault.seen.update((seen) => ({ ...seen, userId: null }));
+  });
 });
 
 chrome.storage.local.onChanged.addListener((changes) => {
-  if (vault.settings.key in changes) void schedule();
+  if (vault.settings.key in changes) void schedule(true);
 });
-chrome.permissions.onRemoved.addListener(() => void schedule());
-chrome.runtime.onStartup.addListener(() => void schedule());
+chrome.permissions.onRemoved.addListener(() => void schedule(true));
+chrome.runtime.onStartup.addListener(() => void schedule(true));
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'install') void chrome.runtime.openOptionsPage();
   // An update drops the alarm.
-  else void schedule();
+  else void schedule(true);
 });
 
 chrome.runtime.onMessage.addListener((message) => {
   if (message === OPEN_SETTINGS) void chrome.runtime.openOptionsPage();
 });
+
+// Some browsers forget timers, for example when the extension was switched off for a while.
+void schedule(false);

@@ -152,7 +152,7 @@ it('keeps every kind of data under its own name, empty at first', async () => {
     items: [],
     rows: { order: [], hidden: [] },
     friends: [],
-    seen: { userId: null, at: 0, people: {} },
+    seen: { userId: null, at: 0, asked: 0, people: {} },
   };
   const { note, notes, ...cells } = vault;
   for (const [name, cell] of Object.entries(cells)) {
@@ -301,7 +301,7 @@ describe('backup', () => {
     const text = await exportVault(vault);
     const other = new FakeStorage();
     expect(await importVault(createVault(other.area), other.area, text)).toBe(true);
-    const seen = { userId: null, at: 0, people: {} };
+    const seen = { userId: null, at: 0, asked: 0, people: {} };
     expect(other.values).toEqual({
       ...storage.values,
       hidden: [],

@@ -12,8 +12,10 @@ export interface Sighting {
 export interface Seen {
   /** Who was signed in when Roblox was last asked. */
   userId: number | null;
-  /** When Roblox was last asked. */
+  /** When Roblox last answered. */
   at: number;
+  /** When somebody last set out to ask, also without an answer. */
+  asked: number;
   /** By account and friend, because several people may use one browser. */
   people: Record<string, Sighting>;
 }
@@ -28,16 +30,22 @@ export interface Present {
 export const EVERY = 2 * 60_000;
 /** Roblox allows 1,000 friends. This leaves room for a few accounts. */
 const MOST = 3000;
+const DAY = 24 * 60 * 60_000;
 
 export function sighting(seen: Seen, userId: number, friendId: number): Sighting | undefined {
   return seen.people[`${userId}:${friendId}`];
 }
 
+/** Not more than fit, and none from the future: those would never make room for others. */
+export function latest(people: Record<string, Sighting>): Record<string, Sighting> {
+  const list = Object.entries(people).filter(([, { at }]) => at < Date.now() + DAY);
+  if (list.length > MOST) list.sort(([, a], [, b]) => b.at - a.at).length = MOST;
+  return Object.fromEntries(list);
+}
+
 export function note(seen: Seen, userId: number, present: readonly Present[], now: number): Seen {
   const fresh = Object.fromEntries(present.map(({ id, game, placeId }) => [`${userId}:${id}`, { at: now, game, placeId }]));
-  const people = Object.entries({ ...seen.people, ...fresh });
-  if (people.length > MOST) people.sort(([, a], [, b]) => b.at - a.at).length = MOST;
-  return { userId, at: now, people: Object.fromEntries(people) };
+  return { ...seen, userId, at: now, people: latest({ ...seen.people, ...fresh }) };
 }
 
 /** Whether somebody was there when Roblox was last asked, and that was a moment ago. */
@@ -45,11 +53,21 @@ export function isOnline(seen: Seen, { at }: Sighting, now: number): boolean {
   return at === seen.at && now - at < 2 * EVERY;
 }
 
-/** Looks who is online, unless another tab just did. */
+/**
+ * Looks who is online, unless another tab is doing that. Who goes first writes
+ * that down before asking, so that many tabs, and errors, make no more questions.
+ */
 export async function look(api: Pick<Api, 'users'>, vault: Vault, userId: number, signal?: AbortSignal): Promise<void> {
-  const seen = await vault.seen.get();
-  // A little less than the pause, because timers are never exact.
-  if (seen.userId === userId && Math.abs(Date.now() - seen.at) < EVERY - 10_000) return;
+  // In a private window the answer could not be kept.
+  if (vault.seen.frozen) return;
+  let mine = false;
+  await vault.seen.update((seen) => {
+    const now = Date.now();
+    // A little less than the pause, because timers are never exact.
+    mine = seen.userId !== userId || Math.abs(now - seen.asked) >= EVERY - 10_000;
+    return mine ? { ...seen, userId, asked: now } : seen;
+  });
+  if (!mine) return;
   const present = await api.users.online(userId, signal);
-  await vault.seen.update((saved) => note(saved, userId, present, Date.now()));
+  await vault.seen.update((seen) => note(seen, userId, present, Date.now()));
 }

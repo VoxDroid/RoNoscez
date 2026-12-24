@@ -86,13 +86,39 @@ describe('looking for friends while Roblox is closed', () => {
     expect(roblox.to(ONLINE)).toHaveLength(1);
   });
 
-  it('shrugs when Roblox does not answer, or the person is signed out', async () => {
-    const roblox = await start(status(401));
+  it.each([
+    ['is signed out, and then asks no more', 401, null],
+    ['is somewhere that Roblox does not answer', 400, 7],
+  ])('shrugs when the person %s', async (_, code, userId) => {
+    const roblox = await start(status(code));
     await fake().storage.local.set({ seen: { userId: 7, at: 1, people: {} } });
     ring();
     await vi.waitFor(() => expect(roblox.calls).toHaveLength(1));
     await settle();
-    expect(fake().storage.local.values['seen']).toEqual({ userId: 7, at: 1, people: {} });
+    expect(fake().storage.local.values['seen']).toMatchObject({ userId, at: 1, people: {} });
+  });
+
+  it('asks nothing when a timer rings that should be gone', async () => {
+    const roblox = await start();
+    await fake().storage.local.set({ seen: { userId: 7, at: 1, people: {} }, settings: {} });
+    ring();
+    await settle();
+    expect(roblox.calls).toEqual([]);
+  });
+
+  it('sets the timer again when the browser lost it, and takes nothing away', async () => {
+    await start();
+    fake().alarms.set.clear();
+    vi.resetModules();
+    await import('../../../src/background.ts');
+    await vi.waitFor(() => expect(alarms()).toEqual([['online', 2]]));
+    fake().alarms.set.clear();
+    fake().storage.local.values = {};
+    vi.resetModules();
+    await import('../../../src/background.ts');
+    await settle();
+    expect(alarms()).toEqual([]);
+    expect(fake().permissions.granted).toBe(true);
   });
 
   it('waits before it tries a busy Roblox again', async () => {

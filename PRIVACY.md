@@ -9,15 +9,15 @@ The people who make it get nothing from your browser.
 
 In your browser, in the extension's own storage. Websites cannot open it:
 
-| What                                                     | When                                                  |
-| -------------------------------------------------------- | ----------------------------------------------------- |
-| Settings that differ from the defaults                   | when you change them                                  |
-| Pinned and hidden experiences, order of the rows on Home | when you choose them                                  |
-| Private notes                                            | when you write them                                   |
-| The last servers you joined through RoNoscez             | when you join; can be turned off                      |
-| The last items you looked at                             | when you open an item; can be turned off              |
-| When a friend was last online, and in which experience   | while Roblox is open; _Last online_ can be turned off |
-| Your friends list, and who joined or left it             | only if you turn on _Friend changes_                  |
+| What                                                     | When                                                                                |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Settings that differ from the defaults                   | when you change them                                                                |
+| Pinned and hidden experiences, order of the rows on Home | when you choose them                                                                |
+| Private notes                                            | when you write them                                                                 |
+| The last servers you joined through RoNoscez             | when you join; can be turned off                                                    |
+| The last items you looked at                             | when you open an item; can be turned off                                            |
+| When a friend was last online, and in which experience   | while Roblox is open, or always if you choose that; _Last online_ can be turned off |
+| Your friends list, and who joined or left it             | only if you turn on _Friend changes_                                                |
 
 You can see and delete all of it on the settings page under _Your data_. Removing
 the extension deletes it too. A backup file is written only when you ask for it,
@@ -54,15 +54,17 @@ What it asks for is listed in [Roblox services](docs/roblox-services.md). Nearly
 all of it is asked when you open a page or press something. One question is
 repeated: which of your friends are online, every two minutes while Roblox is
 open. If you turn on _Also look while Roblox is closed_, it is asked for as long as
-your browser runs, and Roblox may then show you as online.
+your browser runs, and Roblox may then show you as online. That
+choice counts for the whole browser profile: it looks for the friends of whoever
+used Roblox there last, until that person signs out.
 
 ## What it may do
 
-| Permission                           | Why                                                                                                                 |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `storage`                            | to save what is in the table above                                                                                  |
-| `alarms`                             | a timer for _Also look while Roblox is closed_; not used until you turn that on                                     |
-| Read and change `www.roblox.com`     | to add to its pages                                                                                                 |
-| Read and change `friends.roblox.com` | only for _Also look while Roblox is closed_. Your browser asks you at that moment, and turning it off gives it back |
+| Permission                           | Why                                                                                                                                         |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `storage`                            | to save what is in the table above                                                                                                          |
+| `alarms`                             | a timer for _Also look while Roblox is closed_; not used until you turn that on                                                             |
+| Read and change `www.roblox.com`     | to add to its pages                                                                                                                         |
+| Read and change `friends.roblox.com` | only for _Also look while Roblox is closed_. Your browser asks you when you turn it on for the first time, and turning it off gives it back |
 
 It cannot read your cookies or password, see other websites, or change requests.

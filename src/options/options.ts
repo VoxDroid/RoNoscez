@@ -30,15 +30,26 @@ function line(title: string, about: string, ...controls: Node[]): HTMLElement {
   return h('div', { class: 'line' }, h('div', {}, h('h3', {}, title), about && h('p', {}, about)), controls);
 }
 
+const inPopup = () => document.documentElement.classList.contains('popup');
+
+/** For what does not work in the toolbar window. */
+function inTab(label: string, view: View): HTMLElement {
+  const link = linkButton({ label, size: 'small', href: `/options.html#${view}` });
+  link.target = '_blank';
+  return link;
+}
+
 function optionControl(settings: Settings, id: FeatureId, key: string, spec: OptionSpec): HTMLElement {
   const label = text(`f_${id}_o_${key}`);
   const value = (settings.options(id) as Record<string, OptionValue>)[key];
   const save = (next: OptionValue) => void settings.set(id, key, next);
   if (id === 'lastOnline') {
+    // The question of the browser can close the toolbar window, and the answer is lost. A tab stays.
+    if (!value && inPopup()) return inTab(t('turnOnInTab'), 'profiles');
     const control = toggle(label, value === true, async (on) => {
       // The browser only shows its question right after a click. The background script
       // gives the permission back once this is off.
-      const allowed = on && (await chrome.permissions.request(FRIENDS_ACCESS));
+      const allowed = on && (await chrome.permissions.request(FRIENDS_ACCESS).catch(() => false));
       control.setAttribute('aria-checked', String(allowed));
       save(allowed);
     });
@@ -65,6 +76,8 @@ function feature(settings: Settings, id: FeatureId): HTMLElement {
   );
   const flip = toggle(title, settings.on(id), (on) => {
     options.hidden = !on;
+    // The permission goes back with it, so this has to be chosen again.
+    if (id === 'lastOnline' && !on) options.querySelector('[role=switch]')?.setAttribute('aria-checked', 'false');
     void settings.set(id, 'on', on);
   });
   return h('div', { class: 'setting' }, line(title, text(`f_${id}_about`), flip), specs.length > 0 && options);
@@ -192,12 +205,6 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
     void redraw();
     toast(t(worked ? 'backupLoaded' : 'backupBad'), worked ? 'check' : 'warning');
   };
-  // Choosing a file closes the toolbar window in Firefox, and the choice with it. A tab stays.
-  const elsewhere = () => {
-    const link = linkButton({ label: t('backupLoad'), size: 'small', href: '/options.html#privacy' });
-    link.target = '_blank';
-    return link;
-  };
   return h(
     'section',
     {},
@@ -221,9 +228,8 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
         line(
           t('backup'),
           t('backup_about'),
-          document.documentElement.classList.contains('popup')
-            ? elsewhere()
-            : risky(t('backupLoad'), t('backupLoadSure'), () => void load()),
+          // Choosing a file closes the toolbar window in Firefox, and the choice with it.
+          inPopup() ? inTab(t('backupLoad'), 'privacy') : risky(t('backupLoad'), t('backupLoadSure'), () => void load()),
           button({ label: t('backupSave'), size: 'small', onClick: () => void save() }),
         ),
       ),

@@ -4,8 +4,8 @@ import { createVault, type Vault } from '../../../src/core/vault.ts';
 import { FakeStorage } from '../../support/chrome.ts';
 import { FakeRoblox, fakeApi, status } from '../../support/roblox.ts';
 
-const NOW = 1_800_000_000_000;
-const NOBODY: Seen = { userId: null, at: 0, people: {} };
+const NOW = 1_700_000_000_000;
+const NOBODY: Seen = { userId: null, at: 0, asked: 0, people: {} };
 const ONLINE = 'friends /v1/users/7/friends/online';
 
 let vault: Vault;
@@ -13,6 +13,12 @@ beforeEach(() => {
   vault = createVault(new FakeStorage().area);
   vi.spyOn(Date, 'now').mockReturnValue(NOW);
 });
+
+/** The locks of a browser, which happy-dom does not have. */
+const locks = () => {
+  let tail: Promise<unknown> = Promise.resolve();
+  return { request: (_: string, __: unknown, work: () => Promise<unknown>) => (tail = tail.then(work)) };
+};
 
 describe('note', () => {
   const ann = { id: 1, game: 'Tower', placeId: 5 };
@@ -23,6 +29,7 @@ describe('note', () => {
     expect(second).toEqual({
       userId: 7,
       at: 200,
+      asked: 0,
       people: { '7:1': { at: 200, game: 'Castle', placeId: 5 }, '7:2': { at: 100, game: null, placeId: null } },
     });
     expect(first.at).toBe(100);
@@ -62,7 +69,12 @@ describe('look', () => {
   it('asks Roblox and saves the answer', async () => {
     const { api: made } = api({ data: [{ id: 1, userPresence: { lastLocation: 'Tower', rootPlaceId: 5 } }] });
     await look(made, vault, 7);
-    expect(await vault.seen.get()).toEqual({ userId: 7, at: NOW, people: { '7:1': { at: NOW, game: 'Tower', placeId: 5 } } });
+    expect(await vault.seen.get()).toEqual({
+      userId: 7,
+      at: NOW,
+      asked: NOW,
+      people: { '7:1': { at: NOW, game: 'Tower', placeId: 5 } },
+    });
   });
 
   it.each([
@@ -70,16 +82,44 @@ describe('look', () => {
     ['the last time is long enough ago', 7, NOW - EVERY + 5000, 1],
     ['it was for another account', 8, NOW, 1],
     ['the clock was set back', 7, NOW + 10 * EVERY, 1],
-  ])('when %s', async (_, userId, at, calls) => {
-    await vault.seen.set({ userId, at, people: {} });
+  ])('when %s', async (_, userId, asked, calls) => {
+    await vault.seen.set({ userId, at: 0, asked, people: {} });
     const { api: made, roblox } = api({ data: [] });
     await look(made, vault, 7);
     expect(roblox.to(ONLINE)).toHaveLength(calls);
   });
 
-  it('changes nothing when Roblox does not answer', async () => {
-    const { api: made } = api(status(500));
+  it('asks once for many tabs that start together', async () => {
+    vi.stubGlobal('navigator', { language: 'en', locks: locks() });
+    const { area } = new FakeStorage();
+    const { api: made, roblox } = api({ data: [] });
+    await Promise.all(Array.from({ length: 20 }, () => look(made, createVault(area), 7)));
+    expect(roblox.to(ONLINE)).toHaveLength(1);
+  });
+
+  it('does not ask in a private window, where the answer could not be kept', async () => {
+    const { api: made, roblox } = api({ data: [] });
+    await look(made, createVault(new FakeStorage().area, { incognito: true }), 7);
+    expect(roblox.calls).toEqual([]);
+  });
+
+  it('waits for its next turn after an error too', async () => {
+    const { api: made, roblox } = api(status(500));
     await expect(look(made, vault, 7)).rejects.toMatchObject({ kind: 'server' });
-    expect(await vault.seen.get()).toEqual(NOBODY);
+    const calls = roblox.calls.length;
+    await look(made, vault, 7);
+    expect(roblox.calls).toHaveLength(calls);
+    expect(await vault.seen.get()).toEqual({ ...NOBODY, userId: 7, asked: NOW });
+  });
+});
+
+describe('a file that was made up', () => {
+  it('cannot fill the list with times from the future', async () => {
+    const people = Object.fromEntries(Array.from({ length: 5000 }, (_, index) => [`7:${index + 1}`, { at: NOW - index }]));
+    await vault.seen.set({ ...NOBODY, people: { ...people, '7:9999': { at: NOW * 2, game: null, placeId: null } } } as Seen);
+    const saved = await vault.seen.get();
+    expect(Object.keys(saved.people)).toHaveLength(3000);
+    expect(sighting(saved, 7, 1)?.at).toBe(NOW);
+    expect(sighting(saved, 7, 9999)).toBeUndefined();
   });
 });

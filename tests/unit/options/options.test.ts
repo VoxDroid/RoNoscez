@@ -183,6 +183,26 @@ describe('switches and options', () => {
       expect(request).toHaveBeenCalledOnce();
     });
 
+    it('goes off together with the feature, because the permission goes back', async () => {
+      await open('#profiles', { settings: { lastOnline: { background: true } } });
+      expect(byName(name).getAttribute('aria-checked')).toBe('true');
+      byName('Last online').click();
+      expect(byName(name).getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('stays off when the browser cannot ask', async () => {
+      vi.spyOn(permissions(), 'request').mockRejectedValue(new Error('not allowed here'));
+      await open('#profiles');
+      byName(name).click();
+      await vi.waitFor(() => expect(byName(name).getAttribute('aria-checked')).toBe('false'));
+    });
+
+    it('is turned on in a tab, because the question can close the toolbar window', async () => {
+      await open('?popup#profiles');
+      const link = byName<HTMLAnchorElement>('Turn on in a tab');
+      expect([link.getAttribute('href'), link.target]).toEqual(['/options.html#profiles', '_blank']);
+    });
+
     it('stays off when the answer is no', async () => {
       permissions().answer = false;
       await open('#profiles');
@@ -301,7 +321,7 @@ describe('your data', () => {
     servers: [{ placeId: 10, serverId: 'a', name: 'x', at: 1 }],
     items: [{ id: 9, type: 'Asset', name: 'Hat', at: 2 }],
     friends: [{ userId: 1, at: 1, friends: [{ id: 2, name: 'b' }], changes: [] }],
-    seen: { userId: 1, at: 5, people: { '1:2': { at: 5, game: 'Tower', placeId: 3 } } },
+    seen: { userId: 1, at: 5, asked: 5, people: { '1:2': { at: 5, game: 'Tower', placeId: 3 } } },
   });
 
   const entries = (title: string) => $$('li > span', setting(title)).map(textOf);
@@ -370,7 +390,7 @@ describe('your data', () => {
     expect(about('Last online')).toContain('1 entry');
     byName('Clear', setting('Last online')).click();
     await vi.waitFor(() => expect(about('Last online')).toContain('Nothing saved.'));
-    expect(stored()['seen']).toEqual({ userId: 1, at: 5, people: {} });
+    expect(stored()['seen']).toEqual({ userId: 1, at: 5, asked: 5, people: {} });
   });
 
   it('copes with rubbish in storage', async () => {

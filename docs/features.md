@@ -87,6 +87,10 @@ permission to read `friends.roblox.com`, and Roblox may show you as online for a
 long as your browser is open. That is why it is off until you choose it. Turning
 it off gives the permission back.
 
+It does not look in private windows, and it may find nothing while Roblox is
+closed if your browser blocks third-party cookies or if you use Roblox in a
+Firefox container.
+
 The times stay in your browser. Nobody else gets them, not even your friends.
 
 ## Your data

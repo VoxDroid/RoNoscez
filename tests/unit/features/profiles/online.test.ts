@@ -24,6 +24,7 @@ beforeEach(() => {
 const seen = (people: Record<string, number>, at = NOW) => ({
   userId: 7,
   at,
+  asked: at,
   people: Object.fromEntries(
     Object.entries(people).map(([id, ago]) => [`7:${id}`, { at: NOW - ago, game: ago === HOUR ? 'Tower' : null, placeId: null }]),
   ),

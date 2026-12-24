@@ -1,5 +1,5 @@
-import type { Seen } from './online.ts';
-import { bool, id, map, maybe, num, obj, oneOf, type Parser, record, some, str } from './schema.ts';
+import { latest, type Seen } from './online.ts';
+import { bool, id, map, maybe, num, obj, oneOf, or, type Parser, record, some, str } from './schema.ts';
 
 export const LONGEST_NAME = 200;
 export const LONGEST_NOTE = 2000;
@@ -54,6 +54,10 @@ export class Cell<T> {
     this.#options = options;
   }
 
+  get frozen(): boolean {
+    return this.#options.frozen === true;
+  }
+
   async get(): Promise<T> {
     const stored = await this.#area.get(this.key);
     return this.#read(stored[this.key]);
@@ -67,7 +71,7 @@ export class Cell<T> {
   update(change: (value: T) => T): Promise<T> {
     const work = async () => {
       const value = change(await this.get());
-      if (!this.#options.frozen) await this.#write(value);
+      if (!this.frozen) await this.#write(value);
       return value;
     };
     const next = this.#tail.then(() => this.#tell(() => alone(this.key, work)));
@@ -125,8 +129,8 @@ const change = obj({ id, name, gone: bool, at: num });
 const watch = obj({ userId: id, at: num, friends: few(friend, 5000), changes: few(change, 200) });
 
 const sighting = obj({ at: num, game: maybe(name), placeId: maybe(id) });
-const seen: Parser<Seen> = obj({ userId: maybe(id), at: num, people: record(sighting) });
-const NOBODY: Seen = { userId: null, at: 0, people: {} };
+const seen: Parser<Seen> = obj({ userId: maybe(id), at: num, asked: or(num, 0), people: map(record(sighting), latest) });
+const NOBODY: Seen = { userId: null, at: 0, asked: 0, people: {} };
 
 /** In the form that a text box gives it back, so that the two can be compared. */
 const note = map(str, (text) => text.replace(/\r\n?/g, '\n').slice(0, LONGEST_NOTE).trim());
