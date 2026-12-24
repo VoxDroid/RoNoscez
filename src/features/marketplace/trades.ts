@@ -5,11 +5,34 @@ import type { Run } from '../../core/runtime.ts';
 import { eye } from '../../ui/eye.ts';
 
 const OFFER = '.trade-list-detail-offer, .trade-request-window-offer';
+/** The part of all Robux in a trade that Roblox keeps. */
+const FEE = 0.3;
 
-/** The total that Roblox writes under an offer, or null when it is not a plain number. */
-export function totalOf(offer: Element): number | null {
-  const text = [...offer.querySelectorAll('.robux-line-value')].at(-1)?.textContent?.trim() ?? '';
+/** A whole number as Roblox writes it in any language, or null when it is not one. */
+function amount(element: Element | undefined): number | null {
+  const text = element?.textContent?.trim() ?? '';
   return /^\d[\d.,\s]*$/.test(text) ? Number(text.replace(/\D/g, '')) : null;
+}
+
+export interface Worth {
+  /** What it costs the one who gives it. */
+  given: number;
+  /** What arrives. Roblox keeps a part of the Robux, but its total counts all of them. */
+  received: number;
+}
+
+/** What an offer is worth, or null when the numbers on the page do not add up. */
+export function worthOf(offer: Element): Worth | null {
+  const lines = [...offer.querySelectorAll('.robux-line-value')];
+  const last = lines.findIndex((line) => line.classList.contains('text-robux-lg'));
+  const given = amount(lines[last]);
+  if (given === null) return null;
+  // Above the total is what is left of the Robux, if there are any.
+  if (last === 0) return { given, received: given };
+  const left = amount(lines[last - 1]);
+  const items = [...offer.querySelectorAll('.text-robux-tile, .text-robux')].reduce((sum, item) => sum + (amount(item) ?? 0), 0);
+  const robux = given - items;
+  return left === robux - Math.ceil(FEE * robux) ? { given, received: items + left } : null;
 }
 
 /** Who gets more out of a trade, in one line above both offers. */
@@ -23,23 +46,29 @@ export const tradeBalance: Run<'tradeBalance'> = ({ signal, each, place }) => {
     let shown = '';
     const draw = () => {
       // What you give comes first, what you get second.
-      const [give = null, get = null] = [...both.querySelectorAll(OFFER)].map(totalOf);
-      const now = `${give} ${get}`;
+      const [mine, theirs] = [...both.querySelectorAll(OFFER)].map(worthOf);
+      const now = JSON.stringify([mine, theirs]);
       // Our own line is in here too, and drawing it is a change like any other.
       if (now === shown) return;
       shown = now;
-      line.hidden = give === null || get === null;
-      if (give === null || get === null) return;
-      const gain = get - give;
-      const share = give > 0 && gain !== 0 ? ` (${percent(Math.abs(gain) / give, 1)})` : '';
+      line.hidden = !mine || !theirs;
+      if (!mine || !theirs) return;
+      const { given } = mine;
+      const gain = theirs.received - given;
+      const share = given > 0 && gain !== 0 ? ` (${percent(Math.abs(gain) / given, 1)})` : '';
       fill(
         line,
         eye(gain > 0 ? 2 : gain === 0 ? 1 : 0, 32),
         h(
-          'strong',
-          { class: gain > 0 ? 'rn-good' : gain < 0 && 'rn-bad' },
-          gain > 0 ? t('tradeMore', full(gain)) : gain < 0 ? t('tradeLess', full(-gain)) : t('tradeEven'),
-          share,
+          'div',
+          {},
+          h(
+            'strong',
+            { class: gain > 0 ? 'rn-good' : gain < 0 && 'rn-bad' },
+            gain > 0 ? t('tradeMore', full(gain)) : gain < 0 ? t('tradeLess', full(-gain)) : t('tradeEven'),
+            share,
+          ),
+          theirs.received < theirs.given && h('p', { class: 'rn-note' }, t('tradeFee', full(theirs.given - theirs.received))),
         ),
       );
     };

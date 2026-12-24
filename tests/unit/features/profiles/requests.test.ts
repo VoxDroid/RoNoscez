@@ -35,6 +35,30 @@ describe('friend requests', () => {
     expect(errors).toEqual([]);
   });
 
+  it('never says something about the wrong person when Roblox uses a card again', async () => {
+    page(card(1));
+    let release: (answer: unknown) => void = () => undefined;
+    const answer = (id: number, date: string) => ({ userInsights: [{ targetUser: id, profileInsights: [at(date)] }] });
+    await run('friendRequests', WHERE, {
+      [INSIGHTS]: ({ body }: { body: { userIds: number[] } }) => {
+        const [id = 0] = body.userIds;
+        if (id !== 2) return answer(id, id === 1 ? '2015-01-02T12:00:00Z' : '2018-01-02T12:00:00Z');
+        return new Promise((resolve) => {
+          release = resolve;
+        });
+      },
+    });
+    await vi.waitFor(() => expect(lines()).toEqual(['Joined Jan 2, 2015']));
+    // The next page: the old line goes at once, not only when the answer is there.
+    $('li').id = '2';
+    await vi.waitFor(() => expect(lines()).toEqual([]));
+    $('li').id = '3';
+    await vi.waitFor(() => expect(lines()).toEqual(['Joined Jan 2, 2018']));
+    release(answer(2, '2016-01-02T12:00:00Z'));
+    await settle();
+    expect(lines()).toEqual(['Joined Jan 2, 2018']);
+  });
+
   it('asks for the profile when Roblox has nothing to say about somebody', async () => {
     page(card(1));
     const user = { id: 1, name: 'a', displayName: 'A', created: '2020-01-02T12:00:00Z' };

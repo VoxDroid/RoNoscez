@@ -34,6 +34,20 @@ describe('avatar search', () => {
     expect(count()).toBe('');
   });
 
+  it('counts only the tab that is open', async () => {
+    await open();
+    const pane = (state: string, name: string) =>
+      `<div class="tab-pane ${state}"><ul id="avatar-items-container">${card(name)}</ul></div>`;
+    $('.tab-content').insertAdjacentHTML('beforeend', `${pane('active', 'Hat')}${pane('', 'Shoes')}`);
+    $('#avatar-items-container').remove();
+    await search('hat');
+    await vi.waitFor(() => expect(count()).toBe('1 of 1'));
+    const [first, second] = $$('.tab-pane');
+    first?.classList.remove('active');
+    second?.classList.add('active');
+    await vi.waitFor(() => expect(count()).toBe('0 of 1'));
+  });
+
   it('forgets the cards of another tab', async () => {
     await open();
     await search('shoes');

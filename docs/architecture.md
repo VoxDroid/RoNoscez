@@ -69,6 +69,9 @@ know. The [watcher](../src/core/watch.ts) deals with that for everyone:
 
 - There is **one** `MutationObserver`. It looks only at added elements and
   compares them with one combined selector. It is off when nobody is waiting.
+- `follow()` tells whom a card is about, and tells it again when Roblox puts
+  somebody else in the same card, which it does on every next page of a list. Use
+  it for everything that is said about a person.
 - `place()` puts an element in the page and puts it back when Roblox drops it. It
   gives up after five times, so it can never get into a fight with the page.
 

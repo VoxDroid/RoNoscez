@@ -41,6 +41,22 @@ describe('badge details', () => {
     await vi.waitFor(() => expect(facts()).toHaveLength(4));
   });
 
+  it('shows the rest when Roblox does not say when you won it', async () => {
+    signIn();
+    const { errors } = await open({ [BADGE]: badge(), [DATES]: status(401) });
+    await vi.waitFor(() => expect(facts()).toHaveLength(4));
+    expect(errors).toEqual([]);
+  });
+
+  it('does not hide a mistake of our own', async () => {
+    signIn();
+    page('');
+    const { api } = await run('badgeFacts', 'https://www.roblox.com/badges/3/First', { [BADGE]: badge() });
+    vi.spyOn(api.experiences, 'badgeDates').mockRejectedValue(new Error('ours'));
+    page('<div id="item-container"><div class="top-section"></div></div>');
+    await vi.waitFor(() => expect($$('.rn-badge-facts [role=alert]')).toHaveLength(1));
+  });
+
   it('says so when Roblox does not answer', async () => {
     await open({ [BADGE]: status(404) });
     await vi.waitFor(() => expect($$('.rn-badge-facts [role=alert]')).toHaveLength(1));

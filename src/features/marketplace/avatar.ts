@@ -23,8 +23,10 @@ export const avatarSearch: Run<'avatarSearch'> = async ({ signal, each, place, f
   };
   const tally = () => {
     for (const card of cards) if (!card.isConnected) cards.delete(card);
-    const found = [...cards].filter((card) => !card.hasAttribute(OUT)).length;
-    count.textContent = text && t('foundOf', full(found), full(cards.size));
+    // The other tabs keep their cards while they are closed.
+    const here = [...cards].filter((card) => !card.closest('.tab-pane:not(.active)'));
+    const found = here.filter((card) => !card.hasAttribute(OUT));
+    count.textContent = text && t('foundOf', full(found.length), full(here.length));
   };
   const search = searchBox(t('searchAvatar'), (value) => {
     text = value.toLowerCase();
@@ -37,7 +39,10 @@ export const avatarSearch: Run<'avatarSearch'> = async ({ signal, each, place, f
     sift(card);
     tally();
   });
+  const tabs = new MutationObserver(tally);
+  tabs.observe(editor, { attributes: true, attributeFilter: ['class'], subtree: true });
   signal.addEventListener('abort', () => {
+    tabs.disconnect();
     for (const card of cards) card.removeAttribute(OUT);
   });
 };

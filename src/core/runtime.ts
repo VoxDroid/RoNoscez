@@ -1,5 +1,6 @@
 import type { Api } from '../api/index.ts';
 import { CATALOG, FEATURE_IDS, type FeatureId, type OptionsOf } from '../catalog.ts';
+import { followPerson } from './person.ts';
 import type { Page } from './router.ts';
 import { samePage } from './router.ts';
 import type { Settings } from './settings.ts';
@@ -22,6 +23,8 @@ export interface Context<I extends FeatureId> extends Services {
   signal: AbortSignal;
   /** Runs `found` for every element that matches, now or later. */
   each<E extends Element = HTMLElement>(selector: string, found: (element: E) => void): void;
+  /** Runs `show` for the person that a card is about, and again when Roblox uses the card for somebody else. */
+  follow(card: Element, show: (id: number, signal: AbortSignal) => void | Promise<void>): void;
   /** The first element that matches. Never settles if the feature ends first. */
   first<E extends Element = HTMLElement>(selector: string): Promise<E>;
   /** Puts something in the page until the feature ends, or until the function that it returns is called. */
@@ -104,6 +107,7 @@ export class Runtime {
       options: settings.options(id),
       isOn: (other) => settings.on(other),
       each: (selector, found) => watcher.each(selector, (element) => guard(() => found(element as never)), signal),
+      follow: (card, show) => followPerson(card, signal, (person, here) => guard(() => show(person, here))),
       first: (selector) =>
         new Promise((resolve) => {
           void watcher.first(selector, signal).then((element) => {

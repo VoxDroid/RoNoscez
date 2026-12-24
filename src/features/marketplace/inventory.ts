@@ -1,6 +1,7 @@
 import type { Owned, Shelf } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
 import { day, full, moment } from '../../core/format.ts';
+import { together } from '../../core/http.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { button, searchBox, select } from '../../ui/controls.ts';
@@ -31,7 +32,7 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
   const { id } = page as { id: number };
   const heading = await first('#inventory-container h1');
 
-  const load = async (shelves: readonly Shelf[]): Promise<{ things: Thing[]; complete: boolean }> => {
+  const load = async (shelves: readonly Shelf[], signal: AbortSignal): Promise<{ things: Thing[]; complete: boolean }> => {
     const pages = shelves.length > 1 ? PAGES_EACH : PAGES;
     const found = await Promise.all(
       shelves.map(async (shelf) => {
@@ -53,19 +54,24 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
       h('span', { class: 'rn-tile-numbers', title: moment(thing.created) }, t('ownedSince', day(thing.created))),
     );
 
-  const show = (shelves: readonly Shelf[]) => {
+  const show = (shelves: readonly Shelf[], closed: AbortSignal) => {
     const area = h('div');
     let sort: Sort = 'newest';
     let text = '';
     /** Draws the list again. Not there yet while it is loading. */
     let draw: (() => void) | undefined;
+    let turn = new AbortController();
     const open = (value: string) => {
+      // Another kind was chosen, so the rest of the last one is not needed.
+      turn.abort();
+      turn = new AbortController();
+      const here = AbortSignal.any([closed, turn.signal]);
       const chosen = shelves.filter((shelf) => (value === 'all' ? !FOR_CREATORS.has(shelf.id) : String(shelf.id) === value));
       draw = undefined;
       void loadInto({
         into: area,
-        signal,
-        load: () => load(chosen),
+        signal: here,
+        load: () => together(here, (signal) => load(chosen, signal)),
         show: ({ things, complete }) => {
           const list = h('div');
           draw = () => {
@@ -111,8 +117,15 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
 
   const press = () => {
     const body = h('div');
-    openDialog(t('inventorySearch'), body, signal, 'rn-wide-dialog');
-    void loadInto({ into: body, signal, load: () => api.users.shelves(id, signal), show });
+    const closing = new AbortController();
+    const closed = AbortSignal.any([signal, closing.signal]);
+    openDialog(t('inventorySearch'), body, signal, 'rn-wide-dialog').addEventListener('close', () => closing.abort());
+    void loadInto({
+      into: body,
+      signal: closed,
+      load: () => api.users.shelves(id, closed),
+      show: (shelves) => show(shelves, closed),
+    });
   };
   const start = button({ label: t('inventorySearch'), icon: 'search', size: 'small', onClick: press });
   place(h('div', { class: 'rn rn-pills rn-inventory-search' }, start), 'after', heading);

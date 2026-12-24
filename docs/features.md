@@ -54,17 +54,17 @@ RoNoscez does not show the country of a server.
 
 ## Marketplace
 
-| Feature                   | What it does                                                                                                                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Item details**          | Dates, copies, original price, favorites and ID.                                                                                                                                |
-| **Price history**         | A chart for limited items over 30 days, 90 days, a year or all time, with sales and whether today's price is above or below what people usually pay. Works with the arrow keys. |
-| **Recently viewed items** | The last items you looked at, on item pages and in the Marketplace.                                                                                                             |
-| **Friends who own it**    | A button on every item that finds out which of your friends own it. It asks Roblox once for each friend, so only when you press it. Needs an account.                           |
-| **Inventory search**      | Searches a whole inventory by name, yours or somebody else's, sorts it, and shows since when each thing is there.                                                               |
-| **Avatar search**         | A search box in the avatar editor. The items stay Roblox's own, so you put them on as always.                                                                                   |
-| **Trade balance**         | Which side of a trade is worth more, and by how much, above the offers. It uses the totals that Roblox shows.                                                                   |
-| **Your spending**         | On the Transactions page, adds up your purchases by experience and by year. It starts only when you press the button. Needs an account.                                         |
-| **Exact Robux**           | Your full balance at the top of the page instead of a rounded one. Needs an account.                                                                                            |
+| Feature                   | What it does                                                                                                                                                                                                                                                                  |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Item details**          | Dates, copies, original price, favorites and ID.                                                                                                                                                                                                                              |
+| **Price history**         | A chart for limited items over 30 days, 90 days, a year or all time, with sales and whether today's price is above or below what people usually pay. Works with the arrow keys.                                                                                               |
+| **Recently viewed items** | The last items you looked at, on item pages and in the Marketplace.                                                                                                                                                                                                           |
+| **Friends who own it**    | A button on every item that finds out which of your friends own it. It asks Roblox once for each friend, so only when you press it. Needs an account.                                                                                                                         |
+| **Inventory search**      | Searches a whole inventory by name, yours or somebody else's, sorts it, and shows since when each thing is there.                                                                                                                                                             |
+| **Avatar search**         | A search box in the avatar editor. The items stay Roblox's own, so you put them on as always.                                                                                                                                                                                 |
+| **Trade balance**         | Which side of a trade is worth more, and by how much, above the offers. It uses the average prices that Roblox shows, and takes off the 30% that Roblox keeps of Robux you get, which Roblox's own total does not. If the numbers on the page do not add up, it says nothing. |
+| **Your spending**         | On the Transactions page, adds up your purchases by experience and by year. It starts only when you press the button. Needs an account.                                                                                                                                       |
+| **Exact Robux**           | Your full balance at the top of the page instead of a rounded one. Needs an account.                                                                                                                                                                                          |
 
 ## Communities
 

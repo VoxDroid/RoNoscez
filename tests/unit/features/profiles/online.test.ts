@@ -113,14 +113,21 @@ describe('in lists', () => {
     ]);
   });
 
+  it('moves on when Roblox puts somebody else in the card', async () => {
+    await open(FRIENDS, `<ul>${card(5)}</ul>`, seen({ 5: HOUR, 6: 3 * HOUR }));
+    await vi.waitFor(() => expect($$('.rn-last-online').map(textOf)).toEqual([' · 1 hour ago'.trim()]));
+    $('li a').setAttribute('href', '/users/6/profile');
+    await vi.waitFor(() => expect($$('.rn-last-online').map(textOf)).toEqual(['· 3 hours ago']));
+  });
+
   it('works on Home, and leaves other tiles alone', async () => {
     const add = '<div class="friends-carousel-tile"><a data-testid="friends-carousel-tile-labels" href="/friends">Add</a></div>';
     await open('https://www.roblox.com/home', `${add}${tile(1)}`, seen({ 1: HOUR }));
-    await vi.waitFor(() => expect(tags()).toEqual(['', '1 hour ago']));
+    await vi.waitFor(() => expect(tags()).toEqual(['1 hour ago']));
   });
 
   it('leaves a card without labels alone', async () => {
-    await open(FRIENDS, '<ul><li class="avatar-card"></li></ul>', seen({ 1: HOUR }));
+    await open(FRIENDS, '<ul><li class="avatar-card" id="1"></li></ul>', seen({ 1: HOUR }));
     await settle(10);
     expect(tags()).toEqual([]);
   });

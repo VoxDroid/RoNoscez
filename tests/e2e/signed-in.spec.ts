@@ -395,7 +395,8 @@ test('the avatar search hides cards, and a trade says who gets more', async ({ v
   await expect(editor.getByText('Red Hat')).toBeVisible();
   await expect(editor.getByText('1 of 2')).toBeVisible();
 
-  const offer = (value: string) => `<div class="trade-list-detail-offer"><span class="robux-line-value">${value}</span></div>`;
+  const offer = (value: string) =>
+    `<div class="trade-list-detail-offer"><span class="text-robux-lg robux-line-value">${value}</span></div>`;
   const trade = await visit('/trades', shell(`<div>${offer('1,000')}${offer('1,250')}</div>`, ME));
   await expect(trade.getByText('You get 250 more (25%)')).toBeVisible();
   expect(complaints).toEqual([]);

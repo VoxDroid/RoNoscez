@@ -111,3 +111,21 @@ test('quick search finds an experience', async ({ context, complaints }) => {
   await accessible(page);
   expect(complaints).toEqual([]);
 });
+
+test('a badge, the products of an experience, and a search through an inventory', async ({ context, complaints }) => {
+  const [badge, store, inventory] = await Promise.all([
+    open(context, '/badges/2124445684/Beesmas-Beeliever'),
+    open(context, `${EXPERIENCE}#!/store`),
+    open(context, '/users/156/inventory'),
+  ]);
+  await expect(badge.locator('.rn-badge-facts .rn-fact')).toHaveCount(4);
+  await accessible(badge);
+  await store.locator('.rn-products').scrollIntoViewIfNeeded();
+  await expect(store.locator('.rn-products .rn-fact')).toHaveCount(2);
+  await store.locator('.rn-products').getByRole('button', { name: 'See all' }).click();
+  await expect(store.getByRole('dialog').locator('article').first()).toBeVisible();
+  await inventory.getByRole('button', { name: 'Search this inventory' }).click();
+  await expect(inventory.getByRole('dialog').locator('.rn-tile').first()).toBeVisible();
+  await accessible(inventory);
+  expect(complaints).toEqual([]);
+});

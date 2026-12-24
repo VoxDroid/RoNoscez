@@ -59,6 +59,24 @@ describe('inventory search', () => {
     expect($('dialog .rn-tile').getAttribute('href')).toBe('https://create.roblox.com/store/asset/4');
   });
 
+  it.each([
+    ['another kind is chosen', () => choose('Kind', '8', $('dialog'))],
+    ['the window is closed', () => $<HTMLDialogElement>('dialog').close()],
+  ])('asks for nothing more when %s', async (_, leave) => {
+    let release: (answer: unknown) => void = () => undefined;
+    const waiting = new Promise((resolve) => {
+      release = resolve;
+    });
+    const { roblox, errors } = await open({ [list(41)]: () => waiting });
+    await vi.waitFor(() => expect(roblox.to(list(41))).toHaveLength(1));
+    leave();
+    release({ data: [thing(9, 'Late', 2)], nextPageCursor: 'more' });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(roblox.to(list(41))).toHaveLength(1);
+    expect(names()).not.toContain('Late');
+    expect(errors).toEqual([]);
+  });
+
   it('says when it stopped before the end', async () => {
     let turn = 0;
     await open({ [list(41)]: () => ({ data: [thing(100 + turn, 'Curls', 2)], nextPageCursor: `c${++turn}` }) });

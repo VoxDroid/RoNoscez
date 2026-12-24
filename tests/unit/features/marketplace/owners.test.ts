@@ -54,8 +54,16 @@ describe('friends who own an item', () => {
   });
 
   it('offers to try again when Roblox has a problem', async () => {
-    await look({ [owns(1)]: () => status(500) });
+    let broken = true;
+    const { roblox } = await look({ [owns(4)]: () => (broken ? status(500) : new Response('true')) });
     await vi.waitFor(() => expect($$('.rn-friends-own [role=alert]')).toHaveLength(1));
+    const asked = () => roblox.calls.filter((call) => call.url.pathname.endsWith('/is-owned')).length;
+    const before = asked();
+    broken = false;
+    byName('Try again').click();
+    await vi.waitFor(() => expect($$('.rn-friends-own article')).toHaveLength(1));
+    // Only the one that had failed is asked again.
+    expect(asked()).toBe(before + 1);
   });
 
   it('is not there when signed out', async () => {

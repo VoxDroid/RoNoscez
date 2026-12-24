@@ -1,5 +1,6 @@
 import { currentUser } from '../../api/users.ts';
 import { ago, day, full, moment } from '../../core/format.ts';
+import { ApiError } from '../../core/http.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { facts, loadInto, panel } from '../../ui/layout.ts';
@@ -10,16 +11,22 @@ export const badgeFacts: Run<'badgeFacts'> = async ({ api, page, signal, place, 
   const { id } = page as { id: number };
   const anchor = await first('#item-container .top-section');
   const me = currentUser();
+  const wonOn = async (userId: number) => {
+    try {
+      return (await api.experiences.badgeDates(userId, [id], signal)).get(id) ?? null;
+    } catch (error) {
+      // The rest is worth showing without it.
+      if (error instanceof ApiError) return null;
+      throw error;
+    }
+  };
   const { root, body } = panel(t('badgeDetails'), 'badge-facts');
   place(root, 'after', anchor);
   await loadInto({
     into: body,
     signal,
     load: async () => {
-      const [badge, won] = await Promise.all([
-        api.experiences.badge(id, signal),
-        me ? api.experiences.badgeDates(me, [id], signal).then((dates) => dates.get(id) ?? null) : null,
-      ]);
+      const [badge, won] = await Promise.all([api.experiences.badge(id, signal), me ? wonOn(me) : null]);
       return { badge, won };
     },
     show: ({ badge: { created, enabled, statistics }, won }) =>

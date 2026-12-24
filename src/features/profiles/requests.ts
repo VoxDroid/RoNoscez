@@ -8,23 +8,21 @@ import type { Run } from '../../core/runtime.ts';
 const NEW = 30 * 24 * 60 * 60_000;
 
 /** Helps to tell friends from strangers: how old an account is, and whom you both know. */
-export const friendRequests: Run<'friendRequests'> = ({ api, signal, each, place }) => {
-  each('li.avatar-card .accept-friend', async (accept) => {
-    const card = accept.closest('li') as HTMLElement;
-    const caption = card.querySelector('.avatar-card-caption');
-    const id = Number(card.id);
-    if (!caption || !(id > 0)) return;
+export const friendRequests: Run<'friendRequests'> = ({ api, signal, each, follow, place }) => {
+  // Nobody asked for these answers, so when Roblox is busy nothing is said about it.
+  const quietly = (error: unknown) => {
+    if (error instanceof ApiError) return null;
+    throw error;
+  };
+  /** What there is to say about somebody, or null. */
+  const about = async (id: number) => {
     // Roblox answers for a whole page of requests at once.
-    const quietly = (error: unknown) => {
-      if (error instanceof ApiError) return null;
-      throw error;
-    };
     const insight = await api.users.insight(id).catch(quietly);
     const created = insight?.created ?? (await api.users.get(id, signal).catch(quietly))?.created;
-    if (!created || signal.aborted) return;
+    if (!created) return null;
     const isNew = Date.now() - created < NEW;
     const mutual = insight?.mutual.length ?? 0;
-    const line = h(
+    return h(
       'div',
       { class: 'rn rn-request' },
       h(
@@ -34,6 +32,14 @@ export const friendRequests: Run<'friendRequests'> = ({ api, signal, each, place
       ),
       mutual > 0 && h('strong', {}, plural('mutualCount', mutual)),
     );
-    place(line, 'append', caption);
+  };
+  each('li.avatar-card', (card) => {
+    follow(card, async (id, here) => {
+      const caption = card.querySelector('.avatar-card-caption');
+      if (!caption || !card.querySelector('.accept-friend')) return;
+      const line = await about(id);
+      if (!line || here.aborted) return;
+      here.addEventListener('abort', place(line, 'append', caption));
+    });
   });
 };

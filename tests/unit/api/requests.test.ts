@@ -27,21 +27,26 @@ const ANSWER = {
   displayName: 'n',
   memberCount: 1,
   created: ISO,
+  categories: [],
+  developerProducts: [],
+  enabled: true,
+  statistics: { pastDayAwardedCount: 1, awardedCount: 1, winRatePercentage: 1 },
 };
 
 type Ask = (api: Api, signal?: AbortSignal) => Promise<unknown>;
 
 function setup() {
   let time = 1_000_000;
-  const roblox = new FakeRoblox(
-    Object.fromEntries(
+  const roblox = new FakeRoblox({
+    'inventory /v1/users/5/items/Asset/9/is-owned': () => new Response('true'),
+    ...Object.fromEntries(
       ['*', '*/*', '*/*/*', '*/*/*/*', '*/*/*/*/*', '*/*/*/*/*/*'].flatMap((path) =>
         ['apis', 'avatar', 'badges', 'catalog', 'develop', 'economy', 'friends', 'games', 'groups', 'inventory', 'users'].map(
           (service) => [`${service} /${path}`, ANSWER],
         ),
       ),
     ),
-  );
+  });
   const http = new Http({
     fetch: roblox.fetch as typeof fetch,
     now: () => time,
@@ -158,6 +163,37 @@ const READS: [name: string, address: string, keptFor: number, ask: Ask][] = [
     'https://apis.roblox.com/parental-controls-api/v1/parental-controls/get-top-weekly-screentime-by-universe',
     5 * MINUTE,
     (api, signal) => api.users.week(signal),
+  ],
+  [
+    'communities of somebody',
+    'https://groups.roblox.com/v2/users/5/groups/roles',
+    5 * MINUTE,
+    (api, signal) => api.users.communities(5, signal),
+  ],
+  [
+    'whether somebody owns an item',
+    'https://inventory.roblox.com/v1/users/5/items/Asset/9/is-owned',
+    10 * MINUTE,
+    (api, signal) => api.users.owns(5, 'Asset', 9, signal),
+  ],
+  [
+    'lists of an inventory',
+    'https://inventory.roblox.com/v1/users/5/categories',
+    60 * MINUTE,
+    (api, signal) => api.users.shelves(5, signal),
+  ],
+  [
+    'one list of an inventory',
+    'https://inventory.roblox.com/v2/users/5/inventory/8?limit=100&sortOrder=Desc',
+    5 * MINUTE,
+    (api, signal) => api.users.inventory(5, 8, 1, signal),
+  ],
+  ['one badge', 'https://badges.roblox.com/v1/badges/3', MINUTE, (api, signal) => api.experiences.badge(3, signal)],
+  [
+    'products',
+    'https://apis.roblox.com/developer-products/v2/universes/9/developerproducts?limit=100',
+    5 * MINUTE,
+    (api, signal) => api.experiences.products(9, signal),
   ],
 ];
 

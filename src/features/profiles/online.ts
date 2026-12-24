@@ -10,13 +10,8 @@ import { shelf } from '../../ui/shelf.ts';
 
 const DAY = 24 * 60 * 60_000;
 
-const idIn = (element: Element) => {
-  const link = element.querySelector('a[href*="/users/"]')?.getAttribute('href') ?? '';
-  return Number(/\/users\/(\d+)\//.exec(link)?.[1] ?? 0);
-};
-
 /** When your friends were last online: on their profile, in your friends list and on Home. */
-export const lastOnline: Run<'lastOnline'> = async ({ api, vault, page, signal, each, place, first }) => {
+export const lastOnline: Run<'lastOnline'> = async ({ api, vault, page, signal, each, follow, place, first }) => {
   await first('body');
   const me = currentUser();
   if (!me) return;
@@ -41,27 +36,30 @@ export const lastOnline: Run<'lastOnline'> = async ({ api, vault, page, signal, 
   };
 
   /** A short time in the lists, for people who are not there right now. */
-  const tag = (card: Element, room: Element, separator: string) => {
-    const id = idIn(card);
+  const tag = (id: number, here: AbortSignal, room: Element, separator: string) => {
     const text = h('span', { class: 'rn rn-last-online' });
-    place(text, 'append', room);
+    const remove = place(text, 'append', room);
     const draw = () => {
-      if (!text.isConnected) drawings.delete(draw);
       const person = sighting(seen, me, id);
       const gone = person && !isOnline(seen, person, Date.now());
       text.textContent = gone ? separator + ago(person.at) : '';
       text.title = gone ? hint(person) : '';
     };
     drawings.add(draw);
+    here.addEventListener('abort', () => {
+      drawings.delete(draw);
+      remove();
+    });
     draw();
   };
   each('li.avatar-card', (card) => {
-    const labels = card.querySelectorAll('.avatar-card-caption .avatar-card-label');
-    const last = labels[labels.length - 1];
-    if (last) tag(card, last, ' · ');
+    follow(card, (id, here) => {
+      const last = [...card.querySelectorAll('.avatar-card-caption .avatar-card-label')].at(-1);
+      if (last) tag(id, here, last, ' · ');
+    });
   });
   each('.friends-carousel-tile [data-testid="friends-carousel-tile-labels"]', (labels) => {
-    tag(labels.parentElement as Element, labels, '');
+    follow(labels.parentElement as Element, (id, here) => tag(id, here, labels, ''));
   });
 
   const profile = async () => {

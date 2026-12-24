@@ -39,6 +39,28 @@ describe('matchPage', () => {
   });
 
   it.each([
+    '/home',
+    '/charts',
+    '/games/12',
+    '/users/1/profile',
+    '/users/friends',
+    '/users/1/friends',
+    '/catalog/12',
+    '/bundles/12',
+    '/catalog',
+    '/communities/12',
+    '/transactions',
+    '/trades',
+    '/users/1/inventory',
+    '/my/avatar',
+    '/badges/12',
+  ])('%s has to be the whole address', (path) => {
+    expect(at(path).kind).not.toBe('other');
+    expect(at(`/about${path}`)).toEqual({ kind: 'other' });
+    expect(at(`${path}x`)).toEqual({ kind: 'other' });
+  });
+
+  it.each([
     '/',
     '/homestead',
     '/games/start',

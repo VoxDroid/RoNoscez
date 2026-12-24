@@ -221,6 +221,16 @@ async function waitFor({ callers, body }: Asked, signal?: AbortSignal): Promise<
   }
 }
 
+/** Work that needs many answers. Once it is over, or one of them fails, the rest is not asked for any more. */
+export async function together<T>(signal: AbortSignal, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const over = new AbortController();
+  try {
+    return await work(AbortSignal.any([signal, over.signal]));
+  } finally {
+    over.abort();
+  }
+}
+
 /** Lets one caller walk away without stopping the request for the others. */
 export function untilAborted<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return work;
