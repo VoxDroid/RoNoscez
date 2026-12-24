@@ -207,3 +207,34 @@ describe('the catalogue', () => {
     expect(keys.filter((key) => /^(f|section)_/.test(key) && !known.has(key))).toEqual([]);
   });
 });
+
+/** What is wrong with a translation, compared with the English texts. */
+function mistakes(translation: Record<string, string>): string[] {
+  const base = (key: string) => key.replace(/_(zero|two|few|many)$/, '_other');
+  return [
+    ...keys.filter((key) => !translation[key]?.trim()).map((key) => `${key} is missing`),
+    ...Object.entries(translation).flatMap(([key, text]) => {
+      const english = messages[key] ?? messages[base(key)];
+      if (english === undefined) return [`${key} does not exist`];
+      return String(placeholders(text)) === String(placeholders(english))
+        ? []
+        : [`${key} has other values than the English text`];
+    }),
+  ];
+}
+
+describe('translations', () => {
+  it('finds what is wrong with one', () => {
+    expect(mistakes(messages)).toEqual([]);
+    expect(mistakes({ ...messages, members_few: '$1 członkowie' })).toEqual([]);
+    expect(mistakes({ ...messages, close: ' ', nonsense: 'x', ping: 'ms' })).toEqual([
+      'close is missing',
+      'ping has other values than the English text',
+      'nonsense does not exist',
+    ]);
+  });
+
+  it.each(readdirSync(resolve('locales')))('%s is complete', (file) => {
+    expect(mistakes(JSON.parse(read(`locales/${file}`)))).toEqual([]);
+  });
+});
