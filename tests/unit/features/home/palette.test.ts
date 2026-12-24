@@ -53,7 +53,7 @@ describe('pages', () => {
       ['Charts', '/charts', 'signal'],
       ['Marketplace', '/catalog', 'bag'],
       ['Communities', '/communities', 'users'],
-      ['RoNoscez settings', '#', 'owl'],
+      ['RoNoscez settings', '#', 'mark'],
     ]);
   });
 

@@ -1,6 +1,6 @@
 # Features
 
-RoNoscez has 27 features. Each one has its own switch, and a change works at
+RoNoscez has 29 features. Each one has its own switch, and a change works at
 once in every open Roblox tab. Three things that change how the site looks, and
 the friends list check, are off until you turn them on.
 
@@ -8,12 +8,13 @@ the friends list check, are off until you turn them on.
 
 ## Experiences
 
-| Feature         | What it does                                                                                                                                                                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **At a glance** | Rating with exact likes and dislikes, dates of creation and last update, visits per day, the place and universe ID (press to copy), and buttons to pin or hide. Signed in, it also shows how long you played this week, as counted by Roblox. |
-| **Badges**      | Replaces Roblox's list with one that shows how rare each badge is and how many people have it. Sort by rarity or date. Signed in, it shows which ones you won and when, and what is left.                                                     |
-| **Passes**      | What all passes cost together, and, signed in, which ones you own and what is still missing.                                                                                                                                                  |
-| **Places**      | Every place inside an experience, each with a join button. Appears only when there is more than one.                                                                                                                                          |
+| Feature                | What it does                                                                                                                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **At a glance**        | Rating with exact likes and dislikes, dates of creation and last update, visits per day, the place and universe ID (press to copy), and buttons to pin or hide. Signed in, it also shows how long you played this week, as counted by Roblox. |
+| **Badges**             | Replaces Roblox's list with one that shows how rare each badge is and how many people have it. Sort by rarity or date. Signed in, it shows which ones you won and when, and what is left.                                                     |
+| **Passes**             | What all passes cost together, and, signed in, which ones you own and what is still missing.                                                                                                                                                  |
+| **Friends who played** | How many of your friends played this, and who. Needs an account.                                                                                                                                                                              |
+| **Places**             | Every place inside an experience, each with a join button. Appears only when there is more than one.                                                                                                                                          |
 
 ## Servers
 
@@ -43,6 +44,7 @@ RoNoscez does not show the country of a server.
 | **Profile details**      | Exact join date, ID, and the total recent average price (RAP) of someone's collectibles. Press it to look through them, search and sort.                                     |
 | **Outfit price**         | What the outfit on a profile would cost today, item by item.                                                                                                                 |
 | **Mutual friends**       | The friends you share with somebody. Needs an account.                                                                                                                       |
+| **Last online**          | When each friend was last online, and in what: on Home, in your friends list and on their profile. [How it knows](#last-online). Needs an account.                           |
 | **Private notes**        | A note on a person, an experience or a community, up to 2,000 characters. It is saved while you type and [stays in your browser](../PRIVACY.md#what-roblox-could-see).       |
 | **Friend changes** (off) | Remembers your friends list and shows on your own Friends page who joined or left it. It looks when you open Home (at most every 30 minutes) or that page. Needs an account. |
 
@@ -70,6 +72,22 @@ RoNoscez does not show the country of a server.
 | **Declutter** (off)     | Hides the "Get the app" links, the "Buy Robux" link or the footer. Never ads. |
 | **Streamer mode** (off) | Blurs your balance, names and notifications. Point at something to read it.   |
 | **Settings link**       | Adds RoNoscez to the menu behind the gear on Roblox.                          |
+
+## Last online
+
+Roblox used to say when somebody was last online. It stopped, so no extension can
+look it up any more. RoNoscez writes it down itself: while Roblox is open in your
+browser, it asks every two minutes which of your friends are online, and
+remembers the time and the experience. That is why it can only know what happened
+since you installed it, and why a friend can be "Not seen online yet".
+
+It misses what happens while Roblox is closed. If you want that too, turn on
+**Also look while Roblox is closed** in the settings. Your browser then asks for
+permission to read `friends.roblox.com`, and Roblox may show you as online for as
+long as your browser is open. That is why it is off until you choose it. Turning
+it off gives the permission back.
+
+The times stay in your browser. Nobody else gets them, not even your friends.
 
 ## Your data
 

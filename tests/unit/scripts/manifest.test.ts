@@ -11,6 +11,7 @@ interface Manifest {
   icons: Record<string, string>;
   permissions: string[];
   host_permissions?: string[];
+  optional_host_permissions: string[];
   web_accessible_resources?: unknown;
   content_scripts: { matches: string[]; js: string[]; css?: string[]; run_at: string; world?: string }[];
   action: { default_popup: string; default_icon: Record<string, string> };
@@ -30,8 +31,10 @@ describe.each(BROWSERS)('the %s manifest', (browser) => {
     expect(manifest(browser)['manifest_version']).toBe(3);
   });
 
-  it('asks for storage and roblox.com only', () => {
-    expect(made.permissions).toEqual(['storage']);
+  it('asks for storage, a timer and roblox.com only', () => {
+    expect(made.permissions).toEqual(['storage', 'alarms']);
+    // Not given when installing. The browser asks for it when somebody turns on the one option that needs it.
+    expect(made.optional_host_permissions).toEqual(['https://friends.roblox.com/*']);
     expect(made.host_permissions).toBeUndefined();
     expect(made.web_accessible_resources).toBeUndefined();
     for (const script of made.content_scripts) expect(script.matches).toEqual(['https://www.roblox.com/*']);

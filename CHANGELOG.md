@@ -5,5 +5,5 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [1.0.0] - unreleased
 
-First version, with 27 features for experiences, servers, Home, profiles, the
+First version, with 29 features for experiences, servers, Home, profiles, the
 Marketplace, transactions and communities. See [features](docs/features.md).

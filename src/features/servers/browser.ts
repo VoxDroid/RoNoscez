@@ -6,10 +6,11 @@ import { serverLink } from '../../core/join.ts';
 import type { Run } from '../../core/runtime.ts';
 import { whenVisible } from '../../core/visible.ts';
 import { button, select } from '../../ui/controls.ts';
+import { eye } from '../../ui/eye.ts';
 import { empty, failure, loadInto, panel, pill } from '../../ui/layout.ts';
 import { copyText } from '../../ui/overlays.ts';
 import { experienceMeta } from '../experiences/meta.ts';
-import { byPing, nearest, type Prefer, room, SLOW_FPS } from './pick.ts';
+import { byPing, nearest, openness, type Prefer, room, SLOW_FPS } from './pick.ts';
 import { joinAndRemember } from './remember.ts';
 
 const STEP = 12;
@@ -50,6 +51,7 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
       h(
         'article',
         { class: 'rn-row' },
+        eye(openness(server), 32),
         h(
           'div',
           { class: 'rn-row-text' },

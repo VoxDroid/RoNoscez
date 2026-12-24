@@ -2,6 +2,7 @@ import { type Child, fill, h } from '../core/dom.ts';
 import { ApiError } from '../core/http.ts';
 import { type MessageKey, t } from '../core/i18n.ts';
 import { button } from './controls.ts';
+import { eye } from './eye.ts';
 import { type IconName, icon } from './icons.ts';
 
 export interface Panel {
@@ -61,8 +62,9 @@ export function skeleton(lines: number, shape: 'row' | 'tile' = 'row'): HTMLElem
   );
 }
 
-export function empty(text: string, name: IconName = 'owl'): HTMLElement {
-  return h('div', { class: 'rn-empty' }, icon(name, 28), h('p', {}, text));
+/** Nothing to see here, so the eye is nearly closed. */
+export function empty(text: string, name?: IconName): HTMLElement {
+  return h('div', { class: 'rn-empty' }, name ? icon(name, 28) : eye(0, 40), h('p', {}, text));
 }
 
 /** Says what went wrong in plain words, with a way to try again when it can help. */

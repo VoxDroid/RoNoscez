@@ -381,6 +381,64 @@ describe('users', () => {
     await expect(api.users.friends(6)).rejects.toMatchObject({ kind: 'shape' });
   });
 
+  it('reads who is online, and calls only a place a game', async () => {
+    const { api, roblox } = setup({
+      'friends /v1/users/5/friends/online': {
+        data: [
+          { id: 1, userPresence: { lastLocation: 'Tower', rootPlaceId: 9 } },
+          { id: 2, userPresence: { lastLocation: 'Website', rootPlaceId: null } },
+          { id: 3, userPresence: { rootPlaceId: 9 } },
+          { id: 4 },
+          { id: 'odd' },
+        ],
+      },
+    });
+    expect(await api.users.online(5)).toEqual([
+      { id: 1, game: 'Tower', placeId: 9 },
+      { id: 2, game: null, placeId: null },
+      { id: 3, game: null, placeId: 9 },
+      { id: 4, game: null, placeId: null },
+    ]);
+    await api.users.online(5);
+    expect(roblox.calls).toHaveLength(2);
+  });
+
+  it.each([
+    [{ id: 8, status: 'Friends' }, true],
+    [{ id: 8, status: 'NotFriends' }, false],
+    [{ id: 9, status: 'Friends' }, false],
+  ])('with %j, being a friend is %s', async (entry, expected) => {
+    const { api } = setup({ 'friends /v1/users/5/friends/statuses': { data: [entry] } });
+    expect(await api.users.isFriend(5, 8)).toBe(expected);
+  });
+
+  it('asks who played each experience on its own', async () => {
+    const { api, roblox } = setup({
+      'friends /v1/users/5/friendsWhoPlayed': (call: Call) => ({
+        data: [{ friendUserId: Number(call.headers['roblox-universe-id']), lastPlayedTimestamp: null }],
+      }),
+    });
+    expect(await api.users.whoPlayed(5, 11)).toEqual([11]);
+    expect(await api.users.whoPlayed(5, 12)).toEqual([12]);
+    expect(await api.users.whoPlayed(5, 11)).toEqual([11]);
+    expect(roblox.calls).toHaveLength(2);
+  });
+
+  it('uses the name of an account that has no other', async () => {
+    const { api } = setup({
+      'users /v1/users': {
+        data: [
+          { id: 1, name: 'a', displayName: 'A' },
+          { id: 2, name: 'b' },
+        ],
+      },
+    });
+    expect((await api.users.people([1, 2])).map((person) => [person.name, person.displayName])).toEqual([
+      ['a', 'A'],
+      ['b', 'b'],
+    ]);
+  });
+
   it('reads mutual friends and skips other kinds of insight', async () => {
     const { api, roblox } = setup({
       'apis /profile-insights-api/v1/multiProfileInsights': {

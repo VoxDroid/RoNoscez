@@ -64,10 +64,18 @@ describe('community facts', () => {
     expect(copied).toHaveBeenCalledWith('33');
   });
 
-  it('counts one member and one experience as one', async () => {
-    await ready({ [INFO]: { id: 33, name: 'Name', memberCount: 1 }, [WORKS]: { data: [work(1, 'Only', 5)] } });
-    expect(chips()[0]).toBe('1 member');
+  it('counts one experience as one', async () => {
+    await ready({ [WORKS]: { data: [work(1, 'Only', 5)] } });
     expect(byName('5 visits').title).toBe('1 experience');
+  });
+
+  it.each([
+    [9999, []],
+    [10_000, ['10,000 members']],
+  ])('repeats %i members only where Roblox rounds them', async (memberCount, expected) => {
+    const { roblox } = await open({ [INFO]: { id: 33, name: 'Name', memberCount } });
+    await vi.waitFor(() => expect(roblox.calls).toHaveLength(3));
+    await vi.waitFor(() => expect(chips()).toEqual([...expected, 'Since Mar 2, 2019', '1M visits', 'ID 33']));
   });
 
   it('says when there are more experiences than it counted', async () => {

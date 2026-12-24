@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/owl.webp" width="160" height="160" alt=""></p>
+<p align="center"><img src="assets/icons/mark.svg" width="128" height="128" alt=""></p>
 <h1 align="center">RoNoscez</h1>
 <p align="center">What the Roblox website leaves out. Fast, private, and it looks like it was always there.</p>
 
@@ -9,10 +9,12 @@ adds a server browser, badge dates, price history, quick search and
 [more](docs/features.md) to roblox.com.
 
 - **Private.** No server, no account, no tracking. It talks to Roblox and nobody
-  else, and its only permission is to save your settings in your browser.
+  else. When you install it, it may save things in your browser, set a timer and
+  add to www.roblox.com, and nothing more.
 - **Safe for your account.** It only reads. It cannot buy, trade, send or
   unfriend.
-- **Fast.** One script of about 75 kB, no polling, no framework.
+- **Fast.** One script of about 80 kB and no framework. The only thing it repeats
+  is one small question every two minutes: which friends are online.
 - **Native.** It uses Roblox's own colors, sizes and wording, in light and dark.
 - **Free.** All of it, with public code.
 
@@ -25,8 +27,8 @@ adds a server browser, badge dates, price history, quick search and
 | ![Quick search](docs/images/search.webp)                                                                   | ![Collectibles of a profile](docs/images/collectibles.webp)             |
 | **Quick search.** Press <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere.                                             | **Collectibles.** What a collection is worth, item by item.             |
 
-Also: badges by rarity with the date you won them, what all passes cost, hidden
-places, arranging and hiding rows on Home, pins, private notes, the price of an
+Also: when your friends were last online, who of them played an experience, badges
+by rarity with the date you won them, what all passes cost, hidden places, arranging and hiding rows on Home, pins, private notes, the price of an
 outfit, mutual friends, your spending, streamer mode. Every feature has its own
 switch. [The complete list](docs/features.md).
 

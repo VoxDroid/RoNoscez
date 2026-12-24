@@ -8,7 +8,7 @@ wrong or out of date, please open an issue.
 
 |                                                            | Users (Chrome) | Permissions besides `storage`                                    | Hosts besides Roblox | Paid parts | Code                                                                           |
 | ---------------------------------------------------------- | -------------: | ---------------------------------------------------------------- | -------------------- | ---------- | ------------------------------------------------------------------------------ |
-| **RoNoscez**                                               |            new | none                                                             | none                 | none       | open, GPL-3.0                                                                  |
+| **RoNoscez**                                               |            new | alarms; optional `friends.roblox.com`                            | none                 | none       | open, GPL-3.0                                                                  |
 | [BTRoblox](https://github.com/AntiBoomz/BTRoblox)          |             4M | request rules, menus, scripting                                  | none                 | none       | public, no license file                                                        |
 | [RoPro](https://ropro.io/)                                 |             2M | request rules, notifications, alarms ¹                           | own server           | yes        | closed                                                                         |
 | [Roblox+](https://github.com/roblox-plus/extension)        |             1M | alarms, push messages, notifications                             | own server           | yes        | open; no longer maintained                                                     |
@@ -26,7 +26,7 @@ the browser sends.
 
 A permission is not proof of anything bad: most of them make a feature possible
 that RoNoscez does not have. The point is that you do not need to trust
-RoNoscez with them.
+RoNoscez with more than it uses.
 
 ## What the others do that RoNoscez does not
 
@@ -35,8 +35,7 @@ Be sure you can live without these before you switch:
 - **Server country, uptime and version.** See below.
 - **Anything that changes your account:** wearing more accessories than the
   editor allows, bulk unfriending, declining trades, managing groups.
-- **Notifications** for trades, friends or items. They need a permission and
-  work in the background.
+- **Notifications** for trades, friends or items. They need one more permission.
 - **Community trading values** (Rolimons and similar). They need another host.
 - **3D previews, asset explorers and downloads.**
 - **Complete themes** and older layouts. RoNoscez changes colors only.

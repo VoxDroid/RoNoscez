@@ -7,6 +7,10 @@ import { button } from '../../ui/controls.ts';
 import { moreList, pill } from '../../ui/layout.ts';
 import { copyText, openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
+import { shelf } from '../../ui/shelf.ts';
+
+/** From here on Roblox writes "10K+". */
+const ROUNDED = 10_000;
 
 /** Exact numbers under the name of a community, and everything it has made. */
 export const communityFacts: Run<'communityFacts'> = async ({ api, page, signal, place, first }) => {
@@ -15,7 +19,7 @@ export const communityFacts: Run<'communityFacts'> = async ({ api, page, signal,
   const slots = Array.from({ length: 3 }, () => h('span', { class: 'rn-slot' }));
   const [members, created, visits] = slots as [HTMLElement, HTMLElement, HTMLElement];
   const copy = button({ label: t('communityId', id), icon: 'copy', size: 'small', onClick: () => void copyText(String(id)) });
-  place(h('div', { class: 'rn rn-pills' }, slots, copy), 'append', header);
+  shelf(place, header, slots, copy);
 
   const show = (works: Work[]) =>
     openDialog(
@@ -42,7 +46,10 @@ export const communityFacts: Run<'communityFacts'> = async ({ api, page, signal,
     );
 
   await Promise.all([
-    api.communities.get(id, signal).then(({ memberCount }) => fill(members, pill(plural('members', memberCount), 'users'))),
+    api.communities.get(id, signal).then(({ memberCount }) => {
+      // Roblox writes smaller numbers in full, a few pixels higher.
+      if (memberCount >= ROUNDED) fill(members, pill(plural('members', memberCount), 'users'));
+    }),
     api.communities
       .created(id, signal)
       .then((time) => time && fill(created, pill(t('createdOn', day(time)), 'clock', `${moment(time)} (${ago(time)})`))),

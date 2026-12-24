@@ -8,7 +8,8 @@ const BALANCE = 'economy /v1/users/*/currency';
 const AMOUNT = '<span id="nav-robux-amount" class="text-robux">1K+</span>';
 
 const rounded = () => $('#nav-robux-amount');
-const exact = () => $$('.rn-balance').map(textOf);
+/** What is on the screen of ours. */
+const exact = () => $$('.rn-balance:not(.rn-replaced)').map(textOf);
 const header = () => page(`<nav id="nav">${AMOUNT}</nav>`);
 const turnOff = () => saveElsewhere({ settings: { exactRobux: { on: false } } });
 
@@ -54,7 +55,7 @@ describe('exact Robux', () => {
   it('asks once while the number counts up', async () => {
     const { roblox } = await start(answers({ robux: 1 }, { robux: 100 }));
     for (let count = 2; count <= 40; count++) {
-      rounded().textContent = String(count);
+      rounded().textContent = `${count}K+`;
       await pause(1);
     }
     await vi.waitFor(() => expect(exact()).toEqual(['100']));
@@ -93,26 +94,50 @@ describe('exact Robux', () => {
     expect($('#nav').innerHTML).toBe(AMOUNT);
   });
 
-  it('looks again when Roblox changes its own number', async () => {
-    const { roblox } = await start(answers({ robux: 1234 }, { robux: 900 }, { robux: 7_000_000 }));
+  it('steps aside when Roblox writes the whole number itself', async () => {
+    const { roblox } = await start(answers({ robux: 1234 }, { robux: 5000 }));
     rounded().textContent = '900';
-    await vi.waitFor(() => expect(exact()).toEqual(['900']));
+    await vi.waitFor(() => expect(exact()).toEqual([]));
+    expect(rounded().classList.contains('rn-replaced')).toBe(false);
+    expect(roblox.to(BALANCE)).toHaveLength(1);
+    rounded().textContent = '5K+';
+    await vi.waitFor(() => expect(exact()).toEqual(['5,000']));
+    expect(rounded().classList.contains('rn-replaced')).toBe(true);
+  });
+
+  it('looks again when Roblox changes its own number', async () => {
+    const { roblox } = await start(answers({ robux: 1234 }, { robux: 1900 }, { robux: 7_000_000 }));
+    rounded().textContent = '1.9K+';
+    await vi.waitFor(() => expect(exact()).toEqual(['1,900']));
     (rounded().firstChild as Text).data = '7M+';
     await vi.waitFor(() => expect(exact()).toEqual(['7,000,000']));
     expect(roblox.to(BALANCE)).toHaveLength(3);
   });
 
   it.each([
-    ['fails', status(500), 'server'],
-    ['turns the person away', status(401), 'signedOut'],
-    ['makes no sense', { robux: 'lots' }, 'shape'],
-  ])('leaves the rounded number when Roblox %s', async (_, answer, kind) => {
+    ['is busy', status(429)],
+    ['turns the person away', status(401)],
+    ['makes no sense', { robux: 'lots' }],
+  ])('leaves the rounded number when Roblox %s, without a complaint', async (_, answer) => {
     signIn(7);
     header();
-    const { errors } = await run('exactRobux', HOME, { [BALANCE]: answer });
-    await vi.waitFor(() => expect(errors).toHaveLength(1));
-    expect(errors[0]).toMatchObject({ kind });
-    expect($('#nav').innerHTML).toBe(AMOUNT);
+    const { errors, roblox } = await run('exactRobux', HOME, { [BALANCE]: answer });
+    await vi.waitFor(() => expect(roblox.calls.length).toBeGreaterThan(0));
+    await pause(10);
+    expect(exact()).toEqual([]);
+    expect(rounded().className).toBe('text-robux');
+    expect(errors).toEqual([]);
+  });
+
+  it('reports what is not the fault of Roblox', async () => {
+    signIn(7);
+    header();
+    const { api, errors } = await run('exactRobux', 'https://www.roblox.com/home', answers({ robux: 1 }));
+    await vi.waitFor(() => expect(exact()).toEqual(['1']));
+    vi.spyOn(api.money, 'balance').mockRejectedValue(new Error('ours'));
+    $('#nav').remove();
+    header();
+    await vi.waitFor(() => expect(errors).toMatchObject([{ message: 'ours' }]));
   });
 
   it('keeps the last number when looking again fails', async () => {
@@ -166,10 +191,10 @@ describe('exact Robux', () => {
   it('gives the header back when turned off, and stops looking', async () => {
     const { roblox } = await start();
     await turnOff();
-    expect($('#nav').innerHTML).toBe('<span id="nav-robux-amount" class="text-robux">1K+</span>');
+    expect($('#nav').innerHTML).toBe(AMOUNT);
     rounded().textContent = '3K+';
     await pause(10);
-    expect(roblox.calls).toHaveLength(1);
+    expect(roblox.to(BALANCE)).toHaveLength(1);
   });
 
   it('adds nothing when it is turned off while Roblox is still answering', async () => {

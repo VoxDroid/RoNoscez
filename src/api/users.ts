@@ -1,4 +1,5 @@
 import type { Http } from '../core/http.ts';
+import type { Present } from '../core/online.ts';
 import { arr, bool, date, type Infer, id, num, obj, or, record, some, str } from '../core/schema.ts';
 import { allPages, MINUTE, pageOf, url } from './shared.ts';
 
@@ -14,6 +15,12 @@ const collectible = obj({
 });
 
 const worn = obj({ id, name: str, assetType: obj({ name: str }) });
+
+export interface Person {
+  id: number;
+  name: string;
+  displayName: string;
+}
 
 export type User = Infer<typeof user>;
 export type Collectible = Infer<typeof collectible>;
@@ -61,6 +68,32 @@ export function users(http: Http) {
       return list.data.map((friend) => friend.id);
     },
 
+    /** Friends who are online right now, and what they are playing. */
+    async online(userId: number, signal?: AbortSignal): Promise<Present[]> {
+      const presence = obj({ lastLocation: or(str, ''), rootPlaceId: or(id, null) });
+      const shape = obj({ data: some(obj({ id, userPresence: or(presence, null) })) });
+      const { data } = await http.get(url('friends', `/v1/users/${userId}/friends/online`), shape, { ttl: 0, signal });
+      return data.map(({ id, userPresence }) => {
+        const placeId = userPresence?.rootPlaceId ?? null;
+        // Without a place it says "Website" or "Studio", which is not a game.
+        return { id, placeId, game: (placeId && userPresence?.lastLocation) || null };
+      });
+    },
+
+    async isFriend(userId: number, other: number, signal?: AbortSignal): Promise<boolean> {
+      const address = url('friends', `/v1/users/${userId}/friends/statuses`, { userIds: other });
+      const { data } = await http.get(address, obj({ data: some(obj({ id, status: str })) }), { ttl: MINUTE, signal });
+      return data.some((entry) => entry.id === other && entry.status === 'Friends');
+    },
+
+    /** The friends who have played an experience. */
+    async whoPlayed(userId: number, universeId: number, signal?: AbortSignal): Promise<number[]> {
+      const address = url('friends', `/v1/users/${userId}/friendsWhoPlayed`);
+      const shape = obj({ data: some(obj({ friendUserId: id })) });
+      const { data } = await http.get(address, shape, { ttl: 5 * MINUTE, universeId, signal });
+      return data.map((entry) => entry.friendUserId);
+    },
+
     /** Friends that the person who is signed in shares with somebody. */
     async mutual(userId: number, signal?: AbortSignal): Promise<{ id: number; name: string; displayName: string }[]> {
       const person = obj({ username: str, displayName: str });
@@ -86,13 +119,16 @@ export function users(http: Http) {
     },
 
     async names(userIds: number[], signal?: AbortSignal): Promise<Map<number, string>> {
-      const found = new Map<number, string>();
-      const shape = obj({ data: some(obj({ id, name: str })) });
+      return new Map((await this.people(userIds, signal)).map((person) => [person.id, person.name]));
+    },
+
+    async people(userIds: number[], signal?: AbortSignal): Promise<Person[]> {
+      const found: Person[] = [];
+      const shape = obj({ data: some(obj({ id, name: str, displayName: or(str, '') })) });
       for (let start = 0; start < userIds.length; start += 100) {
         const body = { userIds: userIds.slice(start, start + 100), excludeBannedUsers: false };
-        for (const entry of (await http.post(url('users', '/v1/users'), body, shape, { signal })).data) {
-          found.set(entry.id, entry.name);
-        }
+        const { data } = await http.post(url('users', '/v1/users'), body, shape, { signal });
+        found.push(...data.map((person) => ({ ...person, displayName: person.displayName || person.name })));
       }
       return found;
     },

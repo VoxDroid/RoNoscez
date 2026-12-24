@@ -357,12 +357,19 @@ test('spending is added up only when asked', async ({ visit, complaints }) => {
     details: { name: 'x', type: 'DeveloperProduct', place: { name: place, universeId: 1 } },
     currency: { amount: -amount },
   });
-  const page = await visit('/transactions', shell('<div id="transactions-web-app">Roblox</div>', ME), {
-    'apis /transaction-records/v1/users/7/transactions': () => {
-      asked++;
-      return { data: [purchase(75, 'Kite Island'), purchase(25, 'Other')], nextPageCursor: null };
+  const page = await visit(
+    '/transactions',
+    shell(
+      '<div id="transactions-web-app"><div class="user-transactions-container"><div class="container-header">Roblox</div></div></div>',
+      ME,
+    ),
+    {
+      'apis /transaction-records/v1/users/7/transactions': () => {
+        asked++;
+        return { data: [purchase(75, 'Kite Island'), purchase(25, 'Other')], nextPageCursor: null };
+      },
     },
-  });
+  );
   const start = page.getByRole('button', { name: 'Add it up' });
   await expect(start).toBeVisible();
   expect(asked).toBe(0);

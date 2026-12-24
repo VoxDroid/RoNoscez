@@ -4,7 +4,7 @@ import { type IconName, icon } from './icons.ts';
 export interface ButtonProps {
   label: string;
   icon?: IconName;
-  kind?: 'primary' | 'standard' | 'quiet';
+  kind?: 'primary' | 'standard' | 'quiet' | 'bright';
   size?: 'medium' | 'small';
   /** Shows only the icon. The label stays for screen readers and as a hint. */
   iconOnly?: boolean;

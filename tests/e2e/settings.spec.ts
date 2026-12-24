@@ -3,17 +3,17 @@ import { expect, shell, test } from './support.ts';
 
 test('a switch works at once in a page that is already open, and is remembered', async ({ settings, visit, stored }) => {
   const page = await visit('/communities/7/x', shell('<div class="group-profile-header"><h1>x</h1></div>'), {
-    'groups /v1/groups/7': { id: 7, name: 'x', memberCount: 1234 },
+    'groups /v1/groups/7': { id: 7, name: 'x', memberCount: 12345 },
   });
-  await expect(page.getByText('1,234 members')).toBeVisible();
+  await expect(page.getByText('12,345 members')).toBeVisible();
   await settings.getByRole('link', { name: 'Communities' }).click();
   await settings.getByRole('switch').first().click();
-  await expect(page.getByText('1,234 members')).toHaveCount(0);
+  await expect(page.getByText('12,345 members')).toHaveCount(0);
   await settings.reload();
   await expect(settings.getByRole('switch').first()).not.toBeChecked();
   expect(await stored('settings')).toEqual({ communityFacts: { on: false } });
   await settings.getByRole('switch').first().click();
-  await expect(page.getByText('1,234 members')).toBeVisible();
+  await expect(page.getByText('12,345 members')).toBeVisible();
 });
 
 test('search finds a setting, and the menu leads back', async ({ settings }) => {

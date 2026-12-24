@@ -6,6 +6,7 @@ import { button } from '../../ui/controls.ts';
 import { moreList } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
+import { shelf } from '../../ui/shelf.ts';
 
 /** The friends you share with somebody. */
 export const mutualFriends: Run<'mutualFriends'> = async ({ api, page, signal, place, first }) => {
@@ -39,5 +40,5 @@ export const mutualFriends: Run<'mutualFriends'> = async ({ api, page, signal, p
       'rn-mutual',
     );
   const open = button({ label: plural('mutualCount', friends.length), icon: 'users', size: 'small', onClick: show });
-  place(h('div', { class: 'rn rn-pills' }, open), 'append', header);
+  shelf(place, header, open);
 };

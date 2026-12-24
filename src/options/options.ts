@@ -1,14 +1,27 @@
 import { CATALOG, FEATURE_IDS, type FeatureId, type OptionSpec, SECTIONS, type Section } from '../catalog.ts';
+import { FRIENDS_ACCESS } from '../core/access.ts';
 import { fill, h } from '../core/dom.ts';
 import { language, type MessageKey, plural, t } from '../core/i18n.ts';
 import { type OptionValue, Settings } from '../core/settings.ts';
 import { createVault, eraseVault, exportVault, importVault, type Vault } from '../core/vault.ts';
 import { button, linkButton, searchBox, select, toggle } from '../ui/controls.ts';
+import { eye } from '../ui/eye.ts';
+import { type IconName, icon } from '../ui/icons.ts';
 import { empty } from '../ui/layout.ts';
 import { toast } from '../ui/overlays.ts';
 
 type View = Section | 'privacy';
 const VIEWS: readonly View[] = [...SECTIONS, 'privacy'];
+const ICONS: Record<View, IconName> = {
+  experiences: 'play',
+  servers: 'server',
+  home: 'search',
+  profiles: 'person',
+  marketplace: 'bag',
+  communities: 'users',
+  appearance: 'contrast',
+  privacy: 'lock',
+};
 
 const text = (key: string) => t(key as MessageKey);
 
@@ -21,6 +34,16 @@ function optionControl(settings: Settings, id: FeatureId, key: string, spec: Opt
   const label = text(`f_${id}_o_${key}`);
   const value = (settings.options(id) as Record<string, OptionValue>)[key];
   const save = (next: OptionValue) => void settings.set(id, key, next);
+  if (id === 'lastOnline') {
+    const control = toggle(label, value === true, async (on) => {
+      // The browser only shows its question right after a click. The background script
+      // gives the permission back once this is off.
+      const allowed = on && (await chrome.permissions.request(FRIENDS_ACCESS));
+      control.setAttribute('aria-checked', String(allowed));
+      save(allowed);
+    });
+    return control;
+  }
   if (spec.type === 'toggle') return toggle(label, value === true, save);
   if (spec.type === 'choice') {
     const choices = spec.values.map((choice) => ({ value: choice, label: text(`f_${id}_o_${key}_${choice}`) }));
@@ -48,12 +71,7 @@ function feature(settings: Settings, id: FeatureId): HTMLElement {
 }
 
 function head(view: View): HTMLElement {
-  return h(
-    'header',
-    { class: 'section-head' },
-    h('img', { src: `/sections/${view}.webp`, width: 56, height: 56, alt: '' }),
-    h('div', {}, h('h2', {}, text(`section_${view}`)), h('p', {}, text(`section_${view}_about`))),
-  );
+  return h('header', { class: 'section-head' }, h('h2', {}, text(`section_${view}`)), h('p', {}, text(`section_${view}_about`)));
 }
 
 interface Entry {
@@ -132,13 +150,14 @@ function download(name: string, content: string): void {
 }
 
 async function data(vault: Vault, settings: Settings, redraw: () => Promise<void>): Promise<HTMLElement> {
-  const [pins, hidden, notes, servers, items, friends] = await Promise.all([
+  const [pins, hidden, notes, servers, items, friends, seen] = await Promise.all([
     vault.pins.get(),
     vault.hidden.get(),
     vault.notes(),
     vault.servers.get(),
     vault.items.get(),
     vault.friends.get(),
+    vault.seen.get(),
   ]);
   const experiences = (cell: 'pins' | 'hidden', list: typeof pins): Entry[] =>
     list.map((entry) => ({
@@ -193,6 +212,9 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
         Promise.all([vault.servers.set([]), vault.items.set([])]),
       ),
       kept(t('data_friends'), t('data_friends_about'), friends.length, () => vault.friends.set([])),
+      kept(t('data_seen'), t('data_seen_about'), Object.keys(seen.people).length, () =>
+        vault.seen.update((now) => ({ ...now, people: {} })),
+      ),
       h(
         'div',
         { class: 'setting' },
@@ -260,12 +282,7 @@ export async function start(root: HTMLElement): Promise<void> {
     );
 
   const links = VIEWS.map((view) =>
-    h(
-      'a',
-      { href: `#${view}`, onClick: () => query && leaveSearch() },
-      h('img', { src: `/sections/${view}.webp`, width: 32, height: 32, alt: '' }),
-      text(`section_${view}`),
-    ),
+    h('a', { href: `#${view}`, onClick: () => query && leaveSearch() }, icon(ICONS[view]), text(`section_${view}`)),
   );
   /** Everything that is written on a setting. */
   const words = (id: FeatureId) =>
@@ -313,9 +330,10 @@ export async function start(root: HTMLElement): Promise<void> {
     h(
       'div',
       { class: 'side' },
-      h('h1', { class: 'brand' }, h('img', { src: '/icons/48.png', width: 36, height: 36, alt: '' }), 'RoNoscez'),
+      h('h1', { class: 'brand' }, eye(2, 36), 'RoNoscez'),
       search,
       h('nav', { 'aria-label': t('settings') }, links),
+      h('div', { class: 'watching' }, eye(2, 320)),
     ),
     main,
   );

@@ -8,7 +8,8 @@ import { pause, read, saveElsewhere } from './fixtures.ts';
 
 const ADDRESS = 'https://www.roblox.com/transactions';
 const PURCHASES = 'apis /transaction-records/v1/users/*/transactions';
-const PAGE = '<div id="transactions-web-app"></div>';
+const PAGE =
+  '<div id="transactions-web-app"><div class="user-transactions-container"><div class="container-header"></div></div></div>';
 
 const at = (date: string) => Date.parse(date);
 
@@ -126,7 +127,7 @@ describe('summarise', () => {
 describe('spending', () => {
   it('asks Roblox nothing until it is told to', async () => {
     const { roblox } = await start();
-    expect($('#transactions-web-app').previousElementSibling).toBe($('.rn-spending'));
+    expect($('.container-header').nextElementSibling).toBe($('.rn-spending'));
     expect(textOf($('.rn-spending h2'))).toBe('Your spending');
     expect(textOf($('.rn-spending .rn-note'))).toMatch(/^Adds up everything you bought.*Nothing leaves your browser\.$/);
     expect(control()).toEqual(['Add it up']);
@@ -308,7 +309,7 @@ describe('spending', () => {
     expect($$('.rn-spending')).toHaveLength(0);
     late(FIRST);
     await pause(10);
-    expect(roblox.calls).toHaveLength(1);
+    expect(roblox.calls.filter((call) => call.url.pathname.includes('transaction'))).toHaveLength(1);
     expect($$('dl', root)).toHaveLength(0);
     expect($$('button', root).map(textOf)).toEqual(['Pause']);
     expect(errors).toEqual([]);

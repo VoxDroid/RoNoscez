@@ -9,6 +9,7 @@ import { empty, facts, moreList } from '../../ui/layout.ts';
 import { copyText, openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
 import { robux } from '../../ui/robux.ts';
+import { shelf } from '../../ui/shelf.ts';
 
 type Sort = 'dearest' | 'cheapest' | 'name';
 
@@ -40,8 +41,6 @@ export const profileFacts: Run<'profileFacts'> = async (context) => {
   const { api, page, signal, place, first } = context;
   const userId = (page as { id: number }).id;
   const header = await first('.user-profile-header');
-  const row = h('div', { class: 'rn rn-pills' });
-  place(row, 'append', header);
 
   const chip = (label: string, name: 'copy' | 'clock' | 'bag', hint: string, onClick: () => void) => {
     const element = button({ label, icon: name, size: 'small', onClick });
@@ -51,7 +50,7 @@ export const profileFacts: Run<'profileFacts'> = async (context) => {
   const showId = chip(t('userId', userId), 'copy', t('copyHint'), () => void copyText(String(userId)));
   const joined = h('span');
   const worth = h('span', { class: 'rn-slot' });
-  fill(row, joined, worth, showId);
+  shelf(place, header, joined, worth, showId);
 
   const collection = (items: Collectible[], complete: boolean) => {
     const holdings = stack(items);

@@ -74,7 +74,7 @@ describe('pill, skeleton and empty', () => {
     const box = empty(HOSTILE);
     expect(textOf($('p', box))).toBe(HOSTILE);
     expect(box.querySelector('img')).toBeNull();
-    expect($('svg', box).getAttribute('width')).toBe('28');
+    expect($('svg', box).getAttribute('width')).toBe('40');
     expect($('svg', empty('x', 'clock')).innerHTML).not.toBe($('svg', box).innerHTML);
   });
 });

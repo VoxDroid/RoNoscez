@@ -35,7 +35,7 @@ async function open(notes: Record<string, string> = {}, where = PROFILE, html = 
 describe('notes', () => {
   it('offers to add one, and saves what is typed', async () => {
     const { vault, errors } = await open();
-    expect($('.user-profile-header').lastElementChild?.classList.contains('rn-notes')).toBe(true);
+    expect($('.user-profile-header > .rn-shelf > .rn-group > .rn-notes')).toBeDefined();
     expect([add().hidden, box().hidden]).toEqual([false, true]);
     expect(box().getAttribute('aria-label')).toBe('Private note');
     expect(box().placeholder).toBe('Stays in this browser. RoNoscez never sends it anywhere.');
@@ -208,22 +208,22 @@ describe('notes', () => {
 
   it.each([
     [
-      'an experience, above the description',
+      'an experience, under its buttons',
       'https://www.roblox.com/games/20/Game',
-      '<div class="game-description-container"></div>',
+      '<div class="game-calls-to-action"></div>',
       'experience:20',
-      (notes: Element) => notes.nextElementSibling?.className === 'game-description-container',
+      '.game-calls-to-action .rn-notes',
     ],
     [
       'a community, in its header',
       'https://www.roblox.com/communities/33/Name',
       '<div class="group-profile-header"></div>',
       'community:33',
-      (notes: Element) => notes.parentElement?.className === 'group-profile-header',
+      '.group-profile-header .rn-notes',
     ],
   ])('works on %s', async (_, where, html, key, placed) => {
     const { vault } = await open({}, where, html);
-    expect(placed($('.rn-notes'))).toBe(true);
+    expect($(placed)).toBe($('.rn-notes'));
     add().click();
     type('note');
     await vi.waitFor(async () => expect(await vault.notes()).toEqual({ [key]: 'note' }));

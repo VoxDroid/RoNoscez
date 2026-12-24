@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CATALOG, FEATURE_IDS, SECTIONS } from '../../../src/catalog.ts';
 import { createVault, exportVault } from '../../../src/core/vault.ts';
 import { start } from '../../../src/options/options.ts';
-import type { FakeStorage } from '../../support/chrome.ts';
+import type { FakeChrome, FakeStorage } from '../../support/chrome.ts';
 import { $, $$, byName, choose, textOf } from '../../support/feature.ts';
 
 const HOSTILE = '<img src=x onerror=alert(1)>';
@@ -67,7 +67,7 @@ describe('the settings page', () => {
     ]);
     expect(current()).toEqual(['Experiences']);
     expect(heading()).toBe('Experiences');
-    expect(titles()).toEqual(['At a glance', 'Badges', 'Passes', 'Places']);
+    expect(titles()).toEqual(['At a glance', 'Badges', 'Passes', 'Friends who played', 'Places']);
     expect(textOf($('.colophon'))).toBe('RoNoscez 1.0.0 is free and open source. It is not made by or connected to Roblox.');
   });
 
@@ -76,9 +76,8 @@ describe('the settings page', () => {
     expect(document.documentElement.classList.contains('popup')).toBe(true);
   });
 
-  it.each(VIEWS)('shows the %s view for its address, with its picture and explanation', async (view) => {
+  it.each(VIEWS)('shows the %s view for its address, with its explanation', async (view) => {
     await open(`#${view}`);
-    expect($('.section-head img').getAttribute('src')).toBe(`/sections/${view}.webp`);
     expect(textOf($('.section-head p'))).not.toMatch(/^$|^section_/);
     expect($$('nav a[aria-current=page]').map((link) => link.getAttribute('href'))).toEqual([`#${view}`]);
     expect($$('.colophon')).toHaveLength(1);
@@ -166,6 +165,32 @@ describe('switches and options', () => {
     accent.value = '#ff0000';
     accent.dispatchEvent(new Event('change'));
     await vi.waitFor(() => expect(stored()['settings']).toMatchObject({ theme: { accent: '#ff0000' } }));
+  });
+
+  describe('looking for friends while Roblox is closed', () => {
+    const name = 'Also look while Roblox is closed. Roblox may then show you as online for as long as your browser is open.';
+    const permissions = () => (chrome as unknown as FakeChrome).permissions;
+
+    it('asks for the permission it needs, and only for that one', async () => {
+      const request = vi.spyOn(permissions(), 'request');
+      await open('#profiles');
+      byName(name).click();
+      await vi.waitFor(() => expect(stored()['settings']).toEqual({ lastOnline: { background: true } }));
+      expect(request).toHaveBeenCalledExactlyOnceWith({ origins: ['https://friends.roblox.com/*'] });
+      expect(byName(name).getAttribute('aria-checked')).toBe('true');
+      byName(name).click();
+      await vi.waitFor(() => expect(stored()['settings']).toEqual({}));
+      expect(request).toHaveBeenCalledOnce();
+    });
+
+    it('stays off when the answer is no', async () => {
+      permissions().answer = false;
+      await open('#profiles');
+      byName(name).click();
+      await vi.waitFor(() => expect(byName(name).getAttribute('aria-checked')).toBe('false'));
+      await settle();
+      expect(stored()['settings'] ?? {}).toEqual({});
+    });
   });
 
   it.each(['rubbish', 42, [1], { theme: 'on' }, { theme: { on: 'yes', accent: 'red}body{}' } }])(
@@ -276,6 +301,7 @@ describe('your data', () => {
     servers: [{ placeId: 10, serverId: 'a', name: 'x', at: 1 }],
     items: [{ id: 9, type: 'Asset', name: 'Hat', at: 2 }],
     friends: [{ userId: 1, at: 1, friends: [{ id: 2, name: 'b' }], changes: [] }],
+    seen: { userId: 1, at: 5, people: { '1:2': { at: 5, game: 'Tower', placeId: 3 } } },
   });
 
   const entries = (title: string) => $$('li > span', setting(title)).map(textOf);
@@ -289,6 +315,7 @@ describe('your data', () => {
     }
     expect(about('Recently viewed')).toBe('Servers you joined and items you looked at. Nothing saved.');
     expect(about('Friends list')).toBe('The last list that Friend changes compared with, for each account. Nothing saved.');
+    expect(about('Last online')).toBe('When your friends were last seen online, and what they were playing. Nothing saved.');
     expect($$('main button').map(textOf)).toEqual(['Load a file', 'Save a file', 'Start over', 'Delete everything']);
   });
 
@@ -329,7 +356,7 @@ describe('your data', () => {
     await vi.waitFor(() => expect(stored()['pins']).toEqual([]));
   });
 
-  it('clears the history and the friends list', async () => {
+  it('clears the history, the friends list and when friends were online', async () => {
     await open('#privacy', seed());
     byName('Clear', setting('Recently viewed')).click();
     await vi.waitFor(() => expect(about('Recently viewed')).toContain('Nothing saved.'));
@@ -339,6 +366,11 @@ describe('your data', () => {
     byName('Clear', setting('Friends list')).click();
     await vi.waitFor(() => expect(about('Friends list')).toContain('Nothing saved.'));
     expect(stored()['friends']).toEqual([]);
+
+    expect(about('Last online')).toContain('1 entry');
+    byName('Clear', setting('Last online')).click();
+    await vi.waitFor(() => expect(about('Last online')).toContain('Nothing saved.'));
+    expect(stored()['seen']).toEqual({ userId: 1, at: 5, people: {} });
   });
 
   it('copes with rubbish in storage', async () => {

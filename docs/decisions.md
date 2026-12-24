@@ -2,7 +2,7 @@
 
 Why things are the way they are. Newest last.
 
-### 1. No server, and only the `storage` permission
+### 1. No server, and as few permissions as possible
 
 Most large Roblox extensions run a server and ask for permissions to change
 requests. Both make features possible, and both have to be trusted. RoNoscez
@@ -48,12 +48,13 @@ never hides paid placements, and there is no switch for it.
 A setting that equals the default is not saved, so a better default in a later
 version reaches everyone who did not choose otherwise.
 
-### 9. Icons made in Blender, from code
+### 9. An eye that opens
 
-The mark is a brick with two studs that are also the eyes of an owl. _Noscez_
-comes from Latin _noscere_, to know. The scenes are Python files, so every icon
-can be made again with one command and changes can be reviewed. Small sizes have
-their own model with larger eyes.
+_Noscez_ comes from Latin _noscere_, to know. The mark is an eye whose pupil is a
+lowercase n, and the pupil opens the more there is to know: wide for somebody who
+is online or a server with room, a slit for one that is full. It is drawn as
+plain, flat shapes in one SVG file. An earlier mark, an owl made in Blender, was
+dropped: it did not fit the flat interface of Roblox.
 
 ### 10. Notes are kept out of the way, not locked away
 
@@ -71,3 +72,16 @@ Everything RoNoscez draws ignores events that a script made up. Otherwise a scri
 in the page could open the quick search or press "Unpin" for you. The
 keyboard and assistive technology produce real events; a press through the
 accessibility interface of Windows was checked in Chromium.
+
+### 12. Last online is written down, not looked up
+
+Roblox no longer says when somebody was last online. RoNoscez has no server that
+could keep track, so the browser does it: it asks Roblox which friends are online now, as
+the site does itself, and remembers it. One tab asks for all tabs, every two
+minutes, and only while Roblox is open.
+
+Looking while Roblox is closed needs the background script to read
+`friends.roblox.com`, and may show the person as online. So it is a choice of its
+own, the browser asks for that one address only at that moment, and the
+permission goes back when the choice is undone. `alarms` is the timer for it. The
+timer does not exist until then.

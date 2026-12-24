@@ -45,7 +45,7 @@
   gap: 1px;
   overflow: hidden;
   margin-bottom: 12px;
-  border-radius: 12px;
+  border-radius: 20px 0;
   background: var(--rn-fill);
 }
 
@@ -104,12 +104,53 @@
 .rn-pills .rn-pill,
 .rn-pills .rn-button {
   height: 32px;
-  border-radius: 16px;
+  border-radius: 14px 0;
   font-size: 13px;
 }
 
 .rn-pills .rn-pill {
   padding: 0 12px;
+}
+
+.rn .rn-pill.rn-seen {
+  gap: 8px;
+  padding-left: 8px;
+  background: var(--rn-pupil);
+  color: #fff;
+}
+
+.rn-seen .rn-eye-lid {
+  fill: var(--rn-petal);
+}
+
+.rn .rn-last-online,
+.rn-last-online {
+  color: inherit;
+  font-size: inherit;
+}
+
+.friends-carousel-tile .rn-last-online {
+  height: 0;
+  color: var(--rn-faint);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.rn-group {
+  display: contents;
+}
+
+/* Whatever loads first, the note comes last. An open one gets a line of its own. */
+.rn-shelf .rn-notes {
+  order: 1;
+}
+
+.rn-shelf .rn-notes.rn-open {
+  flex: 1 1 100%;
+}
+
+.game-calls-to-action > .rn-shelf {
+  margin-top: 12px;
 }
 
 .rn-pills .rn-slot:empty {
@@ -575,11 +616,11 @@
 
 .rn-split .rn-button:first-child {
   flex: 1;
-  border-radius: 8px 0 0 8px;
+  border-radius: 20px 0 0;
 }
 
 .rn-split .rn-button:last-child {
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 0 20px;
 }
 
 .rn .rn-ping-good {
@@ -637,9 +678,17 @@
   text-align: start;
 }
 
+/* On the line of the heading, without pushing anything down. */
 .rn-arrange {
   display: flex;
   justify-content: flex-end;
+  height: 0;
+}
+
+.rn-arrange .rn-button {
+  position: relative;
+  z-index: 1;
+  margin-top: 16px;
 }
 
 .rn-home-rows {
@@ -671,6 +720,7 @@
     .avatar-name-container,
     .rn-notes,
     .rn-friend-changes .rn-row-text,
+    .rn-friends-played .rn-row-text,
     .rn-mutual .rn-row-text
   ),
 [data-rn-streamer~="alerts"]
@@ -692,6 +742,7 @@
     .avatar-name-container,
     .rn-notes,
     .rn-friend-changes .rn-row-text,
+    .rn-friends-played .rn-row-text,
     .rn-mutual .rn-row-text,
     .notification-blue,
     #navbar-stream .notification-red,

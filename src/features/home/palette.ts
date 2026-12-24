@@ -42,7 +42,7 @@ export function pages(user: number | null): Result[] {
   }
   return [
     ...list.map(([title, href, name]) => ({ title, href, icon: name, detail: '' })),
-    { title: t('page_ronoscez'), detail: '', icon: 'owl', href: '#', run: openSettings },
+    { title: t('page_ronoscez'), detail: '', icon: 'mark', href: '#', run: openSettings },
   ];
 }
 

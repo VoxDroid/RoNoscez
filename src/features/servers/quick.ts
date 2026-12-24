@@ -30,9 +30,16 @@ export const quickJoin: Run<'quickJoin'> = async (context) => {
   const main = button({
     label: t(`join_${options.prefer}`),
     icon: ICONS[options.prefer],
+    kind: 'bright',
     onClick: () => void go(options.prefer),
   });
-  const more = button({ label: t('moreWaysToJoin'), icon: 'chevron', iconOnly: true, onClick: () => void open() });
+  const more = button({
+    label: t('moreWaysToJoin'),
+    icon: 'chevron',
+    kind: 'bright',
+    iconOnly: true,
+    onClick: () => void open(),
+  });
   more.setAttribute('aria-haspopup', 'menu');
   const open = async () => {
     const last = (await vault.servers.get()).find((entry) => entry.placeId === placeId);

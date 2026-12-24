@@ -55,7 +55,7 @@ export function summarise(purchases: readonly Purchase[]): Summary {
  * Roblox limits how fast they may come.
  */
 export const spending: Run<'spending'> = async ({ api, signal, place, first }) => {
-  const anchor = await first('#transactions-web-app');
+  const anchor = await first('.user-transactions-container > .container-header');
   const userId = currentUser();
   if (!userId) return;
   const { root, body, actions } = panel(t('spending'), 'spending');
@@ -125,5 +125,5 @@ export const spending: Run<'spending'> = async ({ api, signal, place, first }) =
 
   fill(body, h('p', { class: 'rn-note' }, t('spendingAbout')));
   control(t('addUp'), () => void read());
-  place(root, 'before', anchor);
+  place(root, 'after', anchor);
 };

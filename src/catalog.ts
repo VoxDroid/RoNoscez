@@ -24,6 +24,7 @@ const catalog = {
   experienceFacts: { section: 'experiences', pages: ['experience'], on: true, options: {} },
   experienceBadges: { section: 'experiences', pages: ['experience'], on: true, options: {} },
   experiencePasses: { section: 'experiences', pages: ['experience'], on: true, options: {} },
+  friendsPlayed: { section: 'experiences', pages: ['experience'], on: true, options: {} },
   experiencePlaces: { section: 'experiences', pages: ['experience'], on: true, options: {} },
   serverBrowser: {
     section: 'servers',
@@ -60,6 +61,7 @@ const catalog = {
   hiddenExperiences: { section: 'home', pages: 'all', on: true, options: {} },
   profileFacts: { section: 'profiles', pages: ['profile'], on: true, options: {} },
   outfitValue: { section: 'profiles', pages: ['profile'], on: true, options: {} },
+  lastOnline: { section: 'profiles', pages: 'all', on: true, options: { background: { type: 'toggle', default: false } } },
   mutualFriends: { section: 'profiles', pages: ['profile'], on: true, options: {} },
   notes: { section: 'profiles', pages: ['profile', 'experience', 'community'], on: true, options: {} },
   friendWatch: { section: 'profiles', pages: ['friends', 'home'], on: false, options: {} },

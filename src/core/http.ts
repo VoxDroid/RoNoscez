@@ -19,12 +19,14 @@ export interface HttpOptions {
   now: () => number;
   sleep: (ms: number) => Promise<void>;
   /** The token that Roblox puts in the page, if there is one. */
-  token: () => string | null;
+  token?: () => string | null;
 }
 
 export interface RequestOptions {
   /** How long an answer may be used again, in milliseconds. */
   ttl?: number;
+  /** The experience that the question is about, for the few services that want it in a header. */
+  universeId?: number;
   signal?: AbortSignal | undefined;
 }
 
@@ -70,14 +72,15 @@ export class Http {
     this.#options = options;
   }
 
-  async get<T>(url: string, parse: Parser<T>, { ttl = 30_000, signal }: RequestOptions = {}): Promise<T> {
+  async get<T>(url: string, parse: Parser<T>, { ttl = 30_000, universeId, signal }: RequestOptions = {}): Promise<T> {
     signal?.throwIfAborted();
     const now = this.#options.now();
-    let entry = this.#cache.get(url);
+    const key = universeId ? `${url}#${universeId}` : url;
+    let entry = this.#cache.get(key);
     if (!entry || entry.until <= now) {
       const callers = { count: 0 };
-      entry = { until: now + ttl, callers, body: this.#send('GET', url, callers) };
-      this.#remember(url, entry);
+      entry = { until: now + ttl, callers, body: this.#send('GET', url, callers, undefined, universeId) };
+      this.#remember(key, entry);
     }
     return read(url, parse, await waitFor(entry, signal));
   }
@@ -93,16 +96,16 @@ export class Http {
     for (const url of this.#cache.keys()) if (url.startsWith(prefix)) this.#cache.delete(url);
   }
 
-  #remember(url: string, entry: Entry): void {
-    this.#cache.delete(url);
-    this.#cache.set(url, entry);
+  #remember(key: string, entry: Entry): void {
+    this.#cache.delete(key);
+    this.#cache.set(key, entry);
     if (this.#cache.size > MAX_CACHED) this.#cache.delete(this.#cache.keys().next().value as string);
     entry.body.catch(() => {
-      if (this.#cache.get(url) === entry) this.#cache.delete(url);
+      if (this.#cache.get(key) === entry) this.#cache.delete(key);
     });
   }
 
-  async #send(method: 'GET' | 'POST', url: string, callers: Callers, body?: string): Promise<unknown> {
+  async #send(method: 'GET' | 'POST', url: string, callers: Callers, body?: string, universeId?: number): Promise<unknown> {
     const { host, protocol } = new URL(url);
     if (protocol !== 'https:' || !/^[a-z]+\.roblox\.com$/.test(host)) throw new ApiError('forbidden', url);
     const lane = this.#lane(host);
@@ -110,7 +113,7 @@ export class Http {
     try {
       // Everyone who asked may have left the page while this waited in line.
       if (callers.count === 0) throw new ApiError('network', url);
-      return await this.#attempt(lane, method, url, body);
+      return await this.#attempt(lane, method, url, body, universeId);
     } finally {
       // Hand the place straight to the next in line, so that a newcomer cannot
       // slip in between.
@@ -120,12 +123,12 @@ export class Http {
     }
   }
 
-  async #attempt(lane: Lane, method: 'GET' | 'POST', url: string, body?: string): Promise<unknown> {
+  async #attempt(lane: Lane, method: 'GET' | 'POST', url: string, body?: string, universeId?: number): Promise<unknown> {
     let refreshed = false;
     for (let tries = 0; ; tries++) {
       const wait = lane.quietUntil - this.#options.now();
       if (wait > 0) await this.#options.sleep(wait);
-      const response = await this.#fetch(method, url, body);
+      const response = await this.#fetch(method, url, body, universeId);
       if (response.ok) return await response.json().catch(() => undefined);
 
       const token = response.headers.get('x-csrf-token');
@@ -150,11 +153,12 @@ export class Http {
     }
   }
 
-  async #fetch(method: 'GET' | 'POST', url: string, body?: string): Promise<Response> {
+  async #fetch(method: 'GET' | 'POST', url: string, body?: string, universeId?: number): Promise<Response> {
     const headers: Record<string, string> = {};
+    if (universeId) headers['roblox-universe-id'] = String(universeId);
     if (method === 'POST') {
       headers['content-type'] = 'application/json';
-      const token = this.#csrf ?? this.#options.token();
+      const token = this.#csrf ?? this.#options.token?.();
       if (token) headers['x-csrf-token'] = token;
     }
     try {

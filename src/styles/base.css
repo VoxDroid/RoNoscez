@@ -20,6 +20,11 @@
   --rn-good: light-dark(#0b7a4b, #4cc790);
   --rn-fair: light-dark(#8a5a00, #f0b84c);
   --rn-bad: light-dark(#c4302b, #ff8a80);
+  /* The eye of RoNoscez. Its colors stay the same in every theme. */
+  --rn-iris: #4a2be0;
+  --rn-petal: #d8ceff;
+  --rn-saffron: #ffb81f;
+  --rn-pupil: #170b45;
   --rn-ease: var(--ease-standard-out, cubic-bezier(0.2, 0, 0, 1));
   --rn-shadow: 0 8px 28px rgb(0 0 0 / 24%), 0 1px 3px rgb(0 0 0 / 16%);
 
@@ -129,6 +134,22 @@
   stroke: none;
 }
 
+.rn-eye {
+  flex: none;
+}
+
+.rn-eye-lid {
+  fill: light-dark(var(--rn-iris), var(--rn-petal));
+}
+
+.rn-eye-iris {
+  fill: var(--rn-saffron);
+}
+
+.rn-eye-pupil {
+  fill: var(--rn-pupil);
+}
+
 /* Buttons and fields */
 
 .rn .rn-button,
@@ -157,6 +178,11 @@
 .rn .rn-primary {
   background: var(--rn-accent);
   color: var(--rn-on-accent);
+}
+
+.rn .rn-bright {
+  background: var(--rn-saffron);
+  color: var(--rn-pupil);
 }
 
 .rn .rn-button:hover:not(:disabled) {
@@ -230,32 +256,54 @@
 .rn .rn-toggle {
   position: relative;
   flex: none;
-  width: 44px;
-  height: 24px;
-  border-radius: 12px;
+  width: 48px;
+  height: 28px;
+  border-radius: 14px;
   background: var(--rn-fill-strong);
   cursor: pointer;
   transition: background-color 160ms var(--rn-ease);
 }
 
+/* An eye that opens when it is turned on. */
+.rn .rn-toggle::before,
 .rn .rn-toggle::after {
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 9px;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
   background: #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+  box-shadow: 0 0 0 1px rgb(23 11 69 / 20%);
   content: "";
-  transition: translate 160ms var(--rn-ease);
+  transition:
+    translate 160ms var(--rn-ease),
+    scale 160ms var(--rn-ease),
+    background-color 160ms var(--rn-ease);
+}
+
+.rn .rn-toggle::after {
+  top: 8px;
+  left: 9px;
+  width: 10px;
+  height: 12px;
+  border-radius: 5px 5px 0 0;
+  background: var(--rn-pupil);
+  box-shadow: none;
+  scale: 0.25 1;
 }
 
 .rn .rn-toggle[aria-checked="true"] {
-  background: var(--rn-accent);
+  background: var(--rn-iris);
+}
+
+.rn .rn-toggle[aria-checked="true"]::before {
+  background: var(--rn-saffron);
+  translate: 20px;
 }
 
 .rn .rn-toggle[aria-checked="true"]::after {
+  scale: 1;
   translate: 20px;
 }
 
@@ -407,6 +455,7 @@
 @media (prefers-reduced-motion: reduce) {
   .rn,
   .rn *,
+  .rn *::before,
   .rn *::after {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;

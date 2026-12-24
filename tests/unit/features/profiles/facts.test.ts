@@ -22,7 +22,7 @@ const item = (assetId: number, name: string, price: number | undefined, userAsse
 
 const THREE = [item(1, 'Hat', 100), item(2, 'Crown', 2000), item(1, 'Hat', 100, 11), item(3, 'Axe', 500)];
 
-const chips = () => $$('.rn-pills > *, .rn-pills .rn-slot > *').filter((chip) => !chip.matches('.rn-slot'));
+const chips = () => $$('.rn-group > *, .rn-group .rn-slot > *').filter((chip) => !chip.matches('.rn-slot'));
 // The place for the join date stays empty until Roblox answers.
 const chipTexts = () => chips().map(textOf).filter(Boolean);
 const rap = () => $$('.rn-pills button').find((button) => textOf(button).startsWith('RAP')) as HTMLButtonElement;

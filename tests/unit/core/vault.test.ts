@@ -152,6 +152,7 @@ it('keeps every kind of data under its own name, empty at first', async () => {
     items: [],
     rows: { order: [], hidden: [] },
     friends: [],
+    seen: { userId: null, at: 0, people: {} },
   };
   const { note, notes, ...cells } = vault;
   for (const [name, cell] of Object.entries(cells)) {
@@ -262,6 +263,7 @@ describe('a private window', () => {
     expect(await secret.items.update((items) => [{ ...seen, id: 2 }, ...items])).toHaveLength(2);
     await secret.servers.update(() => [{ placeId: 1, serverId: 'a', name: 'a', at: 1 }]);
     await secret.friends.update(() => [{ userId: 1, at: 1, friends: [], changes: [] }]);
+    await secret.seen.update((now) => ({ ...now, at: 1 }));
     expect(storage.values).toEqual(before);
     await secret.pins.update(() => [pin(1)]);
     expect(await vault.pins.get()).toEqual([pin(1)]);
@@ -299,7 +301,15 @@ describe('backup', () => {
     const text = await exportVault(vault);
     const other = new FakeStorage();
     expect(await importVault(createVault(other.area), other.area, text)).toBe(true);
-    expect(other.values).toEqual({ ...storage.values, hidden: [], servers: [], items: [], rows: { order: [], hidden: [] } });
+    const seen = { userId: null, at: 0, people: {} };
+    expect(other.values).toEqual({
+      ...storage.values,
+      hidden: [],
+      servers: [],
+      items: [],
+      rows: { order: [], hidden: [] },
+      seen,
+    });
   });
 
   it('leaves alone what the file does not mention, and ignores what it does not know', async () => {

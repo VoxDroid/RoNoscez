@@ -15,7 +15,7 @@ describe('icon', () => {
     expect(icon('check', 28).getAttribute('width')).toBe('28');
   });
 
-  it.each<IconName>(['owl', 'play', 'pinned'])('fills the solid parts of %s', (name) => {
+  it.each<IconName>(['mark', 'play', 'pinned'])('fills the solid parts of %s', (name) => {
     const paths = $$('path', icon(name));
     const filled = paths.filter((path) => path.getAttribute('class') === 'rn-icon-fill');
     expect(filled).toHaveLength(1);

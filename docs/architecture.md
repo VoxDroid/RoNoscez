@@ -12,7 +12,7 @@ flowchart LR
   subgraph content["content.js (isolated)"]
     router["router"] --> runtime["runtime"]
     settings["settings"] --> runtime
-    runtime --> features["27 features"]
+    runtime --> features["29 features"]
     features --> ui["ui kit"]
     features --> api["api"] --> http["http"]
     features --> watcher["watcher"]
@@ -24,6 +24,8 @@ flowchart LR
   features -- "join" --> bridge
   http --> roblox[("*.roblox.com")]
   vault --> storage[("extension storage")]
+  background["background.js<br/>timer, only if turned on"] --> storage
+  background -.-> roblox
   options["options.html<br/>settings page and popup"] --> storage
 ```
 
@@ -40,7 +42,6 @@ flowchart LR
 | `src/catalog.ts` | The list of features: section, pages, default, options                               |
 | `locales`        | One file of texts per language                                                       |
 | `scripts`        | Build, manifest, artwork, size limits                                                |
-| `design/blender` | The scenes for the icons, as code                                                    |
 | `tests`          | See [testing](testing.md)                                                            |
 
 ## How a page starts
@@ -58,7 +59,8 @@ flowchart LR
 
 Roblox changes pages without loading them again. The
 [router](../src/core/router.ts) listens to the browser's Navigation API, so
-nothing polls and no function of the page is replaced.
+no function of the page is replaced and nothing has to look at the address again
+and again.
 
 ## Staying in the page
 
@@ -90,6 +92,15 @@ change goes on without it.
 
 Every note has a cell of its own. Saving one never touches another, and works
 without reading first, which a page that is closing has no time for.
+
+## The background script
+
+It opens the settings after installing, and that is all, unless somebody turns on
+_Also look while Roblox is closed_. Then a timer runs [`look()`](../src/core/online.ts)
+every two minutes, the same function that open pages use. Whoever looks first
+writes the time down, and the others skip their turn. The timer exists only while
+the feature, its option and the permission are all there; the script checks that
+whenever one of them changes.
 
 ## The bridge
 

@@ -68,12 +68,53 @@ export interface FakeChrome {
     openOptionsPage: () => Promise<void>;
     sendMessage: (message: unknown) => Promise<void>;
     getManifest: () => { version: string };
+    onStartup: FakeEvent<[]>;
+  };
+  alarms: {
+    onAlarm: FakeEvent<[{ name: string }]>;
+    set: Map<string, number>;
+    get: (name: string) => Promise<{ name: string } | undefined>;
+    create: (name: string, info: { periodInMinutes: number }) => Promise<void>;
+    clear: (name: string) => Promise<boolean>;
+  };
+  permissions: {
+    onRemoved: FakeEvent<[]>;
+    /** Whether the optional permission is there, and what the person says when asked. */
+    granted: boolean;
+    answer: boolean;
+    contains: () => Promise<boolean>;
+    request: (asked: chrome.permissions.Permissions) => Promise<boolean>;
+    remove: () => Promise<boolean>;
   };
   i18n: { getMessage: (key: string, values?: string[]) => string; getUILanguage: () => string };
 }
 
 export function fakeChrome(): FakeChrome {
+  const alarms: FakeChrome['alarms'] = {
+    onAlarm: new FakeEvent(),
+    set: new Map(),
+    get: async (name) => (alarms.set.has(name) ? { name } : undefined),
+    create: async (name, { periodInMinutes }) => void alarms.set.set(name, periodInMinutes),
+    clear: async (name) => alarms.set.delete(name),
+  };
+  const permissions: FakeChrome['permissions'] = {
+    onRemoved: new FakeEvent(),
+    granted: false,
+    answer: true,
+    contains: async () => permissions.granted,
+    request: async () => {
+      permissions.granted ||= permissions.answer;
+      return permissions.granted;
+    },
+    remove: async () => {
+      permissions.granted = false;
+      permissions.onRemoved.fire();
+      return true;
+    },
+  };
   return {
+    alarms,
+    permissions,
     storage: { local: new FakeStorage() },
     runtime: {
       onInstalled: new FakeEvent(),
@@ -81,6 +122,7 @@ export function fakeChrome(): FakeChrome {
       openOptionsPage: async () => undefined,
       sendMessage: async () => undefined,
       getManifest: () => ({ version: '1.0.0' }),
+      onStartup: new FakeEvent(),
     },
     i18n: {
       getMessage: (key, values = []) =>

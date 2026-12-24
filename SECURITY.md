@@ -25,7 +25,9 @@ What RoNoscez cannot protect you from:
 
 ## Limits by design
 
-- One permission, `storage`, and one website.
+- Two permissions, `storage` and `alarms`, and one website. Reading
+  `friends.roblox.com` from the background is optional, asked for only when
+  somebody turns that on, and given back when they turn it off.
 - Requests go to `https://<name>.roblox.com` only; the check is in one place.
 - The code never changes anything on an account. The token that Roblox requires
   for POST requests is sent only to Roblox and never saved.

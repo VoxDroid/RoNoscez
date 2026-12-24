@@ -1,4 +1,5 @@
-import { bool, id, map, num, obj, oneOf, type Parser, record, some, str } from './schema.ts';
+import type { Seen } from './online.ts';
+import { bool, id, map, maybe, num, obj, oneOf, type Parser, record, some, str } from './schema.ts';
 
 export const LONGEST_NAME = 200;
 export const LONGEST_NOTE = 2000;
@@ -123,6 +124,10 @@ const friend = obj({ id, name });
 const change = obj({ id, name, gone: bool, at: num });
 const watch = obj({ userId: id, at: num, friends: few(friend, 5000), changes: few(change, 200) });
 
+const sighting = obj({ at: num, game: maybe(name), placeId: maybe(id) });
+const seen: Parser<Seen> = obj({ userId: maybe(id), at: num, people: record(sighting) });
+const NOBODY: Seen = { userId: null, at: 0, people: {} };
+
 /** In the form that a text box gives it back, so that the two can be compared. */
 const note = map(str, (text) => text.replace(/\r\n?/g, '\n').slice(0, LONGEST_NOTE).trim());
 /** Notes by what they are about, without entries that cannot be ours. */
@@ -151,6 +156,8 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
     rows: new Cell(area, 'rows', obj({ order: few(name, 200), hidden: few(name, 200) }), { order: [], hidden: [] }, chosen),
     /** One entry for each account that was used in this browser. */
     friends: new Cell(area, 'friends', few(watch, 10), [], history),
+    /** When friends were last seen online. */
+    seen: new Cell(area, 'seen', seen, NOBODY, history),
     /** Every note is saved on its own, so that saving one can never touch another. */
     note: (about: string) => new Cell(area, NOTE + about, note, '', chosen),
     async notes(): Promise<Record<string, string>> {

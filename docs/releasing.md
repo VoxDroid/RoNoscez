@@ -16,7 +16,9 @@ without `node_modules`; `pnpm install --frozen-lockfile && pnpm run package`
 makes the same files.
 
 For the privacy questions of both stores: no data is collected. `storage` keeps
-settings, pins, notes and history in the browser. Access to `www.roblox.com` is
+settings, pins, notes and history in the browser. `alarms` and the optional access
+to `friends.roblox.com` are for _Also look while Roblox is closed_, which is off
+until somebody turns it on. Access to `www.roblox.com` is
 needed to add to its pages.
 
 ## By hand, signed in
@@ -28,6 +30,11 @@ needed to add to its pages.
 - [ ] The server browser starts with close servers. Join one, then go back to it.
 - [ ] Quick join starts Roblox.
 - [ ] A friend's profile shows mutual friends.
+- [ ] Last online shows a time for a friend who was just online, and "Online now"
+      for one who is.
+- [ ] "Also look while Roblox is closed" asks for permission, and gives it back
+      when it is turned off.
+- [ ] Friends who played lists the right people.
 - [ ] Friend changes appears on the Friends page after turning it on.
 - [ ] Your spending adds up on the Transactions page, and can be paused.
 - [ ] Streamer mode blurs the balance, names and notifications.

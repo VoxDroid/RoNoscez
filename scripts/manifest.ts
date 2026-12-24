@@ -1,4 +1,5 @@
 import pkg from '../package.json' with { type: 'json' };
+import { FRIENDS_ACCESS } from '../src/core/access.ts';
 
 export type Browser = 'chrome' | 'firefox';
 
@@ -14,7 +15,8 @@ export function manifest(browser: Browser): Record<string, unknown> {
     version: pkg.version,
     default_locale: 'en',
     icons,
-    permissions: ['storage'],
+    permissions: ['storage', 'alarms'],
+    optional_host_permissions: FRIENDS_ACCESS.origins,
     content_scripts: [
       { matches: [ROBLOX], js: ['content.js'], css: ['content.css'], run_at: 'document_start' },
       { matches: [ROBLOX], js: ['bridge.js'], run_at: 'document_start', world: 'MAIN' },

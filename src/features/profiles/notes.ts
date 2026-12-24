@@ -3,13 +3,14 @@ import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { LONGEST_NOTE } from '../../core/vault.ts';
 import { icon } from '../../ui/icons.ts';
+import { shelf } from '../../ui/shelf.ts';
 
 const PAUSE = 300;
 
 const WHERE = {
-  profile: ['.user-profile-header', 'append'],
-  experience: ['.game-description-container', 'before'],
-  community: ['.group-profile-header', 'append'],
+  profile: '.user-profile-header',
+  experience: '.game-calls-to-action',
+  community: '.group-profile-header',
 } as const;
 
 /** The style sheet of the extension does not reach into a shadow root. The colours do. */
@@ -17,8 +18,9 @@ const STYLE = `
 :is(button, textarea) { box-sizing: border-box; border: 0; border-radius: 8px; color: var(--rn-text); font: inherit; }
 :is(button, textarea):focus-visible { outline: 2px solid var(--rn-accent); outline-offset: 2px; }
 [hidden] { display: none !important; }
-button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; background: none; font-size: 13px; font-weight: 600; cursor: pointer; }
-button:hover { background: var(--rn-hover); }
+button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 14px 0; background: var(--rn-fill); font-size: 13px; font-weight: 600; cursor: pointer; }
+button:hover { background: var(--rn-fill-strong); }
+svg { fill: none; stroke: currentcolor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 textarea { display: block; width: 100%; max-width: 640px; padding: 10px 12px; background: var(--rn-fill); resize: vertical; field-sizing: content; }
 textarea::placeholder { color: var(--rn-faint); opacity: 1; }
 `;
@@ -32,8 +34,7 @@ textarea::placeholder { color: var(--rn-faint); opacity: 1; }
  */
 export const notes: Run<'notes'> = async ({ vault, page, signal, place, first }) => {
   const { kind, id } = page as { kind: keyof typeof WHERE; id: number };
-  const [selector, where] = WHERE[kind];
-  const anchor = await first(selector);
+  const anchor = await first(WHERE[kind]);
   const note = vault.note(`${kind}:${id}`);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -64,6 +65,7 @@ export const notes: Run<'notes'> = async ({ vault, page, signal, place, first })
   const edit = (open: boolean) => {
     text.hidden = !open && text.value.trim() === '';
     add.hidden = !text.hidden;
+    root.classList.toggle('rn-open', !text.hidden);
     if (open) text.focus();
   };
   const save = () => {
@@ -96,5 +98,5 @@ export const notes: Run<'notes'> = async ({ vault, page, signal, place, first })
   // Whatever was typed last must not get lost when the page goes away.
   signal.addEventListener('abort', save);
   addEventListener('pagehide', save, { signal });
-  place(root, where, anchor);
+  shelf(place, anchor, root);
 };
