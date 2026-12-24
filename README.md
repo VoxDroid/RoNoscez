@@ -1,0 +1,80 @@
+<p align="center"><img src="docs/images/owl.webp" width="160" height="160" alt=""></p>
+<h1 align="center">RoNoscez</h1>
+<p align="center">What the Roblox website leaves out. Fast, private, and it looks like it was always there.</p>
+
+![An experience on Roblox, with a panel of numbers and a list of badges by RoNoscez](docs/images/experience.webp)
+
+RoNoscez is a browser extension for Chrome, Edge, Brave, Opera and Firefox. It
+adds a server browser, badge dates, price history, quick search and
+[more](docs/features.md) to roblox.com.
+
+- **Private.** No server, no account, no tracking. It talks to Roblox and nobody
+  else, and its only permission is to save your settings in your browser.
+- **Safe for your account.** It only reads. It cannot buy, trade, send or
+  unfriend.
+- **Fast.** One script of about 75 kB, no polling, no framework.
+- **Native.** It uses Roblox's own colors, sizes and wording, in light and dark.
+- **Free.** All of it, with public code.
+
+## What it adds
+
+|                                                                                                            |                                                                         |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| ![Server browser](docs/images/servers.webp)                                                                | ![Price history of a limited item](docs/images/history.webp)            |
+| **Server browser.** The closest servers first, with ping and free places. Go back to a server you were in. | **Price history.** Whether today's price is a good one, before you buy. |
+| ![Quick search](docs/images/search.webp)                                                                   | ![Collectibles of a profile](docs/images/collectibles.webp)             |
+| **Quick search.** Press <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere.                                             | **Collectibles.** What a collection is worth, item by item.             |
+
+Also: badges by rarity with the date you won them, what all passes cost, hidden
+places, arranging and hiding rows on Home, pins, private notes, the price of an
+outfit, mutual friends, your spending, streamer mode. Every feature has its own
+switch. [The complete list](docs/features.md).
+
+![Settings](docs/images/settings.webp)
+
+## Install
+
+RoNoscez is not in the stores yet. Until then, you need
+[Node.js](https://nodejs.org) 22.18 or later:
+
+```sh
+corepack enable
+pnpm install
+pnpm build
+```
+
+- **Chrome, Edge, Brave, Opera** (123 or later): open `chrome://extensions`, turn
+  on _Developer mode_, choose _Load unpacked_ and select the folder `dist/chrome`.
+- **Firefox** (147 or later): open `about:debugging#/runtime/this-firefox`, choose
+  _Load Temporary Add-on_ and select `dist/firefox/manifest.json`. Firefox removes
+  it when it closes.
+
+Turn off other Roblox extensions that change the same pages, or you may see
+things twice.
+
+## How it compares
+
+[A comparison with ten other extensions](docs/comparison.md), including what they
+can do and RoNoscez cannot, and why there is no server region.
+
+## Good to know
+
+- RoNoscez is not made by, connected to or approved by Roblox. Roblox has
+  [rules for extensions](docs/comparison.md#robloxs-rules); please read them.
+- Fake Roblox extensions
+  [steal accounts](https://research.checkpoint.com/2026/hidden-infostealers-in-browser-extensions-a-youtube-campaign-targeting-roblox-players/).
+  Never install one from a video or a chat, and never give anyone your cookie.
+
+## Documentation
+
+| For everyone                     | For developers                                                          |
+| -------------------------------- | ----------------------------------------------------------------------- |
+| [Features](docs/features.md)     | [Contributing](CONTRIBUTING.md)                                         |
+| [Comparison](docs/comparison.md) | [Architecture](docs/architecture.md) and [decisions](docs/decisions.md) |
+| [Privacy](PRIVACY.md)            | [Testing](docs/testing.md) and [releasing](docs/releasing.md)           |
+| [Security](SECURITY.md)          | [Design](docs/design.md)                                                |
+| [Changelog](CHANGELOG.md)        | [Roblox services](docs/roblox-services.md)                              |
+
+## License
+
+[GPL-3.0-or-later](LICENSE). Roblox is a trademark of Roblox Corporation.

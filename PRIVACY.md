@@ -1,0 +1,60 @@
+# Privacy
+
+Last changed: 24 December 2026
+
+**RoNoscez collects nothing.** There is no server, no analytics and no account.
+Nobody, including the people who make it, can see what you do with it.
+
+## What it saves
+
+In your browser, in the extension's own storage. Websites cannot open it:
+
+| What                                                     | When                                     |
+| -------------------------------------------------------- | ---------------------------------------- |
+| Settings that differ from the defaults                   | when you change them                     |
+| Pinned and hidden experiences, order of the rows on Home | when you choose them                     |
+| Private notes                                            | when you write them                      |
+| The last servers you joined through RoNoscez             | when you join; can be turned off         |
+| The last items you looked at                             | when you open an item; can be turned off |
+| Your friends list, and who joined or left it             | only if you turn on _Friend changes_     |
+
+You can see and delete all of it on the settings page under _Your data_. Removing
+the extension deletes it too. A backup file is written only when you ask for it,
+and it contains everything in this table.
+
+In a private window, RoNoscez does not add to the servers, the items or the
+friends list. What you choose or write yourself is saved there too.
+
+If several people use the same browser profile, they share this data. Only the
+friends lists are kept apart, one for each Roblox account.
+
+### What Roblox could see
+
+What RoNoscez draws in a page is part of that page, and scripts of the page can
+read a page. So Roblox could see, for example, your pins, your recently viewed
+items or a note while they are on the screen, just as with every extension that
+adds to a website. Nothing suggests that Roblox looks for them.
+
+Notes get some extra care: they sit in a closed part of the page, so tools that
+record pages do not come across them. That is no wall. A script that is after them
+could still find them, or watch which keys you press. Do not write passwords or
+other secrets in a note.
+
+## Who it talks to
+
+Only Roblox (`https://*.roblox.com`). Requests are sent with your Roblox
+sign-in, just like those of the website, because some answers depend on who you
+are. Pictures come from `rbxcdn.com`, which is also Roblox. An answer that points
+to another address is not followed. What Roblox does with requests is described in
+[Roblox's privacy policy](https://www.roblox.com/info/privacy).
+
+What it asks for is listed in [Roblox services](docs/roblox-services.md).
+
+## What it may do
+
+| Permission                       | Why                                |
+| -------------------------------- | ---------------------------------- |
+| `storage`                        | to save what is in the table above |
+| Read and change `www.roblox.com` | to add to its pages                |
+
+It cannot read your cookies or password, see other websites, or change requests.

@@ -1,0 +1,95 @@
+# Features
+
+RoNoscez has 27 features. Each one has its own switch, and a change works at
+once in every open Roblox tab. Three things that change how the site looks, and
+the friends list check, are off until you turn them on.
+
+"Needs an account" means that Roblox only answers when you are signed in.
+
+## Experiences
+
+| Feature         | What it does                                                                                                                                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **At a glance** | Rating with exact likes and dislikes, dates of creation and last update, visits per day, the place and universe ID (press to copy), and buttons to pin or hide. Signed in, it also shows how long you played this week, as counted by Roblox. |
+| **Badges**      | Replaces Roblox's list with one that shows how rare each badge is and how many people have it. Sort by rarity or date. Signed in, it shows which ones you won and when, and what is left.                                                     |
+| **Passes**      | What all passes cost together, and, signed in, which ones you own and what is still missing.                                                                                                                                                  |
+| **Places**      | Every place inside an experience, each with a join button. Appears only when there is more than one.                                                                                                                                          |
+
+## Servers
+
+| Feature            | What it does                                                                                                                                                                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Server browser** | Servers with their average ping, players and free places. Signed in, the list starts with the servers that Roblox itself expects to be closest to you. Filter by free places, join any server, copy a link to it, or go back to one you joined before. Servers that run slowly are marked. |
+| **Quick join**     | A button under Play that finds a good server for you: best connection, quiet or busy. Its menu also takes you back to your last server.                                                                                                                                                    |
+
+RoNoscez does not show the country of a server.
+[Why not](comparison.md#why-there-is-no-server-region).
+
+## Finding things
+
+| Feature                | What it does                                                                                                                                                                             |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Quick search**       | <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) on any page. Finds experiences, people and communities, and jumps to pages of the site. Works with the keyboard alone. |
+| **Peek**               | Rest the pointer on an experience to see its numbers without opening it.                                                                                                                 |
+| **Card buttons**       | Play, pin or hide straight from an experience card. With the keyboard: <kbd>Tab</kbd> from a card to its buttons, then the arrow keys.                                                   |
+| **Arrange Home**       | Put the rows of Home in your own order and hide the ones you never use. Rows with ads in them can move but not be hidden.                                                                |
+| **Pinned experiences** | Your pinned experiences at the top of Home and Charts.                                                                                                                                   |
+| **Hidden experiences** | Leaves out the experiences you chose to hide, everywhere on the site. Paid placements stay visible.                                                                                      |
+
+## People
+
+| Feature                  | What it does                                                                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Profile details**      | Exact join date, ID, and the total recent average price (RAP) of someone's collectibles. Press it to look through them, search and sort.                                     |
+| **Outfit price**         | What the outfit on a profile would cost today, item by item.                                                                                                                 |
+| **Mutual friends**       | The friends you share with somebody. Needs an account.                                                                                                                       |
+| **Private notes**        | A note on a person, an experience or a community, up to 2,000 characters. It is saved while you type and [stays in your browser](../PRIVACY.md#what-roblox-could-see).       |
+| **Friend changes** (off) | Remembers your friends list and shows on your own Friends page who joined or left it. It looks when you open Home (at most every 30 minutes) or that page. Needs an account. |
+
+## Marketplace
+
+| Feature                   | What it does                                                                                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Item details**          | Dates, copies, original price, favorites and ID.                                                                                                                                |
+| **Price history**         | A chart for limited items over 30 days, 90 days, a year or all time, with sales and whether today's price is above or below what people usually pay. Works with the arrow keys. |
+| **Recently viewed items** | The last items you looked at, on item pages and in the Marketplace.                                                                                                             |
+| **Your spending**         | On the Transactions page, adds up your purchases by experience and by year. It starts only when you press the button. Needs an account.                                         |
+| **Exact Robux**           | Your full balance at the top of the page instead of a rounded one. Needs an account.                                                                                            |
+
+## Communities
+
+| Feature               | What it does                                                                                    |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| **Community details** | Exact number of members, date of creation, total visits, and every experience of the community. |
+
+## Look
+
+| Feature                 | What it does                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| **Colors** (off)        | Your own accent color, and true black for dark mode.                          |
+| **Declutter** (off)     | Hides the "Get the app" links, the "Buy Robux" link or the footer. Never ads. |
+| **Streamer mode** (off) | Blurs your balance, names and notifications. Point at something to read it.   |
+| **Settings link**       | Adds RoNoscez to the menu behind the gear on Roblox.                          |
+
+## Your data
+
+The settings page lists everything that is saved and lets you remove single
+entries, save it all to a file, load it again, or delete everything. Loading and
+deleting ask for a second press. In the small window of the toolbar, loading a
+file opens the full settings page, because browsers close that window as soon as
+you choose a file.
+
+## Known limits
+
+- **Hidden experiences** are matched by their address. A card without a link to
+  the experience cannot be recognised.
+- **Ping** is the average of the players who are in a server. It says how good
+  the connection is for them, not for you. Signed in, "Best connection" is the
+  order in which Roblox lists servers for you. Signed out, it is the lowest
+  average ping, and the list says so.
+- **Long lists** stop at some point: 2,000 badges or passes, 500 places. The
+  number then ends with a "+".
+- **Your week** depends on a Roblox service meant for its own screen time page.
+  When Roblox does not answer, the value is left out.
+- The texts are in English. [Adding a language](../CONTRIBUTING.md#adding-a-language)
+  needs one file.
