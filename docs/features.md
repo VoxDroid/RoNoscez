@@ -1,6 +1,6 @@
 # Features
 
-RoNoscez has 45 features. Each one has its own switch, and a change works at
+RoNoscez has 49 features. Each one has its own switch, and a change works at
 once in every open Roblox tab. Three things that change how the site looks, and
 the friends list check, are off until you turn them on.
 
@@ -47,7 +47,11 @@ RoNoscez does not show the country of a server.
 | **Outfit price**          | What the outfit on a profile would cost today, item by item.                                                                                                                 |
 | **Mutual friends**        | The friends you share with somebody, and since when you are friends. Needs an account.                                                                                       |
 | **Communities in common** | The communities that you and somebody else are both in, and their role there. Needs an account.                                                                              |
-| **Friend requests**       | How old an account is and how many friends you share, on every request. Accounts younger than 30 days stand out. Needs an account.                                           |
+| **All friends** | Your whole friends list in one window. Search it, filter by who is online or playing, and sort it by last online, by how long you have been friends or by the age of the account. Needs an account. |
+| **Followers** | Says when somebody follows you, and shows numbers of followers in full instead of "2.7M". |
+| **Saved outfits** | The outfits that somebody saved, what is in each and what that costs today. |
+| **Peek at people** | Rest the pointer on somebody's name to see when they joined, how many friends and followers they have, and how many friends you share. |
+| **Friend requests**       | How old an account is and how many friends you share, on every request. Accounts younger than 30 days stand out. A filter leaves out new accounts, or everybody without mutual friends. Needs an account.                                           |
 | **Last online**           | When each friend was last online, and in what: on Home, in your friends list and on their profile. [How it knows](#last-online). Needs an account.                           |
 | **Private notes**         | A note on a person, an experience or a community, up to 2,000 characters. It is saved while you type and [stays in your browser](../PRIVACY.md#what-roblox-could-see).       |
 | **Friend changes** (off)  | Remembers your friends list and shows on your own Friends page who joined or left it. It looks when you open Home (at most every 30 minutes) or that page. Needs an account. |

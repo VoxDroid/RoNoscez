@@ -1,5 +1,6 @@
+import type { Api } from '../../api/index.ts';
 import { type Item, priceOf } from '../../api/items.ts';
-import { h } from '../../core/dom.ts';
+import { type Child, h } from '../../core/dom.ts';
 import { full } from '../../core/format.ts';
 import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
@@ -20,6 +21,33 @@ export function outfitCost(items: readonly Item[]): { total: number; unavailable
   return { total, unavailable };
 }
 
+/** What a set of items costs together, and each of them, the dearest first. */
+export function priceList(api: Pick<Api, 'thumbnails'>, items: readonly Item[]): Child {
+  const { total, unavailable } = outfitCost(items);
+  return [
+    facts(
+      { label: t('outfitTotal'), value: unavailable < items.length ? robux(total) : t('offSale') },
+      { label: t('itemsWorn'), value: full(items.length) },
+      { label: t('notForSale'), value: full(unavailable) },
+    ),
+    moreList(
+      [...items].sort((a, b) => (priceOf(b) ?? -1) - (priceOf(a) ?? -1)),
+      (item) => {
+        const price = priceOf(item);
+        return h(
+          'article',
+          { class: 'rn-row' },
+          picture(api.thumbnails.get('Asset', item.id)),
+          h('div', { class: 'rn-row-text' }, h('a', { href: `/catalog/${item.id}/item` }, item.name)),
+          price === null ? pill(t('offSale')) : price === 0 ? pill(t('free')) : robux(price),
+        );
+      },
+      20,
+      'rn-rows',
+    ),
+  ];
+}
+
 /** What it would cost today to buy everything that somebody is wearing. */
 export const outfitValue: Run<'outfitValue'> = async ({ api, page, signal, place, first }) => {
   const heading = await first('.profile-currently-wearing h2');
@@ -31,35 +59,7 @@ export const outfitValue: Run<'outfitValue'> = async ({ api, page, signal, place
   if (items.length === 0) return;
   const { total, unavailable } = outfitCost(items);
   const forSale = unavailable < items.length;
-  const dearestFirst = [...items].sort((a, b) => (priceOf(b) ?? -1) - (priceOf(a) ?? -1));
-
-  const show = () =>
-    openDialog(
-      t('outfit'),
-      [
-        facts(
-          { label: t('outfitTotal'), value: forSale ? robux(total) : t('offSale') },
-          { label: t('itemsWorn'), value: full(items.length) },
-          { label: t('notForSale'), value: full(unavailable) },
-        ),
-        moreList(
-          dearestFirst,
-          (item) => {
-            const price = priceOf(item);
-            return h(
-              'article',
-              { class: 'rn-row' },
-              picture(api.thumbnails.get('Asset', item.id)),
-              h('div', { class: 'rn-row-text' }, h('a', { href: `/catalog/${item.id}/item` }, item.name)),
-              price === null ? pill(t('offSale')) : price === 0 ? pill(t('free')) : robux(price),
-            );
-          },
-          20,
-          'rn-rows',
-        ),
-      ],
-      signal,
-    );
+  const show = () => openDialog(t('outfit'), priceList(api, items), signal);
   const open = button({
     label: total > 0 ? t('outfitCosts', full(total)) : t(forSale ? 'free' : 'offSale'),
     icon: 'coin',

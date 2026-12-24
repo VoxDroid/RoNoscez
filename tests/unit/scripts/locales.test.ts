@@ -52,7 +52,7 @@ const httpKinds = literals(/type ApiFailure = ([^;]+);/.exec(sources.get('src/co
 function mapped(prefix: string): string[] {
   const values: string[] = [];
   for (const code of sources.values()) {
-    const list = new RegExp(`\\[([^\\]]*)\\] as const\\)\\.map\\([\\s\\S]{0,80}?t\\(\`${prefix}_\\$\\{`, 'g');
+    const list = new RegExp(`\\[([^[\\]]*)\\] as const\\)\\.map\\([\\s\\S]{0,80}?t\\(\`${prefix}_\\$\\{`, 'g');
     for (const match of code.matchAll(list)) values.push(...literals(match[1] ?? ''));
   }
   return values;
@@ -69,6 +69,9 @@ const DYNAMIC: Record<string, readonly string[]> = {
   sort: mapped('sort'),
   show: mapped('show'),
   communities: mapped('communities'),
+  friends: mapped('friends'),
+  friendsBy: mapped('friendsBy'),
+  requests: mapped('requests'),
   prefer: mapped('prefer'),
   join: choices('quickJoin', 'prefer'),
   joinAbout: choices('quickJoin', 'prefer'),

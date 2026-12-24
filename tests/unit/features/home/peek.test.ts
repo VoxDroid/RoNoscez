@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PAUSE } from '../../../../src/features/home/peek.ts';
+import { PAUSE } from '../../../../src/ui/peek.ts';
 import { $, $$, run, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 import { addCard, addElsewhere, experience, hover, saveElsewhere } from './fixtures.ts';
@@ -31,6 +31,15 @@ beforeEach(() => {
 });
 
 describe('peek', () => {
+  it('is above everything else', async () => {
+    const show = vi.spyOn(HTMLElement.prototype, 'showPopover');
+    const link = addCard(20, 'One');
+    await run('cardPeek', HOME, routes());
+    hover(link);
+    await rest();
+    expect(show.mock.contexts).toEqual([$('.rn-peek')]);
+  });
+
   it('waits until the pointer rests on a card', async () => {
     const link = addCard(20, 'One');
     const { roblox } = await run('cardPeek', HOME, routes());

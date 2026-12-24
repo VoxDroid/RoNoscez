@@ -464,8 +464,11 @@
   background: rgb(255 255 255 / 18%);
 }
 
+/* The browser would put it in the middle of the screen. */
 .rn-peek {
   position: fixed;
+  inset: auto;
+  margin: 0;
   z-index: 1200;
   width: 300px;
   padding: 14px;
@@ -722,6 +725,26 @@
 
 .rn-inventory-search {
   margin-bottom: 12px;
+}
+
+/* On a line of its own, with the cards of Roblox below it. */
+.rn.rn-request-filter {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  clear: both;
+  padding: 0 0 12px;
+}
+
+.rn-friend-list {
+  margin-bottom: 12px;
+}
+
+.rn .rn-peek-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
 }
 
 .rn.rn-request {

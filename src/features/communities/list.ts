@@ -122,7 +122,7 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
     list.classList.add('rn-column');
     if (waiting.size === 0) {
       queueMicrotask(() => {
-        if (!signal.aborted) for (const list of waiting) arrange(list);
+        for (const list of waiting) arrange(list);
         waiting.clear();
       });
     }
@@ -139,6 +139,7 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
     }, signal);
   }
   signal.addEventListener('abort', () => {
+    waiting.clear();
     for (const link of document.querySelectorAll<HTMLElement>(LINK)) {
       link.style.order = '';
       link.classList.remove('rn-row-off', 'rn-in-folder');

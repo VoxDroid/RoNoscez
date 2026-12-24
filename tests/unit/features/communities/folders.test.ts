@@ -75,6 +75,9 @@ describe('folders in the list of your communities', () => {
     expect(seen()).toEqual(['[Games1]', 'c3', 'c2', 'c4']);
     expect(seen('.mine')).toEqual(['[Games1]', 'c1']);
     byName('Close', $('dialog')).click();
+    byName('Folders').click();
+    expect(byName<HTMLSelectElement>('Folder of C3').value).toBe('Games');
+    byName('Close', $('dialog')).click();
 
     $('.list .rn-folder').click();
     expect(seen()).toEqual(['[Games1]', 'c2', 'c4']);

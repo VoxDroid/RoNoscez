@@ -6,7 +6,8 @@ import { HOUR, url } from './shared.ts';
 /** Where Roblox keeps its pictures. */
 const PICTURE = /^https:\/\/[a-z0-9.-]+\.(?:rbxcdn|roblox)\.com\//;
 
-export type ThumbnailKind = 'GameIcon' | 'AvatarHeadShot' | 'BadgeIcon' | 'Asset' | 'BundleThumbnail' | 'GamePass' | 'GroupIcon';
+export type ThumbnailKind =
+  'GameIcon' | 'AvatarHeadShot' | 'Outfit' | 'BadgeIcon' | 'Asset' | 'BundleThumbnail' | 'GamePass' | 'GroupIcon';
 
 export function thumbnails(http: Http) {
   const batch = new Batch<string, string>(

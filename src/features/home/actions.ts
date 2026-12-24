@@ -4,9 +4,10 @@ import { join } from '../../core/join.ts';
 import type { Run } from '../../core/runtime.ts';
 import { promote } from '../../core/vault.ts';
 import { button } from '../../ui/controls.ts';
+import { onCard } from '../../ui/hover.ts';
 import type { IconName } from '../../ui/icons.ts';
 import { toast } from '../../ui/overlays.ts';
-import { type Card, isPaid, onCard } from './card.ts';
+import { type Card, cardAt, isPaid } from './card.ts';
 
 /** One floating group of buttons that moves to whichever card is in use. */
 export const cardActions: Run<'cardActions'> = ({ api, vault, options, isOn, signal, place }) => {
@@ -62,7 +63,7 @@ export const cardActions: Run<'cardActions'> = ({ api, vault, options, isOn, sig
   const leave = () => {
     bar.hidden = true;
   };
-  onCard({ enter, leave, moved: line, inside: (node) => bar.contains(node) }, signal);
+  onCard({ find: cardAt, enter, leave, moved: line, inside: (node) => bar.contains(node) }, signal);
   // The buttons are at the end of the page, so Tab has to be led to them. They are one stop, not three.
   document.addEventListener(
     'keydown',

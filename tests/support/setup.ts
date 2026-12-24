@@ -39,6 +39,7 @@ beforeEach(() => {
   FakeIntersections.visible = true;
   // Nothing moves in the made-up browser.
   Element.prototype.getAnimations = () => [];
+  HTMLElement.prototype.showPopover = () => undefined;
   document.documentElement.innerHTML = '<head></head><body class="rbx-body light-theme"></body>';
   history.replaceState(null, '', 'https://www.roblox.com/home');
 });

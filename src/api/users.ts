@@ -153,6 +153,42 @@ export function users(http: Http) {
       return data.some((entry) => entry.id === other && entry.status === 'Friends');
     },
 
+    /** Whether somebody follows the person who is signed in. */
+    async follows(userId: number, signal?: AbortSignal): Promise<boolean> {
+      const shape = obj({ followings: some(obj({ userId: id, isFollowed: bool })) });
+      const address = url('friends', '/v1/user/following-exists');
+      const { followings } = await http.post(address, { targetUserIds: [userId] }, shape, { signal });
+      return followings.some((entry) => entry.userId === userId && entry.isFollowed);
+    },
+
+    async counts(userId: number, signal?: AbortSignal): Promise<{ friends: number; followers: number; following: number }> {
+      const count = async (kind: string) => {
+        const address = url('friends', `/v1/users/${userId}/${kind}/count`);
+        return (await http.get(address, obj({ count: num }), { ttl: 5 * MINUTE, signal })).count;
+      };
+      const [friends, followers, following] = await Promise.all([count('friends'), count('followers'), count('followings')]);
+      return { friends, followers, following };
+    },
+
+    /** The outfits that somebody saved. */
+    outfits: (userId: number, signal?: AbortSignal) =>
+      allPages(async (paginationToken) => {
+        const address = url('avatar', `/v2/avatar/users/${userId}/outfits`, {
+          itemsPerPage: 50,
+          isEditable: true,
+          paginationToken,
+        });
+        const shape = obj({ data: some(obj({ id, name: str })), paginationToken: or(str, '') });
+        const page = await http.get(address, shape, { ttl: 5 * MINUTE, signal });
+        return { data: page.data, next: page.paginationToken || null };
+      }, 20),
+
+    /** What is in an outfit. */
+    async outfit(outfitId: number, signal?: AbortSignal): Promise<Worn[]> {
+      const address = url('avatar', `/v3/outfits/${outfitId}/details`);
+      return (await http.get(address, obj({ assets: some(worn) }), { ttl: 5 * MINUTE, signal })).assets;
+    },
+
     /** The friends who have played an experience. */
     async whoPlayed(userId: number, universeId: number, signal?: AbortSignal): Promise<number[]> {
       const address = url('friends', `/v1/users/${userId}/friendsWhoPlayed`);

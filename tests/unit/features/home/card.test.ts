@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type Card, type CardListener, cardAt, onCard } from '../../../../src/features/home/card.ts';
+import { type Card, cardAt } from '../../../../src/features/home/card.ts';
+import { type CardListener, onCard } from '../../../../src/ui/hover.ts';
 import { $, page } from '../../../support/feature.ts';
 import { addCard, addElsewhere, hover } from './fixtures.ts';
 
@@ -60,11 +61,12 @@ describe('cardAt', () => {
 });
 
 describe('onCard', () => {
-  function follow(inside: CardListener['inside'] = () => false) {
+  function follow(inside: CardListener<Card>['inside'] = () => false) {
     const calls: string[] = [];
     const controller = new AbortController();
     const enter = (card: Card) => calls.push(`enter ${card.placeId}`);
-    onCard({ enter, leave: () => calls.push('leave'), moved: () => calls.push('moved'), inside }, controller.signal);
+    const listener = { find: cardAt, enter, leave: () => calls.push('leave'), moved: () => calls.push('moved'), inside };
+    onCard(listener, controller.signal);
     return { calls, controller };
   }
 

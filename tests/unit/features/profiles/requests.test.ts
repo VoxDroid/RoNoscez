@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { $, $$, page, run, textOf } from '../../../support/feature.ts';
+import { $, $$, choose, page, run, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 
 const WHERE = 'https://www.roblox.com/users/friends#!/friend-requests';
@@ -93,5 +93,34 @@ describe('friend requests', () => {
     await vi.waitFor(() => expect(roblox.calls).toHaveLength(1));
     await settle();
     expect(lines()).toEqual([]);
+  });
+
+  it('leaves out who does not fit the filter, and nobody it knows nothing about', async () => {
+    page(`<ul>${card(1)}${card(2)}${card(3)}</ul>`);
+    const { stop } = await run('friendRequests', WHERE, {
+      [INSIGHTS]: {
+        userInsights: [
+          { targetUser: 1, profileInsights: [at('2019-03-02T12:00:00Z')] },
+          { targetUser: 2, profileInsights: [at('2026-06-12T12:00:00Z'), mutual] },
+        ],
+      },
+    });
+    const visible = () => $$('li:not([data-rn-out])').map((item) => item.id);
+    await vi.waitFor(() => expect(lines()).toHaveLength(2));
+    expect($$('.rn-request-filter')).toHaveLength(1);
+    expect($('ul').previousElementSibling).toBe($('.rn-request-filter'));
+    choose('Filter', 'mutual');
+    expect(visible()).toEqual(['2', '3']);
+    expect(textOf($('.rn-request-filter [role=status]'))).toBe('1 left out on this page');
+    choose('Filter', 'all');
+    expect(textOf($('.rn-request-filter [role=status]'))).toBe('');
+    choose('Filter', 'old');
+    expect(visible()).toEqual(['1', '3']);
+    // Somebody else in the same card is not left out for who was there before.
+    $('li').id = '4';
+    choose('Filter', 'mutual');
+    await vi.waitFor(() => expect(visible()).toEqual(['4', '2', '3']));
+    stop();
+    expect($$('[data-rn-out], .rn')).toHaveLength(0);
   });
 });

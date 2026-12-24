@@ -33,11 +33,15 @@ import { recentItems } from './marketplace/recent.ts';
 import { spending } from './marketplace/spending.ts';
 import { tradeBalance } from './marketplace/trades.ts';
 import { sharedCommunities } from './profiles/communities.ts';
+import { connections } from './profiles/connections.ts';
 import { profileFacts } from './profiles/facts.ts';
+import { friendList } from './profiles/friends.ts';
 import { mutualFriends } from './profiles/mutual.ts';
 import { notes } from './profiles/notes.ts';
 import { lastOnline } from './profiles/online.ts';
 import { outfitValue } from './profiles/outfit.ts';
+import { savedOutfits } from './profiles/outfits.ts';
+import { personPeek } from './profiles/peek.ts';
 import { friendRequests } from './profiles/requests.ts';
 import { friendWatch } from './profiles/watch.ts';
 import { serverBrowser } from './servers/browser.ts';
@@ -46,6 +50,10 @@ import { quickJoin } from './servers/quick.ts';
 /** The code behind every entry in the catalogue. The type makes sure none is missing. */
 export const features: Features = {
   motion,
+  connections,
+  friendList,
+  savedOutfits,
+  personPeek,
   menuEntries,
   communityMember,
   pendingCommunities,
