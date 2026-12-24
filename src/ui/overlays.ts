@@ -108,7 +108,14 @@ export function openMenu(anchor: HTMLElement, items: readonly MenuItem[], signal
     },
     { ...scope, capture: true },
   );
-  addEventListener('scroll', () => close(false), { ...scope, passive: true, capture: true });
+  addEventListener(
+    'scroll',
+    (event) => {
+      // Only when the button moves away. Roblox has carousels that scroll by themselves.
+      if ((event.target as Node).contains(anchor)) close(false);
+    },
+    { ...scope, passive: true, capture: true },
+  );
   addEventListener('resize', () => close(false), scope);
 
   openMenus.set(anchor, () => close(true));

@@ -201,6 +201,14 @@ describe('openMenu', () => {
     expect(document.activeElement).not.toBe(anchor);
   });
 
+  it('stays open while something else on the page scrolls', () => {
+    const { menu } = setup();
+    const carousel = h('div');
+    document.body.append(carousel);
+    carousel.dispatchEvent(new Event('scroll'));
+    expect(menu.isConnected).toBe(true);
+  });
+
   it('stays open on a press on itself or on its anchor', () => {
     const { anchor, menu, entries } = setup();
     pointerDown(entries[1] as Element);
