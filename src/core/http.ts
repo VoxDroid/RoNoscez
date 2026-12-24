@@ -34,7 +34,10 @@ export interface RequestOptions {
 
 interface PostOptions {
   signal?: AbortSignal | undefined;
-  /** Never asks again when Roblox is busy. For a change, which may be out of date by then. */
+  /**
+   * Goes out at once and one time, or not at all. For a change: by the time that Roblox is less busy, or has handed
+   * out a new token, what it is based on may not be true any more.
+   */
   once?: boolean;
 }
 
@@ -131,6 +134,7 @@ export class Http {
     const { host, protocol } = new URL(url);
     if (protocol !== 'https:' || !/^[a-z]+\.roblox\.com$/.test(host)) throw new ApiError('forbidden', url);
     const lane = this.#lane(host);
+    if (sending.once && (lane.running >= PER_HOST || lane.quietUntil > this.#options.now())) throw new ApiError('busy', url);
     await this.#enter(lane);
     try {
       // Everyone who asked may have left the page while this waited in line.
@@ -156,6 +160,7 @@ export class Http {
       const token = response.headers.get('x-csrf-token');
       if (response.status === 403 && token && !refreshed) {
         this.#csrf = token;
+        if (sending.once) throw new ApiError('forbidden', url, response.status);
         refreshed = true;
         tries--;
         continue;

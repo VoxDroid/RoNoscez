@@ -1,6 +1,8 @@
 import type { ToWear, WornNow } from '../../api/avatar.ts';
+import type { Api } from '../../api/index.ts';
 import { fill, h } from '../../core/dom.ts';
 import { full } from '../../core/format.ts';
+import { ApiError, type ApiFailure } from '../../core/http.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { button, searchBox, select } from '../../ui/controls.ts';
@@ -47,67 +49,99 @@ export function same(one: readonly WornNow[], other: readonly WornNow[]): boolea
 }
 
 /** Time to read what went wrong before the page loads again. */
-export const READING = 5000;
+export const READING = 3500;
+
+/** What Roblox answers when it turned a change away, so that nothing happened. */
+const TURNED_AWAY: readonly unknown[] = ['busy', 'signedOut', 'forbidden'] satisfies ApiFailure[];
+
+/** Set while a save is on its way or the page is about to load again, also when the feature is turned off and on. */
+const busy = new WeakSet<Api>();
 
 /** Wears up to ten accessories of any kind, such as ten hats. It saves on a press of its own button only. */
 export const wearMore: Run<'wearMore'> = async ({ api, signal, place, first }) => {
   const side = await first('.left-wrapper > .section-content');
   const address = location.pathname;
-  // Roblox's own editor still knows the old list, and its next save would bring that back.
-  const reload = () => {
-    if (location.pathname === address) location.reload();
-  };
 
   const open = () => {
-    const body = h('div');
+    if (busy.has(api)) return;
+    const news = h('div', { role: 'alert' });
+    const content = h('div');
     const closing = new AbortController();
     const here = AbortSignal.any([signal, closing.signal]);
-    let saving = false;
-    /** Whether anything was sent, whatever came of it. */
+    /** Whether the avatar may have changed since the page was loaded. */
     let changed = false;
-    const dialog = openDialog(t('wearMore'), body, signal, 'rn-wide-dialog');
+    // Roblox's own editor still knows the old list, and its next save would bring that back.
+    const leave = (wait: number) => {
+      if (!changed || location.pathname !== address) {
+        busy.delete(api);
+        return;
+      }
+      busy.add(api);
+      setTimeout(() => {
+        busy.delete(api);
+        // Not a page that was opened in the meantime.
+        if (location.pathname === address) location.reload();
+      }, wait);
+    };
+    const dialog = openDialog(t('wearMore'), [news, content], signal, 'rn-wide-dialog');
     dialog.addEventListener('close', () => {
       closing.abort();
       // A save that is on its way loads the page itself, and leaving now would cut it off.
-      if (changed && !saving) reload();
+      if (!busy.has(api)) leave(0);
     });
 
-    const start = (message?: string) =>
+    const start = () =>
       loadInto({
-        into: body,
+        into: content,
         signal: here,
         load: () => Promise.all([api.avatar.worn(here), api.avatar.owner(here)]),
-        show: ([before, owner]) => [message && h('p', { class: 'rn-wear-news', role: 'alert' }, message), edit(before, owner)],
+        show: ([before, owner]) => {
+          news.firstElementChild?.append(` ${t('wearNow')}`);
+          return edit(before, owner);
+        },
       });
-    const over = (message: string | null) => {
-      saving = false;
-      opener.disabled = false;
-      if (!here.aborted) {
-        if (message) void start(message);
-        else dialog.close();
-      } else if (changed) {
-        if (message) toast(message, 'warning');
-        setTimeout(reload, message ? READING : 0);
+    /** `problem` is null when all went well, and empty when there is nothing to tell. */
+    const over = (problem: string | null) => {
+      if (here.aborted) {
+        if (problem) toast(problem, 'warning');
+        leave(problem ? READING : 0);
+        return;
       }
+      busy.delete(api);
+      if (problem === null) return dialog.close();
+      fill(news, h('p', { class: 'rn-wear-news' }, problem));
+      void start();
     };
 
     /**
      * Saving takes off whatever is not in the list, so the list has to be right:
      * nothing is sent unless it is still the same person, wearing the same things.
      */
-    const store = async (before: readonly WornNow[], owner: number, picked: readonly number[]) => {
-      saving = true;
-      // A second window would start from what is about to change.
-      opener.disabled = true;
-      try {
-        const now = await api.avatar.worn(here);
-        if ((await api.avatar.owner(here)) !== owner || !same(before, now)) return over(t('wearOther'));
-        here.throwIfAborted();
-        changed = true;
-        const { success, refused } = await api.avatar.wear(wearing(now, picked));
-        over(success && refused.length === 0 ? null : t('wearRefused'));
-      } catch {
-        over(changed ? t('wearUnsure') : t('wearNotSent'));
+    const store = async (before: readonly WornNow[], owner: number, picked: readonly number[]): Promise<string | null> => {
+      let asked = false;
+      for (let again = true; ; again = false) {
+        let sent = false;
+        try {
+          const person = await api.avatar.owner(here);
+          // Last, because it is what the change is based on.
+          const now = await api.avatar.worn(here);
+          if (person !== owner || !same(before, now)) return t('wearOther');
+          here.throwIfAborted();
+          sent = asked = true;
+          const { success, refused } = await api.avatar.wear(wearing(now, picked));
+          changed = true;
+          return success && refused.length === 0 ? null : t('wearRefused');
+        } catch (error) {
+          const kind = error instanceof ApiError && error.kind;
+          // Usually Roblox wants a new token, which is there now. It takes another look too, because it may be the token of somebody else.
+          if (kind === 'forbidden' && again) continue;
+          if (sent && !TURNED_AWAY.includes(kind)) {
+            changed = true;
+            return t('wearUnsure');
+          }
+          // Closing the window before anything was sent is a way to call it off.
+          return here.aborted && !asked ? '' : t('wearNotSent');
+        }
       }
     };
 
@@ -127,7 +161,10 @@ export const wearMore: Run<'wearMore'> = async ({ api, signal, place, first }) =
         label: t('wearSave'),
         kind: 'primary',
         onClick: () => {
-          void store(before, owner, [...chosen.keys()]);
+          // A second window would start from what is about to change.
+          busy.add(api);
+          fill(news);
+          void store(before, owner, [...chosen.keys()]).then(over);
           // What is on its way cannot be changed any more, and it should not look as if it could.
           frame.inert = true;
           save.disabled = true;

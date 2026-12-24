@@ -150,7 +150,8 @@ describe('wearing up to ten accessories', () => {
     // Nothing that is pressed now makes a difference to what is sent.
     expect(save().disabled).toBe(true);
     expect($('.rn-worn').parentElement?.inert).toBe(true);
-    expect(byName(TITLE).disabled).toBe(true);
+    byName(TITLE).click();
+    expect($$('dialog')).toHaveLength(1);
     save().click();
     byName('Take off Thing 2').click();
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
@@ -178,7 +179,7 @@ describe('wearing up to ten accessories', () => {
     await vi.waitFor(() => expect(alertText()).toContain('Nothing was saved, because your avatar or account changed'));
     expect(roblox.to(SAVE)).toHaveLength(0);
     expect(worn()).not.toContain('Hat 100');
-    expect(byName(TITLE).disabled).toBe(false);
+    expect(alertText()).toContain('Here is what you wear now.');
     byName('Close', $('dialog')).click();
     await pause();
     expect(reload).not.toHaveBeenCalled();
@@ -193,7 +194,7 @@ describe('wearing up to ten accessories', () => {
     tile('Hat 100').click();
     answers = [odd];
     save().click();
-    await vi.waitFor(() => expect(alertText()).toContain('Nothing was saved, because Roblox could not be asked'));
+    await vi.waitFor(() => expect(alertText()).toContain('Nothing was saved, because Roblox did not answer as it should'));
     expect(roblox.to(SAVE)).toHaveLength(0);
   });
 
@@ -201,7 +202,6 @@ describe('wearing up to ten accessories', () => {
     ['says no', { success: false }, 'Roblox did not accept all of this.'],
     ['leaves something out', { success: true, invalidAssetIds: [100] }, 'Roblox did not accept all of this.'],
     ['breaks', status(500), 'Roblox did not say whether this was saved.'],
-    ['is busy', status(429), 'Roblox did not say whether this was saved.'],
     ['says something odd', { hello: 1 }, 'Roblox did not say whether this was saved.'],
   ])('shows what is worn after all when Roblox %s, and loads the page again after closing', async (_, answer, text) => {
     let now = WORN;
@@ -224,6 +224,68 @@ describe('wearing up to ten accessories', () => {
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
   });
 
+  it.each([
+    ['is busy', 429, 1],
+    ['says that nobody is signed in', 401, 1],
+    ['does not allow it', 403, 2],
+  ])('knows that nothing was saved when Roblox %s', async (_, code, times) => {
+    const { roblox } = await ready({ [SAVE]: status(code) });
+    tile('Hat 100').click();
+    save().click();
+    await vi.waitFor(() => expect(alertText()).toContain('Nothing was saved, because Roblox did not answer as it should.'));
+    expect(roblox.to(SAVE)).toHaveLength(times);
+    byName('Close', $('dialog')).click();
+    await pause();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('looks again who is signed in before it tries again with a new token', async () => {
+    let owner = 7;
+    const { roblox } = await ready({
+      [OWNER]: () => ({ id: owner }),
+      [SAVE]: () => {
+        owner = 8;
+        return status(403, { 'x-csrf-token': 'of somebody else' });
+      },
+    });
+    tile('Hat 100').click();
+    save().click();
+    await vi.waitFor(() => expect(alertText()).toContain('your avatar or account changed'));
+    expect(roblox.to(SAVE)).toHaveLength(1);
+  });
+
+  it('gets a new token when it needs one', async () => {
+    let turns = 0;
+    const { roblox } = await ready({
+      [SAVE]: () => (++turns === 1 ? status(403, { 'x-csrf-token': 'new' }) : { success: true }),
+    });
+    tile('Hat 100').click();
+    save().click();
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(roblox.to(SAVE)).toHaveLength(2);
+    expect(roblox.to(NOW)).toHaveLength(3);
+  });
+
+  it('tells each time only what happened that time', async () => {
+    let now: unknown = { assets: WORN };
+    let answer: unknown = { success: false };
+    const { roblox } = await ready({ [NOW]: () => now, [SAVE]: () => answer });
+    tile('Hat 100').click();
+    save().click();
+    await vi.waitFor(() => expect(alertText()).toContain('Roblox did not accept all of this.'));
+    await vi.waitFor(() => tile('Hat 100').click());
+    now = {};
+    answer = { success: true };
+    save().click();
+    await vi.waitFor(() => expect(alertText()).toContain('Nothing was saved, because Roblox did not answer'));
+    // What is worn cannot be shown, so it does not say that it is.
+    await vi.waitFor(() => expect($$('dialog .rn-empty')).toHaveLength(1));
+    expect(alertText()).not.toContain('Here is what you wear now.');
+    expect(roblox.to(SAVE)).toHaveLength(1);
+    byName('Close', $('dialog')).click();
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+  });
+
   it('sends nothing when it is closed before the check is done', async () => {
     let answer: (value: unknown) => void = () => undefined;
     let slow = false;
@@ -237,10 +299,13 @@ describe('wearing up to ten accessories', () => {
     save().click();
     byName('Close', $('dialog')).click();
     answer({ assets: WORN });
-    await vi.waitFor(() => expect(byName(TITLE).disabled).toBe(false));
     await pause();
+    expect($$('.rn-toast')).toHaveLength(0);
     expect(roblox.to(SAVE)).toHaveLength(0);
     expect(reload).not.toHaveBeenCalled();
+    slow = false;
+    byName(TITLE).click();
+    await vi.waitFor(() => expect($$('dialog [aria-pressed]')).toHaveLength(12));
   });
 
   describe('closed while it is being saved', () => {
@@ -257,7 +322,8 @@ describe('wearing up to ten accessories', () => {
       byName('Close', $('dialog')).click();
       await pause();
       expect(reload).not.toHaveBeenCalled();
-      expect(byName(TITLE).disabled).toBe(true);
+      byName(TITLE).click();
+      expect($$('dialog[open]')).toHaveLength(0);
       return finish;
     }
 
@@ -273,10 +339,34 @@ describe('wearing up to ten accessories', () => {
       vi.useFakeTimers();
       finish({ success: false });
       await vi.advanceTimersByTimeAsync(1000);
-      expect($$('.rn-toast').map(textOf).join()).toContain('Roblox did not accept all of this.');
+      expect($$('.rn-toast').map(textOf)).toEqual(['Roblox did not accept all of this.']);
+      // The page is about to go, and a window with it.
+      byName(TITLE).click();
+      expect($$('dialog[open]')).toHaveLength(0);
       expect(reload).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(READING);
       expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('says so when Roblox wanted a new token, because it is not tried again', async () => {
+      const finish = await leave();
+      finish(status(403, { 'x-csrf-token': 'new' }));
+      await vi.waitFor(() => expect($$('.rn-toast').map(textOf).join()).toContain('Nothing was saved'));
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('leaves a page alone that was opened while the message was on the screen', async () => {
+      const finish = await leave();
+      const before = location.href;
+      vi.useFakeTimers();
+      finish({ success: false });
+      await vi.advanceTimersByTimeAsync(100);
+      history.replaceState(null, '', '/home');
+      await vi.advanceTimersByTimeAsync(READING);
+      history.replaceState(null, '', before);
+      expect(reload).not.toHaveBeenCalled();
+      byName(TITLE).click();
+      expect($$('dialog[open]')).toHaveLength(1);
     });
 
     it('leaves another page alone', async () => {
@@ -288,6 +378,16 @@ describe('wearing up to ten accessories', () => {
       expect(reload).not.toHaveBeenCalled();
       history.replaceState(null, '', before);
     });
+  });
+
+  it('does not mind being closed while the list is still loading', async () => {
+    const { errors } = await open({ [OWNED]: () => new Promise(() => undefined) });
+    await vi.waitFor(() => expect(worn()).toHaveLength(3));
+    choose('Kind', 'Hair');
+    byName('Close', $('dialog')).click();
+    await pause();
+    expect($$('dialog [role=alert]')).toHaveLength(0);
+    expect(errors).toEqual([]);
   });
 
   it('changes nothing when it is closed without saving', async () => {
@@ -312,7 +412,7 @@ describe('wearing up to ten accessories', () => {
   it('can try again when the list does not come', async () => {
     let broken = true;
     await open({ [OWNED]: (call: Call) => (broken ? status(500) : ROUTES[OWNED](call)) });
-    await vi.waitFor(() => expect($$('dialog [role=alert]')).toHaveLength(1));
+    await vi.waitFor(() => expect($$('dialog .rn-empty')).toHaveLength(1));
     broken = false;
     byName('Try again', $('dialog')).click();
     await vi.waitFor(() => expect($$('dialog [aria-pressed]')).toHaveLength(12));

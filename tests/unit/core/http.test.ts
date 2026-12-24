@@ -58,11 +58,25 @@ describe('what a change is based on, and the change', () => {
     expect(roblox.calls).toHaveLength(1);
   });
 
-  it('is sent again with the token that Roblox asks for, because the first was turned away', async () => {
+  it('is not sent again with a new token by itself, but the next one has it', async () => {
     let turns = 0;
     const { http, roblox } = setup({ 'games /a': () => (++turns === 1 ? status(403, { 'x-csrf-token': 'new' }) : { n: 1 }) });
+    expect(await failure(http.post(URL_A, {}, value, { once: true }))).toMatchObject({ kind: 'forbidden', status: 403 });
+    expect(roblox.calls).toHaveLength(1);
     expect(await http.post(URL_A, {}, value, { once: true })).toEqual({ n: 1 });
-    expect(roblox.calls).toHaveLength(2);
+  });
+
+  it('does not wait for its turn', async () => {
+    const { http, roblox } = setup({ 'games /a': status(429, { 'retry-after': '20' }) });
+    await failure(http.post(URL_A, {}, value, { once: true }));
+    expect(await failure(http.post(URL_A, {}, value, { once: true }))).toMatchObject({ kind: 'busy' });
+    expect(roblox.calls).toHaveLength(1);
+    expect(slept).toEqual([]);
+
+    const full = setup({ 'games /a': { n: 1 }, 'games /slow': () => new Promise(() => undefined) });
+    for (let index = 0; index < 6; index++) void full.http.get(`https://games.roblox.com/slow?${index}`, value);
+    expect(await failure(full.http.post(URL_A, {}, value, { once: true }))).toMatchObject({ kind: 'busy' });
+    expect(full.roblox.to('games /a')).toHaveLength(0);
   });
 });
 
