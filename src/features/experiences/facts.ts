@@ -1,0 +1,94 @@
+import type { Experience, Votes } from '../../api/experiences.ts';
+import { h } from '../../core/dom.ts';
+import { ago, day, full, moment, percent, short } from '../../core/format.ts';
+import { t } from '../../core/i18n.ts';
+import type { Run } from '../../core/runtime.ts';
+import { promote } from '../../core/vault.ts';
+import { button } from '../../ui/controls.ts';
+import { empty, type Fact, facts, loadInto, panel } from '../../ui/layout.ts';
+import { copyText, toast } from '../../ui/overlays.ts';
+import { experienceMeta } from './meta.ts';
+
+const DAY = 86_400_000;
+
+/** Liked votes as a share of all votes, or null when nobody has voted. */
+export function rating(votes: Votes | null): number | null {
+  const total = votes ? votes.upVotes + votes.downVotes : 0;
+  return votes && total > 0 ? votes.upVotes / total : null;
+}
+
+export function visitsPerDay(experience: Experience, now = Date.now()): number {
+  return Math.round(experience.visits / Math.max(1, (now - experience.created) / DAY));
+}
+
+/** An id that can be copied with one press. */
+export function copyable(id: number): HTMLElement {
+  return button({ label: String(id), icon: 'copy', kind: 'quiet', size: 'small', onClick: () => void copyText(String(id)) });
+}
+
+function ratingFact(votes: Votes | null): Fact | null {
+  const share = rating(votes);
+  if (!votes || share === null) return null;
+  return {
+    label: t('rating'),
+    value: percent(share, 1),
+    hint: t('ratingHint', full(votes.upVotes), full(votes.downVotes)),
+  };
+}
+
+export const experienceFacts: Run<'experienceFacts'> = async (context) => {
+  const { api, vault, signal, place, first } = context;
+  const { universeId, placeId, rootPlaceId } = await experienceMeta(context);
+  const description = await first('.game-description-container');
+  const { root, body, actions } = panel(t('aboutTheNumbers'), 'experience-facts');
+
+  const experience = (name: string) => ({ universeId, placeId: rootPlaceId, name });
+  const same = (other: { universeId: number }) => other.universeId === universeId;
+
+  const listButton = async (cell: 'pins' | 'hidden') => {
+    const labels = cell === 'pins' ? (['pin', 'unpin'] as const) : (['hide', 'unhide'] as const);
+    const draw = (active: boolean) => {
+      const next = button({
+        label: t(labels[active ? 1 : 0]),
+        icon: cell === 'hidden' ? 'eyeOff' : active ? 'pinned' : 'pin',
+        size: 'small',
+        onClick: () => void flip(),
+      });
+      next.setAttribute('aria-pressed', String(active));
+      slot.replaceChildren(next);
+    };
+    const flip = async () => {
+      const name = (await api.experiences.get(universeId))?.name ?? String(universeId);
+      const list = await vault[cell].update((saved) =>
+        saved.some(same) ? saved.filter((other) => !same(other)) : promote(saved, experience(name), same, 500),
+      );
+      const active = list.some(same);
+      draw(active);
+      slot.querySelector('button')?.focus();
+      toast(t(cell === 'pins' ? (active ? 'pinned' : 'unpinned') : active ? 'hidden' : 'unhidden', name));
+    };
+    const slot = h('span', { class: 'rn-slot' });
+    draw((await vault[cell].get()).some(same));
+    vault[cell].onChange((saved) => draw(saved.some(same)), signal);
+    return slot;
+  };
+  actions.append(await listButton('pins'), await listButton('hidden'));
+
+  place(root, 'after', description);
+  await loadInto({
+    into: body,
+    signal,
+    load: () => Promise.all([api.experiences.get(universeId), api.experiences.votes(universeId).catch(() => null)]),
+    show: ([details, votes]) =>
+      details
+        ? facts(
+            ratingFact(votes),
+            { label: t('updated'), value: ago(details.updated), hint: moment(details.updated) },
+            { label: t('created'), value: day(details.created), hint: moment(details.created) },
+            { label: t('visitsPerDay'), value: short(visitsPerDay(details)), hint: t('visitsPerDayHint', full(details.visits)) },
+            { label: t('placeId'), value: copyable(placeId) },
+            { label: t('universeId'), value: copyable(universeId) },
+          )
+        : empty(t('noDetails')),
+  });
+};
