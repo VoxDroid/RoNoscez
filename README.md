@@ -11,9 +11,10 @@ adds a server browser, badge dates, price history, quick search and
 - **Private.** No server, no account, no tracking. It talks to Roblox and nobody
   else. When you install it, it may save things in your browser, set a timer and
   add to www.roblox.com, and nothing more.
-- **Safe for your account.** It only reads. It cannot buy, trade, send or
-  unfriend.
-- **Fast.** One script of about 94 kB and no framework. The only thing it repeats
+- **Safe for your account.** It reads, with one exception: it saves what your
+  avatar wears when you press Save in _Wear up to 10 accessories_. It cannot buy,
+  trade, send or unfriend.
+- **Fast.** One script of about 124 kB and no framework. The only thing it repeats
   is one small question every two minutes: which friends are online.
 - **Native.** It uses Roblox's own colors, sizes and wording, in light and dark.
 - **Free.** All of it, with public code.

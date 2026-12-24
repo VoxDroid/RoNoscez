@@ -10,10 +10,30 @@ gives up those features: no server region, no notifications, no trading values.
 In return there is nothing to leak, nothing to pay for, and nothing that stops
 working when a server is switched off.
 
-### 2. Read only
+### 2. Read only, with one exception
 
-RoNoscez never changes anything on an account. A bug can show a wrong number, but
-it cannot spend, send, unfriend or unequip.
+A bug in RoNoscez can show a wrong number, but it cannot spend, send or unfriend,
+because there is no code that does.
+
+The exception is _Wear up to 10 accessories_. People asked for it, Roblox itself
+accepts it, and what it changes can be changed back. Saving replaces the whole
+list of what an avatar wears, so a mistake would take things off. That is why:
+
+- it saves only after a press of its own button;
+- right before that, it asks Roblox again who is signed in and what they wear. If
+  either is not exactly as it was when the window opened, it sends nothing;
+- an answer that is not fully understood stops it, where other features would skip
+  the odd part;
+- everything that is not an accessory goes back exactly as it came;
+- the request goes out at once or not at all, and never again without a new look at
+  who and what. After anything but a clear yes, the window shows what is really
+  worn.
+
+It does not change Roblox's own editor, as other extensions do. That needs code
+inside of Roblox's page, which breaks whenever the page changes.
+
+[A test](../tests/unit/api/changes.test.ts) lists every request that could change
+something, so a second one cannot slip in.
 
 ### 3. No framework
 

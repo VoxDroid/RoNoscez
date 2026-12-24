@@ -1,7 +1,7 @@
 # Roblox services
 
-Everything that RoNoscez asks Roblox for. All of it only reads. The addresses
-are the ones the website itself uses; most are not documented, so every answer
+Everything that RoNoscez asks Roblox for. All of it only reads, except the
+last line of the table. The addresses are the ones the website itself uses; most are not documented, so every answer
 is checked before use and a change by Roblox leads to a clear message instead of
 wrong numbers. The code is in [`src/api`](../src/api).
 
@@ -39,15 +39,26 @@ wrong numbers. The code is in [`src/api`](../src/api).
 | `economy`    | `/v2/assets/{id}/details`                                                             | when an item was updated                                                                     | 1 h        |
 | `economy`    | `/v1/users/{id}/currency` ✱                                                           | your balance                                                                                 | 1 min      |
 | `apis`       | `/marketplace-sales/v1/item/{id}/resale-data`                                         | price history                                                                                | 10 min     |
-| `apis`       | `/transaction-records/v1/users/{id}/transactions` ✱                                   | your purchases                                                                               | 5 min      |
+| `apis`       | `/transaction-records/v1/users/{id}/transactions` ✱                                   | your purchases, and the other kinds                                                          | 5 min      |
 | `apis`       | `/search-api/omni-search`                                                             | search                                                                                       | 1 min      |
 | `groups`     | `/v1/groups/{id}`, `/v2/groups`                                                       | community and its date                                                                       | 5 min, 1 h |
 | `groups`     | `/v1/groups/{id}/roles`                                                               | ranks of a community                                                                         | 5 min      |
 | `groups`     | `/v1/groups/search/lookup`                                                            | communities by name                                                                          | 1 min      |
 | `thumbnails` | `/v1/batch` (POST)                                                                    | pictures, up to 100 at a time                                                                | 1 h        |
+| `friends`    | `/v1/users/{id}/friends/count`, `followers/count`, `followings/count`                 | exact numbers on a profile, and people under the pointer                                     | 5 min      |
+| `friends`    | `/v1/user/following-exists` (POST) ✱                                                  | whether somebody follows you                                                                 | –          |
+| `avatar`     | `/v2/avatar/users/{id}/outfits`                                                       | the outfits that somebody saved                                                              | 5 min      |
+| `avatar`     | `/v3/outfits/{id}/details`                                                            | what is in an outfit                                                                         | 5 min      |
+| `catalog`    | `/v1/assets/{id}/bundles`                                                             | bundles that contain an item                                                                 | 10 min     |
+| `apis`       | `/transaction-records/v1/users/{id}/transaction-types` ✱                              | which kinds of transactions you have                                                         | 5 min      |
+| `groups`     | `/v1/user/groups/pending` ✱                                                           | communities that have not answered you yet                                                   | 1 min      |
+| `users`      | `/v1/users/authenticated` ✱                                                           | who is signed in, before the avatar is saved                                                 | –          |
+| `avatar`     | `/v2/avatar/avatar` ✱                                                                 | what you wear, before and after it is saved                                                  | –          |
+| `avatar`     | `/v1/avatar-inventory` ✱                                                              | the accessories that you have                                                                | –          |
+| `avatar`     | `/v2/avatar/set-wearing-assets` (POST) ✱                                              | **changes what your avatar wears**, when you press Save                                      | –          |
 
 ✱ Needs an account. The POST requests carry a question that is too long for an
-address; they change nothing either.
+address; they change nothing, except the one that says so.
 
 ## Rules for requests
 

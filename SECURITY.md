@@ -29,6 +29,8 @@ What RoNoscez cannot protect you from:
   `friends.roblox.com` from the background is optional, asked for only when
   somebody turns that on, and given back when they turn it off.
 - Requests go to `https://<name>.roblox.com` only; the check is in one place.
-- The code never changes anything on an account. The token that Roblox requires
-  for POST requests is sent only to Roblox and never saved.
+- One request changes something on an account: it saves what the avatar wears,
+  after a press of its button ([why and how](docs/decisions.md#2-read-only-with-one-exception)).
+  The token that Roblox requires for POST requests is sent only to Roblox and
+  never saved.
 - Files of the extension cannot be loaded by websites.

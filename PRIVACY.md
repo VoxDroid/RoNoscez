@@ -9,16 +9,16 @@ The people who make it get nothing from your browser.
 
 In your browser, in the extension's own storage. Websites cannot open it:
 
-| What                                                     | When                                                                                |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Settings that differ from the defaults                   | when you change them                                                                |
-| Pinned and hidden experiences, order of the rows on Home | when you choose them                                                                |
-| Whether the menu is folded, order of your communities    | when you change them                                                                |
-| Private notes                                            | when you write them                                                                 |
-| The last servers you joined through RoNoscez             | when you join; can be turned off                                                    |
-| The last items you looked at                             | when you open an item; can be turned off                                            |
-| When a friend was last online, and in which experience   | while Roblox is open, or always if you choose that; _Last online_ can be turned off |
-| Your friends list, and who joined or left it             | only if you turn on _Friend changes_                                                |
+| What                                                                     | When                                                                                |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Settings that differ from the defaults                                   | when you change them                                                                |
+| Pinned and hidden experiences, order of the rows on Home and of the menu | when you choose them                                                                |
+| Whether the menu is folded, order and folders of your communities        | when you change them                                                                |
+| Private notes                                                            | when you write them                                                                 |
+| The last servers you joined through RoNoscez                             | when you join; can be turned off                                                    |
+| The last items you looked at                                             | when you open an item; can be turned off                                            |
+| When a friend was last online, and in which experience                   | while Roblox is open, or always if you choose that; _Last online_ can be turned off |
+| Your friends list, and who joined or left it                             | only if you turn on _Friend changes_                                                |
 
 You can see and delete all of it on the settings page under _Your data_. Removing
 the extension deletes it too. A backup file is written only when you ask for it,
@@ -50,6 +50,10 @@ sign-in, just like those of the website, because some answers depend on who you
 are. Pictures come from `rbxcdn.com`, which is also Roblox. An answer that points
 to another address is not followed. What Roblox does with requests is described in
 [Roblox's privacy policy](https://www.roblox.com/info/privacy).
+
+It changes one thing on your account, and only when you press Save: what your
+avatar wears, in _Wear up to 10 accessories_. A table that you save from _All
+transactions_ is written to your computer and sent nowhere.
 
 What it asks for is listed in [Roblox services](docs/roblox-services.md). Nearly
 all of it is asked when you open a page or press something. One question is

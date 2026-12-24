@@ -12,7 +12,7 @@ flowchart LR
   subgraph content["content.js (isolated)"]
     router["router"] --> runtime["runtime"]
     settings["settings"] --> runtime
-    runtime --> features["42 features"]
+    runtime --> features["53 features"]
     features --> ui["ui kit"]
     features --> api["api"] --> http["http"]
     features --> watcher["watcher"]

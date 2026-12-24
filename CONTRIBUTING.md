@@ -32,7 +32,8 @@ cannot be reached, delete it.
 
 - Something you would miss on every visit to Roblox.
 - It works with the `storage` permission and with Roblox's own services.
-- It only reads. Nothing may change an account.
+- It only reads. There is [one exception](docs/decisions.md#2-read-only-with-one-exception),
+  and there should not be a second one.
 - It respects [Roblox's rules](docs/comparison.md#robloxs-rules).
 
 Read [decisions](docs/decisions.md) before proposing something that goes against
