@@ -70,7 +70,8 @@ export function users(http: Http) {
       return userInsights
         .flatMap((user) => user.profileInsights)
         .flatMap((entry) => Object.entries(entry.mutualFriendInsight.mutualFriends))
-        .map(([key, { username, displayName }]) => ({ id: Number(key), name: username, displayName }));
+        .map(([key, { username, displayName }]) => ({ id: Number(key), name: username, displayName }))
+        .filter((friend) => Number.isSafeInteger(friend.id) && friend.id > 0);
     },
 
     /** Minutes that this person played each experience in the last seven days, as Roblox counts them. */
