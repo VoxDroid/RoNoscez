@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+reports/
+artifacts/
+.stryker-tmp/
+test-results/
+playwright-report/
+*.log
+*.blend1
+__pycache__/
+.DS_Store
+Thumbs.db
+
+# Local clones of other extensions, kept for study only. Never commit them.
+reference/
