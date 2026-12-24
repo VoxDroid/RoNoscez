@@ -17,6 +17,8 @@ const context = await chromium.launchPersistentContext(profile, {
   ...(process.env['RN_CHROMIUM'] ? { executablePath: process.env['RN_CHROMIUM'] } : { channel: 'chromium' }),
   headless: !process.env['RN_CHROMIUM'],
   locale: 'en-US',
+  // A hidden browser draws rarely, so a picture would show things half faded in.
+  reducedMotion: 'reduce',
   viewport: { width: 1280, height: 800 },
   deviceScaleFactor: 1.5,
   args: [
@@ -55,6 +57,8 @@ try {
   const game = 'https://www.roblox.com/games/920587237/Adopt-Me';
   let page = await open(game, (at) => at.locator('.rn-experience-facts .rn-fact'));
   await lift(page.locator('.rn-experience-facts'), 90);
+  // The badges come when they are close to the screen.
+  await page.locator('.rn-badges .rn-row img').first().waitFor({ timeout: 20_000 });
   await settle(page);
   await save('experience', await page.screenshot());
 

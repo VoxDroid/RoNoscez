@@ -28,12 +28,21 @@ adds a server browser, badge dates, price history, quick search and
 | ![Quick search](docs/images/search.webp)                                                                   | ![Collectibles of a profile](docs/images/collectibles.webp)             |
 | **Quick search.** Press <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere.                                             | **Collectibles.** What a collection is worth, item by item.             |
 
-Also: when your friends were last online, who of them played an experience or owns
-an item, how old the account behind a friend request is, a search for inventories
-and the avatar editor, which side of a trade is worth more, badges
-by rarity with the date you won them, what all passes cost, hidden places, arranging and hiding rows on Home, pins, private notes, the price of an
-outfit, mutual friends, your spending, streamer mode. Every feature has its own
-switch. [The complete list](docs/features.md).
+Also:
+
+- **Friends:** when they were last online, what they are playing right now, who
+  played an experience or owns an item, mutual friends, and how old the account
+  behind a friend request is.
+- **Avatar and items:** up to ten accessories at once, saved outfits and what they
+  cost, a search for inventories and the avatar editor, owners of limited items.
+- **Trades and Robux:** all your trades and who got more, every transaction in one
+  list that you can save, and what you spent.
+- **Experiences:** badges by rarity with the date you won them, what all passes
+  cost, and places that the page does not show.
+- **The site itself:** arrange Home and the menu, fold the menu away, folders for
+  communities, pins, private notes and streamer mode.
+
+Every feature has its own switch. [The complete list](docs/features.md).
 
 ![Settings](docs/images/settings.webp)
 
