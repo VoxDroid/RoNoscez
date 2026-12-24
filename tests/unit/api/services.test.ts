@@ -447,6 +447,7 @@ describe('users', () => {
             targetUser: 5,
             profileInsights: [
               { friendshipAgeInsight: {}, insightCase: 4 },
+              { friendshipAgeInsight: { friendsSinceDateTime: { seconds: 60, nanos: 0 } }, insightCase: 4 },
               {
                 mutualFriendInsight: {
                   mutualFriends: {
@@ -460,12 +461,92 @@ describe('users', () => {
               },
             ],
           },
-          { targetUser: 6 },
+          { targetUser: 6, profileInsights: [{ accountCreationDateInsight: { accountCreatedDateTime: { seconds: 5 } } }] },
         ],
       },
     });
-    expect(await api.users.mutual(5)).toEqual([{ id: 8, name: 'b', displayName: 'B' }]);
-    expect(roblox.calls[0]?.body).toEqual({ userIds: [5], rankingStrategy: 'tc_info_boost' });
+    expect(await Promise.all([5, 6, 7].map((id) => api.users.insight(id)))).toEqual([
+      { created: null, friendsSince: 60_000, mutual: [{ id: 8, name: 'b', displayName: 'B' }] },
+      { created: 5000, friendsSince: null, mutual: [] },
+      null,
+    ]);
+    expect(roblox.calls.map((call) => call.body)).toEqual([{ userIds: [5, 6, 7], rankingStrategy: 'tc_info_boost' }]);
+  });
+
+  it('reads communities, what somebody owns, and which lists an inventory has', async () => {
+    const { api, roblox } = setup({
+      'groups /v2/users/5/groups/roles': { data: [{ group: { id: 7, name: 'Club' }, role: { name: 'Member' } }, { group: {} }] },
+      'inventory /v1/users/5/items/Bundle/9/is-owned': new Response('true'),
+      'inventory /v1/users/5/categories': {
+        categories: [
+          { displayName: 'Hair', items: [{ id: 41, displayName: 'Hair', type: 'AssetType' }] },
+          {
+            displayName: 'Accessories',
+            items: [
+              { id: 8, displayName: 'Head', type: 'AssetType' },
+              { id: 42, displayName: 'Face', type: 'AssetType' },
+            ],
+          },
+          { displayName: 'Bundles', items: [{ id: 1, displayName: 'Body Parts', type: 'Bundle' }] },
+          { displayName: 'Badges', items: [{ id: 21, displayName: 'Badges', type: 'AssetType' }] },
+        ],
+      },
+      'inventory /v2/users/5/inventory/8': twoPages(
+        { assetId: 1, assetName: 'Hat', created: ISO },
+        { assetId: 2, assetName: 'Cap', created: ISO },
+      ),
+    });
+    expect(await api.users.communities(5)).toEqual([{ id: 7, name: 'Club', memberCount: 0, role: 'Member' }]);
+    expect(await api.users.owns(5, 'Bundle', 9)).toBe(true);
+    expect(await api.users.shelves(5)).toEqual([
+      { id: 41, name: 'Hair' },
+      { id: 8, name: 'Accessories: Head' },
+      { id: 42, name: 'Accessories: Face' },
+    ]);
+    expect(await api.users.inventory(5, 8, 5)).toEqual({
+      data: [
+        { assetId: 1, assetName: 'Hat', created: TIME },
+        { assetId: 2, assetName: 'Cap', created: TIME },
+      ],
+      complete: true,
+    });
+    expect((await api.users.inventory(5, 8, 1)).complete).toBe(false);
+    expect(roblox.to('inventory /v2/users/5/inventory/8')).toHaveLength(2);
+  });
+
+  it('reads only products that are for sale, and one badge', async () => {
+    const product = (ProductId: number, extra: object) => ({
+      ProductId,
+      DisplayName: `p${ProductId}`,
+      PriceInRobux: 5,
+      IsForSale: true,
+      ...extra,
+    });
+    const { api } = setup({
+      'apis /developer-products/v2/universes/9/developerproducts': (call: Call) =>
+        call.url.searchParams.has('cursor')
+          ? { developerProducts: [product(4, {})], nextPageCursor: '' }
+          : {
+              developerProducts: [product(1, {}), product(2, { PriceInRobux: null }), product(3, { IsForSale: false })],
+              nextPageCursor: 'x',
+            },
+      'badges /v1/badges/3': {
+        id: 3,
+        displayName: 'First',
+        enabled: true,
+        created: ISO,
+        statistics: { pastDayAwardedCount: 1, awardedCount: 2, winRatePercentage: 0.5 },
+        awardingUniverse: { name: 'Tower', rootPlaceId: 4 },
+      },
+    });
+    expect(await api.experiences.products(9)).toEqual({
+      data: [
+        { id: 1, name: 'p1', price: 5 },
+        { id: 4, name: 'p4', price: 5 },
+      ],
+      complete: true,
+    });
+    expect(await api.experiences.badge(3)).toMatchObject({ created: TIME, enabled: true, statistics: { awardedCount: 2 } });
   });
 
   it('reads the minutes of this week', async () => {

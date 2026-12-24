@@ -1,0 +1,52 @@
+import { fill, h } from '../../core/dom.ts';
+import { full, percent } from '../../core/format.ts';
+import { t } from '../../core/i18n.ts';
+import type { Run } from '../../core/runtime.ts';
+import { eye } from '../../ui/eye.ts';
+
+const OFFER = '.trade-list-detail-offer, .trade-request-window-offer';
+
+/** The total that Roblox writes under an offer, or null when it is not a plain number. */
+export function totalOf(offer: Element): number | null {
+  const text = [...offer.querySelectorAll('.robux-line-value')].at(-1)?.textContent?.trim() ?? '';
+  return /^\d[\d.,\s]*$/.test(text) ? Number(text.replace(/\D/g, '')) : null;
+}
+
+/** Who gets more out of a trade, in one line above both offers. */
+export const tradeBalance: Run<'tradeBalance'> = ({ signal, each, place }) => {
+  const known = new WeakSet<Element>();
+  each(OFFER, (offer) => {
+    const both = offer.parentElement as HTMLElement;
+    if (known.has(both)) return;
+    known.add(both);
+    const line = h('div', { class: 'rn rn-trade', role: 'status', title: t('tradeHint') });
+    let shown = '';
+    const draw = () => {
+      // What you give comes first, what you get second.
+      const [give = null, get = null] = [...both.querySelectorAll(OFFER)].map(totalOf);
+      const now = `${give} ${get}`;
+      // Our own line is in here too, and drawing it is a change like any other.
+      if (now === shown) return;
+      shown = now;
+      line.hidden = give === null || get === null;
+      if (give === null || get === null) return;
+      const gain = get - give;
+      const share = give > 0 && gain !== 0 ? ` (${percent(Math.abs(gain) / give, 1)})` : '';
+      fill(
+        line,
+        eye(gain > 0 ? 2 : gain === 0 ? 1 : 0, 32),
+        h(
+          'strong',
+          { class: gain > 0 ? 'rn-good' : gain < 0 && 'rn-bad' },
+          gain > 0 ? t('tradeMore', full(gain)) : gain < 0 ? t('tradeLess', full(-gain)) : t('tradeEven'),
+          share,
+        ),
+      );
+    };
+    draw();
+    place(line, 'prepend', both);
+    const observer = new MutationObserver(draw);
+    observer.observe(both, { childList: true, characterData: true, subtree: true });
+    signal.addEventListener('abort', () => observer.disconnect());
+  });
+};

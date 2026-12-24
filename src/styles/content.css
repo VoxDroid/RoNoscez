@@ -664,6 +664,51 @@
   text-align: end;
 }
 
+[data-rn-out] {
+  display: none !important;
+}
+
+.rn.rn-avatar-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0 0;
+}
+
+.rn-inventory-search {
+  margin-bottom: 12px;
+}
+
+.rn.rn-request {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  color: var(--rn-faint);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.rn .rn-warn {
+  color: var(--rn-fair);
+  font-weight: 600;
+}
+
+.rn.rn-trade {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  margin: 12px 0;
+  padding: 10px 20px 10px 14px;
+  border-radius: 20px 0;
+  background: var(--rn-fill);
+  font-size: 16px;
+}
+
+.rn.rn-trade[hidden] {
+  display: none;
+}
+
 /* Where RoNoscez shows the same thing with more to it, Roblox's own steps aside. */
 .rn-replaced,
 .rn-instead ~ .game-badges-list,
@@ -720,8 +765,7 @@
     .avatar-name-container,
     .rn-notes,
     .rn-friend-changes .rn-row-text,
-    .rn-friends-played .rn-row-text,
-    .rn-mutual .rn-row-text
+    .rn-person .rn-row-text
   ),
 [data-rn-streamer~="alerts"]
   :is(.notification-blue, #navbar-stream .notification-red, .message-summary, .notification-content-list, #chat-container) {
@@ -742,8 +786,7 @@
     .avatar-name-container,
     .rn-notes,
     .rn-friend-changes .rn-row-text,
-    .rn-friends-played .rn-row-text,
-    .rn-mutual .rn-row-text,
+    .rn-person .rn-row-text,
     .notification-blue,
     #navbar-stream .notification-red,
     .message-summary,

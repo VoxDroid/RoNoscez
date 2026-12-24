@@ -128,8 +128,8 @@ describe('the content script', () => {
     const spy = vi.fn(roblox.fetch);
     vi.stubGlobal('fetch', spy);
     const done = vi.fn();
-    await load({ settingsLink: async ({ api }) => done(await api.users.mutual(5)) });
-    await vi.waitFor(() => expect(done).toHaveBeenCalledExactlyOnceWith([]));
+    await load({ settingsLink: async ({ api }) => done(await api.users.insight(5)) });
+    await vi.waitFor(() => expect(done).toHaveBeenCalledExactlyOnceWith(null));
     expect(spy.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', credentials: 'include' });
     expect(roblox.calls[0]?.headers['x-csrf-token']).toBe('abc123');
   });
@@ -138,7 +138,7 @@ describe('the content script', () => {
     const roblox = new FakeRoblox({ 'apis /profile-insights-api/v1/multiProfileInsights': { userInsights: [] } });
     vi.stubGlobal('fetch', roblox.fetch);
     const done = vi.fn();
-    await load({ settingsLink: async ({ api }) => done(await api.users.mutual(5)) });
+    await load({ settingsLink: async ({ api }) => done(await api.users.insight(5)) });
     await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
     expect(roblox.calls[0]?.headers).not.toHaveProperty('x-csrf-token');
   });

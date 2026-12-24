@@ -99,6 +99,8 @@ test('a profile shows friends in common and keeps a private note', async ({ visi
     'users /v1/users/5': { id: 5, name: 'builder', displayName: 'Builder', created: ISO },
     'inventory /v1/users/5/assets/collectibles': { data: [] },
     'avatar /v2/avatar/users/5/avatar': { assets: [] },
+    'groups /v2/users/7/groups/roles': { data: [] },
+    'groups /v2/users/5/groups/roles': { data: [] },
     'apis /profile-insights-api/v1/multiProfileInsights': {
       userInsights: [
         {
@@ -376,5 +378,43 @@ test('spending is added up only when asked', async ({ visit, complaints }) => {
   await start.click();
   await expect(page.locator('.rn-spending')).toContainText('Kite Island');
   await expect(page.locator('.rn-spending .rn-fact').first()).toContainText('100');
+  expect(complaints).toEqual([]);
+});
+
+test('the avatar search hides cards, and a trade says who gets more', async ({ visit, complaints }) => {
+  const card = (name: string) => `<li class="item-card"><div class="item-card-name">${name}</div></li>`;
+  const editor = await visit(
+    '/my/avatar',
+    shell(
+      `<div class="tab-content rbx-tab-content"><ul id="avatar-items-container">${card('Red Hat')}${card('Shoes')}</ul></div>`,
+      ME,
+    ),
+  );
+  await editor.getByRole('searchbox', { name: 'Search your items' }).fill('hat');
+  await expect(editor.getByText('Shoes')).toBeHidden();
+  await expect(editor.getByText('Red Hat')).toBeVisible();
+  await expect(editor.getByText('1 of 2')).toBeVisible();
+
+  const offer = (value: string) => `<div class="trade-list-detail-offer"><span class="robux-line-value">${value}</span></div>`;
+  const trade = await visit('/trades', shell(`<div>${offer('1,000')}${offer('1,250')}</div>`, ME));
+  await expect(trade.getByText('You get 250 more (25%)')).toBeVisible();
+  expect(complaints).toEqual([]);
+});
+
+test('a profile says when a friend was last online', async ({ visit, store, complaints }) => {
+  const at = Date.now() - 3 * 3_600_000;
+  await store({
+    seen: { userId: 7, at: Date.now(), asked: Date.now(), people: { '7:5': { at, game: 'Kite Island', placeId: 1 } } },
+  });
+  const page = await visit('/users/5/profile', PROFILE, {
+    'users /v1/users/5': { id: 5, name: 'builder', displayName: 'Builder', created: ISO },
+    'inventory /v1/users/5/assets/collectibles': { data: [] },
+    'avatar /v2/avatar/users/5/avatar': { assets: [] },
+    'groups /v2/users/': { data: [] },
+    'apis /profile-insights-api/v1/multiProfileInsights': { userInsights: [] },
+  });
+  const pill = page.getByText('Last online 3 hours ago');
+  await expect(pill).toBeVisible();
+  await expect(pill).toHaveAttribute('title', /Playing Kite Island/);
   expect(complaints).toEqual([]);
 });

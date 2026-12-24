@@ -1,6 +1,6 @@
 # Features
 
-RoNoscez has 29 features. Each one has its own switch, and a change works at
+RoNoscez has 37 features. Each one has its own switch, and a change works at
 once in every open Roblox tab. Three things that change how the site looks, and
 the friends list check, are off until you turn them on.
 
@@ -8,13 +8,15 @@ the friends list check, are off until you turn them on.
 
 ## Experiences
 
-| Feature                | What it does                                                                                                                                                                                                                                  |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **At a glance**        | Rating with exact likes and dislikes, dates of creation and last update, visits per day, the place and universe ID (press to copy), and buttons to pin or hide. Signed in, it also shows how long you played this week, as counted by Roblox. |
-| **Badges**             | Replaces Roblox's list with one that shows how rare each badge is and how many people have it. Sort by rarity or date. Signed in, it shows which ones you won and when, and what is left.                                                     |
-| **Passes**             | What all passes cost together, and, signed in, which ones you own and what is still missing.                                                                                                                                                  |
-| **Friends who played** | How many of your friends played this, and who. Needs an account.                                                                                                                                                                              |
-| **Places**             | Every place inside an experience, each with a join button. Appears only when there is more than one.                                                                                                                                          |
+| Feature                  | What it does                                                                                                                                                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **At a glance**          | Rating with exact likes and dislikes, dates of creation and last update, visits per day, the place and universe ID (press to copy), and buttons to pin or hide. Signed in, it also shows how long you played this week, as counted by Roblox. |
+| **Badges**               | Replaces Roblox's list with one that shows how rare each badge is and how many people have it. Sort by rarity or date. Signed in, it shows which ones you won and when, and what is left.                                                     |
+| **Passes**               | What all passes cost together, and, signed in, which ones you own and what is still missing.                                                                                                                                                  |
+| **Friends who played**   | How many of your friends played this, and who. Needs an account.                                                                                                                                                                              |
+| **Places**               | Every place inside an experience, each with a join button. Appears only when there is more than one.                                                                                                                                          |
+| **Products sold inside** | What an experience sells while you play, with prices, searchable, on its store tab. Roblox does not show this on the page.                                                                                                                    |
+| **Badge details**        | On the page of a badge: how rare it is, how often it is won, and, signed in, when you won it.                                                                                                                                                 |
 
 ## Servers
 
@@ -39,14 +41,16 @@ RoNoscez does not show the country of a server.
 
 ## People
 
-| Feature                  | What it does                                                                                                                                                                 |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Profile details**      | Exact join date, ID, and the total recent average price (RAP) of someone's collectibles. Press it to look through them, search and sort.                                     |
-| **Outfit price**         | What the outfit on a profile would cost today, item by item.                                                                                                                 |
-| **Mutual friends**       | The friends you share with somebody. Needs an account.                                                                                                                       |
-| **Last online**          | When each friend was last online, and in what: on Home, in your friends list and on their profile. [How it knows](#last-online). Needs an account.                           |
-| **Private notes**        | A note on a person, an experience or a community, up to 2,000 characters. It is saved while you type and [stays in your browser](../PRIVACY.md#what-roblox-could-see).       |
-| **Friend changes** (off) | Remembers your friends list and shows on your own Friends page who joined or left it. It looks when you open Home (at most every 30 minutes) or that page. Needs an account. |
+| Feature                   | What it does                                                                                                                                                                 |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Profile details**       | Exact join date, ID, and the total recent average price (RAP) of someone's collectibles. Press it to look through them, search and sort.                                     |
+| **Outfit price**          | What the outfit on a profile would cost today, item by item.                                                                                                                 |
+| **Mutual friends**        | The friends you share with somebody, and since when you are friends. Needs an account.                                                                                       |
+| **Communities in common** | The communities that you and somebody else are both in, and their role there. Needs an account.                                                                              |
+| **Friend requests**       | How old an account is and how many friends you share, on every request. Accounts younger than 30 days stand out. Needs an account.                                           |
+| **Last online**           | When each friend was last online, and in what: on Home, in your friends list and on their profile. [How it knows](#last-online). Needs an account.                           |
+| **Private notes**         | A note on a person, an experience or a community, up to 2,000 characters. It is saved while you type and [stays in your browser](../PRIVACY.md#what-roblox-could-see).       |
+| **Friend changes** (off)  | Remembers your friends list and shows on your own Friends page who joined or left it. It looks when you open Home (at most every 30 minutes) or that page. Needs an account. |
 
 ## Marketplace
 
@@ -55,6 +59,10 @@ RoNoscez does not show the country of a server.
 | **Item details**          | Dates, copies, original price, favorites and ID.                                                                                                                                |
 | **Price history**         | A chart for limited items over 30 days, 90 days, a year or all time, with sales and whether today's price is above or below what people usually pay. Works with the arrow keys. |
 | **Recently viewed items** | The last items you looked at, on item pages and in the Marketplace.                                                                                                             |
+| **Friends who own it**    | A button on every item that finds out which of your friends own it. It asks Roblox once for each friend, so only when you press it. Needs an account.                           |
+| **Inventory search**      | Searches a whole inventory by name, yours or somebody else's, sorts it, and shows since when each thing is there.                                                               |
+| **Avatar search**         | A search box in the avatar editor. The items stay Roblox's own, so you put them on as always.                                                                                   |
+| **Trade balance**         | Which side of a trade is worth more, and by how much, above the offers. It uses the totals that Roblox shows.                                                                   |
 | **Your spending**         | On the Transactions page, adds up your purchases by experience and by year. It starts only when you press the button. Needs an account.                                         |
 | **Exact Robux**           | Your full balance at the top of the page instead of a rounded one. Needs an account.                                                                                            |
 
@@ -109,8 +117,11 @@ you choose a file.
   the connection is for them, not for you. Signed in, "Best connection" is the
   order in which Roblox lists servers for you. Signed out, it is the lowest
   average ping, and the list says so.
-- **Long lists** stop at some point: 2,000 badges or passes, 500 places. The
-  number then ends with a "+".
+- **Long lists** stop at some point: 2,000 badges or passes, 1,000 products, 500
+  places, 5,000 things of one kind in an inventory (1,000 of each kind when you
+  search everything). The number then ends with a "+".
+- **Avatar search** can only find what Roblox has loaded. Roblox loads more by
+  itself while a search is on, so wait a moment for rare things.
 - **Your week** depends on a Roblox service meant for its own screen time page.
   When Roblox does not answer, the value is left out.
 - The texts are in English. [Adding a language](../CONTRIBUTING.md#adding-a-language)

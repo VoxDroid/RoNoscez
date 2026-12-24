@@ -3,33 +3,49 @@ import { settingsLink } from './appearance/link.ts';
 import { declutter, streamerMode } from './appearance/marks.ts';
 import { theme } from './appearance/theme.ts';
 import { communityFacts } from './communities/facts.ts';
+import { badgeFacts } from './experiences/badge.ts';
 import { experienceBadges } from './experiences/badges.ts';
 import { experienceFacts } from './experiences/facts.ts';
 import { friendsPlayed } from './experiences/friends.ts';
 import { experiencePasses } from './experiences/passes.ts';
 import { experiencePlaces } from './experiences/places.ts';
+import { developerProducts } from './experiences/products.ts';
 import { cardActions } from './home/actions.ts';
 import { hiddenExperiences } from './home/hidden.ts';
 import { palette } from './home/palette.ts';
 import { cardPeek } from './home/peek.ts';
 import { pins } from './home/pins.ts';
 import { homeRows } from './home/rows.ts';
+import { avatarSearch } from './marketplace/avatar.ts';
 import { exactRobux } from './marketplace/balance.ts';
 import { itemFacts } from './marketplace/facts.ts';
 import { itemHistory } from './marketplace/history.ts';
+import { inventorySearch } from './marketplace/inventory.ts';
+import { friendsOwn } from './marketplace/owners.ts';
 import { recentItems } from './marketplace/recent.ts';
 import { spending } from './marketplace/spending.ts';
+import { tradeBalance } from './marketplace/trades.ts';
+import { sharedCommunities } from './profiles/communities.ts';
 import { profileFacts } from './profiles/facts.ts';
 import { mutualFriends } from './profiles/mutual.ts';
 import { notes } from './profiles/notes.ts';
 import { lastOnline } from './profiles/online.ts';
 import { outfitValue } from './profiles/outfit.ts';
+import { friendRequests } from './profiles/requests.ts';
 import { friendWatch } from './profiles/watch.ts';
 import { serverBrowser } from './servers/browser.ts';
 import { quickJoin } from './servers/quick.ts';
 
 /** The code behind every entry in the catalogue. The type makes sure none is missing. */
 export const features: Features = {
+  tradeBalance,
+  avatarSearch,
+  inventorySearch,
+  friendsOwn,
+  friendRequests,
+  sharedCommunities,
+  developerProducts,
+  badgeFacts,
   cardActions,
   cardPeek,
   communityFacts,

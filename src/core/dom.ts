@@ -7,7 +7,7 @@ export type Child = Node | string | number | false | null | undefined | readonly
 type Listener = (event: never) => void;
 
 export interface Props {
-  class?: string;
+  class?: string | false;
   /** Extra attributes. `true` sets an empty attribute; false and null leave it out. */
   [attribute: string]: string | number | boolean | null | undefined | Listener;
 }

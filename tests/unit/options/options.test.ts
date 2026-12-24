@@ -67,7 +67,15 @@ describe('the settings page', () => {
     ]);
     expect(current()).toEqual(['Experiences']);
     expect(heading()).toBe('Experiences');
-    expect(titles()).toEqual(['At a glance', 'Badges', 'Passes', 'Friends who played', 'Places']);
+    expect(titles()).toEqual([
+      'At a glance',
+      'Badges',
+      'Passes',
+      'Friends who played',
+      'Products sold inside',
+      'Places',
+      'Badge details',
+    ]);
     expect(textOf($('.colophon'))).toBe('RoNoscez 1.0.0 is free and open source. It is not made by or connected to Roblox.');
   });
 

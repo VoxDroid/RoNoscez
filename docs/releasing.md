@@ -34,7 +34,10 @@ needed to add to its pages.
       for one who is.
 - [ ] "Also look while Roblox is closed" asks for permission, and gives it back
       when it is turned off.
-- [ ] Friends who played lists the right people.
+- [ ] Friends who played lists the right people, and "Friends who own it" too.
+- [ ] Friend requests show when an account was made.
+- [ ] A trade says which side is worth more, also in the window where you make one.
+- [ ] Inventory search and avatar search find something you own.
 - [ ] Friend changes appears on the Friends page after turning it on.
 - [ ] Your spending adds up on the Transactions page, and can be paused.
 - [ ] Streamer mode blurs the balance, names and notifications.

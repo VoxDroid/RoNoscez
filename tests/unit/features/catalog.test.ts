@@ -20,6 +20,10 @@ const KINDS = new Set<PageKind>(
     '/catalog',
     '/communities/1/x',
     '/transactions',
+    '/trades',
+    '/users/1/inventory',
+    '/my/avatar',
+    '/badges/1/x',
     '/nowhere',
   ].map((path) => matchPage(`https://www.roblox.com${path}`).kind),
 );

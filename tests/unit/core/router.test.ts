@@ -27,6 +27,13 @@ describe('matchPage', () => {
     ['/communities/7/Roblox', { kind: 'community', id: 7 }],
     ['/groups/7/Roblox', { kind: 'community', id: 7 }],
     ['/transactions', { kind: 'transactions' }],
+    ['/trades?tab=Completed', { kind: 'trades' }],
+    ['/users/156/trade', { kind: 'trades' }],
+    ['/users/156/inventory#!/accessories', { kind: 'inventory', id: 156 }],
+    // Not a page in Burmese.
+    ['/my/avatar', { kind: 'avatar' }],
+    ['/my/games/1/Name', { kind: 'experience', id: 1 }],
+    ['/badges/2124445684/Name', { kind: 'badge', id: 2124445684 }],
   ])('%s', (path, page) => {
     expect(at(path)).toEqual(page);
   });
@@ -39,10 +46,10 @@ describe('matchPage', () => {
     '/games/99999999999999999999/x',
     '/games/12x',
     '/users/1',
-    '/users/1/inventory',
+    '/users/1/trades',
     '/catalogue',
     '/chartsy',
-    '/my/avatar',
+    '/avatar',
   ])('%s is none of them', (path) => {
     expect(at(path)).toEqual({ kind: 'other' });
   });

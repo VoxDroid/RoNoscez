@@ -30,11 +30,15 @@ RoNoscez with more than it uses.
 
 ## What the others do that RoNoscez does not
 
-Be sure you can live without these before you switch:
+These are left out on purpose, because they break Roblox's rules, put the account at
+risk, or need a server or permission that RoNoscez does without. Be sure you can
+live without them before you switch:
 
 - **Server country, uptime and version.** See below.
 - **Anything that changes your account:** wearing more accessories than the
   editor allows, bulk unfriending, declining trades, managing groups.
+- **Playtime** by experience, except for Roblox's own count of this week. A
+  count of its own would mean following you all the time.
 - **Notifications** for trades, friends or items. They need one more permission.
 - **Community trading values** (Rolimons and similar). They need another host.
 - **3D previews, asset explorers and downloads.**

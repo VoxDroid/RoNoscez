@@ -40,6 +40,14 @@ const badge = obj({
   statistics: obj({ pastDayAwardedCount: num, awardedCount: num, winRatePercentage: num }),
 });
 
+const product = obj({ ProductId: id, DisplayName: str, PriceInRobux: maybe(num), IsForSale: bool });
+
+export interface Product {
+  id: number;
+  name: string;
+  price: number;
+}
+
 export type Experience = Infer<typeof experience>;
 export type Votes = Infer<typeof votes>;
 export type Place = Infer<typeof place>;
@@ -110,6 +118,23 @@ export function experiences(http: Http) {
           }),
         20,
       ),
+
+    badge: (badgeId: number, signal?: AbortSignal) =>
+      http.get(url('badges', `/v1/badges/${badgeId}`), badge, { ttl: MINUTE, signal }),
+
+    /** What an experience sells inside the game, as far as it is for sale. */
+    async products(universeId: number, signal?: AbortSignal): Promise<{ data: Product[]; complete: boolean }> {
+      const shape = obj({ developerProducts: some(product), nextPageCursor: maybe(str) });
+      const { data, complete } = await allPages(async (cursor) => {
+        const address = url('apis', `/developer-products/v2/universes/${universeId}/developerproducts`, { limit: 100, cursor });
+        const page = await http.get(address, shape, { ttl: 5 * MINUTE, signal });
+        return { data: page.developerProducts, next: page.nextPageCursor || null };
+      }, 10);
+      const sold = data.flatMap(({ ProductId, DisplayName, PriceInRobux, IsForSale }) =>
+        IsForSale && PriceInRobux ? [{ id: ProductId, name: DisplayName, price: PriceInRobux }] : [],
+      );
+      return { data: sold, complete };
+    },
 
     /** When a user won each badge. Badges that are missing were not won. */
     async badgeDates(userId: number, badgeIds: number[], signal?: AbortSignal): Promise<Map<number, number>> {

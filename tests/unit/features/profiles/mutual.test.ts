@@ -7,7 +7,9 @@ const INSIGHTS = 'apis /profile-insights-api/v1/multiProfileInsights';
 const HEADER = '<div class="user-profile-header"></div>';
 
 const answer = (friends: Record<string, { username: string; displayName: string }>) => ({
-  userInsights: [{ profileInsights: [{ somethingElse: {} }, { mutualFriendInsight: { mutualFriends: friends } }] }],
+  userInsights: [
+    { targetUser: 42, profileInsights: [{ somethingElse: {} }, { mutualFriendInsight: { mutualFriends: friends } }] },
+  ],
 });
 
 const TWO = answer({
@@ -43,6 +45,15 @@ describe('mutual friends', () => {
     ]);
     expect($$('dialog article a').map((link) => link.getAttribute('href'))).toEqual(['/users/5/profile', '/users/6/profile']);
     expect(errors).toEqual([]);
+  });
+
+  it('says since when you are friends', async () => {
+    const seconds = Date.parse('2025-01-02T12:00:00Z') / 1000;
+    const friendshipAgeInsight = { friendsSinceDateTime: { seconds, nanos: 5 } };
+    await open({ [INSIGHTS]: { userInsights: [{ targetUser: 42, profileInsights: [{ friendshipAgeInsight }] }] } });
+    await vi.waitFor(() => expect(textOf($('.rn-shelf'))).toBe('Friends since Jan 2, 2025'));
+    expect($('.rn-pill').title).toContain('January 2, 2025');
+    expect($$('.rn-shelf button')).toHaveLength(0);
   });
 
   it('counts one friend as one', async () => {

@@ -164,7 +164,6 @@ const READS: [name: string, address: string, keptFor: number, ask: Ask][] = [
 const POSTS: [name: string, ask: Ask][] = [
   ['items', (api, signal) => api.items.many([{ id: 1, type: 'Asset' }], signal)],
   ['user by name', (api, signal) => api.search.user('x', signal)],
-  ['mutual friends', (api, signal) => api.users.mutual(5, signal)],
   ['names', (api, signal) => api.users.names([5], signal)],
 ];
 

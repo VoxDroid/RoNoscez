@@ -1,7 +1,8 @@
+import { Batch } from '../core/batch.ts';
 import type { Http } from '../core/http.ts';
 import type { Present } from '../core/online.ts';
-import { arr, bool, date, type Infer, id, num, obj, or, record, some, str } from '../core/schema.ts';
-import { allPages, MINUTE, pageOf, url } from './shared.ts';
+import { arr, bool, date, type Infer, id, map, num, obj, or, record, some, str } from '../core/schema.ts';
+import { allPages, HOUR, MINUTE, pageOf, url } from './shared.ts';
 
 const user = obj({ id, name: str, displayName: str, created: date, isBanned: or(bool, false) });
 
@@ -35,7 +36,72 @@ export function currentUser(): number | null {
   return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
+const membership = obj({ group: obj({ id, name: str, memberCount: or(num, 0) }), role: obj({ name: str }) });
+const owned = obj({ assetId: id, assetName: str, created: date });
+
+export interface Membership {
+  id: number;
+  name: string;
+  memberCount: number;
+  role: string;
+}
+
+/** One kind of thing in an inventory. */
+export interface Shelf {
+  id: number;
+  name: string;
+}
+
+export type Owned = Infer<typeof owned>;
+
+/** Places, badges and passes have lists of their own on Roblox. */
+const ELSEWHERE = new Set([9, 21, 34]);
+
+/** What Roblox tells about somebody. It does not always say everything. */
+export interface Insight {
+  created: number | null;
+  friendsSince: number | null;
+  mutual: Person[];
+}
+
+const time = map(obj({ seconds: num }), ({ seconds }) => seconds * 1000);
+const insightEntry = obj({
+  accountCreationDateInsight: or(obj({ accountCreatedDateTime: time }), null),
+  friendshipAgeInsight: or(obj({ friendsSinceDateTime: time }), null),
+  mutualFriendInsight: or(obj({ mutualFriends: record(or(obj({ username: str, displayName: str }), null)) }), null),
+});
+
 export function users(http: Http) {
+  const insights = new Batch<number, Insight>(
+    async (userIds) => {
+      const shape = obj({ userInsights: some(obj({ targetUser: id, profileInsights: some(insightEntry) })) });
+      const address = url('apis', '/profile-insights-api/v1/multiProfileInsights');
+      const { userInsights } = await http.post(address, { userIds, rankingStrategy: 'tc_info_boost' }, shape);
+      return new Map(
+        userInsights.map(({ targetUser, profileInsights }) => {
+          const mutual = profileInsights
+            .flatMap((entry) => Object.entries(entry.mutualFriendInsight?.mutualFriends ?? {}))
+            .flatMap(([key, friend]) =>
+              friend ? [{ id: Number(key), name: friend.username, displayName: friend.displayName }] : [],
+            )
+            .filter((friend) => Number.isSafeInteger(friend.id) && friend.id > 0);
+          const find = (read: (entry: (typeof profileInsights)[number]) => number | undefined) =>
+            profileInsights.map(read).find((value) => value !== undefined) ?? null;
+          return [
+            targetUser,
+            {
+              created: find((entry) => entry.accountCreationDateInsight?.accountCreatedDateTime),
+              friendsSince: find((entry) => entry.friendshipAgeInsight?.friendsSinceDateTime),
+              mutual,
+            },
+          ];
+        }),
+      );
+    },
+    50,
+    5 * MINUTE,
+  );
+
   return {
     get: (userId: number, signal?: AbortSignal) =>
       http.get(url('users', `/v1/users/${userId}`), user, { ttl: 10 * MINUTE, signal }),
@@ -94,21 +160,44 @@ export function users(http: Http) {
       return data.map((entry) => entry.friendUserId);
     },
 
-    /** Friends that the person who is signed in shares with somebody. */
-    async mutual(userId: number, signal?: AbortSignal): Promise<{ id: number; name: string; displayName: string }[]> {
-      const person = obj({ username: str, displayName: str });
-      const insight = obj({ mutualFriendInsight: obj({ mutualFriends: record(or(person, null)) }) });
-      const shape = obj({ userInsights: some(obj({ profileInsights: some(insight) })) });
-      const body = { userIds: [userId], rankingStrategy: 'tc_info_boost' };
-      const { userInsights } = await http.post(url('apis', '/profile-insights-api/v1/multiProfileInsights'), body, shape, {
+    /** What Roblox tells the person who is signed in about somebody, or null if nothing. */
+    insight: (userId: number) => insights.get(userId),
+
+    /** The communities somebody is in. */
+    async communities(userId: number, signal?: AbortSignal): Promise<Membership[]> {
+      const { data } = await http.get(url('groups', `/v2/users/${userId}/groups/roles`), obj({ data: some(membership) }), {
+        ttl: 5 * MINUTE,
         signal,
       });
-      return userInsights
-        .flatMap((user) => user.profileInsights)
-        .flatMap((entry) => Object.entries(entry.mutualFriendInsight.mutualFriends))
-        .flatMap(([key, friend]) => (friend ? [{ id: Number(key), name: friend.username, displayName: friend.displayName }] : []))
-        .filter((friend) => Number.isSafeInteger(friend.id) && friend.id > 0);
+      return data.map(({ group, role }) => ({ ...group, role: role.name }));
     },
+
+    owns: (userId: number, type: 'Asset' | 'Bundle', itemId: number, signal?: AbortSignal): Promise<boolean> =>
+      http.get(url('inventory', `/v1/users/${userId}/items/${type}/${itemId}/is-owned`), bool, { ttl: 10 * MINUTE, signal }),
+
+    /** The kinds of things that an inventory has a list for. */
+    async shelves(userId: number, signal?: AbortSignal): Promise<Shelf[]> {
+      const kind = obj({ id, displayName: str, type: str });
+      const shape = obj({ categories: some(obj({ displayName: str, items: some(kind) })) });
+      const { categories } = await http.get(url('inventory', `/v1/users/${userId}/categories`), shape, { ttl: HOUR, signal });
+      return categories.flatMap(({ displayName, items }) =>
+        items
+          .filter((item) => item.type === 'AssetType' && !ELSEWHERE.has(item.id))
+          .map((item) => ({ id: item.id, name: items.length > 1 ? `${displayName}: ${item.displayName}` : displayName })),
+      );
+    },
+
+    /** Everything of one kind that somebody has, the newest first. */
+    inventory: (userId: number, shelfId: number, pages: number, signal?: AbortSignal) =>
+      allPages(
+        (cursor) =>
+          http.get(
+            url('inventory', `/v2/users/${userId}/inventory/${shelfId}`, { limit: 100, sortOrder: 'Desc', cursor }),
+            pageOf(owned),
+            { ttl: 5 * MINUTE, signal },
+          ),
+        pages,
+      ),
 
     /** Minutes that this person played each experience in the last seven days, as Roblox counts them. */
     async week(signal?: AbortSignal): Promise<Map<number, number>> {

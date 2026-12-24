@@ -4,9 +4,9 @@ import { ApiError } from '../../core/http.ts';
 import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { button } from '../../ui/controls.ts';
-import { loadInto, moreList } from '../../ui/layout.ts';
+import { loadInto } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
-import { picture } from '../../ui/picture.ts';
+import { people } from '../../ui/people.ts';
 import { shelf } from '../../ui/shelf.ts';
 import { experienceMeta } from './meta.ts';
 
@@ -26,29 +26,12 @@ export const friendsPlayed: Run<'friendsPlayed'> = async (context) => {
 
   const show = () => {
     const list = h('div');
-    openDialog(t('friendsPlayed'), list, signal, 'rn-friends-played');
+    openDialog(t('friendsPlayed'), list, signal);
     void loadInto({
       into: list,
       signal,
       load: () => api.users.people(friends, signal),
-      show: (people) =>
-        moreList(
-          people,
-          (person) =>
-            h(
-              'article',
-              { class: 'rn-row' },
-              picture(api.thumbnails.get('AvatarHeadShot', person.id), 'round'),
-              h(
-                'div',
-                { class: 'rn-row-text' },
-                h('a', { href: `/users/${person.id}/profile` }, person.displayName),
-                h('p', {}, `@${person.name}`),
-              ),
-            ),
-          20,
-          'rn-rows',
-        ),
+      show: (list) => people(api, list),
     });
   };
   shelf(

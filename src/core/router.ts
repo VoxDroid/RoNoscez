@@ -9,14 +9,18 @@ export type Page =
   | { kind: 'marketplace' }
   | { kind: 'community'; id: number }
   | { kind: 'transactions' }
+  | { kind: 'trades' }
+  | { kind: 'inventory'; id: number }
+  | { kind: 'avatar' }
+  | { kind: 'badge'; id: number }
   | { kind: 'other' };
 
 export type PageKind = Page['kind'];
 
 type Route = [pattern: RegExp, build: (id: number) => Page];
 
-// Roblox puts a language in front of public pages, as in /de/games/1/Name.
-const LOCALE = /^\/[a-z]{2}(?:-[a-z]{2,4})?(?=\/)/i;
+// Roblox puts a language in front of public pages, as in /de/games/1/Name. In /my/avatar it is none.
+const LOCALE = /^\/(?!my\/avatar)[a-z]{2}(?:-[a-z]{2,4})?(?=\/)/i;
 
 const ROUTES: Route[] = [
   [/^\/home\/?$/i, () => ({ kind: 'home' })],
@@ -30,6 +34,10 @@ const ROUTES: Route[] = [
   [/^\/catalog\/?$/i, () => ({ kind: 'marketplace' })],
   [/^\/(?:communities|groups)\/(\d+)(?:\/|$)/i, (id) => ({ kind: 'community', id })],
   [/^\/transactions\/?$/i, () => ({ kind: 'transactions' })],
+  [/^\/(?:trades|users\/\d+\/trade)\/?$/i, () => ({ kind: 'trades' })],
+  [/^\/users\/(\d+)\/inventory\/?$/i, (id) => ({ kind: 'inventory', id })],
+  [/^\/my\/avatar\/?$/i, () => ({ kind: 'avatar' })],
+  [/^\/badges\/(\d+)(?:\/|$)/i, (id) => ({ kind: 'badge', id })],
 ];
 
 export function matchPage(url: string | URL): Page {

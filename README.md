@@ -27,7 +27,9 @@ adds a server browser, badge dates, price history, quick search and
 | ![Quick search](docs/images/search.webp)                                                                   | ![Collectibles of a profile](docs/images/collectibles.webp)             |
 | **Quick search.** Press <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere.                                             | **Collectibles.** What a collection is worth, item by item.             |
 
-Also: when your friends were last online, who of them played an experience, badges
+Also: when your friends were last online, who of them played an experience or owns
+an item, how old the account behind a friend request is, a search for inventories
+and the avatar editor, which side of a trade is worth more, badges
 by rarity with the date you won them, what all passes cost, hidden places, arranging and hiding rows on Home, pins, private notes, the price of an
 outfit, mutual friends, your spending, streamer mode. Every feature has its own
 switch. [The complete list](docs/features.md).
