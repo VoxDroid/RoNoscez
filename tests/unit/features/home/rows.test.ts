@@ -1,7 +1,8 @@
 import * as fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import { PAID } from '../../../../src/features/home/card.ts';
-import { type Arrangement, arrangeNames, findRows, mergeOrder, rowsParent } from '../../../../src/features/home/rows.ts';
+import { findRows, rowsParent } from '../../../../src/features/home/rows.ts';
+import { type Arrangement, arrangeNames, mergeOrder } from '../../../../src/ui/arrange.ts';
 import { $, $$, byName, page, run, textOf } from '../../../support/feature.ts';
 import { saveElsewhere } from './fixtures.ts';
 

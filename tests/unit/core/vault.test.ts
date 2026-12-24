@@ -151,6 +151,8 @@ it('keeps every kind of data under its own name, empty at first', async () => {
     servers: [],
     items: [],
     rows: { order: [], hidden: [] },
+    menu: { order: [], hidden: [] },
+    folders: [],
     view: { folded: false, communities: 'name' },
     friends: [],
     seen: { userId: null, at: 0, asked: 0, people: {} },
@@ -309,6 +311,8 @@ describe('backup', () => {
       servers: [],
       items: [],
       rows: { order: [], hidden: [] },
+      menu: { order: [], hidden: [] },
+      folders: [],
       view: { folded: false, communities: 'name' },
       seen,
     });

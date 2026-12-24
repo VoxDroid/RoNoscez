@@ -768,9 +768,59 @@
   margin-top: 8px;
 }
 
-.rn-communities-sort .rn-select,
+.rn-communities-sort .rn-select {
+  flex: 1;
+}
+
 .rn-communities-sort select {
   width: 100%;
+}
+
+.rn.rn-waiting {
+  margin-top: 8px;
+}
+
+.rn.rn-folder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--rn-text);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rn-folder:hover {
+  background: var(--rn-hover);
+}
+
+.rn-folder:focus-visible {
+  outline: 2px solid var(--rn-accent);
+}
+
+.rn-folder > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rn-folder .rn-icon {
+  transition: rotate 160ms var(--rn-ease);
+}
+
+.rn-folder[aria-expanded="false"] .rn-icon {
+  rotate: -90deg;
+}
+
+.rn-in-folder {
+  margin-inline-start: 12px !important;
 }
 
 /*
@@ -981,6 +1031,17 @@
   position: relative;
   z-index: 1;
   margin-top: 16px;
+}
+
+.rn.rn-arrange-menu {
+  margin-top: 8px;
+  transition: opacity 160ms;
+}
+
+[data-rn-menu="folded"] .rn-arrange-menu,
+[data-rn-menu="peek"]:not(:hover, :has(:focus-visible)) .rn-arrange-menu {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .rn-home-rows {

@@ -1,0 +1,154 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Folder } from '../../../../src/core/vault.ts';
+import { addFolder, moveTo, removeFolder, turn } from '../../../../src/features/communities/folders.ts';
+import { $, $$, byName, choose, page, run, signIn, textOf } from '../../../support/feature.ts';
+
+const folder = (name: string, ids: number[] = [], closed = false): Folder => ({ name, ids, closed });
+
+describe('changes to folders', () => {
+  it('adds a folder once, and not without a name', () => {
+    expect(addFolder('A')([])).toEqual([folder('A')]);
+    const one = [folder('A')];
+    expect(addFolder('A')(one)).toBe(one);
+    expect(addFolder('')(one)).toBe(one);
+  });
+
+  it('has room for fifty', () => {
+    const many = Array.from({ length: 50 }, (_, index) => folder(String(index)));
+    expect(addFolder('one more')(many)).toBe(many);
+  });
+
+  it('keeps a community in one folder at most', () => {
+    const two = [folder('A', [1, 2]), folder('B')];
+    expect(moveTo(1, 'B')(two)).toEqual([folder('A', [2]), folder('B', [1])]);
+    expect(moveTo(1, 'A')(two)).toEqual([folder('A', [2, 1]), folder('B')]);
+    expect(moveTo(1, '')(two)).toEqual([folder('A', [2]), folder('B')]);
+  });
+
+  it('removes and closes only the one that is meant', () => {
+    const two = [folder('A'), folder('B')];
+    expect(removeFolder('A')(two)).toEqual([folder('B')]);
+    expect(turn('B')(two)).toEqual([folder('A'), folder('B', [], true)]);
+  });
+});
+
+const group = (id: number, memberCount: number) => ({
+  group: { id, name: `C${id}`, memberCount },
+  role: { name: 'Fan', rank: 1 },
+});
+const link = (id: number) =>
+  `<a class="groups-list-item" id="c${id}" href="/communities/${id}/x"><div class="group-list-item-info"><span>C${id}</span></div></a>`;
+const HTML = `<div class="groups-list-search"></div>
+  <div class="groups-list-items-container"><div class="mine">${link(1)}</div><div class="list">${[2, 3, 4].map(link).join('')}</div></div>`;
+
+async function open(options = {}) {
+  signIn(7);
+  page(HTML);
+  const running = await run(
+    'communityList',
+    'https://www.roblox.com/communities',
+    { 'groups /v2/users/7/groups/roles': { data: [group(1, 5), group(2, 10), group(3, 500), group(4, 90)] } },
+    options,
+  );
+  await vi.waitFor(() => byName('Sort'));
+  await vi.waitFor(() => expect($$('.rn-role')).toHaveLength(4));
+  return running;
+}
+/** What is in a list from top to bottom, with a line for each folder. */
+const seen = (list = '.list') =>
+  ([...$(list).children] as HTMLElement[])
+    .filter((child) => !child.classList.contains('rn-row-off'))
+    .sort((a, b) => Number(a.style.order) - Number(b.style.order))
+    .map((child) => (child.matches('.rn-folder') ? `[${textOf(child)}]` : child.id));
+
+describe('folders in the list of your communities', () => {
+  it('puts communities in a folder, which opens and closes', async () => {
+    const { vault, errors } = await open();
+    expect(seen()).toEqual(['c2', 'c3', 'c4']);
+    byName('Folders').click();
+    expect($$('dialog select')).toHaveLength(0);
+    byName<HTMLInputElement>('Name of a new folder').value = ' Games ';
+    byName('Add').click();
+    choose('Folder of C3', 'Games');
+    choose('Folder of C1', 'Games');
+    expect(textOf($('dialog .rn-row'))).toBe('Games2 communities');
+    expect(seen()).toEqual(['[Games1]', 'c3', 'c2', 'c4']);
+    expect(seen('.mine')).toEqual(['[Games1]', 'c1']);
+    byName('Close', $('dialog')).click();
+
+    $('.list .rn-folder').click();
+    expect(seen()).toEqual(['[Games1]', 'c2', 'c4']);
+    expect($('.list .rn-folder').getAttribute('aria-expanded')).toBe('false');
+    expect((document.activeElement as HTMLElement).dataset['name']).toBe('Games');
+    await vi.waitFor(async () => expect(await vault.folders.get()).toEqual([folder('Games', [3, 1], true)]));
+    expect(errors).toEqual([]);
+  });
+
+  it('sorts inside of folders too', async () => {
+    await chrome.storage.local.set({ folders: [folder('Empty'), folder('A', [2, 3])] });
+    await open();
+    await vi.waitFor(() => expect(seen()).toEqual(['[A2]', 'c2', 'c3', 'c4']));
+    choose('Sort', 'members');
+    expect(seen()).toEqual(['[A2]', 'c3', 'c2', 'c4']);
+  });
+
+  it('adds with the Enter key and removes again', async () => {
+    await open();
+    byName('Folders').click();
+    const input = byName<HTMLInputElement>('Name of a new folder');
+    input.value = 'A';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
+    expect($$('dialog select')).toHaveLength(0);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect($$('dialog select')).toHaveLength(4);
+    choose('Folder of C2', 'A');
+    byName('Remove the folder A').click();
+    expect($$('dialog select')).toHaveLength(0);
+    expect(seen()).toEqual(['c2', 'c3', 'c4']);
+  });
+
+  it('does not go back to what quick changes looked like on the way', async () => {
+    const { vault } = await open();
+    byName('Folders').click();
+    byName<HTMLInputElement>('Name of a new folder').value = 'A';
+    byName('Add').click();
+    const looks = new Set<string>();
+    vault.folders.onChange(() => looks.add(seen().join()), new AbortController().signal);
+    choose('Folder of C2', 'A');
+    choose('Folder of C3', 'A');
+    choose('Folder of C4', 'A');
+    await vi.waitFor(async () => expect((await vault.folders.get())[0]?.ids).toEqual([2, 3, 4]));
+    expect([...looks]).toEqual(['[A3],c2,c3,c4']);
+  });
+
+  it('follows changes in another tab', async () => {
+    const { vault } = await open();
+    await vault.folders.set([folder('A', [4])]);
+    expect(seen()).toEqual(['[A1]', 'c4', 'c2', 'c3']);
+  });
+
+  it('can be turned off alone', async () => {
+    await chrome.storage.local.set({ folders: [folder('A', [2])] });
+    await open({ folders: false });
+    expect(seen()).toEqual(['c2', 'c3', 'c4']);
+    expect($$('button')).toHaveLength(0);
+  });
+
+  it('leaves nothing behind', async () => {
+    await chrome.storage.local.set({ folders: [folder('A', [2], true)] });
+    const { stop } = await open();
+    await vi.waitFor(() => expect($$('.rn-row-off')).toHaveLength(1));
+    stop();
+    expect($$('.rn, .rn-row-off, .rn-in-folder, .rn-column')).toHaveLength(0);
+    expect(seen()).toEqual(['c2', 'c3', 'c4']);
+  });
+
+  it('draws nothing when it ends before the first look', async () => {
+    const { stop } = await open();
+    $('.list').insertAdjacentHTML('beforeend', link(9));
+    await Promise.resolve();
+    stop();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect($('#c9').style.order).toBe('');
+  });
+});

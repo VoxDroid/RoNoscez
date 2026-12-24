@@ -208,6 +208,13 @@ export function users(http: Http) {
       return new Map(universeWeeklyScreentimes.map((entry) => [entry.universeId, entry.weeklyMinutes]));
     },
 
+    /** Somebody by the name after the @, or null when nobody has it. */
+    async byName(name: string, signal?: AbortSignal): Promise<Person | null> {
+      const shape = obj({ data: some(obj({ id, name: str, displayName: str })) });
+      const body = { usernames: [name], excludeBannedUsers: false };
+      return (await http.post(url('users', '/v1/usernames/users'), body, shape, { signal })).data[0] ?? null;
+    },
+
     async names(userIds: number[], signal?: AbortSignal): Promise<Map<number, string>> {
       return new Map((await this.people(userIds, signal)).map((person) => [person.id, person.name]));
     },

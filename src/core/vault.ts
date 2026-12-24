@@ -1,5 +1,5 @@
 import { latest, type Seen } from './online.ts';
-import { bool, id, map, maybe, num, obj, oneOf, or, type Parser, record, some, str } from './schema.ts';
+import { bool, type Infer, id, map, maybe, num, obj, oneOf, or, type Parser, record, some, str } from './schema.ts';
 
 export const LONGEST_NAME = 200;
 export const LONGEST_NOTE = 2000;
@@ -128,6 +128,12 @@ const friend = obj({ id, name });
 const change = obj({ id, name, gone: bool, at: num });
 const watch = obj({ userId: id, at: num, friends: few(friend, 5000), changes: few(change, 200) });
 
+const folder = obj({ name, ids: few(id, 1000), closed: or(bool, false) });
+export type Folder = Infer<typeof folder>;
+export const MOST_FOLDERS = 50;
+
+const arrangement = obj({ order: few(name, 200), hidden: few(name, 200) });
+
 const sighting = obj({ at: num, game: maybe(name), placeId: maybe(id) });
 const seen: Parser<Seen> = obj({ userId: maybe(id), at: num, asked: or(num, 0), people: map(record(sighting), latest) });
 const NOBODY: Seen = { userId: null, at: 0, asked: 0, people: {} };
@@ -157,7 +163,10 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
     hidden: new Cell(area, 'hidden', few(experience, 500), [], chosen),
     servers: new Cell(area, 'servers', few(joined, 20), [], history),
     items: new Cell(area, 'items', few(item, 24), [], history),
-    rows: new Cell(area, 'rows', obj({ order: few(name, 200), hidden: few(name, 200) }), { order: [], hidden: [] }, chosen),
+    rows: new Cell(area, 'rows', arrangement, { order: [], hidden: [] }, chosen),
+    menu: new Cell(area, 'menu', arrangement, { order: [], hidden: [] }, chosen),
+    /** Folders in the list of your communities. */
+    folders: new Cell(area, 'folders', few(folder, MOST_FOLDERS), [], chosen),
     /** How the pages were left: the menu folded, the communities sorted. */
     view: new Cell(
       area,

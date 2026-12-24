@@ -35,6 +35,12 @@ export function communities(http: Http) {
       return real.sort((a, b) => b.rank - a.rank);
     },
 
+    /** The communities that the person who is signed in has asked to join. */
+    async pending(signal?: AbortSignal): Promise<Community[]> {
+      const shape = obj({ data: some(community) });
+      return (await http.get(url('groups', '/v1/user/groups/pending'), shape, { ttl: MINUTE, signal })).data;
+    },
+
     experiences: (groupId: number, signal?: AbortSignal) =>
       allPages(
         (cursor) =>

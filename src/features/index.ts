@@ -1,11 +1,14 @@
 import type { Features } from '../core/runtime.ts';
 import { settingsLink } from './appearance/link.ts';
 import { declutter, motion, streamerMode } from './appearance/marks.ts';
+import { menuEntries } from './appearance/menu.ts';
 import { sideBar } from './appearance/sidebar.ts';
 import { theme } from './appearance/theme.ts';
 import { communityFacts } from './communities/facts.ts';
 import { communityFriends } from './communities/friends.ts';
 import { communityList } from './communities/list.ts';
+import { communityMember } from './communities/member.ts';
+import { pendingCommunities } from './communities/pending.ts';
 import { communityRanks } from './communities/ranks.ts';
 import { badgeFacts } from './experiences/badge.ts';
 import { experienceBadges } from './experiences/badges.ts';
@@ -43,6 +46,9 @@ import { quickJoin } from './servers/quick.ts';
 /** The code behind every entry in the catalogue. The type makes sure none is missing. */
 export const features: Features = {
   motion,
+  menuEntries,
+  communityMember,
+  pendingCommunities,
   communityFriends,
   communityRanks,
   communityList,
