@@ -1,0 +1,19 @@
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    environment: 'happy-dom',
+    environmentOptions: { happyDOM: { url: 'https://www.roblox.com/home', settings: { disableCSSFileLoading: true } } },
+    include: ['tests/unit/**/*.test.ts'],
+    setupFiles: ['tests/support/setup.ts'],
+    restoreMocks: true,
+    unstubGlobals: true,
+    coverage: {
+      provider: 'custom',
+      customProviderModule: './tests/coverage/provider.ts',
+      include: ['src/**/*.ts', 'scripts/{manifest,messages}.ts', 'tests/coverage/regions.ts'],
+      reporter: ['text-summary', 'html', 'json-summary', ['text', { skipFull: true }]],
+      thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
+    },
+  },
+});

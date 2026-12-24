@@ -13,7 +13,9 @@
     "build": "node scripts/build.ts",
     "dev": "node scripts/build.ts --watch",
     "check": "biome check . && tsc -p .",
-    "format": "biome check --write ."
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
     "@bcoe/v8-coverage": "1.0.2",

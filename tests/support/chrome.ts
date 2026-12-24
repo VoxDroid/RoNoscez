@@ -1,0 +1,81 @@
+import en from '../../locales/en.json' with { type: 'json' };
+
+type Changes = Record<string, chrome.storage.StorageChange>;
+
+/** Event with the three methods that extensions use, plus `fire` for tests. */
+export class FakeEvent<A extends unknown[]> {
+  #listeners = new Set<(...values: A) => void>();
+  addListener(listener: (...values: A) => void): void {
+    this.#listeners.add(listener);
+  }
+  removeListener(listener: (...values: A) => void): void {
+    this.#listeners.delete(listener);
+  }
+  fire(...values: A): void {
+    for (const listener of [...this.#listeners]) listener(...values);
+  }
+  get size(): number {
+    return this.#listeners.size;
+  }
+}
+
+/** Storage that copies values in and out, as a browser does, and reports changes. */
+export class FakeStorage {
+  values: Record<string, unknown> = {};
+  onChanged = new FakeEvent<[Changes]>();
+
+  async get(key: string): Promise<Record<string, unknown>> {
+    return key in this.values ? { [key]: structuredClone(this.values[key]) } : {};
+  }
+
+  async set(entries: Record<string, unknown>): Promise<void> {
+    const changes: Changes = {};
+    for (const [key, value] of Object.entries(entries)) {
+      const newValue = structuredClone(value);
+      if (JSON.stringify(newValue) === JSON.stringify(this.values[key])) continue;
+      changes[key] = { oldValue: this.values[key], newValue };
+      this.values[key] = newValue;
+    }
+    if (Object.keys(changes).length > 0) this.onChanged.fire(changes);
+  }
+
+  async clear(): Promise<void> {
+    const changes = Object.fromEntries(Object.entries(this.values).map(([key, oldValue]) => [key, { oldValue }]));
+    this.values = {};
+    if (Object.keys(changes).length > 0) this.onChanged.fire(changes);
+  }
+
+  get area(): chrome.storage.StorageArea {
+    return this as unknown as chrome.storage.StorageArea;
+  }
+}
+
+export interface FakeChrome {
+  storage: { local: FakeStorage };
+  runtime: {
+    onInstalled: FakeEvent<[{ reason: string }]>;
+    onMessage: FakeEvent<[unknown]>;
+    openOptionsPage: () => Promise<void>;
+    sendMessage: (message: unknown) => Promise<void>;
+    getManifest: () => { version: string };
+  };
+  i18n: { getMessage: (key: string, values?: string[]) => string; getUILanguage: () => string };
+}
+
+export function fakeChrome(): FakeChrome {
+  return {
+    storage: { local: new FakeStorage() },
+    runtime: {
+      onInstalled: new FakeEvent(),
+      onMessage: new FakeEvent(),
+      openOptionsPage: async () => undefined,
+      sendMessage: async () => undefined,
+      getManifest: () => ({ version: '1.0.0' }),
+    },
+    i18n: {
+      getMessage: (key, values = []) =>
+        ((en as Record<string, string>)[key] ?? '').replace(/\$([1-9])/g, (_, index) => values[Number(index) - 1] ?? ''),
+      getUILanguage: () => 'en-US',
+    },
+  };
+}

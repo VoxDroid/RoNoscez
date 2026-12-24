@@ -1,0 +1,46 @@
+import { afterEach, beforeEach, vi } from 'vitest';
+import { fakeChrome } from './chrome.ts';
+import { stopFeatures } from './feature.ts';
+
+/** Fires by hand: `FakeIntersections.show(element)`. */
+export class FakeIntersections {
+  static all = new Set<FakeIntersections>();
+  /** Set to false to test what waits for an element to be on screen. */
+  static visible = true;
+  targets = new Set<Element>();
+  callback: IntersectionObserverCallback;
+
+  constructor(callback: IntersectionObserverCallback) {
+    this.callback = callback;
+  }
+  observe(element: Element): void {
+    this.targets.add(element);
+    FakeIntersections.all.add(this);
+    if (FakeIntersections.visible) queueMicrotask(() => this.report(element, true));
+  }
+  disconnect(): void {
+    this.targets.clear();
+    FakeIntersections.all.delete(this);
+  }
+  report(element: Element, isIntersecting: boolean): void {
+    if (!this.targets.has(element)) return;
+    this.callback([{ target: element, isIntersecting } as IntersectionObserverEntry], this as never);
+  }
+  static show(element: Element, isIntersecting = true): void {
+    for (const observer of [...FakeIntersections.all]) observer.report(element, isIntersecting);
+  }
+}
+
+beforeEach(() => {
+  vi.stubGlobal('chrome', fakeChrome());
+  vi.stubGlobal('IntersectionObserver', FakeIntersections);
+  FakeIntersections.visible = true;
+  document.documentElement.innerHTML = '<head></head><body class="rbx-body light-theme"></body>';
+  history.replaceState(null, '', 'https://www.roblox.com/home');
+});
+
+afterEach(() => {
+  stopFeatures();
+  vi.useRealTimers();
+  FakeIntersections.all.clear();
+});

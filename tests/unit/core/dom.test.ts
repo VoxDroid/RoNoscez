@@ -1,0 +1,65 @@
+import { describe, expect, it, vi } from 'vitest';
+import { append, fill, h, safeUrl, svg } from '../../../src/core/dom.ts';
+
+describe('h', () => {
+  it('builds elements with attributes, listeners and children', () => {
+    const click = vi.fn();
+    const element = h(
+      'a',
+      { href: '/x', title: 'T', hidden: true, id: null, lang: undefined, dir: false, onClick: click },
+      'one',
+      2,
+      ['three', [h('b', {}, 'four')], null, undefined, false],
+    );
+    element.click();
+    expect(element.outerHTML).toBe('<a href="/x" title="T" hidden="">one2three<b>four</b></a>');
+    expect(click).toHaveBeenCalledOnce();
+  });
+
+  it('never reads text as HTML', () => {
+    const element = h('p', { title: '"><img src=x>' }, '<img src=x onerror=alert(1)>');
+    expect(element.children).toHaveLength(0);
+    expect(element.textContent).toBe('<img src=x onerror=alert(1)>');
+    expect(element.title).toBe('"><img src=x>');
+  });
+
+  it('works without attributes', () => {
+    expect(h('p').outerHTML).toBe('<p></p>');
+  });
+});
+
+describe('safeUrl', () => {
+  it.each(['https://www.roblox.com/', '/games/1', '#', '#part'])('keeps %s', (value) => {
+    expect(safeUrl(value)).toBe(value);
+  });
+
+  it.each([
+    'javascript:alert(1)',
+    ' javascript:alert(1)',
+    'data:text/html,x',
+    '//evil.example',
+    'http://x.example',
+    '',
+    'JAVASCRIPT:1',
+  ])('drops %s', (value) => {
+    expect(safeUrl(value)).toBe('#');
+    expect(h('a', { href: value }).getAttribute('href')).toBe('#');
+    expect(h('img', { src: value }).getAttribute('src')).toBe('#');
+  });
+});
+
+describe('svg, append and fill', () => {
+  it('makes elements that draw', () => {
+    const image = svg('svg', { viewBox: '0 0 1 1' }, svg('path'));
+    expect(image.namespaceURI).toBe('http://www.w3.org/2000/svg');
+    expect(image.firstElementChild?.namespaceURI).toBe('http://www.w3.org/2000/svg');
+  });
+
+  it('replaces what was there', () => {
+    const element = h('div', {}, 'old');
+    fill(element, 'new', h('i'));
+    expect(element.innerHTML).toBe('new<i></i>');
+    append(element, 'er');
+    expect(element.innerHTML).toBe('new<i></i>er');
+  });
+});
