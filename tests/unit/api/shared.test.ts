@@ -8,8 +8,8 @@ describe('url', () => {
     expect(url('games', '/v1/x', { a: null, b: false, c: 0, d: '' })).toBe('https://games.roblox.com/v1/x?b=false&c=0&d=');
   });
 
-  it('never lets a value leave its place', () => {
-    fc.assert(
+  it('never lets a value leave its place', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'grapheme' }), (text) => {
         const address = new URL(url('games', '/v1/x', { q: text, last: 1 }));
         expect(address.host).toBe('games.roblox.com');

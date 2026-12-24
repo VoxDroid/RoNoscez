@@ -86,25 +86,31 @@ export interface LoadOptions<T> {
   waiting?: () => Child;
 }
 
+/** The latest load of each element, so that a slow older one cannot replace it. */
+const latest = new WeakMap<Element, object>();
+
 /**
  * Loads something into an element and takes care of the whole journey: a
  * placeholder first, then the content, or a message with a retry button.
  */
 export async function loadInto<T>(options: LoadOptions<T>): Promise<void> {
   const { into, signal, load, show, waiting = () => skeleton(3) } = options;
+  const turn = {};
+  latest.set(into, turn);
+  const current = () => !signal.aborted && latest.get(into) === turn;
   fill(into, waiting());
   into.setAttribute('aria-busy', 'true');
   try {
     const value = await load();
-    if (!signal.aborted) fill(into, show(value));
+    if (current()) fill(into, show(value));
   } catch (error) {
-    if (!signal.aborted)
+    if (current())
       fill(
         into,
         failure(error, () => void loadInto(options)),
       );
   }
-  into.removeAttribute('aria-busy');
+  if (latest.get(into) === turn) into.removeAttribute('aria-busy');
 }
 
 /** Shows a long list in steps, so that a page never builds thousands of rows. */

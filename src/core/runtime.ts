@@ -22,8 +22,8 @@ export interface Context<I extends FeatureId> extends Services {
   each<E extends Element = HTMLElement>(selector: string, found: (element: E) => void): void;
   /** The first element that matches. Never settles if the feature ends first. */
   first<E extends Element = HTMLElement>(selector: string): Promise<E>;
-  /** Puts something in the page and takes it out again when the feature ends. */
-  place(node: Element, where: Where, anchor: Element): void;
+  /** Puts something in the page until the feature ends, or until the function that it returns is called. */
+  place(node: Element, where: Where, anchor: Element): () => void;
 }
 
 export type Run<I extends FeatureId> = (context: Context<I>) => void | Promise<void>;

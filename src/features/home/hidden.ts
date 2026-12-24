@@ -12,7 +12,9 @@ const CARDS = '.game-card, .game-tile, .grid-tile, .hover-game-tile, [data-testi
 export function hidingRule(placeIds: readonly number[]): string {
   if (placeIds.length === 0) return '';
   const links = placeIds.map((id) => `a[href*="/games/${id}/"]`).join(',');
-  return `:is(${CARDS}):has(:is(${links})):not(${PAID}):not(:has(${PAID})){display:none!important}`;
+  // Cards are nested, so the mark can be on, inside or around the part that matches, or next to it.
+  const paid = `:is(${PAID}),:is(${PAID}) *,:has(${PAID}),:is(${CARDS}):has(${PAID}) *`;
+  return `:is(${CARDS}):has(:is(${links})):not(${paid}){display:none!important}`;
 }
 
 export const hiddenExperiences: Run<'hiddenExperiences'> = async ({ vault, signal, place }) => {

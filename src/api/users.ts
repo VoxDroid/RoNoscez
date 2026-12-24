@@ -61,7 +61,7 @@ export function users(http: Http) {
     /** Friends that the person who is signed in shares with somebody. */
     async mutual(userId: number, signal?: AbortSignal): Promise<{ id: number; name: string; displayName: string }[]> {
       const person = obj({ username: str, displayName: str });
-      const insight = obj({ mutualFriendInsight: obj({ mutualFriends: record(person) }) });
+      const insight = obj({ mutualFriendInsight: obj({ mutualFriends: record(or(person, null)) }) });
       const shape = obj({ userInsights: some(obj({ profileInsights: some(insight) })) });
       const body = { userIds: [userId], rankingStrategy: 'tc_info_boost' };
       const { userInsights } = await http.post(url('apis', '/profile-insights-api/v1/multiProfileInsights'), body, shape, {
@@ -70,7 +70,7 @@ export function users(http: Http) {
       return userInsights
         .flatMap((user) => user.profileInsights)
         .flatMap((entry) => Object.entries(entry.mutualFriendInsight.mutualFriends))
-        .map(([key, { username, displayName }]) => ({ id: Number(key), name: username, displayName }))
+        .flatMap(([key, friend]) => (friend ? [{ id: Number(key), name: friend.username, displayName: friend.displayName }] : []))
         .filter((friend) => Number.isSafeInteger(friend.id) && friend.id > 0);
     },
 

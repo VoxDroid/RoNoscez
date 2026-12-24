@@ -36,6 +36,7 @@ export class Cell<T> {
   }
 
   onChange(callback: (value: T) => void, signal: AbortSignal): void {
+    if (signal.aborted) return;
     const listener = (changes: Record<string, chrome.storage.StorageChange>) => {
       const change = changes[this.key];
       if (change) callback(this.#read(change.newValue));

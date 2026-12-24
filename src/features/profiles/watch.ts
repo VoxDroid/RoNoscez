@@ -61,7 +61,7 @@ export const friendWatch: Run<'friendWatch'> = async ({ api, vault, page, signal
     signal,
   );
   const now = Date.now();
-  const saved = await vault.friends.update((latest) => compare(latest, userId, ids, names, now));
+  const { changes } = (await vault.friends.update((latest) => compare(latest, userId, ids, names, now))) as Snapshot;
   if (page.kind !== 'friends') return;
 
   const { root, body } = panel(t('friendChanges'), 'friend-changes');
@@ -77,7 +77,6 @@ export const friendWatch: Run<'friendWatch'> = async ({ api, vault, page, signal
       ),
       change.gone ? pill(t('friendGone'), 'close') : pill(t('friendNew'), 'check'),
     );
-  const changes = saved?.changes ?? [];
   fill(body, changes.length > 0 ? moreList(changes, row, 5, 'rn-rows') : empty(t('noFriendChanges'), 'users'));
   place(root, 'before', await first('#friends-web-app'));
 };

@@ -385,6 +385,7 @@ describe('users', () => {
               {
                 mutualFriendInsight: {
                   mutualFriends: {
+                    9: { username: 'no display name' },
                     8: { username: 'b', displayName: 'B' },
                     evil: { username: 'c', displayName: 'C' },
                     0: { username: 'd', displayName: 'D' },

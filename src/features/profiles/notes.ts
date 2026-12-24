@@ -34,12 +34,11 @@ export const notes: Run<'notes'> = async ({ vault, page, signal, place, first })
     add.hidden = !text.hidden;
     if (open) text.focus();
   };
-  const save = () =>
-    vault.notes.update((saved) => {
-      const { [key]: _, ...others } = saved;
-      const value = text.value.trim();
-      return value ? { ...others, [key]: value } : others;
-    });
+  const save = () => {
+    // Read now, because the text can be drawn again before it is this save's turn.
+    const value = text.value.trim();
+    return vault.notes.update(({ [key]: _, ...others }) => (value ? { ...others, [key]: value } : others));
+  };
   const draw = (saved: Record<string, string>) => {
     // Another tab must not change the text under someone who is typing.
     if (document.activeElement === text) return;

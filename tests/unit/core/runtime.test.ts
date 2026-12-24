@@ -123,7 +123,7 @@ describe('the tools of a feature', () => {
     document.body.append(h('div', { class: 'home' }));
     const node = h('p');
     const { runtime } = await start('/games/1/x', {
-      experienceFacts: async ({ first, place }) => place(node, 'append', await first('.home')),
+      experienceFacts: async ({ first, place }) => void place(node, 'append', await first('.home')),
     });
     await settle();
     expect(node.parentElement?.className).toBe('home');

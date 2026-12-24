@@ -19,9 +19,10 @@ export const recentItems: Run<'recentItems'> = async ({ api, vault, page, signal
   const before = await vault.items.get();
   const visiting = page.kind === 'item' ? (page as ItemPage) : null;
   if (visiting) {
-    const { name } = await api.items.get(visiting.id, visiting.type, signal);
-    const entry = { id: visiting.id, type: visiting.type, name, at: Date.now() };
-    await vault.items.update((saved) => promote(saved, entry, same(entry), KEPT));
+    // The row with the other items does not depend on this one.
+    const item = await api.items.get(visiting.id, visiting.type, signal).catch(() => null);
+    const entry = item && { id: visiting.id, type: visiting.type, name: item.name, at: Date.now() };
+    if (entry) await vault.items.update((saved) => promote(saved, entry, same(entry), KEPT));
   }
   const others = before.filter((entry) => !visiting || !same(visiting)(entry)).slice(0, 12);
   if (others.length === 0) return;
@@ -50,14 +51,13 @@ export const recentItems: Run<'recentItems'> = async ({ api, vault, page, signal
       kind: 'quiet',
       size: 'small',
       onClick: () => {
-        root.remove();
+        remove();
         void vault.items.set([]);
       },
     }),
   );
   draw();
-  if (visiting) place(root, 'after', await first('#item-list-container-recommendations'));
-  else place(root, 'after', await first('.catalog-header'));
+  const remove = place(root, 'after', await first(visiting ? '#item-list-container-recommendations' : '.catalog-header'));
   // Names and pictures are enough to be useful, so prices may arrive or fail later.
   const items = await api.items.many(others, signal).catch(() => []);
   for (const item of items) prices.set(`${item.itemType}:${item.id}`, item);

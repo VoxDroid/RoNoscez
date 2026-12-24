@@ -82,15 +82,20 @@ async function local(context: Context<'palette'>, text: string): Promise<Group[]
 }
 
 /** What Roblox finds. A part that fails is left out; the others still show. */
-async function remote({ api }: Context<'palette'>, text: string, signal: AbortSignal): Promise<Group[]> {
-  const [games, user, groups] = await Promise.allSettled([
+async function remote(
+  { api }: Context<'palette'>,
+  text: string,
+  signal: AbortSignal,
+): Promise<{ groups: Group[]; failed: boolean }> {
+  const answers = await Promise.allSettled([
     api.search.experiences(text, SESSION, signal),
     /^\w{3,20}$/.test(text) ? api.search.user(text, signal) : null,
     api.search.communities(text, signal),
   ]);
+  const [games, user, groups] = answers;
   const value = <T>(result: PromiseSettledResult<T>) => (result.status === 'fulfilled' ? result.value : null);
   const person = value(user);
-  return [
+  const found: Group[] = [
     {
       name: t('experiences'),
       results: (value(games) ?? []).slice(0, 6).map((game) => ({
@@ -116,6 +121,7 @@ async function remote({ api }: Context<'palette'>, text: string, signal: AbortSi
       })),
     },
   ];
+  return { groups: found, failed: answers.some((answer) => answer.status === 'rejected') };
 }
 
 export const palette: Run<'palette'> = (context) => {
@@ -188,8 +194,9 @@ export const palette: Run<'palette'> = (context) => {
         const found = await remote(context, text, mine);
         if (mine.aborted) return;
         const kept = active;
-        const groups = [...known, ...found];
-        draw(groups, groups.some((group) => group.results.length > 0) ? '' : t('noResults', text));
+        const groups = [...known, ...found.groups];
+        const nothing = groups.every((group) => group.results.length === 0);
+        draw(groups, nothing ? (found.failed ? t('error_server') : t('noResults', text)) : '');
         mark(kept);
       }, DELAY) as unknown as number;
     };

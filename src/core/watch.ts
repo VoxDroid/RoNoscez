@@ -71,20 +71,19 @@ export class Watcher {
    * and drops it. If the anchor itself was replaced, `selector` finds the new
    * one. It gives up after a few times, so it can never fight with the page.
    */
-  keep(node: Element, where: Where, anchor: Element, signal: AbortSignal, selector?: string): void {
-    if (signal.aborted) return;
+  keep(node: Element, where: Where, anchor: Element, signal: AbortSignal, selector?: string): () => void {
+    if (signal.aborted) return () => undefined;
     const kept: Kept = { node, where, anchor, selector, left: RESTORES };
     this.#observe();
     this.#kept.add(kept);
     anchor[where](node);
-    signal.addEventListener(
-      'abort',
-      () => {
-        this.#release(kept);
-        node.remove();
-      },
-      { once: true },
-    );
+    const remove = () => {
+      this.#release(kept);
+      node.remove();
+      signal.removeEventListener('abort', remove);
+    };
+    signal.addEventListener('abort', remove);
+    return remove;
   }
 
   #release(kept: Kept): void {

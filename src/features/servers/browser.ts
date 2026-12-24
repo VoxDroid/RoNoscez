@@ -148,7 +148,7 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
       },
       show: () => {
         detail.textContent = sort === 'ping' ? t('bestFirst') : '';
-        return shown > 0 ? [rows, note, more] : empty(t('noServers'), 'server');
+        return shown > 0 || note.hasChildNodes() ? [rows, note, more] : empty(t('noServers'), 'server');
       },
     });
   };

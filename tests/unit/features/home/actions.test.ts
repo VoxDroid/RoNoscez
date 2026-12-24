@@ -1,0 +1,197 @@
+import { describe, expect, it, vi } from 'vitest';
+import { $, $$, byName, run, textOf } from '../../../support/feature.ts';
+import { status } from '../../../support/roblox.ts';
+import { addCard, addElsewhere, hover, joins, saveElsewhere, toastText } from './fixtures.ts';
+
+const HOME = 'https://www.roblox.com/home';
+const UNIVERSE = 'apis /universes/v1/places/*/universe';
+
+/** The universe of place 20 is 200, and so on. */
+const universes = {
+  [UNIVERSE]: (call: { url: URL }) => ({ universeId: Number(call.url.pathname.split('/')[4]) * 10 }),
+};
+
+const bar = () => $('.rn-card-actions');
+const stored = async (key: string) => (await chrome.storage.local.get(key))[key];
+const turnOff = () => saveElsewhere({ settings: { cardActions: { on: false } } });
+
+describe('card buttons', () => {
+  it('adds nothing until a card is used', async () => {
+    addCard(20, 'One');
+    const { roblox } = await run('cardActions', HOME);
+    expect($$('.rn-card-actions')).toHaveLength(0);
+    expect(roblox.calls).toHaveLength(0);
+  });
+
+  it('shows Play, Pin and Hide at the top right corner of the picture', async () => {
+    const link = addCard(20, 'One');
+    vi.spyOn($('.game-card-thumb-container'), 'getBoundingClientRect').mockReturnValue({ top: 100.4, right: 300.6 } as DOMRect);
+    await run('cardActions', HOME);
+    hover(link);
+    expect(bar().hidden).toBe(false);
+    expect(bar().parentElement).toBe(document.body);
+    expect([bar().style.top, bar().style.left]).toEqual(['106px', '295px']);
+    const buttons = $$<HTMLButtonElement>('button', bar());
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Play', 'Pin', 'Hide']);
+    expect(buttons.map((button) => button.title)).toEqual(['Play', 'Pin', 'Hide']);
+    expect(buttons.map((button) => button.type)).toEqual(['button', 'button', 'button']);
+  });
+
+  it('shows for the keyboard too', async () => {
+    const link = addCard(20, 'One');
+    await run('cardActions', HOME);
+    link.focus();
+    expect(bar().hidden).toBe(false);
+  });
+
+  it('is one group that moves from card to card', async () => {
+    const one = addCard(20, 'One');
+    const two = addCard(30, 'Two');
+    const joined = joins();
+    await run('cardActions', HOME);
+    hover(one);
+    byName('Play').click();
+    hover(two);
+    byName('Play').click();
+    expect($$('.rn-card-actions')).toHaveLength(1);
+    expect(joined).toEqual([
+      { placeId: 20, serverId: null },
+      { placeId: 30, serverId: null },
+    ]);
+  });
+
+  it('hides away from a card and on scroll, but not while the pointer is on its own buttons', async () => {
+    const link = addCard(20, 'One');
+    const elsewhere = addElsewhere();
+    await run('cardActions', HOME);
+    hover(link);
+    hover(byName('Pin'));
+    expect(bar().hidden).toBe(false);
+    hover(elsewhere);
+    expect(bar().hidden).toBe(true);
+    hover(link);
+    expect(bar().hidden).toBe(false);
+    dispatchEvent(new Event('scroll'));
+    expect(bar().hidden).toBe(true);
+  });
+
+  it.each([
+    [{ play: false }, ['Pin', 'Hide']],
+    [{ pin: false }, ['Play', 'Hide']],
+    [{ hide: false }, ['Play', 'Pin']],
+    [{ play: false, pin: false, hide: false }, []],
+  ])('leaves out what is switched off with %o', async (options, labels) => {
+    const link = addCard(20, 'One');
+    await run('cardActions', HOME, {}, options);
+    hover(link);
+    expect($$('button', bar()).map((button) => button.getAttribute('aria-label'))).toEqual(labels);
+  });
+
+  it('pins with the universe id, newest first, and says so', async () => {
+    await saveElsewhere({ pins: [{ universeId: 9, placeId: 90, name: 'Older' }] });
+    const link = addCard(20, 'One');
+    const { roblox } = await run('cardActions', HOME, universes);
+    hover(link);
+    byName('Pin').click();
+    await vi.waitFor(() => expect(toastText()).toBe('Pinned One'));
+    expect(await stored('pins')).toEqual([
+      { universeId: 200, placeId: 20, name: 'One' },
+      { universeId: 9, placeId: 90, name: 'Older' },
+    ]);
+    expect(await stored('hidden')).toBeUndefined();
+    expect(roblox.calls.map((call) => call.url.pathname)).toEqual(['/universes/v1/places/20/universe']);
+  });
+
+  it('hides, and keeps one entry per experience', async () => {
+    await saveElsewhere({
+      hidden: [
+        { universeId: 9, placeId: 90, name: 'Older' },
+        { universeId: 200, placeId: 21, name: 'Old name' },
+      ],
+    });
+    const link = addCard(20, 'One');
+    await run('cardActions', HOME, universes);
+    hover(link);
+    byName('Hide').click();
+    await vi.waitFor(() => expect(toastText()).toBe('One is now hidden from lists'));
+    expect(await stored('hidden')).toEqual([
+      { universeId: 200, placeId: 20, name: 'One' },
+      { universeId: 9, placeId: 90, name: 'Older' },
+    ]);
+  });
+
+  it('keeps at most 500 entries', async () => {
+    const full = Array.from({ length: 500 }, (_, index) => ({ universeId: index + 1, placeId: index + 1, name: `${index}` }));
+    await saveElsewhere({ pins: full });
+    const link = addCard(9999, 'New');
+    await run('cardActions', HOME, universes);
+    hover(link);
+    byName('Pin').click();
+    await vi.waitFor(() => expect(toastText()).toBe('Pinned New'));
+    const pins = (await stored('pins')) as { universeId: number }[];
+    expect(pins).toHaveLength(500);
+    expect([pins[0]?.universeId, pins[499]?.universeId]).toEqual([99990, 499]);
+  });
+
+  it('saves the card that was pressed, even when the pointer has moved on', async () => {
+    const one = addCard(20, 'One');
+    const two = addCard(30, 'Two');
+    let answer: (value: unknown) => void = () => undefined;
+    await run('cardActions', HOME, { [UNIVERSE]: () => new Promise((resolve) => (answer = resolve)) });
+    hover(one);
+    byName('Pin').click();
+    await vi.waitFor(() => expect(answer.name).not.toBe(''));
+    hover(two);
+    answer({ universeId: 200 });
+    await vi.waitFor(() => expect(toastText()).toBe('Pinned One'));
+    expect(await stored('pins')).toEqual([{ universeId: 200, placeId: 20, name: 'One' }]);
+  });
+
+  it.each([
+    ['Roblox fails', status(500)],
+    ['the place belongs to no experience', { universeId: null }],
+    ['the answer makes no sense', { universeId: 'x' }],
+  ])('saves nothing and says so when %s', async (_, answer) => {
+    const link = addCard(20, 'One');
+    await run('cardActions', HOME, { [UNIVERSE]: answer });
+    hover(link);
+    byName('Pin').click();
+    await vi.waitFor(() => expect(toastText()).toBe('Something went wrong. Try again in a moment.'));
+    expect(await stored('pins')).toBeUndefined();
+  });
+
+  it('keeps a hostile name as text', async () => {
+    const name = '<img src=x onerror=alert(1)>';
+    const link = addCard(20, name);
+    await run('cardActions', HOME, universes);
+    hover(link);
+    byName('Pin').click();
+    await vi.waitFor(() => expect(toastText()).toBe(`Pinned ${name}`));
+    expect($$('.rn-toast img')).toHaveLength(0);
+    expect(await stored('pins')).toEqual([{ universeId: 200, placeId: 20, name }]);
+  });
+
+  it('takes its buttons away when turned off', async () => {
+    const link = addCard(20, 'One');
+    await run('cardActions', HOME);
+    hover(link);
+    await turnOff();
+    expect($$('.rn-card-actions')).toHaveLength(0);
+    hover(addElsewhere());
+    hover(link);
+    expect($$('.rn-card-actions')).toHaveLength(0);
+  });
+
+  // actions.ts: the catch around ofPlace also catches the abort, so switching the feature off
+  // (or changing one of its options) while a request is running reports a failure.
+  it('says nothing when it is turned off while a pin is being looked up', async () => {
+    const link = addCard(20, 'One');
+    const { roblox } = await run('cardActions', HOME, { [UNIVERSE]: () => new Promise(() => undefined) });
+    hover(link);
+    byName('Pin').click();
+    await vi.waitFor(() => expect(roblox.calls).toHaveLength(1));
+    await turnOff();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(textOf(document.querySelector('.rn-toast'))).toBe('');
+  });
+});

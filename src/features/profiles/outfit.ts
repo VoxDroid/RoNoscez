@@ -30,6 +30,7 @@ export const outfitValue: Run<'outfitValue'> = async ({ api, page, signal, place
   );
   if (items.length === 0) return;
   const { total, unavailable } = outfitCost(items);
+  const forSale = unavailable < items.length;
   const dearestFirst = [...items].sort((a, b) => (priceOf(b) ?? -1) - (priceOf(a) ?? -1));
 
   const show = () =>
@@ -37,7 +38,7 @@ export const outfitValue: Run<'outfitValue'> = async ({ api, page, signal, place
       t('outfit'),
       [
         facts(
-          { label: t('outfitTotal'), value: robux(total) },
+          { label: t('outfitTotal'), value: forSale ? robux(total) : t('offSale') },
           { label: t('itemsWorn'), value: full(items.length) },
           { label: t('notForSale'), value: full(unavailable) },
         ),
@@ -60,7 +61,7 @@ export const outfitValue: Run<'outfitValue'> = async ({ api, page, signal, place
       signal,
     );
   const open = button({
-    label: total > 0 ? t('outfitCosts', full(total)) : t('free'),
+    label: total > 0 ? t('outfitCosts', full(total)) : t(forSale ? 'free' : 'offSale'),
     icon: 'coin',
     kind: 'quiet',
     size: 'small',

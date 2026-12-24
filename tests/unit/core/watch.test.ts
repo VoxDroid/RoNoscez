@@ -160,10 +160,19 @@ describe('keep', () => {
     expect(watcher.active).toBe(false);
   });
 
+  it('takes it out for good on request', async () => {
+    const node = h('p');
+    const takeOut = watcher.keep(node, 'append', document.body, controller.signal);
+    takeOut();
+    await settle();
+    expect(node.isConnected).toBe(false);
+    expect(watcher.active).toBe(false);
+  });
+
   it('does nothing after the end', () => {
     controller.abort();
     const node = h('p');
-    watcher.keep(node, 'append', document.body, controller.signal);
+    watcher.keep(node, 'append', document.body, controller.signal)();
     expect(node.isConnected).toBe(false);
   });
 });

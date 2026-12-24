@@ -39,7 +39,7 @@ export function rowsParent(home: Element): Element {
 export function findRows(parent: Element): Row[] {
   const rows = new Map<string, Row>();
   for (const element of parent.children) {
-    const name = (titlesIn(element)[0]?.textContent ?? '').replace(/\s*\(?[\d.,+]+\)?\s*$/, '').trim();
+    const name = (titlesIn(element)[0]?.textContent ?? '').trim().replace(/\s*\([\d.,+]+\)$/, '');
     if (!name || rows.has(name)) continue;
     rows.set(name, {
       name,
@@ -52,13 +52,16 @@ export function findRows(parent: Element): Row[] {
 
 /** Sorts what is in the order. Anything new stays where Roblox put it. */
 export function arrangeNames(names: readonly string[], order: readonly string[]): string[] {
-  const known = order.filter((name) => names.includes(name));
-  return names.map((name) => (known.includes(name) ? (known.shift() as string) : name));
+  const sorted = [...new Set(order)].filter((name) => names.includes(name));
+  const known = new Set(sorted);
+  return names.map((name) => (known.has(name) ? (sorted.shift() as string) : name));
 }
 
 /** Puts the rows of Home in your order and leaves out the ones you never use. */
 export const homeRows: Run<'homeRows'> = async ({ vault, signal, each, place, first }) => {
-  const home = await first('#HomeContainer');
+  const anchor = await first('#HomeContainer');
+  /** Looked up every time, because Roblox may have drawn the page again. */
+  const parentNow = () => rowsParent(document.querySelector('#HomeContainer') ?? anchor) as HTMLElement;
   let saved: Arrangement = await vault.rows.get();
   let touched: HTMLElement[] = [];
 
@@ -73,7 +76,7 @@ export const homeRows: Run<'homeRows'> = async ({ vault, signal, each, place, fi
   const apply = () => {
     clear();
     if (saved.order.length + saved.hidden.length === 0) return;
-    const parent = rowsParent(home) as HTMLElement;
+    const parent = parentNow();
     const rows = findRows(parent);
     const byName = new Map(rows.map((row) => [row.name, row]));
     const arranged = arrangeNames(
@@ -104,7 +107,7 @@ export const homeRows: Run<'homeRows'> = async ({ vault, signal, each, place, fi
 
   const open = () => {
     const list = h('ul', { class: 'rn-rows' });
-    const rows = findRows(rowsParent(home));
+    const rows = findRows(parentNow());
     let names = arrangeNames(
       rows.map((row) => row.name),
       saved.order,
@@ -182,6 +185,6 @@ export const homeRows: Run<'homeRows'> = async ({ vault, signal, each, place, fi
   place(
     h('div', { class: 'rn rn-arrange' }, button({ label: t('arrangeHome'), kind: 'quiet', size: 'small', onClick: open })),
     'prepend',
-    home,
+    anchor,
   );
 };

@@ -1,0 +1,481 @@
+import * as fc from 'fast-check';
+import { describe, expect, it, vi } from 'vitest';
+import { type Arrangement, arrangeNames, findRows, PAID, rowsParent } from '../../../../src/features/home/rows.ts';
+import { $, $$, byName, page, run, textOf } from '../../../support/feature.ts';
+import { saveElsewhere } from './fixtures.ts';
+
+const HOME = 'https://www.roblox.com/home';
+
+const row = (id: string, title: string, inside = '', attributes = '') =>
+  `<div id="${id}" ${attributes}><h2>${title}</h2>${inside}</div>`;
+const THREE = row('friends', 'Friends (12)') + row('continue', 'Continue') + row('recommended', 'Recommended For You');
+
+function home(rows = THREE, wrap = (inner: string) => inner): void {
+  page(`<div id="HomeContainer">${wrap(rows)}</div>`);
+}
+
+function element(html: string): Element {
+  const holder = document.createElement('div');
+  holder.innerHTML = html;
+  return holder;
+}
+
+/**
+ * Adds a row so that the watcher sees it in happy-dom too: the title arrives on its own.
+ * (Unlike a browser, happy-dom does not match `#HomeContainer h2` inside a subtree that
+ * was added in one piece.)
+ */
+function drawRow(id: string, title: string): void {
+  $('#HomeContainer').insertAdjacentHTML('beforeend', `<div id="${id}"></div>`);
+  $(`#${id}`).insertAdjacentHTML('beforeend', `<h2>${title}</h2>`);
+}
+
+/** Roblox throws Home away and draws it anew. */
+function redrawHome(): void {
+  $('#HomeContainer').replaceWith(document.createRange().createContextualFragment('<div id="HomeContainer"></div>'));
+  drawRow('friends', 'Friends (12)');
+  drawRow('continue', 'Continue');
+  drawRow('recommended', 'Recommended For You');
+}
+
+const titled = (container: Element) => [...container.children].filter((child) => child.querySelector(':scope > h2'));
+/** The titles of the rows that a person sees, from top to bottom. */
+function shown(container = $('#friends').parentElement as HTMLElement): string[] {
+  return (titled(container) as HTMLElement[])
+    .filter((child) => !child.classList.contains('rn-row-off'))
+    .sort((a, b) => Number(a.style.order) - Number(b.style.order))
+    .map((child) => textOf(child.querySelector('h2')));
+}
+const off = () => $$('.rn-row-off').map((child) => child.id);
+const styled = () => $$('#HomeContainer [style*="order"], #HomeContainer.rn-home-rows, .rn-home-rows, .rn-row-off');
+const listed = () => $$('dialog .rn-row strong').map(textOf);
+const stored = async () => (await chrome.storage.local.get('rows'))['rows'] as Arrangement | undefined;
+const saveRows = (value: unknown) => saveElsewhere({ rows: value });
+const frame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+
+async function start() {
+  const running = await run('homeRows', HOME);
+  await vi.waitFor(() => expect($$('.rn-arrange')).toHaveLength(1));
+  await frame();
+  return running;
+}
+
+async function openDialog() {
+  const running = await start();
+  byName('Arrange rows').click();
+  return running;
+}
+
+describe('rowsParent', () => {
+  it('is Home itself when the rows are its children', () => {
+    const container = element(THREE);
+    expect(rowsParent(container)).toBe(container);
+  });
+
+  it('follows single wrappers down to the rows', () => {
+    const container = element(`<div></div><div class="a"><div></div><div class="b">${THREE}</div></div><div></div>`);
+    expect(rowsParent(container)).toBe(container.querySelector('.b'));
+  });
+
+  it('does not go into a single row', () => {
+    const container = element(row('only', 'Continue', '<div><span>card</span></div>'));
+    expect(rowsParent(container)).toBe(container);
+  });
+
+  it('is Home itself while there are no titles', () => {
+    const container = element('<div><div></div></div>');
+    expect(rowsParent(container)).toBe(container);
+    expect(findRows(container)).toEqual([]);
+  });
+
+  it('does not count titles in cards, links and its own parts', () => {
+    const container = element(
+      `<div><ul><li><h3>Card</h3></li></ul><a href="#"><h2>Link</h2></a><div class="rn"><h2>Pinned</h2></div></div>`,
+    );
+    expect(rowsParent(container)).toBe(container);
+    expect(findRows(container)).toEqual([]);
+  });
+});
+
+describe('findRows', () => {
+  const names = (html: string) => findRows(element(html)).map((found) => found.name);
+
+  it.each([
+    ['Friends (12)', 'Friends'],
+    ['Friends (1,000)', 'Friends'],
+    ['Friends (200+)', 'Friends'],
+    ['  Connections (1.500)  ', 'Connections'],
+    ['Favorites', 'Favorites'],
+    ['Today’s Picks (new)', 'Today’s Picks (new)'],
+  ])('calls the row titled %j %j', (title, name) => {
+    expect(names(row('r', title))).toEqual([name]);
+  });
+
+  it('reads titles of every kind that Roblox uses', () => {
+    const html =
+      '<div><h2>Two</h2></div><div><h3>Three</h3></div><div><div data-testid="section-header">Header</div></div><div><p>No title</p></div><div><h2> </h2></div>';
+    expect(names(html)).toEqual(['Two', 'Three', 'Header']);
+  });
+
+  it('keeps the first of two rows with the same title', () => {
+    const rows = findRows(element(row('a', 'Continue') + row('b', 'Continue')));
+    expect(rows.map((found) => found.element.id)).toEqual(['a']);
+  });
+
+  it.each([
+    ['its class', row('r', 'Ads', '', 'class="SPONSORED-row"')],
+    ['its test id', row('r', 'Ads', '', 'data-testid="sponsored-sort"')],
+    ['something inside', row('r', 'Ads', '<div class="game-card-native-ad"></div>')],
+    ['a marked tile inside', row('r', 'Ads', '<div data-testid="Sponsored-tile"></div>')],
+  ])('knows a row with ads by %s', (_, html) => {
+    expect(findRows(element(html))[0]?.paid).toBe(true);
+    expect(element(html).querySelector(PAID)).not.toBeNull();
+  });
+
+  it('counts other rows as free of ads', () => {
+    expect(findRows(element(THREE)).map((found) => found.paid)).toEqual([false, false, false]);
+  });
+
+  // rows.ts: the pattern that removes a count also removes a number that belongs to the
+  // title, so "Top 100" and "Top 10" become one row called "Top".
+  it('keeps a number that is part of the title', () => {
+    expect(names(row('a', 'Top 100') + row('b', 'Top 10'))).toEqual(['Top 100', 'Top 10']);
+  });
+});
+
+describe('arrangeNames', () => {
+  it.each([
+    [['A', 'B', 'C'], [], ['A', 'B', 'C']],
+    [
+      ['A', 'B', 'C'],
+      ['A', 'B', 'C'],
+      ['A', 'B', 'C'],
+    ],
+    [
+      ['A', 'B', 'C'],
+      ['A', 'C'],
+      ['A', 'B', 'C'],
+    ],
+    [
+      ['A', 'B'],
+      ['Gone', 'Away'],
+      ['A', 'B'],
+    ],
+    [[], ['A'], []],
+  ])('leaves %j as it is for the order %j', (names, order, expected) => {
+    expect(arrangeNames(names, order)).toEqual(expected);
+  });
+
+  const lists = fc
+    .uniqueArray(fc.string({ minLength: 1, maxLength: 4 }), { minLength: 2, maxLength: 7 })
+    .chain((all) => fc.tuple(fc.subarray(all), fc.shuffledSubarray(all)));
+
+  it('keeps a row that is new to the order where Roblox put it', async () => {
+    await fc.assert(
+      fc.property(lists, ([names, order]) => {
+        const result = arrangeNames(names, order);
+        expect(result).toHaveLength(names.length);
+        names.forEach((name, index) => {
+          if (!order.includes(name)) expect(result[index]).toBe(name);
+          else expect(order).toContain(result[index]);
+        });
+      }),
+    );
+  });
+
+  // rows.ts: `known.includes(name)` looks at the list that `shift` is emptying, so as soon
+  // as two rows change places one of them appears twice and another is lost.
+  it('always returns every row exactly once', async () => {
+    await fc.assert(
+      fc.property(lists, ([names, order]) => {
+        expect(arrangeNames(names, order).toSorted()).toEqual(names.toSorted());
+      }),
+      {
+        examples: [
+          [
+            [
+              ['A', 'B'],
+              ['B', 'A'],
+            ],
+          ],
+        ],
+      },
+    );
+  });
+
+  it('swaps two rows', () => {
+    expect(arrangeNames(['A', 'B'], ['B', 'A'])).toEqual(['B', 'A']);
+  });
+});
+
+describe('arrange Home', () => {
+  it('adds one button above the rows and changes nothing else', async () => {
+    home();
+    const { errors } = await start();
+    expect($('#HomeContainer').firstElementChild).toBe($('.rn-arrange'));
+    expect(textOf(byName('Arrange rows'))).toBe('Arrange rows');
+    expect(styled()).toHaveLength(0);
+    expect($$('[style]')).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('waits for Home', async () => {
+    await run('homeRows', HOME);
+    await frame();
+    expect($$('.rn-arrange')).toHaveLength(0);
+    home();
+    await vi.waitFor(() => expect($$('.rn-arrange')).toHaveLength(1));
+  });
+
+  it.each([
+    ['direct children', (rows: string) => rows],
+    ['a list container', (rows: string) => `<div class="place-list-container">${rows}</div>`],
+    ['a page wrapper', (rows: string) => `<div data-testid="home-sdui-page"><div>${rows}</div></div>`],
+  ])('hides a saved row when the rows are in %s', async (_, wrap) => {
+    await saveRows({ order: [], hidden: ['Continue'] });
+    home(THREE, wrap);
+    await start();
+    await vi.waitFor(() => expect(off()).toEqual(['continue']));
+    expect(shown()).toEqual(['Friends (12)', 'Recommended For You']);
+    expect($('#friends').parentElement?.classList.contains('rn-home-rows')).toBe(true);
+    expect($('#continue').parentElement?.children).toHaveLength(wrap('') === '' ? 4 : 3);
+  });
+
+  it('only changes styles, and never moves what Roblox made', async () => {
+    await saveRows({ order: [], hidden: ['Friends'] });
+    home();
+    await start();
+    await vi.waitFor(() => expect(off()).toEqual(['friends']));
+    expect($$('#HomeContainer > div:not(.rn)').map((child) => child.id)).toEqual(['friends', 'continue', 'recommended']);
+  });
+
+  it('lists the rows as they stand, without their counts', async () => {
+    home();
+    await openDialog();
+    expect(textOf($('dialog h2'))).toBe('Arrange rows');
+    expect(listed()).toEqual(['Friends', 'Continue', 'Recommended For You']);
+    expect(byName('Move Friends up').disabled).toBe(true);
+    expect(byName('Move Friends down').disabled).toBe(false);
+    expect(byName('Move Continue up').disabled).toBe(false);
+    expect(byName('Move Recommended For You down').disabled).toBe(true);
+    expect(byName('Show Friends').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('hides and shows a row from the dialog, and remembers it', async () => {
+    home();
+    await openDialog();
+    byName('Show Continue').click();
+    expect(byName('Show Continue').getAttribute('aria-checked')).toBe('false');
+    expect(off()).toEqual(['continue']);
+    await vi.waitFor(async () => expect(await stored()).toEqual({ order: [], hidden: ['Continue'] }));
+    byName('Show Friends').click();
+    expect(off()).toEqual(['friends', 'continue']);
+    byName('Show Continue').click();
+    expect(off()).toEqual(['friends']);
+    await vi.waitFor(async () => expect(await stored()).toEqual({ order: [], hidden: ['Friends'] }));
+  });
+
+  it('waits calmly while Roblox has taken Home away', async () => {
+    home();
+    const { errors } = await start();
+    $('#HomeContainer').remove();
+    await saveRows({ order: [], hidden: ['Friends'] });
+    await frame();
+    await frame();
+    expect(off()).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it('shows the saved switches', async () => {
+    await saveRows({ order: [], hidden: ['Friends'] });
+    home();
+    await openDialog();
+    expect(byName('Show Friends').getAttribute('aria-checked')).toBe('false');
+    expect(byName('Show Continue').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('never hides a row with ads, also when it is saved as hidden', async () => {
+    await saveRows({ order: [], hidden: ['Sponsored', 'Picks', 'Continue'] });
+    home(
+      THREE +
+        row('sponsored', 'Sponsored', '', 'data-testid="sponsored-sort"') +
+        row('picks', 'Picks', '<div class="native-ad"></div>'),
+    );
+    await openDialog();
+    expect(off()).toEqual(['continue']);
+    expect(listed()).toEqual(['Friends', 'Continue', 'Recommended For You', 'Sponsored', 'Picks']);
+    expect(() => byName('Show Sponsored')).toThrow();
+    expect(() => byName('Show Picks')).toThrow();
+    const notes = $$('dialog .rn-row').map((item) => textOf(item.querySelector('p')));
+    const paid = 'Has ads in it, so it can move but not be hidden.';
+    expect(notes).toEqual(['', '', '', paid, paid]);
+    byName('Move Sponsored up').click();
+    expect(listed()).toEqual(['Friends', 'Continue', 'Sponsored', 'Recommended For You', 'Picks']);
+    await vi.waitFor(async () => expect((await stored())?.order).toEqual(listed()));
+    expect($('#sponsored').classList.contains('rn-row-off')).toBe(false);
+    expect($('#picks').classList.contains('rn-row-off')).toBe(false);
+  });
+
+  it('moves a row in the list and saves the new order', async () => {
+    home();
+    await openDialog();
+    byName('Move Continue up').click();
+    expect(listed()).toEqual(['Continue', 'Friends', 'Recommended For You']);
+    await vi.waitFor(async () =>
+      expect(await stored()).toEqual({ order: ['Continue', 'Friends', 'Recommended For You'], hidden: [] }),
+    );
+    byName('Move Friends down').click();
+    expect(listed()).toEqual(['Continue', 'Recommended For You', 'Friends']);
+    await vi.waitFor(async () => expect((await stored())?.order).toEqual(['Continue', 'Recommended For You', 'Friends']));
+  });
+
+  it('keeps the keyboard on the row that was moved', async () => {
+    home(THREE + row('favorites', 'Favorites'));
+    await openDialog();
+    const focused = () => document.activeElement?.getAttribute('aria-label');
+    byName('Move Friends down').click();
+    expect(focused()).toBe('Move Friends down');
+    byName('Move Favorites up').click();
+    expect(focused()).toBe('Move Favorites up');
+    // At the ends the same arrow is off, so the other one takes over.
+    byName('Move Friends up').click();
+    expect(focused()).toBe('Move Friends down');
+    byName('Move Favorites down').click();
+    expect(focused()).toBe('Move Favorites up');
+    expect(listed()).toEqual(['Friends', 'Continue', 'Recommended For You', 'Favorites']);
+  });
+
+  // The three below fail because of arrangeNames (see above).
+  it('shows the rows on the page in the order that was chosen', async () => {
+    home();
+    await openDialog();
+    byName('Move Continue up').click();
+    expect(shown()).toEqual(['Continue', 'Friends (12)', 'Recommended For You']);
+  });
+
+  it('applies a saved order when the page loads', async () => {
+    await saveRows({ order: ['Recommended For You', 'Continue', 'Friends'], hidden: [] });
+    home();
+    await start();
+    await vi.waitFor(() => expect($$('.rn-home-rows')).toHaveLength(1));
+    expect(shown()).toEqual(['Recommended For You', 'Continue', 'Friends (12)']);
+  });
+
+  it('lists the rows in the saved order when the dialog is opened again', async () => {
+    await saveRows({ order: ['Continue', 'Friends', 'Recommended For You'], hidden: [] });
+    home();
+    await openDialog();
+    expect(listed()).toEqual(['Continue', 'Friends', 'Recommended For You']);
+  });
+
+  it.each([
+    ['rows that are not there today', ['Gone', 'Away']],
+    ['the order that Roblox has anyway', ['Friends', 'Continue', 'Recommended For You']],
+    ['one row only', ['Continue']],
+  ])('keeps the page as it is for a saved order of %s', async (_, order) => {
+    await saveRows({ order, hidden: [] });
+    home();
+    await start();
+    await vi.waitFor(() => expect($$('.rn-home-rows')).toHaveLength(1));
+    expect(shown()).toEqual(['Friends (12)', 'Continue', 'Recommended For You']);
+    expect(off()).toEqual([]);
+  });
+
+  it('goes back to the order of Roblox and shows every row again', async () => {
+    await saveRows({ order: ['Continue', 'Friends'], hidden: ['Friends'] });
+    home();
+    await openDialog();
+    byName('Move Recommended For You up').click();
+    byName('Back to Roblox’s order').click();
+    expect(listed()).toEqual(['Friends', 'Continue', 'Recommended For You']);
+    expect(byName('Show Friends').getAttribute('aria-checked')).toBe('true');
+    expect(styled()).toHaveLength(0);
+    expect($$('#HomeContainer > div').filter((child) => (child as HTMLElement).style.order)).toHaveLength(0);
+    await vi.waitFor(async () => expect(await stored()).toEqual({ order: [], hidden: [] }));
+  });
+
+  it('hides a saved row that Roblox adds while the page is scrolled', async () => {
+    await saveRows({ order: [], hidden: ['Favorites'] });
+    home();
+    await start();
+    drawRow('favorites', 'Favorites (3)');
+    drawRow('more', 'More');
+    await vi.waitFor(() => expect(off()).toEqual(['favorites']));
+    expect(shown()).toEqual(['Friends (12)', 'Continue', 'Recommended For You', 'More']);
+  });
+
+  it('follows what another tab saves', async () => {
+    home();
+    await start();
+    await saveRows({ order: [], hidden: ['Friends'] });
+    await saveRows({ order: [], hidden: ['Continue'] });
+    await vi.waitFor(() => expect(off()).toEqual(['continue']));
+    await saveRows({ order: [], hidden: [] });
+    await vi.waitFor(() => expect(styled()).toHaveLength(0));
+  });
+
+  it.each([
+    ['text', 'nonsense'],
+    ['a half', { order: ['Continue'] }],
+  ])('ignores a damaged saved value: %s', async (_, value) => {
+    await saveRows(value);
+    home();
+    const { errors } = await start();
+    expect(styled()).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('keeps hostile titles as text', async () => {
+    const title = '<img src=x onerror=alert(1)>';
+    home(THREE + row('bad', '&lt;img src=x onerror=alert(1)&gt;'));
+    await openDialog();
+    expect(listed().at(-1)).toBe(title);
+    expect(byName(`Show ${title}`)).toBeDefined();
+    expect($$('dialog img')).toHaveLength(0);
+  });
+
+  it('removes its button, its dialog and its styles when turned off', async () => {
+    await saveRows({ order: [], hidden: ['Continue'] });
+    home();
+    await openDialog();
+    expect(off()).toEqual(['continue']);
+    await saveElsewhere({ settings: { homeRows: { on: false } } });
+    expect($$('.rn-arrange')).toHaveLength(0);
+    expect($$('dialog')).toHaveLength(0);
+    expect(styled()).toHaveLength(0);
+    expect($$<HTMLElement>('#HomeContainer > div').map((child) => child.style.order)).toEqual(['', '', '']);
+    await saveRows({ order: [], hidden: ['Friends'] });
+    await frame();
+    expect(styled()).toHaveLength(0);
+  });
+
+  it('applies nothing when it ends before the next frame', async () => {
+    home();
+    const { stop } = await start();
+    void saveRows({ order: [], hidden: ['Friends'] });
+    stop();
+    await frame();
+    expect(styled()).toHaveLength(0);
+  });
+
+  it('puts its button back when Roblox draws Home again', async () => {
+    home();
+    await start();
+    redrawHome();
+    await vi.waitFor(() => expect($('#HomeContainer').firstElementChild?.classList.contains('rn-arrange')).toBe(true));
+    expect($$('.rn-arrange')).toHaveLength(1);
+  });
+
+  // rows.ts: `home` is looked up once. After Roblox replaces #HomeContainer the old element,
+  // which is no longer in the page, is the one that gets arranged and listed.
+  it('arranges the rows again after Roblox draws Home again', async () => {
+    await saveRows({ order: [], hidden: ['Continue'] });
+    home();
+    await start();
+    await vi.waitFor(() => expect(off()).toEqual(['continue']));
+    redrawHome();
+    await frame();
+    await frame();
+    expect(off()).toEqual(['continue']);
+  });
+});

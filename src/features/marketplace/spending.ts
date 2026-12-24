@@ -97,6 +97,7 @@ export const spending: Run<'spending'> = async ({ api, signal, place, first }) =
     const mine = new AbortController();
     const scope = AbortSignal.any([signal, mine.signal]);
     control(t('pause'), () => mine.abort());
+    body.querySelector('[role=alert]')?.remove();
     try {
       do {
         const page = await api.money.purchases(userId, cursor, scope);

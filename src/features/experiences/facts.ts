@@ -43,7 +43,7 @@ function weekFact(minutes: number | undefined): Fact | null {
 
 export const experienceFacts: Run<'experienceFacts'> = async (context) => {
   const { api, vault, signal, place, first } = context;
-  const { universeId, placeId, rootPlaceId } = await experienceMeta(context);
+  const { universeId, placeId, rootPlaceId, placeName } = await experienceMeta(context);
   const description = await first('.game-description-container');
   const { root, body, actions } = panel(t('aboutTheNumbers'), 'experience-facts');
 
@@ -63,7 +63,8 @@ export const experienceFacts: Run<'experienceFacts'> = async (context) => {
       slot.replaceChildren(next);
     };
     const flip = async () => {
-      const name = (await api.experiences.get(universeId))?.name ?? String(universeId);
+      const known = await api.experiences.get(universeId).catch(() => null);
+      const name = known?.name || placeName || String(universeId);
       const list = await vault[cell].update((saved) =>
         saved.some(same) ? saved.filter((other) => !same(other)) : promote(saved, experience(name), same, 500),
       );

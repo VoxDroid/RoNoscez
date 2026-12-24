@@ -1,0 +1,136 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FEATURE_IDS, type FeatureId } from '../../../src/catalog.ts';
+import type { Context } from '../../../src/core/runtime.ts';
+import { $, page } from '../../support/feature.ts';
+import { FakeRoblox, status } from '../../support/roblox.ts';
+
+type Fake = (context: Context<FeatureId>) => void | Promise<void>;
+
+/** Loads the content script with made-up features, or with the real ones. */
+async function load(fakes?: Partial<Record<FeatureId, Fake>>, settings: Record<string, unknown> = {}): Promise<void> {
+  await chrome.storage.local.set({ settings });
+  vi.resetModules();
+  if (fakes) {
+    const features = Object.fromEntries(FEATURE_IDS.map((id) => [id, fakes[id] ?? (() => undefined)]));
+    vi.doMock('../../../src/features/index.ts', () => ({ features }));
+  } else vi.doUnmock('../../../src/features/index.ts');
+  await import('../../../src/content.ts');
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+afterEach(async () => {
+  // The script runs for as long as the tab lives. Switching everything off stops what it started.
+  await chrome.storage.local.set({ settings: Object.fromEntries(FEATURE_IDS.map((id) => [id, { on: false }])) });
+  vi.doUnmock('../../../src/features/index.ts');
+});
+
+describe('the content script', () => {
+  it('runs the features that the saved settings ask for', async () => {
+    page('<ul id="settings-popover-menu"></ul>');
+    await load(undefined, { declutter: { on: true, footer: true } });
+    await vi.waitFor(() => expect($('#settings-popover-menu .rn-menu-entry')).not.toBeNull());
+    expect(document.documentElement.getAttribute('data-rn-declutter')).toBe('download robux footer');
+    expect(document.documentElement.hasAttribute('data-rn-streamer')).toBe(false);
+  });
+
+  it('gives each feature the page that the address names', async () => {
+    history.replaceState(null, '', '/games/123/Name');
+    const seen = vi.fn();
+    await load({ experienceFacts: (context) => seen(context.page) });
+    await vi.waitFor(() => expect(seen).toHaveBeenCalledExactlyOnceWith({ kind: 'experience', id: 123 }));
+  });
+
+  it('follows Roblox to the next page through the Navigation API', async () => {
+    const navigation = new EventTarget();
+    vi.stubGlobal('navigation', navigation);
+    history.replaceState(null, '', '/games/1');
+    const start = vi.fn<(id: number) => void>();
+    const stop = vi.fn<(id: number) => void>();
+    await load({
+      experienceFacts: ({ page: where, signal }) => {
+        const { id } = where as { id: number };
+        start(id);
+        signal.addEventListener('abort', () => stop(id));
+      },
+    });
+    await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+
+    navigation.dispatchEvent(new Event('currententrychange'));
+    expect(start).toHaveBeenCalledOnce();
+
+    history.pushState(null, '', '/games/2');
+    navigation.dispatchEvent(new Event('currententrychange'));
+    expect(stop.mock.calls).toEqual([[1]]);
+    expect(start.mock.calls).toEqual([[1], [2]]);
+  });
+
+  it('follows the back button where there is no Navigation API', async () => {
+    vi.stubGlobal('navigation', undefined);
+    const seen = vi.fn();
+    await load({ profileFacts: (context) => seen(context.page) });
+    await settle();
+    expect(seen).not.toHaveBeenCalled();
+    history.pushState(null, '', '/users/9/profile');
+    dispatchEvent(new PopStateEvent('popstate'));
+    expect(seen).toHaveBeenCalledExactlyOnceWith({ kind: 'profile', id: 9 });
+  });
+
+  it('reports a feature that throws and keeps the others running', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const broken = new Error('broken');
+    const late = new Error('late');
+    const fine = vi.fn();
+    await load({
+      cardPeek: () => {
+        throw broken;
+      },
+      palette: async () => {
+        throw late;
+      },
+      settingsLink: fine,
+    });
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(2));
+    expect(warn).toHaveBeenCalledWith('[RoNoscez] cardPeek stopped:', broken);
+    expect(warn).toHaveBeenCalledWith('[RoNoscez] palette stopped:', late);
+    expect(fine).toHaveBeenCalledOnce();
+  });
+
+  it('asks Roblox with the cookie and the token of the page', async () => {
+    document.head.insertAdjacentHTML('beforeend', '<meta name="csrf-token" data-token="abc123">');
+    const roblox = new FakeRoblox({ 'apis /profile-insights-api/v1/multiProfileInsights': { userInsights: [] } });
+    const spy = vi.fn(roblox.fetch);
+    vi.stubGlobal('fetch', spy);
+    const done = vi.fn();
+    await load({ settingsLink: async ({ api }) => done(await api.users.mutual(5)) });
+    await vi.waitFor(() => expect(done).toHaveBeenCalledExactlyOnceWith([]));
+    expect(spy.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', credentials: 'include' });
+    expect(roblox.calls[0]?.headers['x-csrf-token']).toBe('abc123');
+  });
+
+  it('sends no token when the page has none', async () => {
+    const roblox = new FakeRoblox({ 'apis /profile-insights-api/v1/multiProfileInsights': { userInsights: [] } });
+    vi.stubGlobal('fetch', roblox.fetch);
+    const done = vi.fn();
+    await load({ settingsLink: async ({ api }) => done(await api.users.mutual(5)) });
+    await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
+    expect(roblox.calls[0]?.headers).not.toHaveProperty('x-csrf-token');
+  });
+
+  it('waits a moment before it asks a troubled server again', async () => {
+    let answers = 0;
+    const roblox = new FakeRoblox({
+      'users /v1/users/*': () =>
+        answers++ === 0 ? status(500) : { id: 5, name: 'a', displayName: 'A', created: '2020-01-01T00:00:00Z' },
+    });
+    vi.stubGlobal('fetch', roblox.fetch);
+    vi.useFakeTimers();
+    const done = vi.fn();
+    await load({ settingsLink: async ({ api }) => done((await api.users.get(5)).name) });
+    await vi.advanceTimersByTimeAsync(999);
+    expect(roblox.calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(roblox.calls).toHaveLength(2);
+    expect(done).toHaveBeenCalledExactlyOnceWith('a');
+  });
+});

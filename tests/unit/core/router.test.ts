@@ -47,8 +47,8 @@ describe('matchPage', () => {
     expect(at(path)).toEqual({ kind: 'other' });
   });
 
-  it('never throws and never makes up an id', () => {
-    fc.assert(
+  it('never throws and never makes up an id', async () => {
+    await fc.assert(
       fc.property(fc.webPath(), (path) => {
         const page = at(path.startsWith('/') ? path : `/${path}`) as { id?: number };
         if (page.id !== undefined) expect(path).toContain(String(page.id));

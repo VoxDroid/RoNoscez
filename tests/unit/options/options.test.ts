@@ -1,0 +1,487 @@
+import { describe, expect, it, vi } from 'vitest';
+import { CATALOG, FEATURE_IDS, SECTIONS } from '../../../src/catalog.ts';
+import { createVault, exportVault } from '../../../src/core/vault.ts';
+import { start } from '../../../src/options/options.ts';
+import type { FakeStorage } from '../../support/chrome.ts';
+import { $, $$, byName, choose, textOf } from '../../support/feature.ts';
+
+const HOSTILE = '<img src=x onerror=alert(1)>';
+const VIEWS = [...SECTIONS, 'privacy'];
+
+const stored = () => (chrome.storage.local as unknown as FakeStorage).values;
+const vault = () => createVault(chrome.storage.local);
+
+async function open(hash = '', seed: Record<string, unknown> = {}, query = ''): Promise<void> {
+  await chrome.storage.local.set(seed);
+  history.replaceState(null, '', `https://www.roblox.com/options.html${query}${hash}`);
+  // happy-dom reports a "hashchange" for this too, a moment later. It has to be over before the page listens.
+  await settle();
+  await start(document.body);
+}
+
+/** Goes to another part of the page, as a link does. */
+async function go(hash: string): Promise<void> {
+  location.hash = hash;
+  await settle();
+}
+
+/** Lets events and the reads from the fake storage finish. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+const heading = () => textOf(document.querySelector('main h2'));
+const titles = () => $$('main .setting h3').map(textOf);
+const current = () => $$('nav a[aria-current=page]').map(textOf);
+const toastText = () => textOf(document.querySelector('.rn-toast'));
+
+async function search(value: string): Promise<void> {
+  const box = byName<HTMLInputElement>('Search settings');
+  box.value = value;
+  box.dispatchEvent(new Event('input'));
+  await new Promise((resolve) => setTimeout(resolve, 140));
+}
+
+/** The block of the setting with this title. */
+function setting(title: string): HTMLElement {
+  const found = $$('main .setting').find((block) => textOf(block.querySelector('h3')) === title);
+  if (!found) throw new Error(`No setting "${title}" in ${titles().join(', ')}`);
+  return found;
+}
+
+describe('the settings page', () => {
+  it('draws the brand, a search box, the sections and the first section', async () => {
+    await open();
+    expect(document.title).toBe('RoNoscez · Settings');
+    expect(document.documentElement.lang).toBe('en-US');
+    expect(document.documentElement.classList.contains('popup')).toBe(false);
+    expect(textOf($('h1'))).toBe('RoNoscez');
+    expect($('nav').getAttribute('aria-label')).toBe('Settings');
+    expect($$('nav a').map((link) => [textOf(link), link.getAttribute('href')])).toEqual([
+      ['Experiences', '#experiences'],
+      ['Servers', '#servers'],
+      ['Finding things', '#home'],
+      ['People', '#profiles'],
+      ['Marketplace', '#marketplace'],
+      ['Communities', '#communities'],
+      ['Look', '#appearance'],
+      ['Your data', '#privacy'],
+    ]);
+    expect(current()).toEqual(['Experiences']);
+    expect(heading()).toBe('Experiences');
+    expect(titles()).toEqual(['At a glance', 'Badges', 'Passes', 'Places']);
+    expect(textOf($('.colophon'))).toBe('RoNoscez 1.0.0 is free and open source. It is not made by or connected to Roblox.');
+  });
+
+  it('is narrower in the toolbar window', async () => {
+    await open('', {}, '?popup');
+    expect(document.documentElement.classList.contains('popup')).toBe(true);
+  });
+
+  it.each(VIEWS)('shows the %s view for its address, with its picture and explanation', async (view) => {
+    await open(`#${view}`);
+    expect($('.section-head img').getAttribute('src')).toBe(`/sections/${view}.webp`);
+    expect(textOf($('.section-head p'))).not.toMatch(/^$|^section_/);
+    expect($$('nav a[aria-current=page]').map((link) => link.getAttribute('href'))).toEqual([`#${view}`]);
+    expect($$('.colophon')).toHaveLength(1);
+  });
+
+  it('shows every feature in exactly one section, with a switch', async () => {
+    await open();
+    const seen: string[] = [];
+    for (const view of SECTIONS) {
+      await go(`#${view}`);
+      seen.push(...$$('main .setting > .line [role=switch]').map((control) => control.getAttribute('aria-label') ?? ''));
+    }
+    expect(seen).toHaveLength(FEATURE_IDS.length);
+    expect(seen.filter((name) => name === '' || name.startsWith('f_'))).toEqual([]);
+  });
+
+  it('follows the address and falls back to the first section', async () => {
+    await open('#servers');
+    expect(titles()).toEqual(['Server browser', 'Quick join']);
+    await go('#privacy');
+    expect(heading()).toBe('Your data');
+    await go('#<img>');
+    expect(heading()).toBe('Experiences');
+    expect(current()).toEqual(['Experiences']);
+  });
+});
+
+describe('switches and options', () => {
+  it('saves only what differs from the defaults', async () => {
+    await open();
+    const flip = byName('Badges');
+    flip.click();
+    await vi.waitFor(() => expect(stored()['settings']).toEqual({ experienceBadges: { on: false } }));
+    flip.click();
+    await vi.waitFor(() => expect(stored()['settings']).toEqual({}));
+  });
+
+  it('keeps the last of two quick presses', async () => {
+    await open();
+    const flip = byName('Passes');
+    flip.click();
+    flip.click();
+    flip.click();
+    await settle();
+    expect(stored()['settings']).toEqual({ experiencePasses: { on: false } });
+    expect(flip.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('hides the options of a feature that is off', async () => {
+    await open('#appearance');
+    const colors = setting('Colors');
+    const options = $('.options', colors);
+    expect(options.hidden).toBe(true);
+    byName('Colors', colors).click();
+    expect(options.hidden).toBe(false);
+    byName('Colors', colors).click();
+    expect(options.hidden).toBe(true);
+    expect(setting('Settings link').querySelector('.options')).toBeNull();
+  });
+
+  it('shows what was saved', async () => {
+    await open('#servers', {
+      settings: { serverBrowser: { sort: 'most', remember: false }, quickJoin: { on: false } },
+    });
+    const browser = setting('Server browser');
+    // The attribute, not `.value`: happy-dom reads the wrong one when the third option is preselected.
+    expect($('option[selected]', byName('Show first', browser)).getAttribute('value')).toBe('most');
+    expect(byName('Remember the servers I join', browser).getAttribute('aria-checked')).toBe('false');
+    expect(byName('Quick join').getAttribute('aria-checked')).toBe('false');
+    expect($('.options', setting('Quick join')).hidden).toBe(true);
+  });
+
+  it('saves a chosen value, a switched option and a colour', async () => {
+    await open('#servers');
+    const browser = setting('Server browser');
+    expect($$('select option', browser).map(textOf)).toEqual(['Best connection', 'Fewest players', 'Most players']);
+    choose('Show first', 'fewest', browser);
+    byName('Remember the servers I join', browser).click();
+    await vi.waitFor(() => expect(stored()['settings']).toEqual({ serverBrowser: { sort: 'fewest', remember: false } }));
+
+    await go('#appearance');
+    const accent = byName<HTMLInputElement>('Accent color');
+    expect(accent.type).toBe('color');
+    expect(accent.value).toBe('#335fff');
+    accent.value = '#ff0000';
+    accent.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(stored()['settings']).toMatchObject({ theme: { accent: '#ff0000' } }));
+  });
+
+  it.each(['rubbish', 42, [1], { theme: 'on' }, { theme: { on: 'yes', accent: 'red}body{}' } }])(
+    'falls back to the defaults when the saved settings are %j',
+    async (value) => {
+      await open('#appearance', { settings: value });
+      expect(byName('Colors').getAttribute('aria-checked')).toBe('false');
+      expect(byName('Settings link').getAttribute('aria-checked')).toBe('true');
+      expect(byName<HTMLInputElement>('Accent color').value).toBe('#335fff');
+    },
+  );
+
+  it('draws again when a setting changes somewhere else', async () => {
+    await open();
+    await chrome.storage.local.set({ settings: { experienceBadges: { on: false } } });
+    await vi.waitFor(() => expect(byName('Badges').getAttribute('aria-checked')).toBe('false'));
+  });
+
+  it('does not draw again under someone who is using a control', async () => {
+    await open();
+    const flip = byName('Badges');
+    flip.focus();
+    await chrome.storage.local.set({ settings: { experiencePasses: { on: false } } });
+    await settle();
+    expect(flip.isConnected).toBe(true);
+    expect(byName('Passes').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('does draw again when the focused window is another one', async () => {
+    await open();
+    byName('Badges').focus();
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    await chrome.storage.local.set({ settings: { experiencePasses: { on: false } } });
+    await vi.waitFor(() => expect(byName('Passes').getAttribute('aria-checked')).toBe('false'));
+  });
+});
+
+describe('search', () => {
+  it('finds settings in every section by title or explanation, whatever the case', async () => {
+    await open();
+    await search('  SERVER ');
+    expect(titles()).toEqual(expect.arrayContaining(['Server browser', 'Quick join']));
+    expect(titles()).not.toContain('Badges');
+    expect(current()).toEqual([]);
+    expect(document.querySelector('.section-head')).toBeNull();
+    expect($$('.colophon')).toHaveLength(1);
+    await search('ctrl+k');
+    expect(titles()).toEqual(['Quick search']);
+  });
+
+  it('says that nothing matches, with the words as they were typed', async () => {
+    await open();
+    await search(HOSTILE);
+    expect(textOf($('main .rn-empty p'))).toBe(`No setting matches “${HOSTILE}”.`);
+    expect($('main').querySelector('img')).toBeNull();
+    expect(titles()).toEqual([]);
+  });
+
+  it('gives the section back when the box is emptied', async () => {
+    await open('#home');
+    await search('badge');
+    await search('');
+    expect(heading()).toBe('Finding things');
+    expect(current()).toEqual(['Finding things']);
+  });
+
+  it('lets the found settings be changed', async () => {
+    await open();
+    await search('streamer');
+    byName('Streamer mode').click();
+    await vi.waitFor(() => expect(stored()['settings']).toEqual({ streamerMode: { on: true } }));
+  });
+
+  it('is cleared by choosing another section', async () => {
+    await open();
+    await search('server');
+    await go('#communities');
+    expect(byName<HTMLInputElement>('Search settings').value).toBe('');
+    expect(titles()).toEqual(['Community details']);
+    expect(current()).toEqual(['Communities']);
+  });
+
+  // The link of the section one is already on does not change the address, so
+  // no "hashchange" follows and the results stay.
+  it('gives the section back when its own link is pressed', async () => {
+    await open('#servers');
+    await search('badge');
+    byName<HTMLAnchorElement>('Servers').click();
+    await settle();
+    expect(heading()).toBe('Servers');
+  });
+});
+
+describe('your data', () => {
+  const experience = (universeId: number, name: string) => ({ universeId, placeId: universeId * 10, name });
+  const seed = () => ({
+    pins: [experience(1, 'Pinned one'), experience(2, HOSTILE)],
+    hidden: [experience(3, 'Hidden one')],
+    notes: { 'profile:5': HOSTILE, 'experience:6': 'fun', 'community:7': 'nice' },
+    servers: [{ placeId: 10, serverId: 'a', name: 'x', at: 1 }],
+    items: [{ id: 9, type: 'Asset', name: 'Hat', at: 2 }],
+    friends: { userId: 1, friends: [{ id: 2, name: 'b' }], changes: [] },
+  });
+
+  const entries = (title: string) => $$('li > span', setting(title)).map(textOf);
+  const about = (title: string) => textOf($('.line p', setting(title)));
+
+  it('says that nothing is saved, and offers nothing to clear', async () => {
+    await open('#privacy');
+    for (const title of ['Pinned experiences', 'Hidden experiences', 'Private notes']) {
+      expect(about(title)).toBe('Nothing saved.');
+      expect(setting(title).querySelector('ul')).toBeNull();
+    }
+    expect(about('Recently viewed')).toBe('Servers you joined and items you looked at. Nothing saved.');
+    expect(about('Friends list')).toBe('The last list that Friend changes compared with. Nothing saved.');
+    expect($$('main button').map(textOf)).toEqual(['Load a file', 'Save a file', 'Start over', 'Delete everything']);
+  });
+
+  it('lists everything that is kept, with names as text', async () => {
+    await open('#privacy', seed());
+    expect(entries('Pinned experiences')).toEqual(['Pinned one', HOSTILE]);
+    expect(entries('Hidden experiences')).toEqual(['Hidden one']);
+    expect(entries('Private notes')).toEqual([`Person 5: ${HOSTILE}`, 'Experience 6: fun', 'Community 7: nice']);
+    expect(about('Pinned experiences')).toBe('2 entries');
+    expect(about('Hidden experiences')).toBe('1 entry');
+    expect(about('Private notes')).toBe('3 entries');
+    expect(about('Recently viewed')).toBe('Servers you joined and items you looked at. 2 entries');
+    expect(about('Friends list')).toBe('The last list that Friend changes compared with. 1 entry');
+    expect($('main').querySelector('li img')).toBeNull();
+    expect(byName(`Remove ${HOSTILE}`)).not.toBeNull();
+  });
+
+  it('removes one entry at a time and draws the list again', async () => {
+    await open('#privacy', seed());
+    byName('Remove Pinned one').click();
+    await vi.waitFor(() => expect(entries('Pinned experiences')).toEqual([HOSTILE]));
+    expect(stored()['pins']).toEqual([experience(2, HOSTILE)]);
+
+    byName('Remove Hidden one').click();
+    await vi.waitFor(() => expect(about('Hidden experiences')).toBe('Nothing saved.'));
+    expect(stored()['hidden']).toEqual([]);
+
+    byName('Remove Experience 6: fun').click();
+    await vi.waitFor(() => expect(entries('Private notes')).toHaveLength(2));
+    expect(stored()['notes']).toEqual({ 'profile:5': HOSTILE, 'community:7': 'nice' });
+  });
+
+  it('removes two entries that are pressed one right after the other', async () => {
+    await open('#privacy', seed());
+    byName('Remove Pinned one').click();
+    byName(`Remove ${HOSTILE}`).click();
+    await vi.waitFor(() => expect(stored()['pins']).toEqual([]));
+  });
+
+  it('clears the history and the friends list', async () => {
+    await open('#privacy', seed());
+    byName('Clear', setting('Recently viewed')).click();
+    await vi.waitFor(() => expect(about('Recently viewed')).toContain('Nothing saved.'));
+    expect([stored()['servers'], stored()['items']]).toEqual([[], []]);
+    expect(stored()['friends']).not.toBeNull();
+
+    byName('Clear', setting('Friends list')).click();
+    await vi.waitFor(() => expect(about('Friends list')).toContain('Nothing saved.'));
+    expect(stored()['friends']).toBeNull();
+  });
+
+  it('copes with rubbish in storage', async () => {
+    await open('#privacy', {
+      pins: 'x',
+      hidden: [null, { universeId: -1 }],
+      notes: [1],
+      servers: {},
+      items: 3,
+      friends: { userId: 'no' },
+    });
+    for (const title of ['Pinned experiences', 'Hidden experiences', 'Private notes']) {
+      expect(about(title)).toBe('Nothing saved.');
+    }
+  });
+
+  it('starts over: settings and row order go back, pins stay', async () => {
+    await open('#privacy', { ...seed(), settings: { theme: { on: true } }, rows: { order: ['a'], hidden: ['b'] } });
+    byName('Start over').click();
+    await vi.waitFor(() => expect(toastText()).toBe('Settings are back to how they were'));
+    expect(stored()['settings']).toEqual({});
+    expect(stored()['rows']).toEqual({ order: [], hidden: [] });
+    expect(entries('Pinned experiences')).toHaveLength(2);
+  });
+
+  it('does not take a double click for a second thought', async () => {
+    await open('#privacy', seed());
+    const erase = byName('Delete everything');
+    erase.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+    erase.dispatchEvent(new MouseEvent('click', { detail: 2 }));
+    await settle();
+    expect(textOf(erase)).toBe('Press again to delete');
+    expect(stored()['pins']).toHaveLength(2);
+  });
+
+  it('deletes everything only on the second press', async () => {
+    await open('#privacy', { ...seed(), settings: { theme: { on: true } } });
+    const erase = byName('Delete everything');
+    erase.click();
+    await settle();
+    expect(textOf(erase)).toBe('Press again to delete');
+    expect(erase.classList.contains('danger')).toBe(true);
+    expect(stored()['pins']).toHaveLength(2);
+    erase.click();
+    await vi.waitFor(() => expect(toastText()).toBe('Everything is deleted'));
+    expect(stored()).toEqual({});
+    expect(about('Pinned experiences')).toBe('Nothing saved.');
+    expect(textOf(byName('Delete everything'))).toBe('Delete everything');
+    await go('#appearance');
+    expect(byName('Colors').getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+describe('backup', () => {
+  /** Presses "Load a file" and picks this content, or nothing. */
+  async function load(content: string | null): Promise<void> {
+    let picker: HTMLInputElement | undefined;
+    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement) {
+      picker = this;
+    });
+    byName('Load a file').click();
+    if (!picker) throw new Error('No file was asked for');
+    expect(picker.type).toBe('file');
+    expect(picker.accept).toBe('.json');
+    const files = content === null ? [] : [new File([content], 'backup.json')];
+    Object.defineProperty(picker, 'files', { value: files });
+    picker.dispatchEvent(new Event('change'));
+    await settle();
+  }
+
+  const good = (data: Record<string, unknown>) => JSON.stringify({ app: 'RoNoscez', version: 1, data });
+
+  it('saves one file with everything, named after the day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2031-05-04T12:00:00Z'));
+    await open('#privacy', { notes: { 'profile:5': 'hi' } });
+    const blobs: Blob[] = [];
+    const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      blobs.push(blob as Blob);
+      return 'blob:made';
+    });
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const saved: [string, string | null][] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push([this.download, this.getAttribute('href')]);
+    });
+    byName('Save a file').click();
+    await vi.waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:made'));
+    expect(create).toHaveBeenCalledOnce();
+    expect(saved).toEqual([['ronoscez-2031-05-04.json', 'blob:made']]);
+    expect(blobs[0]?.type).toBe('application/json');
+    expect(await blobs[0]?.text()).toBe(await exportVault(vault()));
+    expect(JSON.parse((await blobs[0]?.text()) ?? '').data.notes).toEqual({ 'profile:5': 'hi' });
+  });
+
+  it('loads a backup, shows it and says so', async () => {
+    await open('#privacy');
+    await load(good({ pins: [{ universeId: 1, placeId: 2, name: HOSTILE }], settings: { theme: { on: true } } }));
+    expect(toastText()).toBe('Backup loaded');
+    expect($$('li > span', setting('Pinned experiences')).map(textOf)).toEqual([HOSTILE]);
+    await go('#appearance');
+    expect(byName('Colors').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it.each([
+    ['not JSON', 'hello <world>'],
+    ['empty', ''],
+    ['another app', JSON.stringify({ app: 'Other', version: 1, data: {} })],
+    ['a newer version', JSON.stringify({ app: 'RoNoscez', version: 2, data: { pins: [] } })],
+    ['one bad part', good({ pins: [], notes: 'no' })],
+    ['a list', '[]'],
+  ])('changes nothing for %s', async (_, content) => {
+    const pins = [{ universeId: 1, placeId: 2, name: 'kept' }];
+    await open('#privacy', { pins });
+    await load(content);
+    expect(toastText()).toBe('This file is not a RoNoscez backup. Nothing was changed.');
+    expect(stored()).toEqual({ pins });
+  });
+
+  it('does nothing when no file is chosen', async () => {
+    await open('#privacy', { pins: [] });
+    await load(null);
+    expect(document.querySelector('.rn-toast')).toBeNull();
+    expect(stored()).toEqual({ pins: [] });
+  });
+});
+
+describe('drawing', () => {
+  // "Your data" waits for storage. Whatever is chosen meanwhile is overwritten when it arrives.
+  it('does not let a slow view replace the one chosen after it', async () => {
+    await open();
+    const storage = chrome.storage.local as unknown as FakeStorage;
+    const read = storage.get.bind(storage);
+    let release = () => {};
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(storage, 'get').mockImplementation(async (key) => {
+      await slow;
+      return read(key);
+    });
+    await go('#privacy');
+    await go('#servers');
+    expect(heading()).toBe('Servers');
+    release();
+    await settle();
+    expect(heading()).toBe('Servers');
+  });
+
+  it('has an entry in the navigation for every section of the catalogue', () => {
+    const used = new Set(Object.values(CATALOG).map((spec) => spec.section));
+    expect([...SECTIONS].filter((section) => !used.has(section))).toEqual([]);
+    expect([...used].filter((section) => !SECTIONS.includes(section))).toEqual([]);
+  });
+});

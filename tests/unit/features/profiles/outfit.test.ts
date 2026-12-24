@@ -1,0 +1,171 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Item } from '../../../../src/api/items.ts';
+import { outfitCost } from '../../../../src/features/profiles/outfit.ts';
+import { $, $$, byName, page, run, textOf } from '../../../support/feature.ts';
+import { status } from '../../../support/roblox.ts';
+
+const WHERE = 'https://www.roblox.com/users/42/profile';
+const AVATAR = 'avatar /v2/avatar/users/42/avatar';
+const DETAILS = 'catalog /v1/catalog/items/details';
+const HTML = '<div class="profile-currently-wearing"><h2>Currently Wearing</h2></div>';
+
+const item = (id: number, name: string, price: number | null, extra: Record<string, unknown> = {}) => ({
+  id,
+  itemType: 'Asset',
+  name,
+  price,
+  ...extra,
+});
+
+const worn = (...ids: number[]) => ({ assets: ids.map((id) => ({ id, name: `I${id}`, assetType: { name: 'Hat' } })) });
+
+const FOUR = [
+  item(1, 'Off', 999, { isOffSale: true }),
+  item(2, 'Cheap', 250),
+  item(3, 'Gift', 0),
+  item(4, 'Limited', null, { isOffSale: true, lowestResalePrice: 1000 }),
+  item(5, 'Hidden', null),
+];
+
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+const facts = () => $$('dialog .rn-fact').map((fact) => [textOf($('dt', fact)), textOf($('dd', fact))]);
+const rows = () => $$('dialog article').map((row) => [textOf($('a', row)), textOf(row.lastElementChild)]);
+const button = () => $<HTMLButtonElement>('.profile-currently-wearing button');
+
+async function open(items: unknown[] = FOUR, routes: Record<string, unknown> = {}) {
+  page(HTML);
+  return run('outfitValue', WHERE, { [AVATAR]: worn(1, 2, 3, 4, 5), [DETAILS]: { data: items }, ...routes });
+}
+
+async function ready(items?: unknown[]) {
+  const running = await open(items);
+  await vi.waitFor(() => expect($$('.profile-currently-wearing button')).toHaveLength(1));
+  return running;
+}
+
+describe('outfitCost', () => {
+  const priced = (price: number | null, isOffSale = false, lowestResalePrice = 0) =>
+    ({ price, isOffSale, lowestResalePrice }) as Item;
+
+  it('adds what can be bought today and counts the rest', () => {
+    expect(outfitCost([priced(10), priced(0), priced(null), priced(99, true), priced(99, true, 5)])).toEqual({
+      total: 15,
+      unavailable: 2,
+    });
+    expect(outfitCost([])).toEqual({ total: 0, unavailable: 0 });
+  });
+});
+
+describe('outfit price', () => {
+  it('puts the price under the heading and lists the items, dearest first', async () => {
+    const { roblox, errors } = await ready();
+    expect(textOf(button())).toBe('1,250 Robux');
+    expect(button().title).toBe('Price of the 5 items in this outfit');
+    expect($('.profile-currently-wearing h2 + .rn button')).toBe(button());
+    expect(roblox.to(DETAILS)[0]?.body).toEqual({
+      items: [1, 2, 3, 4, 5].map((id) => ({ itemType: 'Asset', id })),
+    });
+
+    button().click();
+    expect(textOf($('dialog h2'))).toBe('Current outfit');
+    expect(facts()).toEqual([
+      ['Costs today', 'Robux 1,250'],
+      ['Items', '5'],
+      ['Not for sale', '2'],
+    ]);
+    expect(rows()).toEqual([
+      ['Limited', 'Robux 1,000'],
+      ['Cheap', 'Robux 250'],
+      ['Gift', 'Free'],
+      ['Off', 'Off sale'],
+      ['Hidden', 'Off sale'],
+    ]);
+    expect($('dialog article a').getAttribute('href')).toBe('/catalog/4/item');
+    expect(errors).toEqual([]);
+  });
+
+  it('counts one item as one', async () => {
+    await ready([item(1, 'Hat', 5)]);
+    expect(textOf(button())).toBe('5 Robux');
+    expect(button().title).toBe('Price of the 1 item in this outfit');
+  });
+
+  it('calls an outfit of free items free', async () => {
+    await ready([item(1, 'Gift', 0), item(2, 'Gift 2', 0)]);
+    expect(textOf(button())).toBe('Free');
+  });
+
+  // Nothing here can be had for nothing: none of it can be had at all.
+  it('does not call an outfit free when none of it is for sale', async () => {
+    await ready([item(1, 'Gone', 100, { isOffSale: true }), item(2, 'Lost', null)]);
+    expect(textOf(button())).toBe('Off sale');
+    button().click();
+    expect(facts()[0]).toEqual(['Costs today', 'Off sale']);
+  });
+
+  it('shows twenty rows at first and keeps a hostile name as text', async () => {
+    const hostile = '<img src=x onerror=alert(1)>';
+    await ready([item(1, hostile, 100), ...Array.from({ length: 20 }, (_, index) => item(index + 2, `I${index}`, 1))]);
+    button().click();
+    expect(rows()).toHaveLength(20);
+    expect(rows()[0]?.[0]).toBe(hostile);
+    expect($$('dialog article img')).toHaveLength(0);
+    byName('Show more', $('dialog')).click();
+    expect(rows()).toHaveLength(21);
+  });
+
+  it('asks the catalog nothing when nothing is worn', async () => {
+    const { roblox, errors } = await open(FOUR, { [AVATAR]: { assets: [] } });
+    await vi.waitFor(() => expect(roblox.to(AVATAR)).toHaveLength(1));
+    await settle();
+    expect(roblox.to(DETAILS)).toHaveLength(0);
+    expect($$('.rn')).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('adds nothing when the catalog knows none of the items', async () => {
+    const { roblox, errors } = await open([{ id: 1 }]);
+    await vi.waitFor(() => expect(roblox.to(DETAILS)).toHaveLength(1));
+    await settle();
+    expect($$('.rn')).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('adds nothing and reports a failure', async () => {
+    const { errors } = await open(FOUR, { [AVATAR]: status(500) });
+    await vi.waitFor(() => expect(errors).toMatchObject([{ kind: 'server' }]));
+    expect($$('.rn')).toHaveLength(0);
+  });
+
+  it('waits for the heading', async () => {
+    const { roblox } = await run('outfitValue', WHERE, { [AVATAR]: worn(2), [DETAILS]: { data: [FOUR[1]] } });
+    await settle();
+    expect(roblox.calls).toHaveLength(0);
+    page(HTML);
+    await vi.waitFor(() => expect(textOf(button())).toBe('250 Robux'));
+  });
+
+  it('adds nothing when the page is left during a request', async () => {
+    let answer: (result: unknown) => void = () => undefined;
+    const { roblox, stop, errors } = await open(FOUR, {
+      [DETAILS]: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    await vi.waitFor(() => expect(roblox.to(DETAILS)).toHaveLength(1));
+    stop();
+    answer({ data: FOUR });
+    await settle();
+    expect($$('.rn')).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('takes the button and the dialog away when turned off', async () => {
+    const { vault } = await ready();
+    button().click();
+    await vault.settings.update((saved) => ({ ...saved, outfitValue: { on: false } }));
+    expect($$('.rn')).toHaveLength(0);
+    expect(textOf($('.profile-currently-wearing'))).toBe('Currently Wearing');
+  });
+});

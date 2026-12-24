@@ -1,0 +1,144 @@
+import { describe, expect, it, vi } from 'vitest';
+import { cardAt, onCard } from '../../../../src/features/home/card.ts';
+import { $, page } from '../../../support/feature.ts';
+import { addCard, addElsewhere, hover } from './fixtures.ts';
+
+describe('cardAt', () => {
+  it('reads the experience from any element inside the card link', () => {
+    const link = addCard(20, '  Tower of Testing  ');
+    for (const target of [link, $('img', link), $('.game-card-name', link)]) {
+      expect(cardAt(target)).toEqual({ link, placeId: 20, name: 'Tower of Testing', thumb: $('.game-card-thumb-container') });
+    }
+  });
+
+  it('finds nothing where there is no card', () => {
+    addCard(20, 'Name');
+    expect(cardAt(null)).toBeNull();
+    expect(cardAt(document)).toBeNull();
+    expect(cardAt(window)).toBeNull();
+    expect(cardAt($('.game-card-name').firstChild)).toBeNull();
+    expect(cardAt(addElsewhere())).toBeNull();
+    expect(cardAt($('li'))).toBeNull();
+  });
+
+  it.each([
+    ['a link that is not to an experience', '/games/start?placeId=20'],
+    ['an id that is not a number', '/games/abc/Name'],
+    ['a number with letters after it', '/games/20abc/Name'],
+    ['the id zero', '/games/0/Name'],
+    ['an id that JavaScript cannot hold', '/games/99999999999999999999/Name'],
+    ['the id only in the query', '/catalog?from=/games/20/'],
+  ])('refuses %s', (_, href) => {
+    page(`<a href="${href}"><img><div class="game-card-name">Name</div></a>`);
+    expect(cardAt($('a'))).toBeNull();
+  });
+
+  it('refuses a text link without a picture', () => {
+    page('<a href="/games/20/Name"><span class="game-card-name">Name</span></a>');
+    expect(cardAt($('a'))).toBeNull();
+  });
+
+  it('accepts addresses without a slash at the end and with a language in front', () => {
+    page('<a id="short" href="https://www.roblox.com/games/21"><img></a>');
+    page('<a id="german" href="https://www.roblox.com/de/games/22/Name?x=1"><img></a>');
+    expect(cardAt($('#short'))?.placeId).toBe(21);
+    expect(cardAt($('#german'))?.placeId).toBe(22);
+  });
+
+  it('takes the name from the title element, else from the hint of the link', () => {
+    page('<a id="a" href="/games/1/x" title="Hint"><img><span class="game-name-title">Written</span></a>');
+    page('<a id="b" href="/games/2/x" title="  Hint  "><div class="thumbnail-2d-container"></div></a>');
+    page('<a id="c" href="/games/3/x"><img></a>');
+    expect(cardAt($('#a'))?.name).toBe('Written');
+    expect(cardAt($('#b'))).toMatchObject({ name: 'Hint', thumb: $('#b .thumbnail-2d-container') });
+    expect(cardAt($('#c'))?.name).toBe('');
+  });
+});
+
+describe('onCard', () => {
+  function follow(inside: (node: Node) => boolean = () => false) {
+    const calls: string[] = [];
+    const controller = new AbortController();
+    onCard(
+      (card) => calls.push(`enter ${card.placeId}`),
+      () => calls.push('leave'),
+      inside,
+      controller.signal,
+    );
+    return { calls, controller };
+  }
+
+  it('enters a card once, however much the pointer moves inside it', () => {
+    const link = addCard(1, 'One');
+    const { calls } = follow();
+    hover(link);
+    hover($('img', link));
+    hover($('.game-card-name', link));
+    expect(calls).toEqual(['enter 1']);
+  });
+
+  it('leaves the old card before it enters the next, and leaves when the pointer goes elsewhere', () => {
+    const one = addCard(1, 'One');
+    const two = addCard(2, 'Two');
+    const elsewhere = addElsewhere();
+    const { calls } = follow();
+    hover(one);
+    hover(two);
+    hover(elsewhere);
+    hover(elsewhere);
+    expect(calls).toEqual(['enter 1', 'leave', 'enter 2', 'leave']);
+  });
+
+  it('follows the keyboard from card to card', () => {
+    const one = addCard(1, 'One');
+    const two = addCard(2, 'Two');
+    const { calls } = follow();
+    one.focus();
+    two.focus();
+    expect(calls).toEqual(['enter 1', 'leave', 'enter 2']);
+  });
+
+  it('stays while the pointer is on what belongs to it', () => {
+    const link = addCard(1, 'One');
+    const elsewhere = addElsewhere();
+    const { calls } = follow((node) => node === elsewhere);
+    hover(link);
+    hover(elsewhere);
+    expect(calls).toEqual(['enter 1']);
+  });
+
+  it('asks nothing about events that do not come from a node', () => {
+    const inside = vi.fn(() => false);
+    follow(inside);
+    window.dispatchEvent(new Event('focusin'));
+    document.dispatchEvent(Object.defineProperty(new Event('pointerover'), 'target', { value: window }));
+    expect(inside).not.toHaveBeenCalled();
+  });
+
+  it('leaves on scroll, also inside a part of the page, and enters again afterwards', () => {
+    const link = addCard(1, 'One');
+    const { calls } = follow();
+    dispatchEvent(new Event('scroll'));
+    hover(link);
+    $('ul').dispatchEvent(new Event('scroll'));
+    hover(link);
+    expect(calls).toEqual(['enter 1', 'leave', 'enter 1']);
+  });
+
+  it('leaves once when it ends, and hears nothing afterwards', () => {
+    const link = addCard(1, 'One');
+    const { calls, controller } = follow();
+    hover(link);
+    controller.abort();
+    hover(link);
+    link.focus();
+    dispatchEvent(new Event('scroll'));
+    expect(calls).toEqual(['enter 1', 'leave']);
+  });
+
+  it('has nothing to leave when it ends away from a card', () => {
+    const { calls, controller } = follow();
+    controller.abort();
+    expect(calls).toEqual([]);
+  });
+});

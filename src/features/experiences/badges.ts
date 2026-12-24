@@ -35,11 +35,11 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
   let sort: Sort = 'original';
   let show: Show = 'all';
 
-  const row = (badge: Badge, wonAt: number | undefined) => {
+  const row = (badge: Badge, wonAt: number | undefined, known: boolean) => {
     const { awardedCount, pastDayAwardedCount, winRatePercentage } = badge.statistics;
     return h(
       'article',
-      { class: `rn-row${user && wonAt === undefined ? ' rn-dim' : ''}` },
+      { class: `rn-row${known && wonAt === undefined ? ' rn-dim' : ''}` },
       picture(api.thumbnails.get('BadgeIcon', badge.id), 'round'),
       h(
         'div',
@@ -89,7 +89,7 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
         fill(
           list,
           visible.length > 0
-            ? moreList(visible, (badge) => row(badge, dates.get(badge.id)), 6, 'rn-rows')
+            ? moreList(visible, (badge) => row(badge, dates.get(badge.id), won !== null), 6, 'rn-rows')
             : empty(t('noBadgesHere'), 'badge'),
         );
       };

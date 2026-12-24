@@ -25,6 +25,7 @@ export function openDialog(title: string, body: Child, signal: AbortSignal, clas
 }
 
 export function showModal(dialog: HTMLDialogElement, signal: AbortSignal): void {
+  if (signal.aborted) return;
   const stop = () => dialog.close();
   signal.addEventListener('abort', stop, { once: true });
   dialog.addEventListener('close', () => {
@@ -49,8 +50,16 @@ export interface MenuItem {
   onSelect: () => void;
 }
 
-/** A menu under a button, with arrow keys, Home, End and Escape. */
+const openMenus = new WeakMap<HTMLElement, () => void>();
+
+/** A menu under a button, with arrow keys, Home, End and Escape. Asking again closes it. */
 export function openMenu(anchor: HTMLElement, items: readonly MenuItem[], signal: AbortSignal): void {
+  const shown = openMenus.get(anchor);
+  if (shown) {
+    shown();
+    return;
+  }
+  if (signal.aborted) return;
   const done = new AbortController();
   const scope = { signal: AbortSignal.any([signal, done.signal]) };
   const close = (refocus: boolean) => {
@@ -77,6 +86,7 @@ export function openMenu(anchor: HTMLElement, items: readonly MenuItem[], signal
 
   scope.signal.addEventListener('abort', () => {
     menu.remove();
+    openMenus.delete(anchor);
     anchor.setAttribute('aria-expanded', 'false');
   });
   menu.addEventListener('keydown', (event) => {
@@ -86,7 +96,7 @@ export function openMenu(anchor: HTMLElement, items: readonly MenuItem[], signal
       event.key
     ];
     if (target !== undefined) entries[target]?.focus();
-    else if (event.key === 'Escape' || event.key === 'Tab') close(event.key === 'Escape');
+    else if (event.key === 'Escape' || event.key === 'Tab') close(true);
     else return;
     if (event.key !== 'Tab') event.preventDefault();
     event.stopPropagation();
@@ -101,6 +111,7 @@ export function openMenu(anchor: HTMLElement, items: readonly MenuItem[], signal
   addEventListener('scroll', () => close(false), { ...scope, passive: true, capture: true });
   addEventListener('resize', () => close(false), scope);
 
+  openMenus.set(anchor, () => close(true));
   anchor.setAttribute('aria-expanded', 'true');
   (anchor.closest('dialog') ?? document.body).append(menu);
   putNear(menu, anchor);

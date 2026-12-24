@@ -14,9 +14,10 @@ const PAD = 8;
 /** Keeps the shape of a long series but never draws more points than pixels. */
 export function thin(points: readonly ChartPoint[], limit: number): ChartPoint[] {
   if (points.length <= limit) return [...points];
-  const size = points.length / limit;
+  // Multiplied first, because a rounded step could stop just short of the last point.
+  const start = (index: number) => Math.floor((index * points.length) / limit);
   return Array.from({ length: limit }, (_, index) => {
-    const group = points.slice(Math.floor(index * size), Math.floor((index + 1) * size));
+    const group = points.slice(start(index), start(index + 1));
     const middle = group[group.length >> 1] as ChartPoint;
     return { at: middle.at, value: group.reduce((sum, point) => sum + point.value, 0) / group.length };
   });

@@ -59,6 +59,11 @@ describe('Cell', () => {
   });
 });
 
+it('does not listen for a feature that has already ended', () => {
+  vault.pins.onChange(() => undefined, AbortSignal.abort());
+  expect(storage.onChanged.size).toBe(0);
+});
+
 describe('promote', () => {
   it('puts the entry first, once, and keeps the list short', () => {
     expect(promote([1, 2, 3], 2, (other) => other === 2, 5)).toEqual([2, 1, 3]);

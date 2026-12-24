@@ -145,7 +145,9 @@ async function data(vault: Vault, settings: Settings, redraw: () => void): Promi
   const erase = button({
     label: t('erase'),
     size: 'small',
-    onClick: () => {
+    onClick: (event) => {
+      // The second half of a double click is not a second thought.
+      if (event.detail > 1) return;
       if (!erase.classList.contains('danger')) {
         erase.classList.add('danger');
         erase.textContent = t('eraseSure');
@@ -224,12 +226,14 @@ export async function start(root: HTMLElement): Promise<void> {
   const links = VIEWS.map((view) =>
     h(
       'a',
-      { href: `#${view}` },
+      { href: `#${view}`, onClick: () => query && leaveSearch() },
       h('img', { src: `/sections/${view}.webp`, width: 32, height: 32, alt: '' }),
       text(`section_${view}`),
     ),
   );
+  let turn = 0;
   const draw = async () => {
+    const mine = ++turn;
     const view = current();
     for (const [index, link] of links.entries()) {
       if (!query && VIEWS[index] === view) link.setAttribute('aria-current', 'page');
@@ -238,8 +242,12 @@ export async function start(root: HTMLElement): Promise<void> {
     if (query) {
       const found = FEATURE_IDS.filter((id) => `${text(`f_${id}`)} ${text(`f_${id}_about`)}`.toLowerCase().includes(query));
       fill(main, found.length > 0 ? cards(found) : empty(t('noSettings', query), 'search'));
-    } else if (view === 'privacy') fill(main, await data(vault, settings, () => void draw()));
-    else fill(main, h('section', {}, head(view), cards(FEATURE_IDS.filter((id) => CATALOG[id].section === view))));
+    } else if (view === 'privacy') {
+      const section = await data(vault, settings, () => void draw());
+      // Something else may have been chosen while the storage was read.
+      if (mine !== turn) return;
+      fill(main, section);
+    } else fill(main, h('section', {}, head(view), cards(FEATURE_IDS.filter((id) => CATALOG[id].section === view))));
     main.append(h('p', { class: 'colophon' }, t('about', chrome.runtime.getManifest().version)));
   };
 
@@ -247,11 +255,12 @@ export async function start(root: HTMLElement): Promise<void> {
     query = value.toLowerCase();
     void draw();
   });
-  addEventListener('hashchange', () => {
+  const leaveSearch = () => {
     query = '';
     (search.querySelector('input') as HTMLInputElement).value = '';
     void draw();
-  });
+  };
+  addEventListener('hashchange', leaveSearch);
   settings.onChange(() => {
     // Something else changed a setting, unless the person is busy with one right here.
     if (!document.hasFocus() || !main.contains(document.activeElement)) void draw();

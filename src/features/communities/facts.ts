@@ -46,11 +46,16 @@ export const communityFacts: Run<'communityFacts'> = async ({ api, page, signal,
     api.communities
       .created(id, signal)
       .then((time) => time && fill(created, pill(t('createdOn', day(time)), 'clock', `${moment(time)} (${ago(time)})`))),
-    api.communities.experiences(id, signal).then(({ data }) => {
+    api.communities.experiences(id, signal).then(({ data, complete }) => {
       if (data.length === 0) return;
       const works = [...data].sort((a, b) => b.placeVisits - a.placeVisits);
       const total = works.reduce((sum, work) => sum + work.placeVisits, 0);
-      const open = button({ label: t('totalVisits', short(total)), icon: 'play', size: 'small', onClick: () => show(works) });
+      const open = button({
+        label: t('totalVisits', `${short(total)}${complete ? '' : '+'}`),
+        icon: 'play',
+        size: 'small',
+        onClick: () => show(works),
+      });
       open.title = plural('experienceCount', works.length);
       fill(visits, open);
     }),

@@ -84,9 +84,9 @@ describe('lists and objects', () => {
   });
 });
 
-it('only ever throws a ShapeError, whatever comes in', () => {
+it('only ever throws a ShapeError, whatever comes in', async () => {
   const parse = obj({ a: or(num, 0), b: some(obj({ c: str })), d: maybe(record(id)), e: date });
-  fc.assert(
+  await fc.assert(
     fc.property(fc.anything(), fc.anything(), (whole, part) => {
       for (const value of [whole, { a: part, b: [part, whole], d: part, e: '2026-01-01' }]) {
         try {
