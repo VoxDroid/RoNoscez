@@ -17,6 +17,13 @@ async function accessible(page: Page): Promise<void> {
       document.body.classList.remove('light-theme', 'dark-theme');
       document.body.classList.add(name);
     }, theme);
+    // What still fades in is paler than it will be.
+    await page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .filter(({ effect }) => (effect as KeyframeEffect).target?.closest('.rn'))
+        .every((animation) => animation.playState === 'finished'),
+    );
     const { violations } = await new AxeBuilder({ page })
       .include('.rn')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
