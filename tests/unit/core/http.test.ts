@@ -36,6 +36,36 @@ const failure = (promise: Promise<unknown>) =>
     (error) => error,
   );
 
+describe('what a change is based on, and the change', () => {
+  it('asks Roblox itself every time, past every cache', async () => {
+    let turns = 0;
+    const { http, roblox } = setup({ 'games /a': () => ({ n: ++turns }) });
+    const asked = vi.spyOn(roblox, 'fetch');
+    const fresh = new Http({ fetch: roblox.fetch as typeof fetch, now: () => time, sleep: async () => undefined });
+    expect(await http.get(URL_A, value)).toEqual({ n: 1 });
+    expect(await http.get(URL_A, value, { fresh: true })).toEqual({ n: 2 });
+    expect(await http.get(URL_A, value, { fresh: true })).toEqual({ n: 3 });
+    // What was remembered for others stays.
+    expect(await http.get(URL_A, value)).toEqual({ n: 1 });
+    await fresh.get(URL_A, value, { fresh: true });
+    await fresh.get(URL_A, value);
+    expect(asked.mock.calls.map(([, init]) => init?.cache)).toEqual(['no-store', undefined]);
+  });
+
+  it('is not sent a second time when Roblox is busy', async () => {
+    const { http, roblox } = setup({ 'games /a': status(429) });
+    expect(await failure(http.post(URL_A, {}, value, { once: true }))).toMatchObject({ kind: 'busy' });
+    expect(roblox.calls).toHaveLength(1);
+  });
+
+  it('is sent again with the token that Roblox asks for, because the first was turned away', async () => {
+    let turns = 0;
+    const { http, roblox } = setup({ 'games /a': () => (++turns === 1 ? status(403, { 'x-csrf-token': 'new' }) : { n: 1 }) });
+    expect(await http.post(URL_A, {}, value, { once: true })).toEqual({ n: 1 });
+    expect(roblox.calls).toHaveLength(2);
+  });
+});
+
 describe('where requests may go', () => {
   it.each([
     'https://example.com/a',

@@ -32,7 +32,7 @@ function parts(): Element[] {
  * Folds Roblox's menu on the left to its icons. The menu itself is not laid out
  * again, it is only shown up to a line.
  */
-export const sideBar: Run<'sideBar'> = async ({ vault, options, signal, each, place }) => {
+export const sideBar: Run<'sideBar'> = async ({ vault, options, signal, each, place, first }) => {
   const root = document.documentElement;
   let folded = false;
   const toggle = button({ label: t('foldMenu'), icon: 'sidebar', kind: 'quiet', iconOnly: true, onClick: () => press() });
@@ -65,8 +65,9 @@ export const sideBar: Run<'sideBar'> = async ({ vault, options, signal, each, pl
   if (signal.aborted) return;
   each('.left-nav', show);
   show();
-  each('#header .rbx-navbar-header .navbar-header', (logo) => {
-    // Roblox has this menu only for people who are signed in.
-    if (currentUser()) place(h('span', { class: 'rn rn-fold' }, toggle), 'before', logo);
+  each('#header .rbx-navbar-header .navbar-header', async (logo) => {
+    // Roblox has this menu only for people who are signed in. Some pages say who that is, and there is no need to wait.
+    if (!currentUser()) await first('.left-nav');
+    place(h('span', { class: 'rn rn-fold' }, toggle), 'before', logo);
   });
 };

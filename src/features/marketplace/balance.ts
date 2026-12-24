@@ -11,7 +11,8 @@ const isExact = (text: string) => /^\d[\d.,\s]*$/.test(text.trim());
 
 /** The full balance in the header, where Roblox writes a rounded "1K+". */
 export const exactRobux: Run<'exactRobux'> = async ({ api, signal, each, place, first }) => {
-  await first('body');
+  // By then the header is there, which says on some pages who is signed in.
+  await first('#nav-robux-amount');
   const userId = currentUser();
   if (!userId) return;
   let done = () => {};

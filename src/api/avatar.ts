@@ -21,9 +21,13 @@ export interface ToWear {
 
 export function avatar(http: Http) {
   return {
+    /** Who Roblox takes the browser for right now, which can be somebody else than when the page was opened. */
+    owner: async (signal?: AbortSignal): Promise<number> =>
+      (await http.get(url('users', '/v1/users/authenticated'), obj({ id }), { fresh: true, signal })).id,
+
     /** Everything that the person who is signed in wears at this moment. */
     worn: async (signal?: AbortSignal): Promise<WornNow[]> =>
-      (await http.get(url('avatar', '/v2/avatar/avatar'), worn, { ttl: 0, signal })).assets,
+      (await http.get(url('avatar', '/v2/avatar/avatar'), worn, { fresh: true, signal })).assets,
 
     /** What somebody has of one kind, newest first. */
     owned: (assetType: number, signal: AbortSignal, onPage: (soFar: { id: number; name: string }[]) => void) =>
@@ -56,7 +60,7 @@ export function avatar(http: Http) {
         success,
         refused: invalidAssetIds,
       }));
-      return http.post(url('avatar', '/v2/avatar/set-wearing-assets'), { assets }, answer);
+      return http.post(url('avatar', '/v2/avatar/set-wearing-assets'), { assets }, answer, { once: true });
     },
   };
 }

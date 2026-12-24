@@ -349,8 +349,21 @@ describe('users', () => {
     expect(currentUser()).toBe(id);
   });
 
-  it('nobody is signed in without the tag', () => {
+  it('nobody is signed in without the tag and the header', () => {
     expect(currentUser()).toBeNull();
+  });
+
+  it.each([
+    ['/users/156/profile', 156],
+    ['/users/profile/156', null],
+  ])('without the tag, the name in the header says who it is: %s', (address, id) => {
+    const link = h('a', { href: address });
+    const header = h('div', { id: 'header' }, h('div', { class: 'age-bracket-label' }, link));
+    document.body.append(header, h('a', { href: '/users/9/profile' }));
+    expect(currentUser()).toBe(id);
+    document.head.append(h('meta', { name: 'user-data', 'data-userid': '7' }));
+    expect(currentUser()).toBe(7);
+    header.remove();
   });
 
   it('reads a user, collectibles and what they wear', async () => {

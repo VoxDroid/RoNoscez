@@ -5,35 +5,43 @@ import { describe, expect, it } from 'vitest';
 const files = readdirSync(resolve('src'), { recursive: true, encoding: 'utf8' })
   .filter((file) => file.endsWith('.ts'))
   .map((file) => ({ file: file.replaceAll('\\', '/'), code: readFileSync(join(resolve('src'), file), 'utf8') }));
+const having = (pattern: RegExp) => files.filter(({ code }) => pattern.test(code)).map(({ file }) => file);
 
-/** Questions that Roblox wants asked with POST. They change nothing. */
-const QUESTIONS = [
-  '/profile-insights-api/v1/multiProfileInsights',
-  '/v1/catalog/items/details',
-  '/v1/user/following-exists',
-  '/v1/batch',
-  '/v1/usernames/users',
-  '/v1/users',
-];
-const CHANGE = '/v2/avatar/set-wearing-assets';
+/** Every POST with the address that it goes to: the one inside of the call, or the last one before it. */
+const posts = files
+  .flatMap(({ file, code }) =>
+    [...code.matchAll(/\bpost\s*(?:<[^(]*>)?\(/g)]
+      .filter(() => file !== 'core/http.ts')
+      .map((match) => {
+        const inside = /^\w*\s*url\('\w+', '([^']+)'/.exec(code.slice(match.index + match[0].length));
+        const before = [...code.slice(0, match.index).matchAll(/url\('\w+', '([^']+)'/g)].at(-1);
+        return `${file} ${(inside ?? before)?.[1]}`;
+      }),
+  )
+  .sort();
 
 describe('what can change an account', () => {
-  it('is one address, and it is only used where somebody presses Save', () => {
-    const posts = files.flatMap(({ file, code }) => [...code.matchAll(/http\.post\(/g)].map(() => file));
-    const paths = files
-      .filter(({ file }) => posts.includes(file))
-      .flatMap(({ code }) => [...code.matchAll(/'(\/[\w/-]+)'/g)].map(([, path]) => path as string));
-    expect(posts.filter((file) => file !== 'api/avatar.ts')).toHaveLength(7);
-    expect(posts.filter((file) => file === 'api/avatar.ts')).toHaveLength(1);
-    expect([...QUESTIONS, CHANGE].filter((path) => !paths.includes(path))).toEqual([]);
-    expect(files.filter(({ code }) => code.includes('avatar.wear(')).map(({ file }) => file)).toEqual([
-      'features/marketplace/wear.ts',
+  it('is one address. The other posts are questions that Roblox wants asked this way', () => {
+    expect(posts).toEqual([
+      'api/avatar.ts /v2/avatar/set-wearing-assets',
+      'api/items.ts /v1/catalog/items/details',
+      'api/search.ts /v1/usernames/users',
+      'api/thumbnails.ts /v1/batch',
+      'api/users.ts /profile-insights-api/v1/multiProfileInsights',
+      'api/users.ts /v1/user/following-exists',
+      'api/users.ts /v1/usernames/users',
+      'api/users.ts /v1/users',
     ]);
-    expect(files.filter(({ code }) => code.includes('set-wearing-assets')).map(({ file }) => file)).toEqual(['api/avatar.ts']);
   });
 
-  it('never uses another way to send something', () => {
-    const other = files.filter(({ code }) => /'(PUT|PATCH|DELETE)'|sendBeacon|XMLHttpRequest|WebSocket/.test(code));
-    expect(other.map(({ file }) => file)).toEqual([]);
+  it('is used in one place', () => {
+    expect(having(/\.wear\(/)).toEqual(['features/marketplace/wear.ts']);
+    expect(having(/set-wearing/)).toEqual(['api/avatar.ts']);
+  });
+
+  it('has no other way out', () => {
+    expect(having(/['"`]POST['"`]/)).toEqual(['core/http.ts']);
+    expect(having(/['"`](PUT|PATCH|DELETE)['"`]|sendBeacon|XMLHttpRequest|WebSocket|\.submit\(/)).toEqual([]);
+    expect(having(/\bfetch\(/)).toEqual(['background.ts', 'content.ts', 'core/http.ts']);
   });
 });

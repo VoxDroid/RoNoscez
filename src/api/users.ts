@@ -32,7 +32,10 @@ export type Worn = Infer<typeof worn>;
  * every page. Features start before that is read, so ask only once there is a body.
  */
 export function currentUser(): number | null {
-  const value = Number(document.querySelector('meta[name="user-data"]')?.getAttribute('data-userid'));
+  // Pages that Roblox has rebuilt do not have the tag, but your name in the header still leads to your profile.
+  const link = () => document.querySelector<HTMLAnchorElement>('#header .age-bracket-label a[href*="/users/"]')?.pathname;
+  const tag = document.querySelector('meta[name="user-data"]');
+  const value = Number(tag ? tag.getAttribute('data-userid') : /^\/users\/(\d+)\/profile/.exec(link() ?? '')?.[1]);
   return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 

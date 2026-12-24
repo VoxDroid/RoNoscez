@@ -56,9 +56,14 @@ describe('the menu on the left', () => {
   });
 
   it('has no button when signed out, because there is no menu', async () => {
-    await open({}, HTML, 0);
+    await open({}, HTML.replace('<div class="left-nav"></div>', ''), 0);
     await settle();
     expect($$('.rn')).toHaveLength(0);
+  });
+
+  it('has it on pages that do not say who is signed in', async () => {
+    await open({}, HTML, 0);
+    await vi.waitFor(() => toggle());
   });
 
   it('follows another tab', async () => {

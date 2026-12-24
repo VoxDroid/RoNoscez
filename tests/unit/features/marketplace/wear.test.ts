@@ -1,12 +1,13 @@
 import * as fc from 'fast-check';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MOST, wearing } from '../../../../src/features/marketplace/wear.ts';
-import { $, $$, byName, choose, page, run, signIn, textOf } from '../../../support/feature.ts';
+import { MOST, READING, same, wearing } from '../../../../src/features/marketplace/wear.ts';
+import { $, $$, byName, choose, page, run, textOf } from '../../../support/feature.ts';
 import { type Call, status } from '../../../support/roblox.ts';
 
 const NOW = 'avatar /v2/avatar/avatar';
 const SAVE = 'avatar /v2/avatar/set-wearing-assets';
 const OWNED = 'avatar /v1/avatar-inventory';
+const OWNER = 'users /v1/users/authenticated';
 const TITLE = 'Wear up to 10 accessories';
 const WHERE = 'https://www.roblox.com/my/avatar';
 const PAGE = '<div class="left-wrapper"><div class="section-content"></div></div>';
@@ -25,6 +26,7 @@ const hats = (from: number, amount: number) =>
   Array.from({ length: amount }, (_, index) => ({ itemId: from + index, itemName: `Hat ${from + index}` }));
 const ROUTES = {
   [NOW]: { assets: WORN },
+  [OWNER]: { id: 7 },
   [OWNED]: (call: Call) => {
     if (call.url.searchParams.get('itemCategories[0].ItemSubType') !== '8') return { avatarInventoryItems: [] };
     return call.url.searchParams.has('pageToken')
@@ -36,6 +38,7 @@ const ROUTES = {
 const worn = () => $$('.rn-worn .rn-tile').map(textOf);
 const tile = (name: string) => $<HTMLButtonElement>(`dialog [aria-pressed][aria-label="${name}"]`);
 const note = () => textOf($('dialog [role=status]'));
+const alertText = () => textOf($('dialog [role=alert]'));
 const save = () => byName('Save to my avatar');
 const pause = () => new Promise((resolve) => setTimeout(resolve, 10));
 let reload: ReturnType<typeof vi.fn>;
@@ -46,7 +49,6 @@ beforeEach(() => {
 });
 
 async function open(routes = {}) {
-  signIn();
   page(PAGE);
   const running = await run('wearMore', WHERE, { ...ROUTES, ...routes });
   await vi.waitFor(() => byName(TITLE));
@@ -78,16 +80,23 @@ describe('what is saved', () => {
       selector: ([id]) => id,
     });
     fc.assert(
-      fc.property(now, fc.array(fc.integer({ min: 1, max: 90 })), (things, chosen) => {
+      fc.property(now, fc.array(fc.integer({ min: 1, max: 90 }), { maxLength: 40, size: 'max' }), (things, chosen) => {
         const before = things.map(([id, kind, meta]) => ({ id, name: '', assetType: { id: kind }, meta }));
         const others = before.filter(({ assetType }) => ![8, 41, 42, 43, 44, 45, 46, 47].includes(assetType.id));
         const saved = wearing(before, chosen);
         const how = new Map(before.map(({ id, meta }) => [id, meta]));
         expect(saved.slice(0, others.length).map(({ id }) => id)).toEqual(others.map(({ id }) => id));
-        expect(saved.length - others.length).toBe(Math.min(MOST, new Set(chosen).size));
+        expect(saved.slice(others.length).map(({ id }) => id)).toEqual([...new Set(chosen)].slice(0, MOST));
         for (const { id, meta } of saved) expect(meta).toBe(how.get(id));
       }),
     );
+  });
+});
+
+describe('whether two avatars are the same', () => {
+  it('does not mind the order', () => {
+    expect(same(WORN, [...WORN].reverse())).toBe(true);
+    expect(same(WORN, WORN.slice(1))).toBe(false);
   });
 });
 
@@ -134,64 +143,151 @@ describe('wearing up to ten accessories', () => {
     expect(save().disabled).toBe(true);
   });
 
-  it('saves with one request, made from what is worn at that moment, and loads the page again', async () => {
-    let now = WORN;
-    const { roblox } = await ready({ [NOW]: () => ({ assets: now }) });
+  it('saves with one request, and loads the page again', async () => {
+    const { roblox } = await ready();
     tile('Hat 100').click();
-    // Put on in another tab in the meantime.
-    now = [...WORN, asset(6, 12)];
     save().click();
+    // Nothing that is pressed now makes a difference to what is sent.
     expect(save().disabled).toBe(true);
+    expect($('.rn-worn').parentElement?.inert).toBe(true);
+    expect(byName(TITLE).disabled).toBe(true);
     save().click();
+    byName('Take off Thing 2').click();
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
     expect(roblox.to(SAVE).map((call) => call.body)).toEqual([
-      { assets: [{ id: 1 }, { id: 5, meta: { order: 9 } }, { id: 6 }, { id: 2 }, { id: 3 }, { id: 4, meta: HAIR }, { id: 100 }] },
+      { assets: [{ id: 1 }, { id: 5, meta: { order: 9 } }, { id: 2 }, { id: 3 }, { id: 4, meta: HAIR }, { id: 100 }] },
     ]);
+    expect($$('dialog[open]')).toHaveLength(0);
+  });
+
+  it.each([
+    ['clothes were put on', { assets: [...WORN, asset(6, 12)] }, 7],
+    ['a hat was put on', { assets: [...WORN, asset(6, 8)] }, 7],
+    ['something was moved', { assets: [...WORN.slice(0, 4), asset(5, 67, { order: 10 })] }, 7],
+    ['Roblox leaves something out', { assets: WORN.slice(1) }, 7],
+    ['Roblox says there is nothing', { assets: [] }, 7],
+    ['somebody else signed in', { assets: WORN }, 8],
+  ])('saves nothing when %s in the meantime, and shows what is worn now', async (_, later, user) => {
+    let now: unknown = { assets: WORN };
+    let owner = 7;
+    const { roblox } = await ready({ [NOW]: () => now, [OWNER]: () => ({ id: owner }) });
+    tile('Hat 100').click();
+    now = later;
+    owner = user;
+    save().click();
+    await vi.waitFor(() => expect(alertText()).toContain('Nothing was saved, because your avatar or account changed'));
+    expect(roblox.to(SAVE)).toHaveLength(0);
+    expect(worn()).not.toContain('Hat 100');
+    expect(byName(TITLE).disabled).toBe(false);
+    byName('Close', $('dialog')).click();
+    await pause();
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it.each([
     ['a thing without a number', { assets: [...WORN, { name: 'broken' }] }],
     ['no list', {}],
   ])('saves nothing when Roblox answers with %s', async (_, odd) => {
-    let answer: unknown = { assets: WORN };
-    const { roblox } = await ready({ [NOW]: () => answer });
+    let answers: unknown[] = [];
+    const { roblox } = await ready({ [NOW]: () => answers.shift() ?? { assets: WORN } });
     tile('Hat 100').click();
-    answer = odd;
+    answers = [odd];
     save().click();
-    await vi.waitFor(() => expect($$('dialog [role=alert]')).toHaveLength(1));
+    await vi.waitFor(() => expect(alertText()).toContain('Nothing was saved, because Roblox could not be asked'));
     expect(roblox.to(SAVE)).toHaveLength(0);
-    expect(save().disabled).toBe(false);
   });
 
   it.each([
-    ['says no', { success: false }],
-    ['leaves something out', { success: true, invalidAssetIds: [100] }],
-  ])('says so when Roblox %s, and loads the page again after closing', async (_, answer) => {
-    await ready({ [SAVE]: answer });
+    ['says no', { success: false }, 'Roblox did not accept all of this.'],
+    ['leaves something out', { success: true, invalidAssetIds: [100] }, 'Roblox did not accept all of this.'],
+    ['breaks', status(500), 'Roblox did not say whether this was saved.'],
+    ['is busy', status(429), 'Roblox did not say whether this was saved.'],
+    ['says something odd', { hello: 1 }, 'Roblox did not say whether this was saved.'],
+  ])('shows what is worn after all when Roblox %s, and loads the page again after closing', async (_, answer, text) => {
+    let now = WORN;
+    const { roblox } = await ready({
+      [NOW]: () => ({ assets: now }),
+      [SAVE]: () => {
+        // Roblox took one thing off, and did not put the other one on.
+        now = WORN.filter(({ id }) => id !== 2);
+        return answer;
+      },
+    });
     tile('Hat 100').click();
+    byName('Take off Thing 2').click();
     save().click();
-    await vi.waitFor(() => expect(textOf($('dialog [role=alert]'))).toContain('Roblox did not accept all of this.'));
+    await vi.waitFor(() => expect(alertText()).toContain(text));
+    expect(worn()).toEqual(['Thing 3', 'Thing 4']);
+    expect(roblox.to(SAVE)).toHaveLength(1);
     expect(reload).not.toHaveBeenCalled();
-    expect(save().disabled).toBe(false);
     byName('Close', $('dialog')).click();
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
   });
 
-  it('does not cut off a save when it is closed', async () => {
-    let finish: (value: unknown) => void = () => undefined;
-    const slow = () =>
+  it('sends nothing when it is closed before the check is done', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    let slow = false;
+    const wait = () =>
       new Promise((resolve) => {
-        finish = resolve;
+        answer = resolve;
       });
-    const { roblox } = await ready({ [SAVE]: slow });
+    const { roblox } = await ready({ [NOW]: () => (slow ? wait() : { assets: WORN }) });
     tile('Hat 100').click();
+    slow = true;
     save().click();
-    await vi.waitFor(() => expect(roblox.to(SAVE)).toHaveLength(1));
     byName('Close', $('dialog')).click();
+    answer({ assets: WORN });
+    await vi.waitFor(() => expect(byName(TITLE).disabled).toBe(false));
     await pause();
+    expect(roblox.to(SAVE)).toHaveLength(0);
     expect(reload).not.toHaveBeenCalled();
-    finish({ success: true });
-    await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+  });
+
+  describe('closed while it is being saved', () => {
+    async function leave() {
+      let finish: (value: unknown) => void = () => undefined;
+      const slow = () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        });
+      const { roblox } = await ready({ [SAVE]: slow });
+      tile('Hat 100').click();
+      save().click();
+      await vi.waitFor(() => expect(roblox.to(SAVE)).toHaveLength(1));
+      byName('Close', $('dialog')).click();
+      await pause();
+      expect(reload).not.toHaveBeenCalled();
+      expect(byName(TITLE).disabled).toBe(true);
+      return finish;
+    }
+
+    it('is not cut off, and the page loads again after it', async () => {
+      const finish = await leave();
+      finish({ success: true });
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+      expect($$('.rn-toast')).toHaveLength(0);
+    });
+
+    it('says what went wrong before the page loads again', async () => {
+      const finish = await leave();
+      vi.useFakeTimers();
+      finish({ success: false });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect($$('.rn-toast').map(textOf).join()).toContain('Roblox did not accept all of this.');
+      expect(reload).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(READING);
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('leaves another page alone', async () => {
+      const finish = await leave();
+      const before = location.href;
+      history.replaceState(null, '', '/home');
+      finish({ success: true });
+      await pause();
+      expect(reload).not.toHaveBeenCalled();
+      history.replaceState(null, '', before);
+    });
   });
 
   it('changes nothing when it is closed without saving', async () => {
@@ -220,12 +316,5 @@ describe('wearing up to ten accessories', () => {
     broken = false;
     byName('Try again', $('dialog')).click();
     await vi.waitFor(() => expect($$('dialog [aria-pressed]')).toHaveLength(12));
-  });
-
-  it('is not there when signed out', async () => {
-    page(PAGE);
-    await run('wearMore', WHERE, ROUTES);
-    await pause();
-    expect($$('.rn')).toHaveLength(0);
   });
 });

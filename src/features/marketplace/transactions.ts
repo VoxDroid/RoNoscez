@@ -126,7 +126,6 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
       try {
         for (let page = 0; page < pages && !pile.complete; page++) {
           const { data, next } = await api.money.transactions(me, wanted, pile.cursor, scope);
-          if (scope.aborted) return;
           pile.entries.push(...data);
           // The same page again would never end.
           pile.complete = !next || next === pile.cursor;

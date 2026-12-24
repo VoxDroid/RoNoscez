@@ -17,7 +17,11 @@ const answers: Record<string, unknown> = {
   Purchase: { data: [entry('Hat', -50), entry('=Evil', -10, { isPending: true })], nextPageCursor: 'p2' },
   'Purchase p2': { data: [entry('Shoes', -5)], nextPageCursor: null },
   Sale: {
-    data: [entry('', 30, { agent: null, details: { place: { name: 'Tower' } } }), entry('', 1, { agent: null, details: {} })],
+    data: [
+      entry('', 30, { agent: null, details: { place: { name: 'Tower' } } }),
+      entry('', 1, { agent: null, details: {} }),
+      entry('', 2, { details: {} }),
+    ],
   },
   GroupPayout: { data: [] },
 };
@@ -67,12 +71,12 @@ describe('all transactions', () => {
     const { roblox } = await open();
     await vi.waitFor(() => expect($$('dialog select option').map(textOf)).toEqual(['Purchases', 'Sales', 'Community payouts']));
     choose('Kind', 'Sale');
-    await vi.waitFor(() => expect(names()).toEqual(['Tower', 'Unknown']));
+    await vi.waitFor(() => expect(names()).toEqual(['Tower', 'Unknown', 'Seller']));
     choose('Kind', 'GroupPayout');
     await vi.waitFor(() => expect(textOf($('dialog .rn-empty'))).toBe('Nothing of this kind'));
     const calls = roblox.calls.length;
     choose('Kind', 'Sale');
-    expect(names()).toEqual(['Tower', 'Unknown']);
+    expect(names()).toEqual(['Tower', 'Unknown', 'Seller']);
     expect(roblox.calls).toHaveLength(calls);
   });
 
@@ -128,7 +132,7 @@ describe('all transactions', () => {
     await vi.waitFor(() => expect($$('dialog select option')).toHaveLength(3));
     choose('Kind', 'Sale');
     answer(answers['Purchase']);
-    await vi.waitFor(() => expect(names()).toEqual(['Tower', 'Unknown']));
+    await vi.waitFor(() => expect(names()).toEqual(['Tower', 'Unknown', 'Seller']));
     expect(byName('Read more').disabled).toBe(false);
     choose('Kind', 'Purchase');
     byName('Close', $('dialog')).click();

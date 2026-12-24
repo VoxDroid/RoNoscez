@@ -348,12 +348,11 @@
   background: var(--rn-float);
 }
 
-.rn .rn-wear-bar > div {
-  grid-column: 1 / -1;
-}
-
-.rn .rn-wear-bar > div:empty {
-  display: none;
+.rn .rn-wear-news {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--rn-fill);
 }
 
 /* One row, however wide the window is. The rest is a scroll away. */
