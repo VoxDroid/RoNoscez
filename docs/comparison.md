@@ -30,10 +30,17 @@ RoNoscez with more than it uses.
 
 ## What the others do that RoNoscez does not
 
-The first five are left out on purpose, because they break Roblox's rules, put the
-account at risk, or need a server or permission that RoNoscez does without. The
-last two are simply not there. Be sure you can live without all of them before you
-switch:
+**RoNoscez does not have every feature of the others.** Merging what RoValra,
+RoSeal, BTRoblox, ReBTRoblox, RoUtility, Roblox+ and Rotector have gives roughly
+285 features. By our own count RoNoscez has 36 of them in full and 19 in part. Of
+the other 230, about 75 are left out on purpose, and about 155 could be built the
+way RoNoscez works but are not. The count is a judgement, made by reading
+code and settings, so take it as give or take a tenth.
+
+### Left out on purpose
+
+These break Roblox's rules, put the account at risk, or need a server or
+permission that RoNoscez does without:
 
 - **Server country, uptime and version.** See below.
 - **Anything that changes your account:** wearing more accessories than the
@@ -44,6 +51,22 @@ switch:
 - **Community trading values** (Rolimons and similar). They need another host.
 - **3D previews, asset explorers and downloads.**
 - **Complete themes** and older layouts. RoNoscez changes colors only.
+- **Hiding ads** and sponsored experiences.
+
+### Not there yet
+
+The most useful of what is missing:
+
+- **Menu:** hiding and reordering its entries, and hiding the counts.
+- **Communities:** folders and an order of your own, requests to join that are
+  waiting, finding a member by name.
+- **Friends:** filters and sorting for friends and requests, "follows you", exact
+  counts, a preview of a person under the pointer.
+- **Profiles:** the saved outfits of somebody, what they wear by category.
+- **Items:** the bundle an item belongs to, its price before, the list of owners.
+- **Trades and transactions:** search by item, filters, export as a table.
+- **Home:** rows for what friends play and what was updated.
+- **Other languages.** RoNoscez speaks English only.
 
 If those matter to you, RoValra and ReBTRoblox are free, have public code and do
 many of them.
@@ -72,7 +95,7 @@ What is loaded into every Roblox page, before compression and after:
 
 |                 | Files |     Size | Compressed |
 | --------------- | ----: | -------: | ---------: |
-| RoNoscez 1.0.0  |     3 |   111 kB |      38 kB |
+| RoNoscez 1.0.0  |     3 |   122 kB |      41 kB |
 | BTRoblox 3.7.1  |    31 |   494 kB |     127 kB |
 | RoUtility 1.1.3 |    69 | 2,253 kB |     560 kB |
 
