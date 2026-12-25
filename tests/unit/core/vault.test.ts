@@ -402,3 +402,20 @@ it('still reads a backup of exactly the largest size', async () => {
   const file = JSON.stringify({ app: 'RoNoscez', version: 1, data: {} }).padEnd(20_000_000, ' ');
   expect(await importVault(vault, storage.area, file)).toBe(true);
 });
+
+it('reads back every part of what it saved about servers, items, friends and folders', async () => {
+  const saved = {
+    servers: [{ placeId: 1, serverId: 'a', name: 'Tower', at: 2 }],
+    items: [{ id: 3, type: 'Bundle' as const, name: 'Knight', at: 4 }],
+    friends: [{ userId: 5, at: 6, friends: [{ id: 7, name: 'b' }], changes: [{ id: 8, name: 'c', gone: false, at: 9 }] }],
+    folders: [{ name: 'Mine', ids: [10], closed: false }],
+  };
+  storage.values = structuredClone(saved);
+  expect(await vault.servers.get()).toEqual(saved.servers);
+  expect(await vault.items.get()).toEqual(saved.items);
+  expect(await vault.friends.get()).toEqual(saved.friends);
+  expect(await vault.folders.get()).toEqual(saved.folders);
+  // A folder that does not say is open.
+  storage.values = { folders: [{ name: 'Mine', ids: [] }] };
+  expect((await vault.folders.get())[0]?.closed).toBe(false);
+});

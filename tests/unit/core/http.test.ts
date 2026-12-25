@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, Http, untilAborted } from '../../../src/core/http.ts';
+import { ApiError, Http, together, untilAborted } from '../../../src/core/http.ts';
 import { num, obj } from '../../../src/core/schema.ts';
 import { FakeRoblox, status } from '../../support/roblox.ts';
 
@@ -441,5 +441,73 @@ describe('walking away', () => {
     await vi.waitFor(() => expect(remove).toHaveBeenCalledOnce());
     expect(remove.mock.calls[0]?.[0]).toBe('abort');
     expect(await untilAborted(Promise.resolve(2))).toBe(2);
+  });
+});
+
+describe('work that needs many answers', () => {
+  it('gives the result, and calls off what is still being asked once it is over', async () => {
+    let inside: AbortSignal | undefined;
+    const result = await together(new AbortController().signal, async (signal) => {
+      inside = signal;
+      expect(signal.aborted).toBe(false);
+      return 4;
+    });
+    expect(result).toBe(4);
+    expect(inside?.aborted).toBe(true);
+  });
+
+  it('calls off the rest when one part fails', async () => {
+    let inside: AbortSignal | undefined;
+    const work = together(new AbortController().signal, async (signal) => {
+      inside = signal;
+      throw new Error('one failed');
+    });
+    await expect(work).rejects.toThrow('one failed');
+    expect(inside?.aborted).toBe(true);
+  });
+
+  it('is called off too when the caller leaves', async () => {
+    const caller = new AbortController();
+    const work = together(caller.signal, (signal) => untilAborted(new Promise<number>(() => undefined), signal));
+    caller.abort();
+    await expect(work).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('the edges of being polite', () => {
+  it('lets a change out the moment the pause is over', async () => {
+    const { http, roblox } = setup({ 'games /a': status(429, { 'retry-after': '20' }) });
+    await failure(http.post(URL_A, {}, value, { once: true }));
+    roblox.routes['games /a'] = { n: 1 };
+    time += 20_000;
+    expect(await http.post(URL_A, {}, value, { once: true })).toEqual({ n: 1 });
+  });
+
+  it('does not send a fresh question that was waiting in line when its asker left', async () => {
+    const waiting: ((answer: unknown) => void)[] = [];
+    const { http, roblox } = setup({ 'games /*': () => new Promise((resolve) => waiting.push(resolve)) });
+    const busy = Array.from({ length: 6 }, (_, index) => http.get(`https://games.roblox.com/${index}`, value));
+    const left = new AbortController();
+    const fresh = failure(http.get('https://games.roblox.com/gone', value, { fresh: true, signal: left.signal }));
+    await vi.waitFor(() => expect(roblox.calls).toHaveLength(6));
+    left.abort();
+    await fresh;
+    for (const answer of waiting) answer({ n: 1 });
+    await Promise.all(busy);
+    await new Promise((done) => setTimeout(done));
+    expect(roblox.calls).toHaveLength(6);
+  });
+
+  it('does not take a token from an answer that is not a refusal', async () => {
+    const { http, roblox } = setup({ 'users /p': status(500, { 'x-csrf-token': 'odd' }) });
+    expect(await failure(http.post('https://users.roblox.com/p', {}, value))).toMatchObject({ kind: 'server' });
+    expect(roblox.calls).toHaveLength(1);
+  });
+
+  it('posts for somebody who gave no way to find a token', async () => {
+    const roblox = new FakeRoblox({ 'users /p': { n: 1 } });
+    const http = new Http({ fetch: roblox.fetch as typeof fetch, now: () => time, sleep: async () => undefined });
+    expect(await http.post('https://users.roblox.com/p', {}, value)).toEqual({ n: 1 });
+    expect(roblox.calls[0]?.headers).not.toHaveProperty('x-csrf-token');
   });
 });
