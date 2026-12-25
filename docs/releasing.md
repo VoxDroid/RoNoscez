@@ -38,8 +38,9 @@ needed to add to its pages.
 - [ ] Friend requests show when an account was made.
 - [ ] A trade says which side is worth more, also in the window where you make one.
 - [ ] Inventory search and avatar search find something you own.
-- [ ] In the avatar editor, four hats stay on. Take one off in the panel beside the
-      avatar, put on something else, and the first one stays off.
+- [ ] In the avatar editor, four hats stay on. The panel beside the avatar follows
+      every press. Take one off there, undo it, redo it, load the page again, and
+      it is still off.
 - [ ] Friend changes appears on the Friends page after turning it on.
 - [ ] Your spending adds up on the Transactions page, and can be paused.
 - [ ] Streamer mode blurs the balance, names and notifications.

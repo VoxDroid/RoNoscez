@@ -28,25 +28,16 @@ export interface RequestOptions {
   /** The experience that the question is about, for the few services that want it in a header. */
   universeId?: number;
   signal?: AbortSignal | undefined;
-  /** Asks Roblox itself, whatever is remembered here or in the browser. For what a change is based on. */
-  fresh?: boolean;
 }
 
 interface PostOptions {
   signal?: AbortSignal | undefined;
-  /**
-   * Goes out at once and one time, or not at all. For a change: by the time that Roblox is less busy, or has handed
-   * out a new token, what it is based on may not be true any more.
-   */
-  once?: boolean;
 }
 
 interface Sending {
   callers: Callers;
   body?: string;
   universeId?: number | undefined;
-  once?: boolean | undefined;
-  fresh?: boolean | undefined;
 }
 
 /** How many are still waiting for an answer. */
@@ -92,12 +83,8 @@ export class Http {
     this.#options = options;
   }
 
-  async get<T>(url: string, parse: Parser<T>, { ttl = 30_000, universeId, signal, fresh }: RequestOptions = {}): Promise<T> {
+  async get<T>(url: string, parse: Parser<T>, { ttl = 30_000, universeId, signal }: RequestOptions = {}): Promise<T> {
     signal?.throwIfAborted();
-    if (fresh) {
-      const callers = { count: 0 };
-      return read(url, parse, await waitFor({ callers, body: this.#send('GET', url, { callers, fresh }) }, signal));
-    }
     const now = this.#options.now();
     const key = universeId ? `${url}#${universeId}` : url;
     let entry = this.#cache.get(key);
@@ -109,10 +96,10 @@ export class Http {
     return read(url, parse, await waitFor(entry, signal));
   }
 
-  async post<T>(url: string, body: unknown, parse: Parser<T>, { signal, once }: PostOptions = {}): Promise<T> {
+  async post<T>(url: string, body: unknown, parse: Parser<T>, { signal }: PostOptions = {}): Promise<T> {
     signal?.throwIfAborted();
     const callers = { count: 0 };
-    const sending = { callers, body: JSON.stringify(body), once };
+    const sending = { callers, body: JSON.stringify(body) };
     return read(url, parse, await waitFor({ callers, body: this.#send('POST', url, sending) }, signal));
   }
 
@@ -134,7 +121,6 @@ export class Http {
     const { host, protocol } = new URL(url);
     if (protocol !== 'https:' || !/^[a-z]+\.roblox\.com$/.test(host)) throw new ApiError('forbidden', url);
     const lane = this.#lane(host);
-    if (sending.once && (lane.running >= PER_HOST || lane.quietUntil > this.#options.now())) throw new ApiError('busy', url);
     await this.#enter(lane);
     try {
       // Everyone who asked may have left the page while this waited in line.
@@ -160,7 +146,6 @@ export class Http {
       const token = response.headers.get('x-csrf-token');
       if (response.status === 403 && token && !refreshed) {
         this.#csrf = token;
-        if (sending.once) throw new ApiError('forbidden', url, response.status);
         refreshed = true;
         tries--;
         continue;
@@ -168,7 +153,7 @@ export class Http {
       const temporary = response.status === 429 || response.status >= 500;
       // A POST may have worked even though the answer got lost, so only repeat
       // it when Roblox says that it was turned away.
-      const repeat = !sending.once && (response.status === 429 || method === 'GET');
+      const repeat = response.status === 429 || method === 'GET';
       const pause = this.#pause(response.headers.get('retry-after'), tries);
       // Also after the last try, because others are waiting to ask the same host.
       if (response.status === 429) lane.quietUntil = this.#options.now() + pause;
@@ -180,7 +165,7 @@ export class Http {
     }
   }
 
-  async #fetch(method: 'GET' | 'POST', url: string, { body, universeId, fresh }: Sending): Promise<Response> {
+  async #fetch(method: 'GET' | 'POST', url: string, { body, universeId }: Sending): Promise<Response> {
     const headers: Record<string, string> = {};
     if (universeId) headers['roblox-universe-id'] = String(universeId);
     if (method === 'POST') {
@@ -197,7 +182,6 @@ export class Http {
         redirect: 'error',
         signal: AbortSignal.timeout(LONGEST_WAIT),
         ...(body && { body }),
-        ...(fresh && { cache: 'no-store' as const }),
       });
     } catch {
       throw new ApiError('network', url);

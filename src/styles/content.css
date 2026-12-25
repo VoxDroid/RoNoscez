@@ -577,13 +577,38 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 12px;
+}
+
+.rn .rn-slots.rn-tight {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.rn-wearing h3 {
+  margin: 16px 0 8px;
 }
 
 .rn .rn-free {
   aspect-ratio: 1;
   border: 1px dashed var(--rn-line);
   border-radius: 8px;
+}
+
+.rn .rn-wear-line {
+  overflow: hidden;
+  margin-top: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rn .rn-new {
+  animation: rn-pop 200ms var(--rn-ease) backwards;
+}
+
+@keyframes rn-pop {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
 }
 
 .rn .rn-worn {
@@ -598,49 +623,41 @@
   width: 100%;
   height: auto;
   aspect-ratio: 1;
+  transition: opacity 160ms;
 }
 
-.rn .rn-worn svg {
+.rn .rn-worn-sign {
   position: absolute;
-  inset: 4px 4px auto auto;
+  inset: 3px 3px auto auto;
+  display: grid;
   padding: 2px;
   border-radius: 50%;
   background: var(--rn-float);
   color: var(--rn-text);
   opacity: 0;
+  transition: opacity 120ms;
 }
 
-.rn .rn-worn:is(:hover, :focus-visible) svg,
-.rn .rn-off .rn-worn svg {
+.rn .rn-worn:is(:hover, :focus-visible) .rn-worn-sign,
+.rn .rn-off .rn-worn-sign {
   opacity: 1;
 }
 
-.rn .rn-off .rn-worn:not(:hover, :focus-visible) .rn-picture {
+.rn .rn-off .rn-worn:not(:hover, :focus-visible) .rn-picture,
+.rn .rn-off .rn-worn:disabled .rn-picture {
   opacity: 0.55;
+}
+
+.rn .rn-worn:active:not(:disabled) .rn-picture {
+  scale: 0.94;
 }
 
 .rn .rn-worn:disabled {
   cursor: default;
 }
 
-.rn .rn-rest summary {
-  padding: 8px 0;
-  color: var(--rn-soft);
-  cursor: pointer;
-}
-
-.rn .rn-rest li {
-  overflow: hidden;
-  padding: 4px 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rn .rn-wear-news {
-  margin-bottom: 12px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--rn-fill);
+.rn .rn-worn:disabled .rn-worn-sign {
+  opacity: 0;
 }
 
 /* One row of whole cards. Those that do not fit are left out, not cut through. */
@@ -908,6 +925,15 @@
 .rn-peek .rn-fact dd {
   font-size: 13px;
   line-height: 20px;
+}
+
+/* As wide as a short number, while that is on its way. */
+.rn .rn-wait {
+  display: inline-block;
+  width: 56px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--rn-fill);
 }
 
 /* Quick search */
@@ -1523,7 +1549,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 10px 0 2px;
+  margin: 10px 0 12px;
   padding: 8px 10px;
   border-radius: 12px 0;
   background: var(--rn-fill);

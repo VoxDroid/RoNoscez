@@ -11,16 +11,12 @@ export const TIME = Date.parse(ISO);
 export function setup(routes: Record<string, unknown>) {
   let time = 1_000_000;
   const roblox = new FakeRoblox(routes);
-  const caches: (RequestCache | undefined)[] = [];
-  const send: typeof fetch = (address, init) => {
-    caches.push(init?.cache);
-    return roblox.fetch(address, init);
-  };
-  const api: Api = createApi(new Http({ fetch: send, now: () => time, sleep: async () => undefined, token: () => 'token' }));
+  const api: Api = createApi(
+    new Http({ fetch: roblox.fetch as typeof fetch, now: () => time, sleep: async () => undefined, token: () => 'token' }),
+  );
   return {
     api,
     roblox,
-    caches,
     wait: (ms: number) => {
       time += ms;
     },

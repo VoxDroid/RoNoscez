@@ -10,26 +10,44 @@ const EDITOR = `<script>
   // The way in which the scripts of Roblox hand their functions to each other.
   Object.defineProperty(exports, 'addAssetToAvatar', {
     enumerable: true,
-    get: () => (added, worn) => {
+    get: () => (added, worn, replace, unlimited) => {
+      if (unlimited) return [added, ...worn];
       const most = added.assetType.id === 8 ? 3 : 1;
       let left = most - 1;
       return [added, ...worn.filter(({ assetType }) => assetType.id !== added.assetType.id || left-- > 0)];
     },
   });
-  const value = { currentlyWornAssetsList: WORN, setCurrentlyWornAssets: (list) => { value.currentlyWornAssetsList = list; draw(); } };
-  const provider = { memoizedProps: { value } };
-  const root = { stateNode: { current: { child: provider } } };
-  document.querySelector('.left-wrapper').__reactFiber$x = { return: root };
+  const set = (list) => {
+    worn.currentlyWornAssetsList = list;
+    hands.avatarCallLimiterItemCardsDisabled = true;
+    draw();
+    return fetch('https://avatar.roblox.com/v2/avatar/set-wearing-assets', {
+      method: 'POST',
+      body: JSON.stringify({ assets: list }),
+    }).finally(() => { hands.avatarCallLimiterItemCardsDisabled = false; });
+  };
+  const worn = { currentlyWornAssetsList: WORN };
+  const hands = {
+    avatarCallLimiterItemCardsDisabled: false,
+    setWearingAssets: set,
+    wearAsset: (thing, unlimited) => set(exports.addAssetToAvatar(thing, worn.currentlyWornAssetsList, false, unlimited)),
+    removeAsset: (thing) => { set(worn.currentlyWornAssetsList.filter(({ id }) => id !== thing.id)); },
+  };
+  // Parts of React inside of each other, down from the one at the top.
+  const root = { stateNode: {} };
+  const outer = { memoizedProps: { value: worn }, return: root };
+  const inner = { memoizedProps: { value: hands }, return: outer };
+  Object.assign(outer, { child: inner });
+  root.stateNode.current = { child: outer };
+  document.querySelector('.left-wrapper').__reactFiber$x = inner;
   const draw = () => {
-    document.querySelector('#on').textContent = value.currentlyWornAssetsList.map(({ id }) => id).join(' ');
+    document.querySelector('#on').textContent = worn.currentlyWornAssetsList.map(({ id }) => id).join(' ');
+    for (const card of document.querySelectorAll('.card'))
+      card.classList.toggle('selected', worn.currentlyWornAssetsList.some(({ id }) => id === Number(card.textContent)));
   };
   for (const card of document.querySelectorAll('.card')) card.onclick = () => {
     const added = { id: Number(card.textContent), name: 'Hat ' + card.textContent, assetType: { id: 8 } };
-    value.setCurrentlyWornAssets(exports.addAssetToAvatar(added, value.currentlyWornAssetsList));
-    fetch('https://avatar.roblox.com/v2/avatar/set-wearing-assets', {
-      method: 'POST',
-      body: JSON.stringify({ assets: value.currentlyWornAssetsList }),
-    });
+    hands.wearAsset(added);
   };
   draw();
 </script>`;
@@ -68,19 +86,28 @@ test("Roblox's own editor keeps ten hats on, and the panel beside the avatar tak
   await expect(panel).toContainText('10 of 10');
   await expect(panel.getByRole('button', { name: 'Put Hat 2 back on' })).toBeDisabled();
 
-  // The only thing that RoNoscez saves by itself. Roblox's editor hears of it, and keeps it in mind.
+  // What is pressed there goes through Roblox's editor, which saves it.
   await panel.getByRole('button', { name: 'Take off Hat 105' }).click();
   await expect(panel).toContainText('9 of 10');
   await expect(page.locator('#on')).toHaveText('109 108 107 106 104 103 102 101 100 1');
   await panel.getByRole('button', { name: 'Put Hat 2 back on' }).click();
   await expect(page.locator('#on')).toHaveText('2 109 108 107 106 104 103 102 101 100 1');
-  expect(state.saved.at(-1)).toContainEqual({ id: 2, meta: { version: 1 } });
+  await expect.poll(() => state.saved.at(-1)?.find(({ id }) => id === 2)?.meta).toEqual({ version: 1 });
   expect(
     state.saved
       .at(-1)
       ?.map(({ id }) => id)
       .sort((a, b) => a - b),
   ).toEqual([1, 2, 100, 101, 102, 103, 104, 106, 107, 108, 109]);
+
+  // Back and forth, with the buttons and with the keyboard.
+  await panel.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('#on')).toHaveText('109 108 107 106 104 103 102 101 100 1');
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#on')).toHaveText('105 109 108 107 106 104 103 102 101 100 1');
+  await page.keyboard.press('Control+y');
+  await expect(panel).toContainText('9 of 10');
+  await expect(page.locator('#on')).toHaveText('109 108 107 106 104 103 102 101 100 1');
   expect(complaints).toEqual([]);
 });
 

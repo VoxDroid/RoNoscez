@@ -112,7 +112,8 @@ scripts cannot call that, so [`bridge.ts`](../src/bridge.ts) runs inside the pag
 and passes a place and a server to Roblox's own launcher.
 
 On the page of the avatar editor it also starts [`editor.ts`](../src/editor.ts),
-which lets Roblox's editor keep up to ten accessories. [Why that is worth an
+which lets Roblox's editor keep up to ten accessories and passes on what you
+press in the panel beside it. [Why that is worth an
 exception](decisions.md#5-not-replacing-functions-of-the-page). Both talk to the
 rest of RoNoscez through events of the document, and check whatever arrives there.
 

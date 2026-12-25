@@ -21,9 +21,8 @@ const posts = files
   .sort();
 
 describe('what can change an account', () => {
-  it('is one address. The other posts are questions that Roblox wants asked this way', () => {
+  it('is nothing. These posts are questions that Roblox wants asked this way', () => {
     expect(posts).toEqual([
-      'api/avatar.ts /v2/avatar/set-wearing-assets',
       'api/items.ts /v1/catalog/items/details',
       'api/search.ts /v1/usernames/users',
       'api/thumbnails.ts /v1/batch',
@@ -34,9 +33,10 @@ describe('what can change an account', () => {
     ]);
   });
 
-  it('is used in one place', () => {
-    expect(having(/\.wear\(/)).toEqual(['features/marketplace/wear.ts']);
-    expect(having(/set-wearing/)).toEqual(['api/avatar.ts']);
+  it('is left to the editor of Roblox, which is asked for it in one place', () => {
+    expect(having(/\btellEditor\(/)).toEqual(['core/accessories.ts', 'features/marketplace/wear.ts']);
+    expect(having(/setWearingAssets/)).toEqual(['editor.ts']);
+    expect(having(/set-wearing|\/v\d\/avatar['"`]/)).toEqual([]);
   });
 
   it('has no other way out', () => {

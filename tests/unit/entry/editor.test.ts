@@ -2,18 +2,19 @@ import * as fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   askEditor,
+  DONE_EVENT,
   EDITOR_ANSWER,
   EDITOR_EVENT,
   isAccessory,
   MORE_EVENT,
   MOST,
-  type Thing,
   tellEditor,
   WEAR_EVENT,
 } from '../../../src/core/accessories.ts';
-import { openEditor, withAccessories } from '../../../src/editor.ts';
+import { openEditor, PATIENCE, type Thing, withAccessories } from '../../../src/editor.ts';
 
-const thing = (id: number, type = 8): Thing => ({ id, assetType: { id: type } });
+const thing = (id: number, type = 8): Thing => ({ id, name: `Thing ${id}`, assetType: { id: type } });
+const counts = ({ assetType }: Thing) => isAccessory(assetType.id);
 const hats = (...ids: number[]) => ids.map((id) => thing(id));
 const ids = (list: unknown) => (list as Thing[]).map(({ id }) => id);
 
@@ -70,10 +71,10 @@ describe('what the editor keeps on', () => {
         expect(new Set(ids(mine)).size).toBe(mine.length);
         // Everything that Roblox kept is there, and the rest is accessories that were on.
         expect(result.every((kept) => mine.includes(kept))).toBe(true);
-        expect(mine.every((kept) => result.includes(kept) || (worn.includes(kept) && isAccessory(kept)))).toBe(true);
-        const [before, after] = [result, mine].map((each) => each.filter(isAccessory).length) as [number, number];
+        expect(mine.every((kept) => result.includes(kept) || (worn.includes(kept) && counts(kept)))).toBe(true);
+        const [before, after] = [result, mine].map((each) => each.filter(counts).length) as [number, number];
         expect(after).toBeLessThanOrEqual(Math.max(MOST, before));
-        if (isAccessory(added)) expect(after).toBe(Math.max(before, Math.min(MOST, 1 + worn.filter(isAccessory).length)));
+        if (counts(added)) expect(after).toBe(Math.max(before, Math.min(MOST, 1 + worn.filter(counts).length)));
       }),
     );
   });
@@ -127,100 +128,272 @@ describe('inside the page', () => {
     expect(Object.defineProperty({}, 'addAssetToAvatar', { value: 5 })).toHaveProperty('addAssetToAvatar', 5);
     const later = Object.defineProperty({}, 'addAssetToAvatar', { get: () => undefined }) as Exports;
     expect(later.addAssetToAvatar).toBeUndefined();
+    expect(Object.defineProperty({}, 'addAssetToAvatar', { enumerable: true })).toHaveProperty('addAssetToAvatar', undefined);
     expect(() => Object.defineProperty({}, 'addAssetToAvatar', null as never)).toThrow(TypeError);
     expect(askEditor().open).toBe(false);
   });
 
   it('gives the answer of Roblox when something goes wrong, and its errors too', () => {
-    const service = { addAssetToAvatar: roblox };
-    vi.stubGlobal('Roblox', { AvatarAccoutrementService: service });
-    askEditor();
+    const made = Object.defineProperty({}, 'addAssetToAvatar', { value: roblox }) as Exports;
     vi.spyOn(document, 'dispatchEvent').mockImplementation(() => {
       throw new Error('odd');
     });
-    expect(service.addAssetToAvatar(thing(9), WORN)).toEqual(roblox(thing(9), WORN));
-    expect(() => service.addAssetToAvatar(null as never, WORN)).toThrow(TypeError);
+    expect(made.addAssetToAvatar(thing(9), WORN)).toEqual(roblox(thing(9), WORN));
+    expect(() => made.addAssetToAvatar(null as never, WORN)).toThrow(TypeError);
   });
 
-  it('finds the function that all pages share, once', () => {
-    const service = { addAssetToAvatar: roblox };
-    vi.stubGlobal('Roblox', { AvatarAccoutrementService: service });
-    askEditor();
-    const first = service.addAssetToAvatar;
-    expect(first).not.toBe(roblox);
-    askEditor();
-    expect(service.addAssetToAvatar).toBe(first);
-    expect(service.addAssetToAvatar(thing(9), WORN)).toHaveLength(5);
-    expect(askEditor().open).toBe(true);
+  it.each([
+    ['in place of its kind', [true, false]],
+    ['without limits', [false, true]],
+  ])('leaves an outfit as it is, which Roblox puts on %s', (_, how) => {
+    const made = Object.defineProperty({}, 'addAssetToAvatar', { value: roblox }) as {
+      addAssetToAvatar: (...args: unknown[]) => Thing[];
+    };
+    expect(made.addAssetToAvatar(thing(9), WORN, ...how)).toEqual(roblox(thing(9), WORN));
+    expect(made.addAssetToAvatar(thing(9), WORN, false, false)).toHaveLength(5);
   });
 
-  describe('the list of the editor', () => {
-    const set = vi.fn();
-    /** The way in which React keeps its parts, with an old copy of the one that matters. */
-    function react(list: unknown, setter: unknown = set) {
+  describe('the editor itself', () => {
+    let list: unknown;
+    let busy: boolean;
+    /** What the functions of the editor were called with. */
+    let calls: [name: string, ...args: unknown[]][];
+    let done: number;
+    let answer: () => unknown;
+    const on = () => askEditor().worn?.map(({ id }) => id);
+    const tick = (time = 30) => vi.advanceTimersByTimeAsync(time);
+
+    /**
+     * The way in which React keeps its parts. The page holds on to an old copy
+     * of some of them, and there are others beside the way down.
+     */
+    function react(change: object = {}) {
       document.body.innerHTML = '<div class="left-wrapper"></div>';
-      const part = (worn: unknown) => ({
-        memoizedProps: { value: { currentlyWornAssetsList: worn, setCurrentlyWornAssets: setter } },
+      const call =
+        (name: string, next?: (...args: never[]) => unknown) =>
+        (...args: never[]) => {
+          calls.push([name, ...args]);
+          if (next) list = next(...args);
+          return answer();
+        };
+      const worn = () => ({ currentlyWornAssetsList: list });
+      const hands = () => ({
+        avatarCallLimiterItemCardsDisabled: busy,
+        wearAsset: call('wear', (added: Thing) => [added, ...(list as Thing[])]),
+        removeAsset: call('remove', (gone: Thing) => (list as Thing[]).filter(({ id }) => id !== gone.id)),
+        setWearingAssets: call('set', (all: Thing[]) => all),
+        ...change,
       });
-      const root: { return?: unknown; stateNode: unknown } = {
-        stateNode: { current: { memoizedProps: null, child: { sibling: part(list), child: { memoizedProps: { value: 1 } } } } },
-      };
-      const old = { ...part(hats(99)), return: root };
-      Object.assign(document.querySelector('.left-wrapper') as Element, { __reactFiber$abc: { return: old } });
+      const props = (value: () => unknown) => ({
+        get memoizedProps() {
+          return { value: value() };
+        },
+      });
+      const root: Record<string, unknown> = { stateNode: {} };
+      const outer: Record<string, unknown> = { memoizedProps: { value: { currentlyWornAssetsList: hats(99) } }, return: root };
+      const inner: Record<string, unknown> = Object.assign(Object.create(props(hands)), { return: outer });
+      const outerNow = Object.assign(Object.create(props(worn)), { alternate: outer, child: { sibling: inner } });
+      (root['stateNode'] as Record<string, unknown>)['current'] = { child: { memoizedProps: null, sibling: outerNow } };
+      Object.assign(document.querySelector('.left-wrapper') as Element, { __reactFiber$abc: inner });
     }
-    beforeEach(() => set.mockReset());
 
-    it('can be read', () => {
-      react(WORN);
-      expect(askEditor()).toEqual({ open: false, ids: [1, 2, 3, 4] });
+    beforeEach(() => {
+      vi.useFakeTimers();
+      list = WORN;
+      busy = false;
+      calls = [];
+      done = 0;
+      answer = () => undefined;
+      const count = () => done++;
+      document.addEventListener(DONE_EVENT, count);
+      gone.add(() => document.removeEventListener(DONE_EVENT, count));
+    });
+
+    it('says what is on at this moment', () => {
+      react();
+      expect(askEditor()).toEqual({
+        open: false,
+        worn: WORN.map(({ id }) => ({ id, name: `Thing ${id}`, type: 8 })),
+        busy: false,
+        waiting: new Map(),
+      });
+      busy = true;
+      expect(askEditor().busy).toBe(true);
+      list = [{ id: 5, assetType: { id: 11 } }];
+      expect(askEditor().worn).toEqual([{ id: 5, name: '', type: 11 }]);
     });
 
     it('is not known on another kind of page', () => {
-      expect(askEditor().ids).toBeNull();
+      expect(askEditor().worn).toBeNull();
       document.body.innerHTML = '<div class="left-wrapper"></div>';
-      expect(askEditor().ids).toBeNull();
-      react('nothing');
-      expect(askEditor().ids).toBeNull();
-      react(WORN, 'no function');
-      expect(askEditor().ids).toBeNull();
-      expect(tellEditor(1, false)).toBe(false);
+      expect(askEditor().worn).toBeNull();
+      list = 'nothing';
+      react();
+      expect(askEditor().worn).toBeNull();
+      list = WORN;
+      for (const name of ['wearAsset', 'removeAsset', 'setWearingAssets']) {
+        react({ [name]: 'no function' });
+        expect(askEditor().worn).toBeNull();
+      }
     });
 
-    it('hears of what was taken off, and put back on', () => {
-      react(WORN);
-      askEditor();
-      expect(tellEditor(2, false)).toBe(true);
-      expect(set).toHaveBeenLastCalledWith([WORN[0], WORN[2], WORN[3]]);
-      react(hats(1, 3));
-      expect(tellEditor(2, true)).toBe(true);
-      // The same thing that it knew before, with everything that Roblox wrote down about it.
-      expect(set.mock.lastCall?.[0][0]).toBe(WORN[1]);
-      expect(ids(set.mock.lastCall?.[0])).toEqual([2, 1, 3]);
-    });
-
-    it('does not take what it never knew', () => {
-      react(WORN);
-      expect(tellEditor(77, true)).toBe(false);
-      expect(document.dispatchEvent(new CustomEvent(WEAR_EVENT, { detail: '{', cancelable: true }))).toBe(true);
-      expect(set).not.toHaveBeenCalled();
-    });
-
-    it('is a mystery when it cannot even be looked at', () => {
-      vi.stubGlobal('Roblox', {
-        get AvatarAccoutrementService() {
+    it('is a mystery when it cannot even be looked at', async () => {
+      react();
+      const part = document.querySelector('.left-wrapper') as unknown as Record<string, unknown>;
+      Object.defineProperty(part, '__reactFiber$abc', {
+        enumerable: true,
+        get() {
           throw new Error('odd');
         },
       });
-      expect(askEditor()).toEqual({ open: false, ids: null });
+      expect(askEditor().worn).toBeNull();
+      tellEditor([[1, false]]);
+      expect(askEditor().waiting.size).toBe(0);
+      expect(done).toBe(1);
     });
+
+    it('takes one thing off and puts it back on the way that its cards do', async () => {
+      react();
+      askEditor();
+      tellEditor([[2, false]]);
+      expect(calls).toEqual([['remove', WORN[1]]]);
+      expect(on()).toEqual([1, 3, 4]);
+      await tick();
+      expect(done).toBe(1);
+      tellEditor([[2, true]]);
+      // The very same thing, with everything that Roblox wrote down about it, and past the limits.
+      expect(calls.at(-1)?.[1]).toBe(WORN[1]);
+      expect(calls.at(-1)?.[2]).toBe(true);
+      expect(on()).toEqual([2, 1, 3, 4]);
+    });
+
+    it('keeps the limits of Roblox for clothes', async () => {
+      list = [thing(1, 11), thing(2, 12)];
+      react();
+      askEditor();
+      tellEditor([[1, false]]);
+      await tick();
+      tellEditor([[1, true]]);
+      expect(calls.at(-1)).toEqual(['wear', thing(1, 11), false]);
+    });
+
+    it('changes many things in one go', async () => {
+      react();
+      askEditor();
+      list = hats(3, 4, 5);
+      askEditor();
+      tellEditor([
+        [1, true],
+        [2, true],
+        [5, false],
+        [3, true],
+      ]);
+      expect(calls).toEqual([['set', [WORN[0], WORN[1], ...hats(3, 4)]]]);
+    });
+
+    it('does one thing after the other, each when Roblox is done with the one before', async () => {
+      react();
+      busy = true;
+      tellEditor([[1, false]]);
+      tellEditor([[2, false]]);
+      expect(calls).toHaveLength(0);
+      expect([...askEditor().waiting]).toEqual([
+        [1, false],
+        [2, false],
+      ]);
+      await tick(300);
+      expect(calls).toHaveLength(0);
+      busy = false;
+      await tick();
+      expect(calls).toHaveLength(1);
+      busy = true;
+      await tick(300);
+      expect(done).toBe(1);
+      expect([...askEditor().waiting]).toEqual([[2, false]]);
+      busy = false;
+      await tick(90);
+      expect(calls.map(([name]) => name)).toEqual(['remove', 'remove']);
+      expect(askEditor().waiting.size).toBe(0);
+      expect(on()).toEqual([3, 4]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('waits until the change can be seen, and not for ever', async () => {
+      react({ removeAsset: () => undefined });
+      tellEditor([[1, false]]);
+      tellEditor([[2, false]]);
+      await tick(PATIENCE - 100);
+      expect(askEditor().waiting.size).toBe(2);
+      await tick(200);
+      // The next one still has its turn.
+      expect([...askEditor().waiting]).toEqual([[2, false]]);
+      await tick(PATIENCE + 100);
+      expect(askEditor().waiting.size).toBe(0);
+      expect(done).toBe(2);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('drops nothing while Roblox takes long to save', async () => {
+      react();
+      busy = true;
+      tellEditor([[1, false]]);
+      await tick(PATIENCE * 10);
+      expect(askEditor().waiting.size).toBe(1);
+      busy = false;
+      await tick(60);
+      expect(on()).toEqual([2, 3, 4]);
+    });
+
+    it('gives up on an editor that is gone', async () => {
+      tellEditor([[1, false]]);
+      await tick(PATIENCE + 100);
+      expect(askEditor().waiting.size).toBe(0);
+    });
+
+    it('has nothing to do for what is so already, was never seen, or would be too much', async () => {
+      list = hats(1, 2);
+      react();
+      askEditor();
+      list = hats(1, 11, 12, 13, 14, 15, 16, 17, 18, 19);
+      for (const steps of [[[1, true]], [[77, true]], [[77, false]], [[2, true]], []] as [number, boolean][][]) {
+        tellEditor(steps);
+        await tick();
+      }
+      expect(calls).toHaveLength(0);
+      expect(done).toBe(5);
+    });
+
+    it('leaves it to Roblox to say that something went wrong', async () => {
+      react();
+      answer = () => Promise.reject(new Error('refused'));
+      tellEditor([[1, false]]);
+      await tick();
+      answer = () => {
+        throw new Error('odd');
+      };
+      tellEditor([[2, false]]);
+      await tick(60);
+      expect(done).toBe(2);
+      expect(askEditor().waiting.size).toBe(0);
+    });
+
+    it.each(['{', 'null', '[1]', '[["1",true]]', '[[1,"yes"]]', '{"id":1,"on":true}'])(
+      'does not take %s for a wish',
+      (detail) => {
+        react();
+        document.dispatchEvent(new CustomEvent(WEAR_EVENT, { detail }));
+        expect(askEditor().waiting.size).toBe(0);
+        expect(done).toBe(0);
+      },
+    );
   });
 });
 
 describe('the question to the page', () => {
-  it.each([['{'], ['null'], ['{"open":1,"ids":["x"]}'], ['{"ids":5}']])('takes %s for no answer', (detail) => {
-    const listen = () => document.dispatchEvent(new CustomEvent(EDITOR_ANSWER, { detail }));
+  it('is answered before it returns', () => {
+    const listen = () => document.dispatchEvent(new CustomEvent(EDITOR_ANSWER, { detail: '{"open":true}' }));
     document.addEventListener(EDITOR_EVENT, listen);
-    expect(askEditor()).toEqual({ open: false, ids: null });
+    expect(askEditor()).toEqual({ open: true, worn: null, busy: false, waiting: new Map() });
     document.removeEventListener(EDITOR_EVENT, listen);
   });
 });

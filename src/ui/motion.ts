@@ -21,14 +21,23 @@ const sliding = new WeakMap<Element, Animation>();
  * Changes the layout and lets the parts slide from where they were to where
  * they are now. The page is laid out once; after that only finished pictures
  * move, which the graphics card does by itself. A change in the middle of
- * another one goes on from where the parts are at that moment.
+ * another one goes on from where the parts are at that moment. Parts move from
+ * side to side, and with `down` also up and down.
  */
-export function slide(parts: Iterable<Element>, change: () => void): void {
-  const from = calm() ? [] : [...parts].map((part) => [part, part.getBoundingClientRect().left] as const);
+export function slide(parts: Iterable<Element>, change: () => void, down = false): void {
+  const at = (part: Element) => {
+    const { left, top } = part.getBoundingClientRect();
+    return [left, down ? top : 0] as const;
+  };
+  const from = calm() ? [] : [...parts].map((part) => [part, at(part)] as const);
   change();
   for (const [part] of from) sliding.get(part)?.cancel();
-  const by = from.map(([part, left]) => [part, left - part.getBoundingClientRect().left] as const);
-  for (const [part, distance] of by) {
-    if (distance !== 0) sliding.set(part, part.animate([{ translate: `${distance}px` }, { translate: '0px' }], SLIDE));
+  const by = from.map(([part, [left, top]]) => {
+    const [x, y] = at(part);
+    return [part, left - x, top - y] as const;
+  });
+  for (const [part, x, y] of by) {
+    if ((x !== 0 || y !== 0) && part.isConnected)
+      sliding.set(part, part.animate([{ translate: `${x}px ${y}px` }, { translate: '0px 0px' }], SLIDE));
   }
 }

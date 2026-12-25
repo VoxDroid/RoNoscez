@@ -52,15 +52,14 @@ wrong numbers. The code is in [`src/api`](../src/api).
 | `catalog`    | `/v1/assets/{id}/bundles`                                                             | bundles that contain an item                                                                 | 10 min     |
 | `apis`       | `/transaction-records/v1/users/{id}/transaction-types` ✱                              | which kinds of transactions you have                                                         | 5 min      |
 | `groups`     | `/v1/user/groups/pending` ✱                                                           | communities that have not answered you yet                                                   | 1 min      |
-| `users`      | `/v1/users/authenticated` ✱                                                           | who is signed in, before the avatar is saved                                                 | –          |
-| `avatar`     | `/v2/avatar/avatar` ✱                                                                 | what you wear, before and after it is saved                                                  | –          |
+| `avatar`     | `/v2/avatar/avatar` ✱                                                                 | what you wear, when the editor cannot say it                                                 | –          |
 | `trades`     | `/v1/trades/{kind}` ✱                                                                 | your trades, 25 at a time                                                                    | 1 min      |
 | `trades`     | `/v2/trades/{id}` ✱                                                                   | what was in one trade                                                                        | 1 h        |
 | `inventory`  | `/v2/assets/{id}/owners` ✱                                                            | owners of a limited item                                                                     | 5 min      |
-| `avatar`     | `/v2/avatar/set-wearing-assets` (POST) ✱                                              | **changes what your avatar wears**, when you press it                                        | –          |
 
 ✱ Needs an account. The POST requests carry a question that is too long for an
-address; they change nothing, except the one that says so.
+address; they change nothing. What you press in the panel of the avatar editor is
+saved by Roblox's own editor, with its own requests.
 
 ## Rules for requests
 

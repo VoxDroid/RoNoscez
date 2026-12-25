@@ -36,50 +36,6 @@ const failure = (promise: Promise<unknown>) =>
     (error) => error,
   );
 
-describe('what a change is based on, and the change', () => {
-  it('asks Roblox itself every time, past every cache', async () => {
-    let turns = 0;
-    const { http, roblox } = setup({ 'games /a': () => ({ n: ++turns }) });
-    const asked = vi.spyOn(roblox, 'fetch');
-    const fresh = new Http({ fetch: roblox.fetch as typeof fetch, now: () => time, sleep: async () => undefined });
-    expect(await http.get(URL_A, value)).toEqual({ n: 1 });
-    expect(await http.get(URL_A, value, { fresh: true })).toEqual({ n: 2 });
-    expect(await http.get(URL_A, value, { fresh: true })).toEqual({ n: 3 });
-    // What was remembered for others stays.
-    expect(await http.get(URL_A, value)).toEqual({ n: 1 });
-    await fresh.get(URL_A, value, { fresh: true });
-    await fresh.get(URL_A, value);
-    expect(asked.mock.calls.map(([, init]) => init?.cache)).toEqual(['no-store', undefined]);
-  });
-
-  it('is not sent a second time when Roblox is busy', async () => {
-    const { http, roblox } = setup({ 'games /a': status(429) });
-    expect(await failure(http.post(URL_A, {}, value, { once: true }))).toMatchObject({ kind: 'busy' });
-    expect(roblox.calls).toHaveLength(1);
-  });
-
-  it('is not sent again with a new token by itself, but the next one has it', async () => {
-    let turns = 0;
-    const { http, roblox } = setup({ 'games /a': () => (++turns === 1 ? status(403, { 'x-csrf-token': 'new' }) : { n: 1 }) });
-    expect(await failure(http.post(URL_A, {}, value, { once: true }))).toMatchObject({ kind: 'forbidden', status: 403 });
-    expect(roblox.calls).toHaveLength(1);
-    expect(await http.post(URL_A, {}, value, { once: true })).toEqual({ n: 1 });
-  });
-
-  it('does not wait for its turn', async () => {
-    const { http, roblox } = setup({ 'games /a': status(429, { 'retry-after': '20' }) });
-    await failure(http.post(URL_A, {}, value, { once: true }));
-    expect(await failure(http.post(URL_A, {}, value, { once: true }))).toMatchObject({ kind: 'busy' });
-    expect(roblox.calls).toHaveLength(1);
-    expect(slept).toEqual([]);
-
-    const full = setup({ 'games /a': { n: 1 }, 'games /slow': () => new Promise(() => undefined) });
-    for (let index = 0; index < 6; index++) void full.http.get(`https://games.roblox.com/slow?${index}`, value);
-    expect(await failure(full.http.post(URL_A, {}, value, { once: true }))).toMatchObject({ kind: 'busy' });
-    expect(full.roblox.to('games /a')).toHaveLength(0);
-  });
-});
-
 describe('where requests may go', () => {
   it.each([
     'https://example.com/a',
@@ -475,29 +431,6 @@ describe('work that needs many answers', () => {
 });
 
 describe('the edges of being polite', () => {
-  it('lets a change out the moment the pause is over', async () => {
-    const { http, roblox } = setup({ 'games /a': status(429, { 'retry-after': '20' }) });
-    await failure(http.post(URL_A, {}, value, { once: true }));
-    roblox.routes['games /a'] = { n: 1 };
-    time += 20_000;
-    expect(await http.post(URL_A, {}, value, { once: true })).toEqual({ n: 1 });
-  });
-
-  it('does not send a fresh question that was waiting in line when its asker left', async () => {
-    const waiting: ((answer: unknown) => void)[] = [];
-    const { http, roblox } = setup({ 'games /*': () => new Promise((resolve) => waiting.push(resolve)) });
-    const busy = Array.from({ length: 6 }, (_, index) => http.get(`https://games.roblox.com/${index}`, value));
-    const left = new AbortController();
-    const fresh = failure(http.get('https://games.roblox.com/gone', value, { fresh: true, signal: left.signal }));
-    await vi.waitFor(() => expect(roblox.calls).toHaveLength(6));
-    left.abort();
-    await fresh;
-    for (const answer of waiting) answer({ n: 1 });
-    await Promise.all(busy);
-    await new Promise((done) => setTimeout(done));
-    expect(roblox.calls).toHaveLength(6);
-  });
-
   it('does not take a token from an answer that is not a refusal', async () => {
     const { http, roblox } = setup({ 'users /p': status(500, { 'x-csrf-token': 'odd' }) });
     expect(await failure(http.post('https://users.roblox.com/p', {}, value))).toMatchObject({ kind: 'server' });

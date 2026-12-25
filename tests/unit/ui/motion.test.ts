@@ -31,15 +31,17 @@ describe('leaving', () => {
 
 describe('sliding', () => {
   let left = 0;
+  let top = 0;
   const cancel = vi.fn();
   const animate = vi.fn((_frames: unknown, _timing: unknown) => ({ cancel }));
 
   beforeEach(() => {
     left = 100;
+    top = 0;
     cancel.mockClear();
     animate.mockClear();
     part.animate = animate as never;
-    part.getBoundingClientRect = () => new DOMRect(left);
+    part.getBoundingClientRect = () => new DOMRect(left, top);
   });
 
   const to = (next: number) =>
@@ -49,10 +51,33 @@ describe('sliding', () => {
 
   it('starts where the part was', () => {
     to(40);
-    expect(animate).toHaveBeenCalledExactlyOnceWith([{ translate: '60px' }, { translate: '0px' }], {
+    expect(animate).toHaveBeenCalledExactlyOnceWith([{ translate: '60px 0px' }, { translate: '0px 0px' }], {
       duration: 260,
       easing: 'cubic-bezier(0.2, 0, 0, 1)',
     });
+  });
+
+  it('goes up and down only when that is wanted', () => {
+    const down = (wanted: boolean) =>
+      slide(
+        [part],
+        () => {
+          top += 30;
+        },
+        wanted,
+      );
+    down(false);
+    expect(animate).not.toHaveBeenCalled();
+    down(true);
+    expect(animate).toHaveBeenCalledExactlyOnceWith([{ translate: '0px -30px' }, { translate: '0px 0px' }], expect.anything());
+  });
+
+  it('does nothing for a part that is not in the page any more', () => {
+    slide([part], () => {
+      part.remove();
+      left = 0;
+    });
+    expect(animate).not.toHaveBeenCalled();
   });
 
   it('does nothing for a part that stays', () => {
@@ -65,7 +90,7 @@ describe('sliding', () => {
     expect(cancel).not.toHaveBeenCalled();
     to(100);
     expect(cancel).toHaveBeenCalledOnce();
-    expect(animate).toHaveBeenLastCalledWith([{ translate: '-60px' }, { translate: '0px' }], expect.anything());
+    expect(animate).toHaveBeenLastCalledWith([{ translate: '-60px 0px' }, { translate: '0px 0px' }], expect.anything());
   });
 
   it('only makes the change for people who asked for less motion', () => {

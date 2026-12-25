@@ -44,7 +44,8 @@ permission that RoNoscez does without:
 
 - **Server country, uptime and version.** See below.
 - **Anything that changes your account:** bulk unfriending, declining trades,
-  managing groups. The one exception is what your avatar wears, and
+  managing groups. The one exception is what your avatar wears, which
+  Roblox's own editor saves, and
   [this is why](decisions.md#2-read-only-with-one-exception).
 - **Finding out who the strangers in a server are**, or when somebody was online
   who hides it. [Why](features.md#players-in-a-server).
@@ -94,7 +95,7 @@ What is loaded into every Roblox page, before compression and after:
 
 |                 | Files |     Size | Compressed |
 | --------------- | ----: | -------: | ---------: |
-| RoNoscez 1.0.0  |     3 |   180 kB |      60 kB |
+| RoNoscez 1.0.0  |     3 |   184 kB |      62 kB |
 | BTRoblox 3.7.1  |    31 |   494 kB |     127 kB |
 | RoUtility 1.1.3 |    69 | 2,253 kB |     560 kB |
 
