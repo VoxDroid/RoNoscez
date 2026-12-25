@@ -63,6 +63,7 @@ export class FakeStorage {
 export interface FakeChrome {
   storage: { local: FakeStorage };
   runtime: {
+    id: string;
     onInstalled: FakeEvent<[{ reason: string }]>;
     onMessage: FakeEvent<[unknown]>;
     openOptionsPage: () => Promise<void>;
@@ -117,11 +118,12 @@ export function fakeChrome(): FakeChrome {
     permissions,
     storage: { local: new FakeStorage() },
     runtime: {
+      id: 'made-up',
       onInstalled: new FakeEvent(),
       onMessage: new FakeEvent(),
       openOptionsPage: async () => undefined,
       sendMessage: async () => undefined,
-      getManifest: () => ({ version: '1.0.0' }),
+      getManifest: () => ({ version: '0.1.0' }),
       onStartup: new FakeEvent(),
     },
     i18n: {

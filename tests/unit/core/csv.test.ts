@@ -19,7 +19,21 @@ describe('a table for spreadsheets', () => {
     const line = csv([[name]])
       .slice(1)
       .replace(/\r\n$/, '');
-    expect(line.replace(/^"/, '')).toBe(line.startsWith('"') ? `'${name}"` : `'${name}`);
+    expect(line.replace(/^"/, '')).toMatch(/^'/);
+    expect(line.replaceAll(/['"]/g, '')).toBe(name);
+  });
+
+  it('never lets the middle of a name run as one, where a semicolon begins a new cell', () => {
+    expect(csv([[';=1+1;', 5]])).toBe(`\uFEFF";'=1+1;",5\r\n`);
+    expect(csv([['a;\t@x\n+1;b-c']])).toBe(`\uFEFF"a;'\t'@x\n'+1;b-c"\r\n`);
+    // Whichever sign it is cut at, no piece starts like a formula.
+    fc.assert(
+      fc.property(fc.string({ unit: fc.constantFrom('=', '+', '-', '@', ';', '\t', '\r', '\n', ' ', 'a', '"', ',') }), (name) => {
+        const [line = ''] = [csv([[name]]).slice(1, -2)];
+        const text = line.startsWith('"') ? line.slice(1, -1).replaceAll('""', '"') : line;
+        expect(text.split(/[;\t\r\n]/).some((piece) => /^\s*[=+\-@]/.test(piece))).toBe(false);
+      }),
+    );
   });
 
   it('can always be read back', () => {
@@ -43,8 +57,8 @@ describe('a table for spreadsheets', () => {
     const table = fc.array(fc.array(fc.string(), { minLength: 2, maxLength: 4 }), { minLength: 1, maxLength: 5 });
     fc.assert(
       fc.property(table, (rows) => {
-        const back = parse(csv(rows)).map((row) => row.map((cell) => cell.replace(/^'/, '')));
-        expect(back).toEqual(rows.map((row) => row.map((cell) => cell.replace(/^'/, ''))));
+        const plain = (all: string[][]) => all.map((row) => row.map((cell) => cell.replaceAll("'", '')));
+        expect(plain(parse(csv(rows)))).toEqual(plain(rows));
       }),
     );
   });

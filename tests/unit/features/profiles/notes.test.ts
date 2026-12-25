@@ -20,6 +20,7 @@ const add = () => $<HTMLButtonElement>('button', shadow);
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 function type(text: string) {
+  box().dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
   box().value = text;
   box().dispatchEvent(new Event('input'));
 }
@@ -60,6 +61,27 @@ describe('notes', () => {
     expect($('.rn-notes').shadowRoot).toBeNull();
     expect(document.documentElement.outerHTML).not.toContain('secret');
     expect(document.documentElement.textContent).not.toContain('secret');
+  });
+
+  it.each(['keydown', 'pointerdown', 'drop'])('takes no words that nobody wrote, until there is a %s', async (sign) => {
+    const { vault } = await open({ 'profile:42': 'mine' });
+    // What a script of the page can do: have the browser write into the box.
+    const written = (text: string) => {
+      box().value = text;
+      box().dispatchEvent(new Event('input'));
+    };
+    written('by the page');
+    expect(box().value).toBe('mine');
+    box().focus();
+    box().dispatchEvent(new Event(sign));
+    written('by me');
+    box().blur();
+    await vi.waitFor(async () => expect(await vault.notes()).toEqual({ 'profile:42': 'by me' }));
+    written('by the page again');
+    expect(box().value).toBe('by me');
+    window.dispatchEvent(new Event('pagehide'));
+    await settle();
+    expect(await vault.notes()).toEqual({ 'profile:42': 'by me' });
   });
 
   it('saves once after a pause in typing, not for every key', async () => {

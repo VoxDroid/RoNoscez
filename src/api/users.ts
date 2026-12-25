@@ -140,13 +140,14 @@ export function users(http: Http) {
 
     /** The ids of everyone on a friends list. */
     async friends(userId: number, signal?: AbortSignal): Promise<number[]> {
-      const shape = obj({ PageItems: arr(obj({ id })), NextCursor: or(str, null) });
+      // Friends who were banned or hide themselves have the number -1.
+      const shape = obj({ PageItems: arr(obj({ id: num })), NextCursor: or(str, null) });
       const list = await allPages(async (cursor) => {
         const address = url('friends', `/v1/users/${userId}/friends/find`, { limit: 50, cursor });
         const page = await http.get(address, shape, { ttl: MINUTE, signal });
         return { data: page.PageItems, next: page.NextCursor || null };
       }, 30);
-      return list.data.map((friend) => friend.id);
+      return list.data.map((friend) => friend.id).filter((friend) => friend > 0);
     },
 
     /** Friends who are online right now, and what they are playing. */

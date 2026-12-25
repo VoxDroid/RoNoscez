@@ -77,7 +77,7 @@ describe('the settings page', () => {
       'Badge details',
       'Peek at badges',
     ]);
-    expect(textOf($('.colophon'))).toBe('RoNoscez 1.0.0 is free and open source. It is not made by or connected to Roblox.');
+    expect(textOf($('.colophon'))).toBe('RoNoscez 0.1.0 is free and open source. It is not made by or connected to Roblox.');
   });
 
   it('is narrower in the toolbar window', async () => {
@@ -397,12 +397,12 @@ describe('your data', () => {
     await open('#privacy', seed());
     byName('Clear', setting('Recently viewed')).click();
     await vi.waitFor(() => expect(about('Recently viewed')).toContain('Nothing saved.'));
-    expect([stored()['servers'], stored()['items']]).toEqual([[], []]);
+    expect([stored()['servers'], stored()['items']]).toEqual([undefined, undefined]);
     expect(stored()['friends']).toHaveLength(1);
 
     byName('Clear', setting('Friends list')).click();
     await vi.waitFor(() => expect(about('Friends list')).toContain('Nothing saved.'));
-    expect(stored()['friends']).toEqual([]);
+    expect(stored()['friends']).toBeUndefined();
 
     expect(about('Last online')).toContain('1 entry');
     byName('Clear', setting('Last online')).click();
@@ -416,7 +416,7 @@ describe('your data', () => {
     expect(about('Spending')).toContain('1 entry');
     byName('Clear', setting('Spending')).click();
     await vi.waitFor(() => expect(about('Spending')).toContain('Nothing saved.'));
-    expect(stored()['spent']).toEqual({ userId: null, at: 0, list: [] });
+    expect(stored()['spent']).toBeUndefined();
   });
 
   it('copes with rubbish in storage', async () => {

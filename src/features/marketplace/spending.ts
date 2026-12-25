@@ -33,6 +33,8 @@ import { byMonth, moneyTab } from './money.ts';
 /** How long to leave Roblox alone when it asks for a break, and how often in a row. */
 export const BREAK = 20_000;
 const BREAKS = 6;
+/** A hundred things each. A list that goes on after this does not end. */
+const MOST_PAGES = 1000;
 const STEP = 50;
 /** What fits in one list of bars. */
 const LONGEST = 8;
@@ -49,7 +51,7 @@ export function boughtOf(record: Transaction, source: 'Purchase' | 'TradeRobux' 
     at: created,
     amount: tickets ? 0 : amount,
     tickets: tickets ? amount : 0,
-    type: trade ? 'Trade' : details.type,
+    type: trade ? 'Trade' : source === 'Transfer' ? source : details.type,
     id: details.id,
     name: details.name,
     place: details.place?.name ?? '',
@@ -478,7 +480,7 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
           // The newest come first, so from here on everything was read before.
           const at = things.findIndex((thing) => known.has(keyOf(thing)));
           fresh.push(...(at < 0 ? things : things.slice(0, at)));
-          if (page.next && from.seen.has(page.next)) throw new ApiError('shape', location.href);
+          if (page.next && (from.seen.has(page.next) || from.seen.size >= MOST_PAGES)) throw new ApiError('shape', location.href);
           from.cursor = page.next;
           from.done = at >= 0 || !page.next;
           if (page.next) from.seen.add(page.next);

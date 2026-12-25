@@ -60,6 +60,41 @@ describe('the content script', () => {
     await vi.waitFor(() => expect(skipTransition).toHaveBeenCalled());
   });
 
+  it.each([
+    ['comes back to the page', () => document.dispatchEvent(new Event('visibilitychange'))],
+    ['goes on to another page', () => window.dispatchEvent(new PopStateEvent('popstate'))],
+    ['wants to save something', (save: () => void) => save()],
+  ])('leaves when the extension was updated and somebody %s, and says so once', async (_, act) => {
+    const whole = chrome;
+    const orphan = () => vi.stubGlobal('chrome', { ...whole, runtime: {} });
+    // The scripts of the tests before this one are still around, and leave first.
+    orphan();
+    document.dispatchEvent(new Event('visibilitychange'));
+    document.body.replaceChildren();
+    vi.stubGlobal('chrome', whole);
+    vi.stubGlobal('navigation', undefined);
+    history.replaceState(null, '', '/games/1');
+    const stop = vi.fn();
+    let save = () => undefined as unknown;
+    await load({
+      experienceFacts: ({ signal, vault }) => {
+        signal.addEventListener('abort', stop);
+        save = () => vault.pins.set([]).catch(() => undefined);
+      },
+    });
+    await vi.waitFor(() => expect(save()).toBeDefined());
+    orphan();
+    vi.spyOn(chrome.storage.local, 'set').mockImplementation(() => Promise.reject(new Error('Extension context invalidated.')));
+    act(save);
+    await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
+    expect($('.rn-toast').textContent).toBe('RoNoscez was updated or turned off. Load this page again to go on with it.');
+    $('.rn-toast').remove();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await save();
+    expect(document.querySelector('.rn-toast')).toBeNull();
+    vi.restoreAllMocks();
+  });
+
   it('says so when something could not be saved', async () => {
     history.replaceState(null, '', '/games/1');
     await load({

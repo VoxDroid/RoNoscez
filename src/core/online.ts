@@ -36,10 +36,12 @@ export function sighting(seen: Seen, userId: number, friendId: number): Sighting
   return seen.people[`${userId}:${friendId}`];
 }
 
-/** Not more than fit, and none from the future: those would never make room for others. */
+/** Not more than fit. What is from the future goes first, because it would never make room, but only then: the clock may be wrong. */
 export function latest(people: Record<string, Sighting>): Record<string, Sighting> {
-  const list = Object.entries(people).filter(([, { at }]) => at < Date.now() + DAY);
-  if (list.length > MOST) list.sort(([, a], [, b]) => b.at - a.at).length = MOST;
+  const list = Object.entries(people);
+  const limit = Date.now() + DAY;
+  const rank = ({ at }: Sighting) => (at < limit ? at : 0);
+  if (list.length > MOST) list.sort(([, a], [, b]) => rank(b) - rank(a)).length = MOST;
   return Object.fromEntries(list);
 }
 

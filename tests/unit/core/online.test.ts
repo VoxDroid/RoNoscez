@@ -113,6 +113,12 @@ describe('look', () => {
   });
 });
 
+it('keeps times from the future while there is room, because the clock may only be wrong today', async () => {
+  const later = { at: NOW * 2, game: null, placeId: null };
+  await vault.seen.set({ ...NOBODY, people: { '7:1': later } });
+  expect(sighting(await vault.seen.get(), 7, 1)).toEqual(later);
+});
+
 describe('a file that was made up', () => {
   it('cannot fill the list with times from the future', async () => {
     const people = Object.fromEntries(Array.from({ length: 5000 }, (_, index) => [`7:${index + 1}`, { at: NOW - index }]));

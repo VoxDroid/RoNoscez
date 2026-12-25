@@ -22,6 +22,7 @@ export const lastOnline: Run<'lastOnline'> = async ({ api, vault, page, signal, 
   const me = currentUser();
   if (!me) return;
   let seen: Seen = await vault.seen.get();
+  if (signal.aborted) return;
   const drawings = new Set<() => void>();
   vault.seen.onChange((next) => {
     seen = next;

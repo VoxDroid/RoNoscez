@@ -40,21 +40,51 @@ export const notes: Run<'notes'> = async ({ vault, page, signal, place, first })
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** What is saved, or null when that is not certain. */
   let kept: string | null = '';
+  /**
+   * Whether a person is at it. A script of the page cannot read the box, but it
+   * can have the browser write into whatever has the focus.
+   */
+  let present = false;
+  /** What a person wrote, or what was saved. */
+  let written = '';
+  const here = () => {
+    present = true;
+  };
   /** How many saves are on their way. */
   let saving = 0;
 
-  const add = h('button', { type: 'button', onClick: () => edit(true) }, icon('note', 16), t('addNote'));
+  const add = h(
+    'button',
+    {
+      type: 'button',
+      onClick: () => {
+        here();
+        edit(true);
+      },
+    },
+    icon('note', 16),
+    t('addNote'),
+  );
   const text = h('textarea', {
     'aria-label': t('note'),
     placeholder: t('notePlaceholder'),
     maxlength: LONGEST_NOTE,
     rows: 3,
+    onKeydown: here,
+    onPointerdown: here,
+    onDrop: here,
     onInput: () => {
+      if (!present) {
+        text.value = written;
+        return;
+      }
+      written = text.value;
       clearTimeout(timer);
       timer = setTimeout(save, PAUSE);
     },
     onBlur: () => {
       save();
+      present = false;
       edit(false);
     },
   });
@@ -88,6 +118,7 @@ export const notes: Run<'notes'> = async ({ vault, page, signal, place, first })
     // Words that are not saved yet, or are on their way, are newer than this.
     if (saving > 0 || text.value.trim() !== kept) return;
     if (saved !== kept) text.value = saved;
+    written = text.value;
     kept = saved;
     edit(shadow.activeElement === text);
   };

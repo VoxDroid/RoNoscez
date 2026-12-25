@@ -6,10 +6,23 @@ interface Kept {
   anchor: Element;
   selector: string | undefined;
   left: number;
+  /** When it was last put back. */
+  last: number;
+  /** Since when its surroundings are out of the page, or null while they are in it. */
+  away: number | null;
   remove: () => void;
 }
 
+/** Something that has work of its own to end once it is out of the page. */
+interface Guest {
+  element: Element;
+  away: number | null;
+  gone: () => void;
+}
+
 const RESTORES = 5;
+/** Roblox takes parts out and puts them back, as with tabs. After this long they are not coming back. */
+export const AWAY = 60_000;
 
 interface Watch {
   selector: string;
@@ -26,6 +39,7 @@ interface Watch {
 export class Watcher {
   #watches = new Set<Watch>();
   #kept = new Set<Kept>();
+  #guests = new Set<Guest>();
   #combined = '';
   #observer = new MutationObserver((records) => this.#scan(records));
   #root: Node;
@@ -35,7 +49,7 @@ export class Watcher {
   }
 
   get active(): boolean {
-    return this.#watches.size + this.#kept.size > 0;
+    return this.#watches.size + this.#kept.size + this.#guests.size > 0;
   }
 
   /** Calls `found` once for every element that matches, now or later. */
@@ -75,16 +89,38 @@ export class Watcher {
   keep(node: Element, where: Where, anchor: Element, signal: AbortSignal, selector?: string): () => void {
     if (signal.aborted) return () => undefined;
     const remove = () => {
-      this.#release(kept);
-      node.remove();
       signal.removeEventListener('abort', remove);
+      this.#release(kept);
+      // Several features can share one node. The last one takes it along.
+      if (![...this.#kept].some((other) => other.node === node)) node.remove();
     };
-    const kept: Kept = { node, where, anchor, selector, left: RESTORES, remove };
+    const kept: Kept = { node, where, anchor, selector, left: RESTORES, last: 0, away: null, remove };
     this.#observe();
     this.#kept.add(kept);
     anchor[where](node);
     signal.addEventListener('abort', remove);
     return remove;
+  }
+
+  /** Says when an element has left the page for good, so that nothing holds on to it. */
+  leaving(element: Element, signal: AbortSignal, gone: () => void): void {
+    if (signal.aborted) return;
+    const end = () => {
+      signal.removeEventListener('abort', end);
+      this.#guests.delete(guest);
+      this.#rest();
+    };
+    const guest: Guest = {
+      element,
+      away: null,
+      gone: () => {
+        end();
+        gone();
+      },
+    };
+    this.#observe();
+    this.#guests.add(guest);
+    signal.addEventListener('abort', end);
   }
 
   #release(kept: Kept): void {
@@ -123,13 +159,25 @@ export class Watcher {
   }
 
   #scan(records: MutationRecord[]): void {
+    const now = Date.now();
+    for (const guest of this.#guests) {
+      if (guest.element.isConnected) guest.away = null;
+      else {
+        guest.away ??= now;
+        if (now - guest.away >= AWAY) guest.gone();
+      }
+    }
     for (const kept of this.#kept) {
-      if (kept.node.isConnected) continue;
+      if (kept.node.isConnected) {
+        kept.away = null;
+        continue;
+      }
       if (!kept.anchor.isConnected) {
         // Without a selector there is nothing to wait for: a new anchor gets a new node.
         if (!kept.selector) {
           // One that went along with its surroundings stays there. Roblox may put them back.
-          if (!kept.node.parentNode) kept.remove();
+          kept.away ??= now;
+          if (!kept.node.parentNode || now - kept.away >= AWAY) kept.remove();
           continue;
         }
         const next = (this.#root as ParentNode).querySelector(kept.selector);
@@ -137,6 +185,9 @@ export class Watcher {
         kept.anchor = next;
       }
       kept.anchor[kept.where](kept.node);
+      // What happens now and then, all day long, is no fight.
+      if (now - kept.last >= AWAY) kept.left = RESTORES;
+      kept.last = now;
       if (--kept.left === 0) this.#release(kept);
     }
     if (this.#combined) this.#find(records);

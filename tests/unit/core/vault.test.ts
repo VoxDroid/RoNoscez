@@ -269,11 +269,12 @@ describe('a private window', () => {
     await secret.servers.update(() => [{ placeId: 1, serverId: 'a', name: 'a', at: 1 }]);
     await secret.friends.update(() => [{ userId: 1, at: 1, friends: [], changes: [] }]);
     await secret.seen.update((now) => ({ ...now, at: 1 }));
+    await secret.spent.set({ userId: 1, at: 1, list: [] });
     expect(storage.values).toEqual(before);
     await secret.pins.update(() => [pin(1)]);
     expect(await vault.pins.get()).toEqual([pin(1)]);
     // Clearing the list is asking for something too.
-    await secret.items.set([]);
+    await secret.items.clear();
     expect(await vault.items.get()).toEqual([]);
   });
 });
@@ -333,7 +334,7 @@ describe('backup', () => {
   it('replaces the notes when the file has some', async () => {
     await vault.note('profile:1').set('old');
     await vault.note('profile:2').set('old');
-    const data = { notes: { 'profile:2': 'new', 'profile:3': 'new', settings: 'not a note' } };
+    const data = { notes: { 'profile:2': 'new', 'profile:3': 'new' } };
     const file = JSON.stringify({ app: 'RoNoscez', version: 1, data });
     expect(await importVault(vault, storage.area, file)).toBe(true);
     expect(storage.values).toEqual({ 'note:profile:2': 'new', 'note:profile:3': 'new' });
@@ -353,6 +354,9 @@ describe('backup', () => {
     ['nothing', ''],
     ['another app', '{"app":"Other","version":1,"data":{}}'],
     ['a later version', '{"app":"RoNoscez","version":2,"data":{}}'],
+    ['an entry that cannot be one', '{"app":"RoNoscez","version":1,"data":{"pins":[{"universeId":"no"}]}}'],
+    ['a folder with something odd in it', '{"app":"RoNoscez","version":1,"data":{"folders":[{"name":"a","ids":[1,"b"]}]}}'],
+    ['a note about nothing', '{"app":"RoNoscez","version":1,"data":{"notes":{"nonsense":"x"}}}'],
     ['one bad part', '{"app":"RoNoscez","version":1,"data":{"pins":[],"notes":{"a":5}}}'],
   ])('changes nothing for %s', async (_, text) => {
     await vault.pins.set([pin(1)]);
@@ -397,6 +401,14 @@ it('keeps the hidden parts of pages by the kind of page, and no more than it can
   expect(tidy['home']).toHaveLength(100);
   storage.values = { tidy: 'rubbish' };
   expect(await vault.tidy.get()).toEqual({});
+});
+
+it('keeps settings by names that can be names, and not more of them than there could be', async () => {
+  const many = Object.fromEntries(Array.from({ length: 300 }, (_, index) => [`f${index}`, { on: true }]));
+  storage.values = { settings: { ['x'.repeat(201)]: { on: true }, ...many } };
+  const settings = await vault.settings.get();
+  expect(Object.keys(settings)).toHaveLength(200);
+  expect(settings['f0']).toEqual({ on: true });
 });
 
 it('turns every kind of line break in a note into the one of a text box', async () => {

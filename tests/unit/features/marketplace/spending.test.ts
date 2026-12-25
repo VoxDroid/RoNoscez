@@ -341,7 +341,8 @@ describe('spending', () => {
     late(SECOND);
     await done();
     expect(inAll()).toEqual(['Robux 1,000', '3 purchases · since Jun 15, 2023']);
-    expect(roblox.to(PURCHASES)).toHaveLength(4);
+    // The page that was on its way was called off, and asked for again.
+    expect(roblox.to(PURCHASES)).toHaveLength(5);
   });
 
   it('keeps the keyboard on its column while more arrives', async () => {
@@ -615,13 +616,39 @@ describe('spending', () => {
       // Thousands of purchases take a while in the made-up browser.
     }, 20_000);
 
+    it('counts nothing twice when Roblox gives it another name later', async () => {
+      const first = await addUp(
+        paged({ '': answer([{ ...sent(1000, '2025-06-01T12:00:00Z'), details: { id: 5, name: 'Cool Hat', type: 'Asset' } }]) }),
+      );
+      await done();
+      await vi.waitFor(async () => expect((await stored())?.list).toHaveLength(1));
+      first.stop();
+      const gone = { ...sent(1000, '2025-06-01T12:00:00Z'), details: { id: 5, name: '[ Content Deleted ]', type: 'Asset' } };
+      await run('spending', ADDRESS, paged({ '': answer([gone]) }));
+      await done();
+      byName('Lifetime spending').click();
+      byName('Bring up to date').click();
+      await vi.waitFor(() => expect(control()).toEqual(['Pause']));
+      await done();
+      expect(inAll()[0]).toBe('Robux 1,000');
+    });
+
+    it('comes to an end, however long Roblox goes on', async () => {
+      let page = 0;
+      const { roblox } = await addUp({
+        [PURCHASES]: () => answer(page === 0 ? [sent(5, '2025-06-01T12:00:00Z')] : [], `c${++page}`),
+      });
+      await vi.waitFor(() => expect(control()).toEqual(['Continue']), { timeout: 15_000 });
+      expect(roblox.to(PURCHASES)).toHaveLength(1001);
+    }, 20_000);
+
     it('is not shown to somebody else', async () => {
       const thing = { at: 1, amount: 5, tickets: 0, type: 'Asset', id: 1, name: 'Hat', place: '', universe: 0, who: '' };
       await saveElsewhere({ spent: { userId: 8, at: 1, list: [thing] } });
       await start();
       expect([control(), begin()]).toEqual([[], ['Add it all up']]);
       expect(things()).toEqual([]);
-      expect(keyOf(thing)).toBe('1|5|0|Asset|1|Hat');
+      expect(keyOf(thing)).toBe('1|5|0|Asset|1');
     });
 
     it('is not kept when it is only a part', async () => {

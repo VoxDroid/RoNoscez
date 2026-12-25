@@ -428,6 +428,13 @@ describe('users', () => {
     expect(await api.users.wearing(5)).toEqual([{ id: 9, name: 'Shirt', assetType: { name: 'Shirt' } }]);
   });
 
+  it('leaves out friends who were banned or hide themselves, and keeps the others', async () => {
+    const { api } = setup({
+      'friends /v1/users/5/friends/find': { PageItems: [{ id: 2 }, { id: -1 }, { id: 3 }], NextCursor: null },
+    });
+    expect(await api.users.friends(5)).toEqual([2, 3]);
+  });
+
   it('reads a whole friends list, and fails rather than losing somebody', async () => {
     const { api } = setup({
       'friends /v1/users/5/friends/find': (call: Call) =>

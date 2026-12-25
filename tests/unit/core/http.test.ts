@@ -86,10 +86,20 @@ describe('answers', () => {
     expect((await failure(http.get(URL_A, value))).message).toBe('network: /a');
   });
 
-  it('says when the answer looks different or is not JSON', async () => {
-    const { http } = setup({ 'games /a': { n: 'five' }, 'games /b': new Response('<html>') });
+  it('says when the answer looks different', async () => {
+    const { http } = setup({ 'games /a': { n: 'five' } });
     expect((await failure(http.get(URL_A, value))).kind).toBe('shape');
-    expect((await failure(http.get('https://games.roblox.com/b', value))).kind).toBe('shape');
+  });
+
+  it.each([
+    ['is a page instead of data', () => new Response('<html>')],
+    ['breaks off in the middle', () => new Response(new ReadableStream({ start: (stream) => stream.error(new Error('gone')) }))],
+  ])('an answer that %s is none: it is asked for once more, and not kept', async (_, broken) => {
+    const { http, roblox } = setup({ 'games /a': broken });
+    expect((await failure(http.get(URL_A, value, { ttl: 1e9 }))).kind).toBe('network');
+    expect(roblox.calls).toHaveLength(2);
+    roblox.routes['games /a'] = { n: 1 };
+    expect(await http.get(URL_A, value)).toEqual({ n: 1 });
   });
 
   it('does not hide a mistake in our own code', async () => {
@@ -277,6 +287,38 @@ describe('being polite', () => {
     await vi.waitFor(() => expect(timeout).toHaveBeenCalledExactlyOnceWith(12_000));
     patience.abort();
     expect(await asked).toMatchObject({ kind: 'network' });
+  });
+
+  it('calls off a question when the last one who asked is gone, and asks anew for the next one', async () => {
+    const signals: AbortSignal[] = [];
+    const never = (_: string, { signal }: RequestInit) =>
+      new Promise<Response>((_answer, reject) => {
+        signals.push(signal as AbortSignal);
+        signal?.addEventListener('abort', () => reject(signal.reason));
+      });
+    const http = new Http({ fetch: never as typeof fetch, now: () => time, sleep: async () => undefined });
+    const [one, two] = [new AbortController(), new AbortController()];
+    const first = failure(http.get(URL_A, value, { signal: one.signal }));
+    const second = failure(http.get(URL_A, value, { signal: two.signal }));
+    await vi.waitFor(() => expect(signals).toHaveLength(1));
+    one.abort();
+    await first;
+    expect(signals[0]?.aborted).toBe(false);
+    two.abort();
+    await second;
+    expect(signals[0]?.aborted).toBe(true);
+    void failure(http.get(URL_A, value));
+    await vi.waitFor(() => expect(signals).toHaveLength(2));
+  });
+
+  it('waits no longer than half a minute, also when the clock was set back', async () => {
+    const { http, roblox } = setup({ 'games /a': status(429) });
+    await failure(http.get(URL_A, value));
+    slept = [];
+    time -= 3_600_000;
+    roblox.routes['games /a'] = { n: 1 };
+    expect(await http.get(URL_A, value)).toEqual({ n: 1 });
+    expect(slept).toEqual([30_000]);
   });
 
   it('does not send what nobody waits for any more', async () => {

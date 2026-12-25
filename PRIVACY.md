@@ -26,23 +26,24 @@ One thing is kept elsewhere: what you are looking for in _Find in Charts_ stays 
 tab, so that it is still there when you come back from an experience. Pages of
 Roblox can read it, and it is gone when you close the tab.
 
-You can see and delete all of it on the settings page under _Your data_. Removing
-the extension deletes it too. A backup file is written only when you ask for it,
-and it contains everything in this table.
+On the settings page, _Your data_ shows most of it and deletes all of it. Removing
+the extension deletes it too. A backup file is written only when you ask for it. It
+contains everything in this table, for every Roblox account that was used in this browser.
 
 In a private window, RoNoscez does not add to the servers, the items, your
 spending, the friends list or the times friends were online. What you choose or write yourself is saved there too.
 
 If several people use the same browser profile, they share this data. Only the
 friends lists and the times friends were online are kept apart for each Roblox
-account, and your spending is shown to nobody but the account it belongs to.
+account, and on Roblox your spending is shown only while the account that it belongs to is signed in.
 
 ### What Roblox could see
 
 What RoNoscez draws in a page is part of that page, and scripts of the page can
 read a page. So Roblox could see, for example, your pins, your recently viewed
 items or a note while they are on the screen, just as with every extension that
-adds to a website. Nothing suggests that Roblox looks for them.
+adds to a website. Which experiences and parts of pages you hide is part of every page,
+because that is how they are hidden. Nothing suggests that Roblox looks for them.
 
 Notes get some extra care: they sit in a closed part of the page, so tools that
 copy what is in a page do not pick them up. That is no wall. A tool that logs key

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from '../../../src/core/dom.ts';
-import { Watcher } from '../../../src/core/watch.ts';
+import { AWAY, Watcher } from '../../../src/core/watch.ts';
 
 let watcher: Watcher;
 let controller: AbortController;
@@ -196,6 +196,59 @@ describe('keep', () => {
     expect(watcher.active).toBe(false);
   });
 
+  it('goes on all day when that happens only now and then', async () => {
+    let now = 1e12;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const node = h('b', {});
+    watcher.keep(node, 'append', document.body, controller.signal);
+    for (let time = 0; time < 12; time++) {
+      now += AWAY;
+      node.remove();
+      await settle();
+      expect(node.isConnected).toBe(true);
+    }
+  });
+
+  it('lets go of what left with its surroundings and does not come back', async () => {
+    let now = 1e12;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const anchor = h('div', {});
+    document.body.append(anchor);
+    const node = h('b', {});
+    watcher.keep(node, 'append', anchor, controller.signal);
+    anchor.remove();
+    await settle();
+    now += AWAY - 1;
+    document.body.append(h('i', {}));
+    await settle();
+    expect([node.parentNode, watcher.active]).toEqual([anchor, true]);
+    // It was back for a moment, so the time begins again.
+    document.body.append(anchor);
+    await settle();
+    anchor.remove();
+    await settle();
+    now += AWAY - 1;
+    document.body.append(h('i', {}));
+    await settle();
+    expect(watcher.active).toBe(true);
+    now += 1;
+    document.body.append(h('i', {}));
+    await settle();
+    expect([node.parentNode, watcher.active]).toEqual([null, false]);
+  });
+
+  it('leaves a node that several share until the last one is done with it', () => {
+    const node = h('b', {});
+    const other = new AbortController();
+    watcher.keep(node, 'append', document.body, controller.signal);
+    for (let time = 0; time < 7; time++) watcher.keep(node, 'append', document.body, controller.signal)();
+    watcher.keep(node, 'append', document.body, other.signal);
+    controller.abort();
+    expect(node.isConnected).toBe(true);
+    other.abort();
+    expect([node.isConnected, watcher.active]).toEqual([false, false]);
+  });
+
   it('takes it out for good on request', async () => {
     const node = h('p');
     const takeOut = watcher.keep(node, 'append', document.body, controller.signal);
@@ -210,5 +263,43 @@ describe('keep', () => {
     const node = h('p');
     watcher.keep(node, 'append', document.body, controller.signal)();
     expect(node.isConnected).toBe(false);
+  });
+});
+
+describe('leaving', () => {
+  it('says once when an element is out of the page for good', async () => {
+    let now = 1e12;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const gone = vi.fn();
+    const card = h('i', {});
+    document.body.append(card);
+    watcher.leaving(card, controller.signal, gone);
+    card.remove();
+    await settle();
+    now += AWAY / 2;
+    document.body.append(card);
+    await settle();
+    card.remove();
+    await settle();
+    now += AWAY - 1;
+    document.body.append(h('b', {}));
+    await settle();
+    expect(gone).not.toHaveBeenCalled();
+    now += 1;
+    document.body.append(h('b', {}));
+    await settle();
+    expect(gone).toHaveBeenCalledOnce();
+    expect(watcher.active).toBe(false);
+  });
+
+  it('is quiet when its signal ends first', async () => {
+    const gone = vi.fn();
+    watcher.leaving(h('i', {}), controller.signal, gone);
+    expect(watcher.active).toBe(true);
+    controller.abort();
+    expect(watcher.active).toBe(false);
+    watcher.leaving(h('i', {}), controller.signal, gone);
+    expect(watcher.active).toBe(false);
+    expect(gone).not.toHaveBeenCalled();
   });
 });

@@ -5,7 +5,7 @@ import { matchPage } from '../../../src/core/router.ts';
 import { type Context, type Features, Runtime } from '../../../src/core/runtime.ts';
 import { Settings } from '../../../src/core/settings.ts';
 import { createVault, type Vault } from '../../../src/core/vault.ts';
-import { Watcher } from '../../../src/core/watch.ts';
+import { AWAY, Watcher } from '../../../src/core/watch.ts';
 import { FakeStorage } from '../../support/chrome.ts';
 import { FakeRoblox, fakeApi } from '../../support/roblox.ts';
 
@@ -79,6 +79,28 @@ describe('what runs where', () => {
     await settings.set('theme', 'on', false);
     expect(runtime.running).not.toContain('theme');
     expect(palette).toHaveBeenCalledOnce();
+  });
+
+  it('ends what follows a card once that has left the page for good', async () => {
+    let now = 1e12;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const card = h('li', {}, h('a', { href: '/users/5/profile' }));
+    document.body.append(card);
+    let here: AbortSignal | undefined;
+    await start('/home', {
+      palette: ({ follow }) => {
+        follow(card, (_, signal) => {
+          here = signal;
+        });
+      },
+    });
+    expect(here?.aborted).toBe(false);
+    card.remove();
+    await settle();
+    now += AWAY;
+    document.body.append(h('i', {}));
+    await settle();
+    expect(here?.aborted).toBe(true);
   });
 
   it('stops everything at the end', async () => {

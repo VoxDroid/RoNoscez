@@ -24,8 +24,12 @@ export interface Spent {
   list: Bought[];
 }
 
-/** Roblox gives purchases no number, but nobody buys the same thing twice in the same moment. */
-export const keyOf = ({ at, amount, tickets, type, id, name }: Bought): string => [at, amount, tickets, type, id, name].join('|');
+/**
+ * Roblox gives purchases no number, but nobody buys the same thing twice in the
+ * same moment. Things can get another name later, so that counts only for what has no number.
+ */
+export const keyOf = ({ at, amount, tickets, type, id, name }: Bought): string =>
+  [at, amount, tickets, type, id || name].join('|');
 
 export interface Share {
   name: string;

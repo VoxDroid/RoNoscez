@@ -36,6 +36,8 @@ interface PostOptions {
 
 interface Sending {
   callers: Callers;
+  /** Ends when nobody waits for it any more. */
+  signal: AbortSignal;
   body?: string;
   universeId?: number | undefined;
 }
@@ -48,6 +50,8 @@ interface Callers {
 interface Asked {
   callers: Callers;
   body: Promise<unknown>;
+  /** For when the last one who asked is gone. */
+  leave: () => void;
 }
 
 interface Entry extends Asked {
@@ -91,8 +95,7 @@ export class Http {
     const key = universeId ? `${url}#${universeId}` : url;
     let entry = this.#cache.get(key);
     if (!entry || entry.until <= now) {
-      const callers = { count: 0 };
-      entry = { until: now + ttl, callers, body: this.#send('GET', url, { callers, universeId }) };
+      entry = { until: now + ttl, ...this.#ask('GET', url, { universeId }) };
       this.#remember(key, entry);
     }
     return read(url, parse, await waitFor(entry, signal));
@@ -100,9 +103,13 @@ export class Http {
 
   async post<T>(url: string, body: unknown, parse: Parser<T>, { signal }: PostOptions = {}): Promise<T> {
     signal?.throwIfAborted();
+    return read(url, parse, await waitFor(this.#ask('POST', url, { body: JSON.stringify(body) }), signal));
+  }
+
+  #ask(method: 'GET' | 'POST', url: string, what: Pick<Sending, 'body' | 'universeId'>): Asked {
     const callers = { count: 0 };
-    const sending = { callers, body: JSON.stringify(body) };
-    return read(url, parse, await waitFor({ callers, body: this.#send('POST', url, sending) }, signal));
+    const over = new AbortController();
+    return { callers, leave: () => over.abort(), body: this.#send(method, url, { ...what, callers, signal: over.signal }) };
   }
 
   /** Forgets answers, for use behind a Refresh button. */
@@ -114,9 +121,16 @@ export class Http {
     this.#cache.delete(key);
     this.#cache.set(key, entry);
     if (this.#cache.size > MAX_CACHED) this.#cache.delete(this.#cache.keys().next().value as string);
-    entry.body.catch(() => {
+    const drop = () => {
       if (this.#cache.get(key) === entry) this.#cache.delete(key);
-    });
+    };
+    const { leave } = entry;
+    // At once, so that nobody joins a question that is being called off.
+    entry.leave = () => {
+      drop();
+      leave();
+    };
+    entry.body.then(() => (entry.leave = () => undefined), drop);
   }
 
   async #send(method: 'GET' | 'POST', url: string, sending: Sending): Promise<unknown> {
@@ -140,15 +154,17 @@ export class Http {
   async #attempt(lane: Lane, method: 'GET' | 'POST', url: string, sending: Sending): Promise<unknown> {
     let refreshed = false;
     for (let tries = 0; ; tries++) {
-      const wait = lane.quietUntil - this.#options.now();
+      // The clock of a computer can be set back in the meantime.
+      const wait = Math.min(lane.quietUntil - this.#options.now(), LONGEST_WAIT);
       if (wait > 0) await this.#options.sleep(wait);
-      const response = await this.#fetch(method, url, sending).catch((error: unknown) => {
+      const answer = await this.#fetch(method, url, sending).catch((error: unknown) => {
         // Asking again mostly gets an answer at once, if somebody still wants to know.
         if (method === 'GET' && tries === 0 && sending.callers.count > 0) return null;
         throw error;
       });
-      if (!response) continue;
-      if (response.ok) return await response.json().catch(() => undefined);
+      if (!answer) continue;
+      const { response, body } = answer;
+      if (response.ok) return body;
 
       const token = response.headers.get('x-csrf-token');
       if (response.status === 403 && token && !refreshed) {
@@ -172,7 +188,12 @@ export class Http {
     }
   }
 
-  async #fetch(method: 'GET' | 'POST', url: string, { body, universeId }: Sending): Promise<Response> {
+  /** An answer that breaks off in the middle is none. */
+  async #fetch(
+    method: 'GET' | 'POST',
+    url: string,
+    { body, universeId, signal }: Sending,
+  ): Promise<{ response: Response; body?: unknown }> {
     const headers: Record<string, string> = {};
     if (universeId) headers['roblox-universe-id'] = String(universeId);
     if (method === 'POST') {
@@ -181,15 +202,16 @@ export class Http {
       if (token) headers['x-csrf-token'] = token;
     }
     try {
-      return await this.#options.fetch(url, {
+      const response = await this.#options.fetch(url, {
         method,
         headers,
         credentials: 'include',
         // The token must never follow a redirect to somewhere else.
         redirect: 'error',
-        signal: AbortSignal.timeout(PATIENCE),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(PATIENCE)]),
         ...(body && { body }),
       });
+      return response.ok ? { response, body: (await response.json()) as unknown } : { response };
     } catch {
       throw new ApiError('network', url);
     }
@@ -232,12 +254,14 @@ function read<T>(url: string, parse: Parser<T>, body: unknown): T {
   }
 }
 
-async function waitFor({ callers, body }: Asked, signal?: AbortSignal): Promise<unknown> {
+async function waitFor(asked: Asked, signal?: AbortSignal): Promise<unknown> {
+  const { callers, body } = asked;
   callers.count++;
   try {
     return await untilAborted(body, signal);
   } finally {
     callers.count--;
+    if (callers.count === 0) asked.leave();
   }
 }
 

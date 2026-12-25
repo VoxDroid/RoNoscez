@@ -7,7 +7,8 @@ function personIn(card: Element): number {
 /**
  * Roblox keeps its cards when you go to the next page of a list, and puts other
  * people in them. This calls `show` for each person that a card is about. The
- * signal ends when the card moves on, so that nothing is said of the wrong one.
+ * signal ends when the card moves on, so that nothing is said of the wrong one,
+ * and when it has left the page.
  */
 export function followPerson(card: Element, signal: AbortSignal, show: (id: number, signal: AbortSignal) => void): void {
   let person = 0;

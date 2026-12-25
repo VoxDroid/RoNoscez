@@ -53,7 +53,7 @@ export const recentItems: Run<'recentItems'> = async ({ api, vault, page, signal
       size: 'small',
       onClick: () => {
         remove();
-        void vault.items.set([]);
+        void vault.items.clear();
       },
     }),
   );

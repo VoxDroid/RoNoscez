@@ -107,7 +107,11 @@ export class Runtime {
       options: settings.options(id),
       isOn: (other) => settings.on(other),
       each: (selector, found) => watcher.each(selector, (element) => guard(() => found(element as never)), signal),
-      follow: (card, show) => followPerson(card, signal, (person, here) => guard(() => show(person, here))),
+      follow: (card, show) => {
+        const left = new AbortController();
+        watcher.leaving(card, signal, () => left.abort());
+        followPerson(card, AbortSignal.any([signal, left.signal]), (person, here) => guard(() => show(person, here)));
+      },
       first: (selector) =>
         new Promise((resolve) => {
           void watcher.first(selector, signal).then((element) => {

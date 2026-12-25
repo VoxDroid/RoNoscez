@@ -370,6 +370,7 @@
 
   "addNote": "Add a note",
   "notSaved": "This could not be saved. Reload the page and try again.",
+  "orphaned": "RoNoscez was updated or turned off. Load this page again to go on with it.",
   "note": "Private note",
   "notePlaceholder": "Stays in this browser. RoNoscez never sends it anywhere.",
 

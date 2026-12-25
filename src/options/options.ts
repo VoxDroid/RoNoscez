@@ -239,13 +239,13 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
       saved(t('data_hidden'), '', experiences('hidden', hidden), redraw),
       saved(t('data_notes'), '', written, redraw),
       kept(t('data_history'), t('data_history_about'), servers.length + items.length, () =>
-        Promise.all([vault.servers.set([]), vault.items.set([])]),
+        Promise.all([vault.servers.clear(), vault.items.clear()]),
       ),
-      kept(t('data_friends'), t('data_friends_about'), friends.length, () => vault.friends.set([])),
+      kept(t('data_friends'), t('data_friends_about'), friends.length, () => vault.friends.clear()),
       kept(t('data_seen'), t('data_seen_about'), Object.keys(seen.people).length, () =>
         vault.seen.update((now) => ({ ...now, people: {} })),
       ),
-      kept(t('data_spent'), t('data_spent_about'), spent.list.length, () => vault.spent.set({ userId: null, at: 0, list: [] })),
+      kept(t('data_spent'), t('data_spent_about'), spent.list.length, () => vault.spent.clear()),
       h(
         'div',
         { class: 'setting' },

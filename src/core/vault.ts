@@ -5,6 +5,7 @@ import type { Spent } from './spent.ts';
 
 export const LONGEST_NAME = 200;
 export const LONGEST_NOTE = 2000;
+const MOST_NAMES = 200;
 /** More than the browser lets an extension save, so that every backup fits. */
 const LARGEST_BACKUP = 20_000_000;
 /** How long to wait for another tab before going on without it. */
@@ -65,8 +66,13 @@ export class Cell<T> {
     return this.#read(stored[this.key]);
   }
 
-  set(value: T): Promise<void> {
-    return this.#tell(() => this.#write(value));
+  async set(value: T): Promise<void> {
+    if (!this.frozen) await this.#tell(() => this.#write(value));
+  }
+
+  /** Forgets it. Somebody asks for that, so it also works where nothing is written down. */
+  clear(): Promise<void> {
+    return this.#tell(() => this.#area.remove(this.key));
   }
 
   /** Changes run one after the other, so that two quick ones both count. */
@@ -160,8 +166,20 @@ const NOTHING: Spent = { userId: null, at: 0, list: [] };
 const note = map(str, (text) => text.replace(/\r\n?/g, '\n').slice(0, LONGEST_NOTE).trim());
 /** Notes by what they are about, without entries that cannot be ours. */
 const notes = map(record(note), (all) =>
-  Object.fromEntries(Object.entries(all).filter(([about, text]) => /^(profile|experience|community):\d+$/.test(about) && text)),
+  Object.fromEntries(
+    Object.entries(all).filter(([about, text]) => /^(profile|experience|community):\d{1,16}$/.test(about) && text),
+  ),
 );
+
+/** By name, and no more than anybody can need. */
+const named = <T>(entry: Parser<T>) =>
+  map(record(entry), (all) =>
+    Object.fromEntries(
+      Object.entries(all)
+        .filter(([about]) => about.length <= LONGEST_NAME)
+        .slice(0, MOST_NAMES),
+    ),
+  );
 
 const optionValue: Parser<string | boolean> = (value, path) => (typeof value === 'boolean' ? value : name(value, path));
 
@@ -176,7 +194,7 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
   const chosen = { failed };
   const history = { failed, frozen: incognito };
   return {
-    settings: new Cell(area, 'settings', record(record(optionValue)), {}, chosen),
+    settings: new Cell(area, 'settings', named(named(optionValue)), {}, chosen),
     pins: new Cell(area, 'pins', few(experience, 500), [], chosen),
     hidden: new Cell(area, 'hidden', few(experience, 500), [], chosen),
     servers: new Cell(area, 'servers', few(joined, 20), [], history),
@@ -184,7 +202,7 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
     rows: new Cell(area, 'rows', arrangement, { order: [], hidden: [] }, chosen),
     menu: new Cell(area, 'menu', arrangement, { order: [], hidden: [] }, chosen),
     /** The parts of pages that are left out, by the kind of page. */
-    tidy: new Cell(area, 'tidy', record(few(name, 100)), {}, chosen),
+    tidy: new Cell(area, 'tidy', named(few(name, 100)), {}, chosen),
     /** Folders in the list of your communities. */
     folders: new Cell(area, 'folders', few(folder, MOST_FOLDERS), [], chosen),
     /** How the pages were left: the menu folded, the communities sorted. */
@@ -226,6 +244,15 @@ export async function exportVault(vault: Vault): Promise<string> {
   return JSON.stringify({ app: 'RoNoscez', version: 1, data: { ...Object.fromEntries(data), notes: await vault.notes() } });
 }
 
+/** Whether something in a list, or a note, could not be read. What RoNoscez saved itself can always be. */
+function lost(raw: unknown, read: unknown): boolean {
+  if (Array.isArray(raw))
+    return raw.length !== (read as unknown[]).length || raw.some((entry, at) => lost(entry, (read as unknown[])[at]));
+  if (typeof raw !== 'object' || raw === null) return false;
+  const known = read as Record<string, unknown>;
+  return Object.entries(raw).some(([key, value]) => Object.hasOwn(known, key) && lost(value, known[key]));
+}
+
 /**
  * Reads a backup. Everything is checked first and then written in one go, so a
  * bad file changes nothing. Returns false when the file cannot be used.
@@ -237,9 +264,12 @@ export async function importVault(vault: Vault, area: chrome.storage.StorageArea
     if (file.version !== 1) return false;
     const known = cellsOf(vault).filter(({ key }) => Object.hasOwn(file.data, key));
     const next = Object.fromEntries(known.map(({ key, parse }) => [key, parse(file.data[key])]));
+    if (lost(file.data, next)) return false;
     let old: string[] = [];
     if (Object.hasOwn(file.data, 'notes')) {
-      for (const [about, text] of Object.entries(notes(file.data['notes'], 'notes'))) next[NOTE + about] = text;
+      const found = Object.entries(notes(file.data['notes'], 'notes'));
+      if (found.length !== Object.keys(file.data['notes'] as object).length) return false;
+      for (const [about, text] of found) next[NOTE + about] = text;
       old = Object.keys(await vault.notes()).map((about) => NOTE + about);
     }
     await area.set(next);

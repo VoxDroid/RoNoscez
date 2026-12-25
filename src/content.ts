@@ -11,12 +11,28 @@ import { features } from './features/index.ts';
 import { toast } from './ui/overlays.ts';
 
 async function start(): Promise<void> {
-  const { signal } = new AbortController();
+  const life = new AbortController();
+  const { signal } = life;
   betweenPages(signal);
   // Looked up now, because after an update of the extension this is no longer possible.
-  const notSaved = t('notSaved');
+  const [notSaved, updated] = [t('notSaved'), t('orphaned')];
+  /**
+   * After an update, or when it is turned off, the script in an open page goes
+   * on without its extension: it can save and look up nothing any more. Then it
+   * tidies up after itself, says so once, and leaves.
+   */
+  const orphaned = () => {
+    if (chrome.runtime?.id) return false;
+    if (!signal.aborted) {
+      life.abort();
+      toast(updated, 'refresh');
+    }
+    return true;
+  };
   const vault = createVault(chrome.storage.local, {
-    failed: () => toast(notSaved, 'warning'),
+    failed: () => {
+      if (!orphaned()) toast(notSaved, 'warning');
+    },
     incognito: chrome.extension?.inIncognitoContext === true,
   });
   const http = new Http({
@@ -34,7 +50,10 @@ async function start(): Promise<void> {
     report: (id, error) => console.warn(`[RoNoscez] ${id} stopped:`, error),
   });
   runtime.start(matchPage(location.href), signal);
-  onNavigate(() => runtime.go(matchPage(location.href)), signal);
+  onNavigate(() => {
+    if (!orphaned()) runtime.go(matchPage(location.href));
+  }, signal);
+  document.addEventListener('visibilitychange', orphaned, { signal });
 }
 
 void start();

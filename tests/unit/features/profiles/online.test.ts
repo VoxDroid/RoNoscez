@@ -150,6 +150,27 @@ describe('looking', () => {
     expect(roblox.calls).toEqual([]);
   });
 
+  it('never begins when it is turned off while it reads what it knows', async () => {
+    const timer = vi.spyOn(globalThis, 'setInterval');
+    signIn();
+    const get = chrome.storage.local.get.bind(chrome.storage.local);
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    vi.spyOn(chrome.storage.local, 'get').mockImplementation((async (key: string) => {
+      if (key === 'seen') await held;
+      return get(key);
+    }) as never);
+    const { roblox, stop } = await run('lastOnline', FRIENDS, NOBODY);
+    await settle(5);
+    stop();
+    answer();
+    await settle(5);
+    expect(timer).not.toHaveBeenCalled();
+    expect(roblox.calls).toEqual([]);
+  });
+
   it('looks again every two minutes until the page is left', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const { roblox, stop } = await open(FRIENDS, '');
