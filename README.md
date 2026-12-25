@@ -1,6 +1,7 @@
 <p align="center"><img src="assets/icons/mark.svg" width="128" height="128" alt=""></p>
 <h1 align="center">RoNoscez</h1>
 <p align="center">What the Roblox website leaves out. Fast, private, and it looks like it was always there.</p>
+<p align="center"><a href="https://github.com/VoxDroid/RoNoscez/actions/workflows/check.yml"><img src="https://github.com/VoxDroid/RoNoscez/actions/workflows/check.yml/badge.svg" alt="Whether all checks pass"></a></p>
 
 ![An experience on Roblox, with a panel of numbers and a list of badges by RoNoscez](docs/images/experience.webp)
 
@@ -55,6 +56,8 @@ RoNoscez is not in the stores yet. Until then, you need
 [Node.js](https://nodejs.org) 22.18 or later:
 
 ```sh
+git clone https://github.com/VoxDroid/RoNoscez.git
+cd RoNoscez
 corepack enable
 pnpm install
 pnpm build
