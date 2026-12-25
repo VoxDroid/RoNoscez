@@ -409,6 +409,7 @@ it('keeps settings by names that can be names, and not more of them than there c
   const settings = await vault.settings.get();
   expect(Object.keys(settings)).toHaveLength(200);
   expect(settings['f0']).toEqual({ on: true });
+  expect(Object.keys(settings).every((name) => name.length <= 200)).toBe(true);
 });
 
 it('turns every kind of line break in a note into the one of a text box', async () => {

@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { type Bought, inOrder, shares, together, total } from '../../../src/core/spent.ts';
+import { type Bought, inOrder, keyOf, shares, together, total } from '../../../src/core/spent.ts';
 
 const thing = (extra: Partial<Bought> = {}): Bought => ({
   at: 1,
@@ -13,6 +13,22 @@ const thing = (extra: Partial<Bought> = {}): Bought => ({
   universe: 0,
   who: '',
   ...extra,
+});
+
+describe('whether two are the same purchase', () => {
+  it('goes by everything that never changes, and by the name only without a number', () => {
+    expect(keyOf(thing({ name: 'Renamed' }))).toBe(keyOf(thing()));
+    const other: Partial<Bought>[] = [
+      { at: 2 },
+      { amount: 11 },
+      { tickets: 1 },
+      { type: 'Bundle' },
+      { id: 2 },
+      { id: 11, amount: 1 },
+    ];
+    for (const extra of other) expect(keyOf(thing(extra))).not.toBe(keyOf(thing()));
+    expect(keyOf(thing({ id: 0, name: 'a' }))).not.toBe(keyOf(thing({ id: 0, name: 'b' })));
+  });
 });
 
 describe('shares', () => {

@@ -36,6 +36,10 @@ describe('a table for spreadsheets', () => {
     );
   });
 
+  it('puts a guard in front of a line that begins with a tab or a return', () => {
+    expect(csv([['\tName', '\rName']])).toBe('\uFEFF\'\tName,"\'\rName"\r\n');
+  });
+
   it('leaves a face alone', () => {
     expect(csv([['Shades ;-)', 1]])).toBe('\uFEFF"Shades ;-)",1\r\n');
   });
