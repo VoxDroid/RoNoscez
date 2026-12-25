@@ -464,7 +464,7 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
     const scope = AbortSignal.any([signal, mine.signal]);
     control(t('pause'), () => mine.abort());
     body.querySelector(':scope > [role=alert]')?.remove();
-    if (everything().length === 0) fill(body, status, skeleton(4));
+    if (everything().length === 0) steady(() => fill(body, status, skeleton(4)));
     const known = new Set(old.map(keyOf));
     try {
       for (const from of sources) {
@@ -501,7 +501,13 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
     if (old.length <= MOST_BOUGHT) void vault.spent.set({ userId: me, at: Date.now(), list: old }).catch(() => undefined);
     settled(Date.now());
   };
-  const control = (label: string, onClick: () => void) => fill(actions, button({ label, size: 'small', onClick }));
+  /** What was pressed can be gone when this is done. Then the keyboard goes on at the button that there is now. */
+  const steady = (redraw: () => void) => {
+    const held = document.activeElement;
+    redraw();
+    if (held !== document.body && !held?.isConnected) actions.querySelector('button')?.focus({ preventScroll: true });
+  };
+  const control = (label: string, onClick: () => void) => steady(() => fill(actions, button({ label, size: 'small', onClick })));
   const settled = (at: number) => {
     status.textContent = '';
     detail.textContent = t('readAgo', ago(at));

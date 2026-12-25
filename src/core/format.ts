@@ -1,4 +1,4 @@
-import { language } from './i18n.ts';
+import { language, t } from './i18n.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -66,6 +66,7 @@ const STEPS: [limit: number, size: number, unit: Intl.RelativeTimeFormatUnit][] 
 /** "3 days ago". */
 export function ago(time: number, now = Date.now()): string {
   const distance = time - now;
+  if (Math.abs(distance) < MINUTE / 2) return t('justNow');
   const [, size, unit] = STEPS.find(([limit]) => Math.abs(distance) < limit) as (typeof STEPS)[number];
   return new Intl.RelativeTimeFormat(language(), { numeric: 'auto' }).format(Math.round(distance / size), unit);
 }

@@ -98,11 +98,13 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
       const add = (list: readonly Transaction[], wanted: (amount: number) => boolean) =>
         list.reduce((total, entry) => total + (wanted(robuxOf(entry)) ? robuxOf(entry) : 0), 0);
       const [came, went] = [add(entries, (amount) => amount > 0), add(entries, (amount) => amount < 0)];
-      status.textContent = t('foundOf', full(entries.length), `${full(pile.entries.length)}${pile.complete ? '' : '+'}`);
+      /** Without all of them, a sum is only the least that it can be. */
+      const so = pile.complete ? '' : '+';
+      status.textContent = t('foundOf', full(entries.length), `${full(pile.entries.length)}${so}`);
       fill(
         sums,
-        came !== 0 && h('span', { class: 'rn-good' }, t('cameIn'), robux(came)),
-        went !== 0 && h('span', {}, t('wentOut'), robux(Math.abs(went))),
+        came !== 0 && h('span', { class: 'rn-good' }, t('cameIn'), robux(came), so),
+        went !== 0 && h('span', {}, t('wentOut'), robux(Math.abs(went)), so),
       );
       fill(
         list,

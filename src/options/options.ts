@@ -11,6 +11,7 @@ import { type IconName, icon } from '../ui/icons.ts';
 import { empty } from '../ui/layout.ts';
 import { toast } from '../ui/overlays.ts';
 import { type Sketch, sketch } from './sketch.ts';
+import { PRIVACY, SOURCE, welcome } from './welcome.ts';
 
 type View = Section | 'privacy';
 const VIEWS: readonly View[] = [...SECTIONS, 'privacy'];
@@ -301,6 +302,8 @@ export async function start(root: HTMLElement): Promise<void> {
   const vault = createVault(chrome.storage.local, { failed: () => toast(t('notSaved'), 'warning') });
   const settings = await new Settings(vault.settings).load();
   const main = h('main');
+  /** Says how many settings a search finds, for those who do not see it. */
+  const said = h('p', { class: 'rn-hidden', role: 'status' });
   let query = '';
 
   const current = (): View => VIEWS.find((view) => `#${view}` === location.hash) ?? 'experiences';
@@ -353,6 +356,8 @@ export async function start(root: HTMLElement): Promise<void> {
   const draw = async (): Promise<void> => {
     const mine = ++turn;
     const view = current();
+    const held = document.activeElement;
+    const inside = main.contains(held);
     for (const [index, link] of links.entries()) {
       if (!query && VIEWS[index] === view) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
@@ -360,6 +365,7 @@ export async function start(root: HTMLElement): Promise<void> {
     if (query) {
       const found = FEATURE_IDS.filter((id) => words(id).toLowerCase().includes(query));
       fill(main, found.length > 0 ? features(found) : empty(t('noSettings', query), 'search'));
+      said.textContent = found.length > 0 ? plural('settingsFound', found.length) : t('noSettings', query);
     } else if (view === 'privacy') {
       const section = await data(vault, settings, draw);
       // Something else may have been chosen while the storage was read.
@@ -370,8 +376,22 @@ export async function start(root: HTMLElement): Promise<void> {
       fill(main, features(here, head(view)));
     }
     (main.querySelector('.cards') ?? main).append(
-      h('p', { class: 'colophon' }, t('about', chrome.runtime.getManifest().version)),
+      h(
+        'p',
+        { class: 'colophon' },
+        t('about', chrome.runtime.getManifest().version),
+        ' ',
+        h('a', { href: PRIVACY, target: '_blank', rel: 'noopener' }, t('privacyPolicy')),
+        ' · ',
+        h('a', { href: SOURCE, target: '_blank', rel: 'noopener' }, t('sourceCode')),
+      ),
     );
+    // What was pressed is gone with the rest. The keyboard goes on at the top of the new list instead of at the top of the page.
+    if (inside && !held?.isConnected) {
+      const start = main.querySelector('h2') as HTMLElement;
+      start.tabIndex = -1;
+      start.focus({ preventScroll: true });
+    }
   };
 
   const search = searchBox(t('searchSettings'), (value) => {
@@ -402,6 +422,8 @@ export async function start(root: HTMLElement): Promise<void> {
       search,
     ),
     main,
+    said,
   );
   await draw();
+  if (location.search === '?welcome') welcome(settings, draw);
 }

@@ -76,11 +76,13 @@ export const experiencePasses: Run<'experiencePasses'> = async (context) => {
       }
       detail.textContent = `${full(passes.length)}${complete ? '' : '+'}`;
       const sum = totals(passes);
+      /** Without all of them, this is only the least that it can be. */
+      const least = (amount: number) => (complete ? robux(amount) : h('span', {}, robux(amount), '+'));
       fill(actions, button({ label: t('seeAll'), size: 'small', onClick: () => list(passes) }));
       return facts(
-        { label: t('allPassesCost'), value: robux(sum.all) },
-        currentUser() ? { label: t('passesOwned'), value: robux(sum.owned) } : null,
-        currentUser() ? { label: t('passesLeft'), value: robux(sum.left) } : null,
+        { label: t('allPassesCost'), value: least(sum.all) },
+        currentUser() ? { label: t('passesOwned'), value: least(sum.owned) } : null,
+        currentUser() ? { label: t('passesLeft'), value: least(sum.left) } : null,
       );
     },
   });

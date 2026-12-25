@@ -91,7 +91,7 @@ describe('all transactions', () => {
   it('reads the first page, and more after a press', async () => {
     const { errors } = await open();
     await vi.waitFor(() => expect(names()).toEqual(['Hat', '=Evil']));
-    expect([note(), sums()]).toEqual(['2 of 2+', ['Went out Robux 60']]);
+    expect([note(), sums()]).toEqual(['2 of 2+', ['Went out Robux 60+']]);
     expect(months()).toEqual([['June 2025', '2+', 'Robux -60']]);
     expect($$(`${VIEW} article small`).map(textOf)[1]).toContain('Pending');
     byName('Read more').click();

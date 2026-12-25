@@ -113,6 +113,7 @@ export function byMonth<T>(
         h('h3', {}, monthOf(time)),
         h('small', {}, `${full(entries.length)}${month === open ? '+' : ''}`),
         sum(entries),
+        month === open && '+',
       ),
       h(
         'ul',

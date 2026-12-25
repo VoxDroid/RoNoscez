@@ -13,6 +13,7 @@ export function manifest(browser: Browser): Record<string, unknown> {
     name: '__MSG_extensionName__',
     description: '__MSG_extensionAbout__',
     version: pkg.version,
+    homepage_url: 'https://github.com/VoxDroid/RoNoscez',
     default_locale: 'en',
     icons,
     permissions: ['storage', 'alarms'],
@@ -27,6 +28,8 @@ export function manifest(browser: Browser): Record<string, unknown> {
       ? { background: { service_worker: 'background.js' }, minimum_chrome_version: '123' }
       : {
           background: { scripts: ['background.js'] },
+          // Mozilla does not let anything from a private window be saved, not even what somebody writes on purpose.
+          incognito: 'not_allowed',
           browser_specific_settings: {
             gecko: {
               id: 'ronoscez@ronoscez',

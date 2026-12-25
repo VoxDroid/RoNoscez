@@ -77,7 +77,13 @@ describe('the settings page', () => {
       'Badge details',
       'Peek at badges',
     ]);
-    expect(textOf($('.colophon'))).toBe('RoNoscez 0.1.0 is free and open source. It is not made by or connected to Roblox.');
+    expect(textOf($('.colophon'))).toBe(
+      'RoNoscez 0.1.0 is free and open source. It is not made by or connected to Roblox. Privacy policy · Source code',
+    );
+    expect($$<HTMLAnchorElement>('.colophon a').map(({ href }) => href)).toEqual([
+      'https://github.com/VoxDroid/RoNoscez/blob/main/PRIVACY.md',
+      'https://github.com/VoxDroid/RoNoscez',
+    ]);
   });
 
   it('is narrower in the toolbar window', async () => {
@@ -282,6 +288,11 @@ describe('search', () => {
     expect(textOf($('main .rn-empty p'))).toBe(`No setting matches “${HOSTILE}”.`);
     expect($('main').querySelector('img')).toBeNull();
     expect(titles()).toEqual([]);
+    // Also for those who do not see it.
+    const said = () => textOf($('[role=status].rn-hidden'));
+    expect(said()).toBe(`No setting matches “${HOSTILE}”.`);
+    await search('streamer');
+    expect(said()).toMatch(/^\d+ settings? found$/);
   });
 
   it('gives the section back when the box is emptied', async () => {
@@ -440,6 +451,18 @@ describe('your data', () => {
     expect(stored()['settings']).toEqual({});
     expect(stored()['rows']).toEqual({ order: [], hidden: [] });
     expect(entries('Pinned experiences')).toHaveLength(2);
+  });
+
+  it('keeps the keyboard in the list when what was pressed is gone', async () => {
+    await open('#privacy', seed());
+    const start = byName('Start over');
+    start.focus();
+    start.click();
+    await vi.waitFor(() => expect(document.activeElement).toBe($('main h2')));
+    // Nobody who is busy elsewhere is taken away from there.
+    byName('Search settings').focus();
+    await go('#home');
+    expect(document.activeElement).toBe(byName('Search settings'));
   });
 
   it('does not take a double click for a second thought', async () => {
@@ -627,5 +650,38 @@ describe('drawing', () => {
     const used = new Set(Object.values(CATALOG).map((spec) => spec.section));
     expect([...SECTIONS].filter((section) => !used.has(section))).toEqual([]);
     expect([...used].filter((section) => !SECTIONS.includes(section))).toEqual([]);
+  });
+});
+
+describe('right after installing', () => {
+  const dialog = () => document.querySelector<HTMLDialogElement>('dialog');
+
+  it('says what is read and kept, once', async () => {
+    await open('', {}, '?welcome');
+    expect(textOf($('dialog h2'))).toBe('Before you start');
+    expect($('dialog').textContent).toContain('All of it stays in this browser');
+    expect($<HTMLAnchorElement>('dialog a').href).toBe('https://github.com/VoxDroid/RoNoscez/blob/main/PRIVACY.md');
+    byName('Fine, keep these').click();
+    expect(dialog()).toBeNull();
+    expect(stored()).toEqual({});
+  });
+
+  it('notes nothing for somebody who does not want that', async () => {
+    await open('#profiles', {}, '?welcome');
+    byName('Do not keep these').click();
+    expect(dialog()).toBeNull();
+    await vi.waitFor(() => expect(toastText()).toBe('RoNoscez does not note these.'));
+    expect(stored()['settings']).toEqual({
+      recentItems: { on: false },
+      lastOnline: { on: false },
+      serverBrowser: { remember: false },
+      quickJoin: { remember: false },
+    });
+    expect(byName('Last online').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('is not there at any other time', async () => {
+    await open();
+    expect(dialog()).toBeNull();
   });
 });

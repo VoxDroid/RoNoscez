@@ -356,6 +356,14 @@ describe('spending', () => {
     expect(document.activeElement).toBe(column('2024'));
   });
 
+  it('keeps the keyboard at the button that there is now', async () => {
+    await start();
+    press(byName('Add it all up'));
+    expect(document.activeElement).toBe(byName('Pause'));
+    await done();
+    expect(document.activeElement).toBe(byName('Bring up to date'));
+  });
+
   it('can be paused before anything has arrived', async () => {
     let late: (value: unknown) => void = () => undefined;
     await addUp(paged({ '': new Promise((resolve) => (late = resolve)) }));

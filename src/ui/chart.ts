@@ -79,10 +79,20 @@ export function lineChart(
       },
       onPointerleave: () => mark(points.length - 1),
       onKeydown: (event: KeyboardEvent) => {
-        const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-        if (step === undefined) return;
+        const month = 30;
+        const to = {
+          ArrowLeft: marked - 1,
+          ArrowDown: marked - 1,
+          ArrowRight: marked + 1,
+          ArrowUp: marked + 1,
+          PageDown: marked - month,
+          PageUp: marked + month,
+          Home: 0,
+          End: points.length - 1,
+        }[event.key];
+        if (to === undefined) return;
         event.preventDefault();
-        mark(marked + step);
+        mark(to);
       },
     },
     svg(

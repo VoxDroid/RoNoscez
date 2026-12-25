@@ -109,8 +109,8 @@ describe('friend watch', () => {
     const { vault, roblox } = await open(find(2, 3), snapshot([1, 2], [earlier]));
     await panelShown();
     expect(rows()).toEqual([
-      ['@old1', 'No longer friends', 'this minute'],
-      ['@user3', 'New friend', 'this minute'],
+      ['@old1', 'No longer friends', 'just now'],
+      ['@user3', 'New friend', 'just now'],
       ['@nine', 'New friend', 'yesterday'],
     ]);
     expect($('.rn-friend-changes a').getAttribute('href')).toBe('/users/1/profile');
@@ -166,7 +166,7 @@ describe('friend watch', () => {
   it('believes that the only friend left', async () => {
     const { vault } = await open(find(), snapshot([1]));
     await panelShown();
-    expect(rows()).toEqual([['@old1', 'No longer friends', 'this minute']]);
+    expect(rows()).toEqual([['@old1', 'No longer friends', 'just now']]);
     expect((await vault.friends.get())[0]?.friends).toEqual([]);
   });
 

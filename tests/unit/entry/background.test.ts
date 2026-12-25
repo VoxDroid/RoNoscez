@@ -20,9 +20,11 @@ describe('the background script', () => {
     expect(fake().runtime.onMessage.size).toBe(1);
   });
 
-  it('opens the settings after installing', () => {
+  it('opens the settings after installing, with what there is to know first', () => {
+    const create = vi.fn(async () => undefined);
+    fake().tabs.create = create;
     fake().runtime.onInstalled.fire({ reason: 'install' });
-    expect(open).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenCalledExactlyOnceWith({ url: 'chrome-extension://made-up/options.html?welcome' });
   });
 
   it.each(['update', 'chrome_update', 'shared_module_update'])('stays quiet after "%s"', (reason) => {

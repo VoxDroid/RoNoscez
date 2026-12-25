@@ -55,7 +55,7 @@ chrome.permissions.onRemoved.addListener(() => void schedule(true));
 chrome.runtime.onStartup.addListener(() => void schedule(true));
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
-  if (reason === 'install') void chrome.runtime.openOptionsPage();
+  if (reason === 'install') void chrome.tabs.create({ url: chrome.runtime.getURL('options.html?welcome') });
   // An update drops the alarm.
   else void schedule(true);
 });

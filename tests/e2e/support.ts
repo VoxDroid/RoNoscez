@@ -39,7 +39,7 @@ export const test = base.extend<Tools>({
       ],
     });
     // Installing opens the settings once. Close them, so that every test starts from nothing.
-    const welcome = () => context.pages().find((page) => page.url().endsWith('/options.html'));
+    const welcome = () => context.pages().find((page) => page.url().endsWith('/options.html?welcome'));
     await expect.poll(() => welcome() !== undefined).toBe(true);
     // Chromium loses the texts of an extension when its first page closes while it still opens.
     await welcome()?.getByRole('navigation').waitFor();

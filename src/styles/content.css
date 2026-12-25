@@ -230,6 +230,7 @@
 
 .rn .rn-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-bottom: 12px;
@@ -916,6 +917,8 @@
   border-radius: 12px;
   background: var(--rn-float);
   box-shadow: var(--rn-shadow);
+  overflow: hidden;
+  overflow-wrap: anywhere;
   pointer-events: none;
   animation: rn-rise 140ms var(--rn-ease);
 }
@@ -975,7 +978,7 @@
 }
 
 .rn-peek .rn-facts {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
   gap: 10px 8px;
   margin: 0;
   border-radius: 0;
@@ -2041,6 +2044,10 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 /* While Roblox is still loading more, it is too early to say that nothing matches. */
 .rn-avatar-none {
   animation: rn-appear 200ms 900ms backwards;
+}
+
+.rn .rn-toolbar > .rn-search {
+  flex: 1 1 200px;
 }
 
 /* Streamer mode. What the pointer is on can be read, at once, and is covered again slowly. */

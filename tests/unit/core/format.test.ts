@@ -62,7 +62,7 @@ describe('time', () => {
   });
 
   it.each([
-    [0, 'this minute'],
+    [0, 'just now'],
     [5 * MINUTE, '5 minutes ago'],
     [3 * HOUR, '3 hours ago'],
     [DAY, 'yesterday'],

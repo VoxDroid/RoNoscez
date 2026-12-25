@@ -88,9 +88,26 @@ describe('lineChart', () => {
     expect(caption.textContent).toBe('1: 30');
   });
 
+  it('goes far with one key', () => {
+    const { caption, key } = chart(points(...Array.from({ length: 100 }, (_, index) => index)));
+    const at = (name: string) => {
+      key(name);
+      return caption.textContent;
+    };
+    expect(['PageDown', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'].map(at)).toEqual([
+      '69: 69',
+      '39: 39',
+      '69: 69',
+      '68: 68',
+      '69: 69',
+      '0: 0',
+      '99: 99',
+    ]);
+  });
+
   it('leaves other keys to the page', () => {
     const { caption, key } = chart(points(10, 30, 20));
-    for (const name of ['Tab', 'ArrowDown', 'a', 'Escape']) expect(key(name)).toBe(false);
+    for (const name of ['Tab', 'a', 'Escape']) expect(key(name)).toBe(false);
     expect(caption.textContent).toBe('2: 20');
   });
 

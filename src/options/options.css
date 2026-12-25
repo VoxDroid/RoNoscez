@@ -54,7 +54,7 @@ body.rn {
   align-items: center;
   gap: 28px;
   box-sizing: border-box;
-  height: var(--top);
+  min-height: var(--top);
   padding: 0 32px;
   background: var(--rn-field);
 }
@@ -71,7 +71,9 @@ body.rn {
 .top nav {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
   gap: 2px;
+  min-width: 0;
 }
 
 .rn .top nav a {
@@ -413,6 +415,11 @@ main > section {
   color: light-dark(#fff, #1b1b1f);
 }
 
+.rn .colophon a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .rn .colophon {
   margin: 28px 18px 0;
   color: var(--rn-faint);
@@ -487,7 +494,7 @@ main > .rn-empty {
 
   .top nav {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
     margin: 0;
   }
 
@@ -496,6 +503,8 @@ main > .rn-empty {
     gap: 3px;
     padding: 7px 2px;
     font-size: 12.5px;
+    text-align: center;
+    white-space: normal;
   }
 
   .top nav a > svg {

@@ -363,7 +363,7 @@ describe('server browser', () => {
     await vi.waitFor(() => expect(recent()).toHaveLength(1));
     expect(await vault.servers.get()).toEqual([{ placeId: 20, serverId: 'abc', name: 'Game', at: NOW }]);
     expect($$('.rn-recent h3').map(textOf)).toEqual(['Your recent servers', 'All servers']);
-    expect(textOf($('strong', recent()[0]))).toBe('Joined this minute');
+    expect(textOf($('strong', recent()[0]))).toBe('Joined just now');
     expect($('strong', recent()[0]).title).toBe(moment(NOW));
   });
 

@@ -365,6 +365,8 @@ describe('a big inventory', () => {
     await open({ [list(41)]: () => ({ data: [thing(100 + turn, 'Curls', 2)], nextPageCursor: `c${++turn}` }) });
     expect(count()).toBe('23 of 23+');
     expect(numbers()[0]).toEqual(['Items in all', '23+']);
+    // What was not read could cost something too.
+    await vi.waitFor(() => expect(numbers()[1]?.[1]).toMatch(/\d\+$/));
   });
 });
 
