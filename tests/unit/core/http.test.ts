@@ -128,10 +128,11 @@ describe('saving answers', () => {
     http.forget();
     roblox.routes['games /a'] = { n: 3 };
     await http.get(URL_A, value);
+    roblox.routes['games /a'] = status(404);
     fail(new Error('late'));
     await first;
-    await http.get(URL_A, value);
-    expect(roblox.calls).toHaveLength(2);
+    expect(await http.get(URL_A, value)).toEqual({ n: 3 });
+    expect(roblox.calls).toHaveLength(3);
   });
 
   it('forgets only what it is told to', async () => {
@@ -238,14 +239,42 @@ describe('being polite', () => {
     });
   });
 
+  it('asks once more when no answer comes, but only for what can be asked twice and is still wanted', async () => {
+    const lost = () => Promise.reject(new Error('lost'));
+    const { http, roblox } = setup({ 'games /a': lost, 'games /b': lost });
+    const url = 'https://games.roblox.com/b';
+    expect(await failure(http.get(URL_A, value))).toMatchObject({ kind: 'network' });
+    expect(roblox.to('games /a')).toHaveLength(2);
+    await failure(http.post(url, {}, value));
+    expect(roblox.to('games /b')).toHaveLength(1);
+
+    let answers = 0;
+    roblox.routes['games /a'] = () => (answers++ === 0 ? lost() : { n: 7 });
+    expect(await http.get(URL_A, value)).toEqual({ n: 7 });
+
+    let lose = () => {};
+    roblox.routes['games /b'] = () => new Promise((_, reject) => (lose = () => reject(new Error('lost'))));
+    const left = new AbortController();
+    const gone = failure(http.get(url, value, { signal: left.signal }));
+    await vi.waitFor(() => expect(roblox.to('games /b')).toHaveLength(2));
+    left.abort();
+    await gone;
+    lose();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(roblox.to('games /b')).toHaveLength(2);
+  });
+
   it('gives up on an answer that never comes, and lets the next one through', async () => {
     const patience = new AbortController();
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(patience.signal);
     const never = (_: string, { signal }: RequestInit) =>
-      new Promise<Response>((_answer, reject) => signal?.addEventListener('abort', () => reject(signal.reason)));
+      new Promise<Response>((_answer, reject) => {
+        if (signal?.aborted) reject(signal.reason);
+        signal?.addEventListener('abort', () => reject(signal.reason));
+      });
     const http = new Http({ fetch: never as typeof fetch, now: () => time, sleep: async () => undefined });
     const asked = failure(http.get(URL_A, value));
-    await vi.waitFor(() => expect(timeout).toHaveBeenCalledExactlyOnceWith(30_000));
+    await vi.waitFor(() => expect(timeout).toHaveBeenCalledExactlyOnceWith(12_000));
     patience.abort();
     expect(await asked).toMatchObject({ kind: 'network' });
   });

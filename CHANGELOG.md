@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), and versions
 follow [Semantic Versioning](https://semver.org).
 
-## [1.0.0] - unreleased
+## [0.1.0] - 2026-12-25
 
 First version, with 62 features for experiences, servers, Home, profiles, the
 Marketplace, transactions and communities. See [features](docs/features.md).

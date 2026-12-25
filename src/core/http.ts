@@ -63,8 +63,10 @@ interface Lane {
 const PER_HOST = 6;
 const MAX_CACHED = 400;
 const RETRIES = 2;
-/** For a pause that Roblox asks for, and for an answer that may never come. */
+/** For a pause that Roblox asks for. */
 const LONGEST_WAIT = 30_000;
+/** For an answer that may never come. Roblox leaves some questions open when it gets many. */
+const PATIENCE = 12_000;
 
 /**
  * The only way out to the network.
@@ -140,7 +142,12 @@ export class Http {
     for (let tries = 0; ; tries++) {
       const wait = lane.quietUntil - this.#options.now();
       if (wait > 0) await this.#options.sleep(wait);
-      const response = await this.#fetch(method, url, sending);
+      const response = await this.#fetch(method, url, sending).catch((error: unknown) => {
+        // Asking again mostly gets an answer at once, if somebody still wants to know.
+        if (method === 'GET' && tries === 0 && sending.callers.count > 0) return null;
+        throw error;
+      });
+      if (!response) continue;
       if (response.ok) return await response.json().catch(() => undefined);
 
       const token = response.headers.get('x-csrf-token');
@@ -180,7 +187,7 @@ export class Http {
         credentials: 'include',
         // The token must never follow a redirect to somewhere else.
         redirect: 'error',
-        signal: AbortSignal.timeout(LONGEST_WAIT),
+        signal: AbortSignal.timeout(PATIENCE),
         ...(body && { body }),
       });
     } catch {
