@@ -63,4 +63,9 @@ describe('the language to speak', () => {
   ])('%s', (_, hints, expected) => {
     expect(pick({ ...nothing, ...hints })).toBe(expected);
   });
+
+  it('is the one of the account for exactly those languages that Roblox has no pages in', () => {
+    const own = LANGUAGES.filter((code) => pick({ ...nothing, account: code }) === code && code !== 'en');
+    expect([...own].sort().join(' ')).toBe('bg cs da el fi fil hu ms no ro ru sv uk');
+  });
 });

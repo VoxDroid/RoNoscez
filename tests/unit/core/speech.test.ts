@@ -50,6 +50,8 @@ describe('the texts of a language', () => {
   it('are what a page finds at once, or else asks the background script for', async () => {
     const ask = vi.spyOn(chrome.runtime, 'sendMessage').mockResolvedValue(GERMAN as never);
     const load = fromPage(chrome.storage.local);
+    expect(await load('de')).toEqual(GERMAN);
+    ask.mockClear();
     await chrome.storage.local.set({ texts: { language: 'de', version: '0.1.0', all: { close: 'Zu' } } });
     expect(await load('de')).toEqual({ close: 'Zu' });
     expect(ask).not.toHaveBeenCalled();
@@ -171,6 +173,7 @@ describe('asking for the language of the account', () => {
     ['again a day later', 7, NOW + DAY, '/home', 1],
     ['again for somebody else', 8, NOW + 1, '/home', 1],
     ['always where people change it', 7, NOW + 1, '/my/account', 1],
+    ['also on the parts of that page', 7, NOW + 1, '/my/account/info', 1],
   ])('happens %s', async (_, userId, now, path, times) => {
     await vault.account.set({ userId: 7, language: 'en_us', at: NOW });
     history.replaceState(null, '', path);

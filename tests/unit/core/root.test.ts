@@ -5,17 +5,28 @@ const html = document.documentElement;
 const soon = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 describe('a mark on <html>', () => {
-  it('does not freeze the page when somebody else insists on another one', async () => {
+  it('does not freeze the page when somebody else insists on another one, and looks again a second later', async () => {
     const stop = new AbortController();
-    let mine = 'a';
-    markRoot('data-rn-test', () => mine, stop.signal);
-    markRoot('data-rn-test', () => 'b', stop.signal);
+    let taken = 0;
+    let insists = true;
+    const other = new MutationObserver(() => {
+      if (!insists || !html.hasAttribute('data-rn-test')) return;
+      taken++;
+      html.removeAttribute('data-rn-test');
+    });
+    other.observe(html, { attributes: true });
+    markRoot('data-rn-test', () => 'on', stop.signal);
     // Without a limit, the two would go on for ever, and this would never come.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(taken).toBe(20);
+    expect(html.hasAttribute('data-rn-test')).toBe(false);
+    insists = false;
+    await vi.waitFor(() => expect(html.getAttribute('data-rn-test')).toBe('on'), { timeout: 2000 });
+    // From here on it is ready for the next twenty.
+    html.removeAttribute('data-rn-test');
     await soon();
-    expect(html.getAttribute('data-rn-test')).toMatch(/^[ab]$/);
-    mine = 'b';
-    // A second later it looks again.
-    await vi.waitFor(() => expect(html.getAttribute('data-rn-test')).toBe('b'), { timeout: 2000 });
+    expect(html.getAttribute('data-rn-test')).toBe('on');
+    other.disconnect();
     stop.abort();
     expect(html.hasAttribute('data-rn-test')).toBe(false);
   });
