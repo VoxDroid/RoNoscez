@@ -1,8 +1,14 @@
 /**
  * The only code that runs inside the page itself. It passes a "join" request
- * to Roblox's launcher and can do nothing else: a page could already call the
- * same launcher, so listening here gives it no new powers.
+ * to Roblox's launcher, and in the avatar editor it keeps up to ten accessories
+ * on (editor.ts). A page could already do both, so listening here gives it no
+ * new powers.
  */
+import { openEditor } from './editor.ts';
+
+// The address can start with a language.
+if (/^(?:\/[a-z]{2}(?:-[a-z]{2,4})?)?\/my\/avatar\/?$/i.test(location.pathname)) openEditor();
+
 interface Launcher {
   joinMultiplayerGame(placeId: number): unknown;
   joinGameInstance(placeId: number, serverId: string): unknown;

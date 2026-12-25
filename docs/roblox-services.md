@@ -54,11 +54,10 @@ wrong numbers. The code is in [`src/api`](../src/api).
 | `groups`     | `/v1/user/groups/pending` ✱                                                           | communities that have not answered you yet                                                   | 1 min      |
 | `users`      | `/v1/users/authenticated` ✱                                                           | who is signed in, before the avatar is saved                                                 | –          |
 | `avatar`     | `/v2/avatar/avatar` ✱                                                                 | what you wear, before and after it is saved                                                  | –          |
-| `avatar`     | `/v1/avatar-inventory` ✱                                                              | the accessories that you have                                                                | –          |
 | `trades`     | `/v1/trades/{kind}` ✱                                                                 | your trades, 25 at a time                                                                    | 1 min      |
 | `trades`     | `/v2/trades/{id}` ✱                                                                   | what was in one trade                                                                        | 1 h        |
 | `inventory`  | `/v2/assets/{id}/owners` ✱                                                            | owners of a limited item                                                                     | 5 min      |
-| `avatar`     | `/v2/avatar/set-wearing-assets` (POST) ✱                                              | **changes what your avatar wears**, when you press Save                                      | –          |
+| `avatar`     | `/v2/avatar/set-wearing-assets` (POST) ✱                                              | **changes what your avatar wears**, when you press it                                        | –          |
 
 ✱ Needs an account. The POST requests carry a question that is too long for an
 address; they change nothing, except the one that says so.

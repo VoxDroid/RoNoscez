@@ -563,45 +563,77 @@
   height: 40px;
 }
 
-/* What is on, in the list of what you have. */
-.rn .rn-tile[aria-pressed="true"] .rn-picture {
-  outline: 2px solid var(--rn-text);
-  outline-offset: 2px;
+/* Under the avatar. Roblox gives that column a fixed height. */
+:is(.left-wrapper, .left-wrapper-placeholder):has(.rn-wearing) {
+  height: auto;
 }
 
-.rn .rn-tile:disabled {
-  opacity: 0.45;
-  cursor: default;
+.rn.rn-wearing {
+  clear: both;
+  padding-top: 16px;
+}
+
+.rn .rn-slots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.rn .rn-free {
+  aspect-ratio: 1;
+  border: 1px dashed var(--rn-line);
+  border-radius: 8px;
 }
 
 .rn .rn-worn {
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 8px;
-  min-height: 72px;
-  margin: 8px 0 20px;
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  cursor: pointer;
 }
 
-.rn .rn-worn .rn-tile-name {
-  font-size: 11px;
+.rn .rn-worn .rn-picture {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
 }
 
-.rn.rn-wear {
-  display: grid;
-  padding: 12px 0 0;
-}
-
-/* Always in reach, however long the list is. */
-.rn .rn-wear-bar {
-  position: sticky;
-  bottom: -20px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 8px 16px;
-  margin: 16px -20px -20px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--rn-line);
+.rn .rn-worn svg {
+  position: absolute;
+  inset: 4px 4px auto auto;
+  padding: 2px;
+  border-radius: 50%;
   background: var(--rn-float);
+  color: var(--rn-text);
+  opacity: 0;
+}
+
+.rn .rn-worn:is(:hover, :focus-visible) svg,
+.rn .rn-off .rn-worn svg {
+  opacity: 1;
+}
+
+.rn .rn-off .rn-worn:not(:hover, :focus-visible) .rn-picture {
+  opacity: 0.55;
+}
+
+.rn .rn-worn:disabled {
+  cursor: default;
+}
+
+.rn .rn-rest summary {
+  padding: 8px 0;
+  color: var(--rn-soft);
+  cursor: pointer;
+}
+
+.rn .rn-rest li {
+  overflow: hidden;
+  padding: 4px 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .rn .rn-wear-news {

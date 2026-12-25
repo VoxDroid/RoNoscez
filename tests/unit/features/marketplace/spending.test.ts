@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Transaction } from '../../../../src/api/money.ts';
 import { keyOf } from '../../../../src/core/spent.ts';
+import { MOST_BOUGHT } from '../../../../src/core/vault.ts';
 import { BREAK, boughtOf, table } from '../../../../src/features/marketplace/spending.ts';
 import { $, $$, byName, choose, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
@@ -439,6 +440,26 @@ describe('spending', () => {
       // The second page was all known, and it was not asked for.
       expect(roblox.to(PURCHASES).map(({ url }) => url.searchParams.get('cursor'))).toEqual([null, null]);
       await vi.waitFor(async () => expect((await stored())?.list).toHaveLength(4));
+    });
+
+    it('is shown also when there is no room to keep it', async () => {
+      const { errors } = await start();
+      vi.spyOn(chrome.storage.local, 'set').mockRejectedValue(new Error('QUOTA_BYTES'));
+      byName('Add it all up').click();
+      await done();
+      expect(things()).toHaveLength(3);
+      await pause();
+      expect(errors).toEqual([]);
+    });
+
+    it('is not kept when it is more than there is room for', async () => {
+      const data = Array.from({ length: MOST_BOUGHT + 1 }, (_, index) =>
+        sent(1, new Date(Date.UTC(2020, 0, 1) + index * 1000).toISOString()),
+      );
+      await addUp(paged({ '': answer(data) }));
+      await done();
+      await pause();
+      expect(await stored()).toBeUndefined();
     });
 
     it('is not shown to somebody else', async () => {

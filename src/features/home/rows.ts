@@ -23,8 +23,8 @@ export function rowsParent(home: Element): Element {
 }
 
 /** The words of an element, piece by piece: a title, and what is written below it. */
-function piecesOf(element: Element | undefined): string[] {
-  const walker = document.createTreeWalker(element ?? document.createElement('i'), NodeFilter.SHOW_TEXT);
+function piecesOf(element: Element): string[] {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   const pieces: string[] = [];
   while (walker.nextNode()) pieces.push((walker.currentNode.nodeValue as string).trim());
   return pieces.filter(Boolean);
@@ -36,7 +36,7 @@ export function findRows(parent: Element): Row[] {
   const rows = new Map<string, Row>();
   for (const element of parent.children) {
     const title = titlesIn(element)[0];
-    const name = withoutCount(title?.textContent ?? '');
+    const name = title && withoutCount(title.textContent);
     if (!name || rows.has(name)) continue;
     const [label = name, ...rest] = piecesOf(title).map(withoutCount).filter(Boolean);
     rows.set(name, {

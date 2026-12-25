@@ -11,7 +11,6 @@ beforeEach(async () => {
     listen(type, listener, options);
   });
   vi.resetModules();
-  // @ts-expect-error bridge.ts has no imports or exports: it only does something.
   await import('../../../src/bridge.ts');
   spy.mockRestore();
 });
@@ -81,5 +80,28 @@ describe('the bridge', () => {
   it.each([undefined, {}, { GameLauncher: undefined }])('leaves the request to RoNoscez when Roblox is %j', (value) => {
     vi.stubGlobal('Roblox', value);
     expect(ask({ placeId: 5 })).toBe(false);
+  });
+});
+
+describe('the editor of Roblox', () => {
+  const define = Object.defineProperty;
+  afterEach(() => {
+    Object.defineProperty = define;
+    history.replaceState(null, '', '/home');
+  });
+
+  it.each([
+    ['/my/avatar', true],
+    ['/My/Avatar/', true],
+    ['/de/my/avatar', true],
+    ['/pt-br/my/avatar', true],
+    ['/users/my/avatar', false],
+    ['/my/avatar/more', false],
+    ['/home', false],
+  ])('on %s is opened up: %s', async (address, opened) => {
+    history.replaceState(null, '', address);
+    vi.resetModules();
+    await import('../../../src/bridge.ts');
+    expect(Object.defineProperty !== define).toBe(opened);
   });
 });

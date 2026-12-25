@@ -234,7 +234,10 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
         [168, 228, 142, 80],
         ['tiles', 3],
       ],
-      wearMore: [[356, 148, 76, 32], ['button']],
+      wearMore: [
+        [356, 148, 76, 32],
+        ['tiles', 5],
+      ],
       avatarSearch: [[444, 40, 98, 28], ['field']],
       inventorySearch: [[356, 242, 188, 28], ['field']],
       tradeSearch: [[16, 376, 126, 30], ['field']],

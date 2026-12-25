@@ -15,22 +15,24 @@ working when a server is switched off.
 A bug in RoNoscez can show a wrong number, but it cannot spend, send or unfriend,
 because there is no code that does.
 
-The exception is _Wear up to 10 accessories_. People asked for it, Roblox itself
-accepts it, and what it changes can be changed back. Saving replaces the whole
-list of what an avatar wears, so a mistake would take things off. That is why:
+The exception is _Up to 10 accessories_. People asked for it, Roblox itself
+accepts it, and what it changes can be changed back. Most of it is not even a
+change of ours: Roblox's own editor saves, with a longer list (see 5). RoNoscez
+saves by itself only when you press something in the panel beside your avatar, to
+take it off or put it back on. That replaces the whole list of what an avatar
+wears, so a mistake would take things off. That is why:
 
-- it saves only after a press of its own button;
+- it takes a real press, not one from a script of the page;
 - right before that, it asks Roblox again who is signed in and what they wear. If
-  either is not exactly as it was when the window opened, it sends nothing;
+  that is somebody else, or not what Roblox's editor shows, it sends nothing;
+- if Roblox's editor changes something at the very same moment, it says so and
+  loads the page again;
 - an answer that is not fully understood stops it, where other features would skip
   the odd part;
 - everything that is not an accessory goes back exactly as it came;
 - the request goes out at once or not at all, and never again without a new look at
-  who and what. After anything but a clear yes, the window shows what is really
-  worn.
-
-It does not change Roblox's own editor, as other extensions do. That needs code
-inside of Roblox's page, which breaks whenever the page changes.
+  who and what. After anything but a clear yes, it says so and loads the page
+  again, which shows what is really worn.
 
 [A test](../tests/unit/scripts/changes.test.ts) lists every request that could change
 something, so a second one cannot slip in.
@@ -51,6 +53,16 @@ feature without code or without texts does not compile or fails a test.
 Some extensions replace `fetch`, `history` or parts of React to learn what the
 page does. That is fragile, can be noticed, and can break the site. RoNoscez
 reads the address, the DOM and public answers.
+
+There is one exception, on the page of the avatar editor only. The limits on
+accessories sit in one function of Roblox, and at first RoNoscez went around them
+with a window of its own. That was clumsy: two editors for one avatar, and the
+one of Roblox took off what the other had put on. So now
+[`editor.ts`](../src/editor.ts) adds to the answer of that one function what it
+left out, up to ten accessories. It sends nothing and stores nothing, and with
+anything unexpected the answer stays that of Roblox. When Roblox changes its
+editor, the panel says that the limits are back as soon as it sees one thing take
+the place of another.
 
 ### 6. Replacing a list instead of adding a second one
 

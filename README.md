@@ -12,7 +12,7 @@ adds a better server list, badge dates, price history, quick search and
   else. When you install it, it may save things in your browser, set a timer and
   add to www.roblox.com, and nothing more.
 - **Safe for your account.** It reads, with one exception: it saves what your
-  avatar wears when you press Save in _Wear up to 10 accessories_. It cannot buy,
+  avatar wears, when you press it in _Up to 10 accessories_. It cannot buy,
   trade, send or unfriend.
 - **Fast.** One script of about 132 kB and no framework. The only thing it repeats
   is one small question every two minutes: which friends are online.

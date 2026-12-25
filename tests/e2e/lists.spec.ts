@@ -4,66 +4,104 @@ import { expect, shell, test } from './support.ts';
 const ME = { user: 7 };
 const ISO = '2025-01-02T03:04:05Z';
 
-test('ten accessories are saved with one press, and everything else stays on', async ({ visit, complaints }) => {
-  const asset = (id: number, type: number, meta?: object) => ({ id, name: `Worn ${id}`, assetType: { id: type }, meta });
-  const how = { order: 13, puffiness: 1, version: 1 };
-  let worn = [asset(1, 11), asset(2, 8), asset(3, 41, how)];
-  const saved: unknown[] = [];
-  let visits = 0;
-  // The rebuilt pages of Roblox do not say who is signed in, so neither does this one.
-  const editor = shell('<div class="left-wrapper"><div class="section-content"><p>Avatar</p></div></div>');
-  const page = await visit('/my/avatar', editor, {
-    'users /v1/users/authenticated': { id: 7 },
-    'avatar /v2/avatar/avatar': () => ({ assets: worn }),
-    'avatar /v1/avatar-inventory': {
-      avatarInventoryItems: Array.from({ length: 12 }, (_, index) => ({ itemId: 100 + index, itemName: `Hat ${index}` })),
-    },
-    'avatar /v2/avatar/set-wearing-assets': ({ body }: { body: unknown }) => {
-      const { assets } = body as { assets: { id: number; meta?: object }[] };
-      saved.push(assets);
-      worn = assets.map(({ id, meta }) => asset(id, id === 1 ? 11 : 8, meta));
-      return { success: true, invalidAssets: [], invalidAssetIds: [] };
+/** An editor that works like the one of Roblox: its own limits, its own list, and every press is saved. */
+const EDITOR = `<script>
+  const exports = {};
+  // The way in which the scripts of Roblox hand their functions to each other.
+  Object.defineProperty(exports, 'addAssetToAvatar', {
+    enumerable: true,
+    get: () => (added, worn) => {
+      const most = added.assetType.id === 8 ? 3 : 1;
+      let left = most - 1;
+      return [added, ...worn.filter(({ assetType }) => assetType.id !== added.assetType.id || left-- > 0)];
     },
   });
-  page.on('load', () => visits++);
-  await page.getByRole('button', { name: 'Wear up to 10 accessories' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('You wear 2 of 10.')).toBeVisible();
-  for (let index = 0; index < 8; index++) await dialog.getByRole('button', { name: `Hat ${index}`, exact: true }).click();
-  await expect(dialog.getByText('You wear 10 of 10.')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Hat 8', exact: true })).toBeDisabled();
-  expect(saved).toHaveLength(0);
+  const value = { currentlyWornAssetsList: WORN, setCurrentlyWornAssets: (list) => { value.currentlyWornAssetsList = list; draw(); } };
+  const provider = { memoizedProps: { value } };
+  const root = { stateNode: { current: { child: provider } } };
+  document.querySelector('.left-wrapper').__reactFiber$x = { return: root };
+  const draw = () => {
+    document.querySelector('#on').textContent = value.currentlyWornAssetsList.map(({ id }) => id).join(' ');
+  };
+  for (const card of document.querySelectorAll('.card')) card.onclick = () => {
+    const added = { id: Number(card.textContent), name: 'Hat ' + card.textContent, assetType: { id: 8 } };
+    value.setCurrentlyWornAssets(exports.addAssetToAvatar(added, value.currentlyWornAssetsList));
+    fetch('https://avatar.roblox.com/v2/avatar/set-wearing-assets', {
+      method: 'POST',
+      body: JSON.stringify({ assets: value.currentlyWornAssetsList }),
+    });
+  };
+  draw();
+</script>`;
 
-  await dialog.getByRole('button', { name: 'Save to my avatar' }).click();
-  await expect.poll(() => visits).toBe(1);
-  const hats = Array.from({ length: 8 }, (_, index) => ({ id: 100 + index }));
-  expect(saved).toEqual([[{ id: 1 }, { id: 2 }, { id: 3, meta: how }, ...hats]]);
-  await page.getByRole('button', { name: 'Wear up to 10 accessories' }).click();
-  await expect(page.getByRole('dialog').getByText('You wear 10 of 10.')).toBeVisible();
+function editor(worn: object[], how: object = {}) {
+  const cards = Array.from({ length: 12 }, (_, index) => `<button class="card">${100 + index}</button>`).join('');
+  const state = { worn, saved: [] as { id: number; meta?: object }[][] };
+  const html = shell(
+    `<div class="left-wrapper" style="width:277px"><div class="section-content">Avatar</div></div><p id="on"></p>${cards}
+    ${EDITOR.replace('WORN', JSON.stringify(worn))}`,
+  );
+  const routes = {
+    'users /v1/users/authenticated': { id: 7 },
+    'avatar /v2/avatar/avatar': () => ({ assets: state.worn }),
+    'avatar /v2/avatar/set-wearing-assets': ({ body }: { body: unknown }) => {
+      const { assets } = body as { assets: { id: number; meta?: object }[] };
+      state.saved.push(assets);
+      state.worn = assets.map(({ id, meta }) => ({ id, name: `Hat ${id}`, assetType: { id: id === 1 ? 11 : 8 }, meta }));
+      return { success: true, invalidAssets: [], invalidAssetIds: [] };
+    },
+    ...how,
+  };
+  return { state, html, routes };
+}
+
+const asset = (id: number, type: number, meta?: object) => ({ id, name: `Hat ${id}`, assetType: { id: type }, meta });
+
+test("Roblox's own editor keeps ten hats on, and the panel beside the avatar takes them off", async ({ visit, complaints }) => {
+  const { state, html, routes } = editor([asset(1, 11), asset(2, 8, { version: 1 })]);
+  const page = await visit('/my/avatar', html, routes);
+  const panel = page.locator('.rn-wearing');
+  await expect(panel).toContainText('1 of 10');
+  for (let id = 100; id < 110; id++) await page.getByRole('button', { name: String(id), exact: true }).click();
+  // The eleventh took the place of the one that was on for longest.
+  await expect(page.locator('#on')).toHaveText('109 108 107 106 105 104 103 102 101 100 1');
+  await expect(panel).toContainText('10 of 10');
+  await expect(panel.getByRole('button', { name: 'Put Hat 2 back on' })).toBeDisabled();
+
+  // The only thing that RoNoscez saves by itself. Roblox's editor hears of it, and keeps it in mind.
+  await panel.getByRole('button', { name: 'Take off Hat 105' }).click();
+  await expect(panel).toContainText('9 of 10');
+  await expect(page.locator('#on')).toHaveText('109 108 107 106 104 103 102 101 100 1');
+  await panel.getByRole('button', { name: 'Put Hat 2 back on' }).click();
+  await expect(page.locator('#on')).toHaveText('2 109 108 107 106 104 103 102 101 100 1');
+  expect(state.saved.at(-1)).toContainEqual({ id: 2, meta: { version: 1 } });
+  expect(
+    state.saved
+      .at(-1)
+      ?.map(({ id }) => id)
+      .sort((a, b) => a - b),
+  ).toEqual([1, 2, 100, 101, 102, 103, 104, 106, 107, 108, 109]);
   expect(complaints).toEqual([]);
 });
 
-test('a script in the page cannot save an avatar', async ({ visit }) => {
-  let saves = 0;
-  const page = await visit('/my/avatar', shell('<div class="left-wrapper"><div class="section-content"></div></div>', ME), {
-    'users /v1/users/authenticated': { id: 7 },
-    'avatar /v2/avatar/avatar': { assets: [{ id: 2, name: 'Hat', assetType: { id: 8 } }] },
-    'avatar /v1/avatar-inventory': { avatarInventoryItems: [] },
-    'avatar /v2/avatar/set-wearing-assets': () => {
-      saves++;
-      return { success: true };
-    },
-  });
-  await page.getByRole('button', { name: 'Wear up to 10 accessories' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Take off Hat' }).click();
-  await expect(dialog.getByRole('button', { name: 'Save to my avatar' })).toBeEnabled();
+test('a page cannot save an avatar by pressing the buttons itself', async ({ visit }) => {
+  const { state, html, routes } = editor([asset(2, 8)]);
+  const page = await visit('/my/avatar', html, routes);
+  await expect(page.locator('.rn-worn')).toHaveCount(1);
   await page.evaluate(() => {
-    for (const button of document.querySelectorAll<HTMLButtonElement>('dialog .rn-primary')) button.click();
+    for (const button of document.querySelectorAll<HTMLButtonElement>('.rn-worn')) button.click();
   });
   await page.waitForTimeout(500);
-  expect(saves).toBe(0);
-  await expect(dialog).toBeVisible();
+  expect(state.saved).toEqual([]);
+});
+
+test("without the feature, Roblox's own limits stay", async ({ visit, store }) => {
+  await store({ settings: { wearMore: { on: false } } });
+  const { html, routes } = editor([asset(2, 8)]);
+  const page = await visit('/my/avatar', html, routes);
+  for (let id = 100; id < 104; id++) await page.getByRole('button', { name: String(id), exact: true }).click();
+  await expect(page.locator('#on')).toHaveText('103 102 101');
+  await expect(page.locator('.rn-wearing')).toHaveCount(0);
 });
 
 test('transactions are found and saved as a table that runs no formulas', async ({ visit, complaints }) => {

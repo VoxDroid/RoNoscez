@@ -163,6 +163,16 @@ describe('all transactions', () => {
     expect(byName('Read more').hidden).toBe(true);
   });
 
+  it('reads nothing more when it already has everything', async () => {
+    const data = Array.from({ length: 70 }, (_, index) => entry(`Hat ${index}`, -1));
+    const { roblox } = await open({ [LIST]: { data } });
+    await vi.waitFor(() => expect(names()).toHaveLength(50));
+    byName('Read more').click();
+    expect(names()).toHaveLength(70);
+    await pause();
+    expect(roblox.to(LIST)).toHaveLength(1);
+  });
+
   it('shows a picture and leads to what has a page of its own', async () => {
     const details = (type: string, id: number, place?: object) => ({ details: { name: type, type, id, place } });
     await open({

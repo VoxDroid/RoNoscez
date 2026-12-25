@@ -1,7 +1,7 @@
 # Architecture
 
 RoNoscez is TypeScript without a framework and without runtime dependencies. A
-page of Roblox loads one script, one stylesheet and a bridge of about 400 bytes.
+page of Roblox loads one script, one stylesheet and a bridge of about 3 kB.
 
 ```mermaid
 flowchart LR
@@ -109,7 +109,12 @@ whenever one of them changes.
 
 A server can only be joined through a function of the Roblox page. Content
 scripts cannot call that, so [`bridge.ts`](../src/bridge.ts) runs inside the page
-and does one thing: it passes a place and a server to Roblox's own launcher.
+and passes a place and a server to Roblox's own launcher.
+
+On the page of the avatar editor it also starts [`editor.ts`](../src/editor.ts),
+which lets Roblox's editor keep up to ten accessories. [Why that is worth an
+exception](decisions.md#5-not-replacing-functions-of-the-page). Both talk to the
+rest of RoNoscez through events of the document, and check whatever arrives there.
 
 ## Looking like Roblox
 

@@ -44,7 +44,7 @@ permission that RoNoscez does without:
 
 - **Server country, uptime and version.** See below.
 - **Anything that changes your account:** bulk unfriending, declining trades,
-  managing groups. The one exception is wearing up to ten accessories, and
+  managing groups. The one exception is what your avatar wears, and
   [this is why](decisions.md#2-read-only-with-one-exception).
 - **Finding out who the strangers in a server are**, or when somebody was online
   who hides it. [Why](features.md#players-in-a-server).

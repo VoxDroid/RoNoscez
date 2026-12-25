@@ -8,8 +8,8 @@ import { openDialog } from './overlays.ts';
 export interface Row {
   /** What the row is saved as. */
   name: string;
-  /** What people read, when that is something else. */
-  label?: string;
+  /** What people read. */
+  label: string;
   /** What Roblox says about it, in smaller letters. */
   about?: string;
   /** Some of the pictures in it, by which people know it. */
@@ -115,7 +115,7 @@ export async function arranger({ cell, title, signal, parentNow, findRows }: Arr
     const parent = parentNow();
     const rows = parent ? findRows(parent) : [];
     const known = new Map(rows.map((row) => [row.name, row]));
-    const labelOf = (name: string) => known.get(name)?.label ?? name;
+    const labelOf = (name: string) => (known.get(name) as Row).label;
     let names = arrangeNames(
       rows.map((row) => row.name),
       saved.order,

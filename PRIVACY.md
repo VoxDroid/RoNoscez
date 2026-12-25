@@ -52,8 +52,8 @@ are. Pictures come from `rbxcdn.com`, which is also Roblox. An answer that point
 to another address is not followed. What Roblox does with requests is described in
 [Roblox's privacy policy](https://www.roblox.com/info/privacy).
 
-It changes one thing on your account, and only when you press Save: what your
-avatar wears, in _Wear up to 10 accessories_. A table that you save from _Your
+It changes one thing on your account, and only when you press it: what your
+avatar wears, in _Up to 10 accessories_. A table that you save from _Your
 spending_ or _All transactions_ is written to your computer and sent nowhere.
 
 What it asks for is listed in [Roblox services](docs/roblox-services.md). Nearly

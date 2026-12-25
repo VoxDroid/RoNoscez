@@ -408,6 +408,15 @@ describe('your data', () => {
     expect(stored()['seen']).toEqual({ userId: 1, at: 5, asked: 5, people: {} });
   });
 
+  it('clears what was ever spent', async () => {
+    const bought = { at: 9, amount: 5, tickets: 0, type: 'Asset', id: 1, name: 'Hat', place: '', universe: 0, who: '' };
+    await open('#privacy', { spent: { userId: 1, at: 5, list: [bought] } });
+    expect(about('Spending')).toContain('1 entry');
+    byName('Clear', setting('Spending')).click();
+    await vi.waitFor(() => expect(about('Spending')).toContain('Nothing saved.'));
+    expect(stored()['spent']).toEqual({ userId: null, at: 0, list: [] });
+  });
+
   it('copes with rubbish in storage', async () => {
     await open('#privacy', {
       pins: 'x',
