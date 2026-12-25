@@ -427,7 +427,7 @@ describe('the wish that is kept', () => {
     expect(chips()[0]).toEqual(['Obby1', 'true']);
     expect(byName<HTMLSelectElement>('Maturity').value).toBe('Maturity: Mild');
     // The made-up browser shows the wrong one, so what is marked is read.
-    expect($('option[selected]', byName('Sort by')).getAttribute('value')).toBe('name');
+    expect(byName<HTMLSelectElement>('Sort by').value).toBe('name');
     for (const name of ['Playing', 'Rating', 'Maturity', 'Sort by']) {
       expect(byName(name).closest('label')?.hasAttribute('data-on')).toBe(true);
     }

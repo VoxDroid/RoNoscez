@@ -1,9 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CATALOG, FEATURE_IDS, SECTIONS } from '../../../src/catalog.ts';
+import { speak } from '../../../src/core/i18n.ts';
 import { createVault, exportVault } from '../../../src/core/vault.ts';
+import { LANGUAGE_NAMES } from '../../../src/options/languages.ts';
 import { start } from '../../../src/options/options.ts';
 import type { FakeChrome, FakeStorage } from '../../support/chrome.ts';
 import { $, $$, byName, choose, textOf } from '../../support/feature.ts';
+import { textFiles } from '../../support/texts.ts';
 
 const HOSTILE = '<img src=x onerror=alert(1)>';
 const VIEWS = [...SECTIONS, 'privacy'];
@@ -51,7 +54,8 @@ describe('the settings page', () => {
   it('draws the brand, a search box, the sections and the first section', async () => {
     await open();
     expect(document.title).toBe('RoNoscez · Settings');
-    expect(document.documentElement.lang).toBe('en-US');
+    expect(document.documentElement.lang).toBe('en');
+    expect(document.documentElement.dir).toBe('ltr');
     expect(document.documentElement.classList.contains('popup')).toBe(false);
     expect(textOf($('h1'))).toBe('RoNoscez');
     expect($('nav').getAttribute('aria-label')).toBe('Settings');
@@ -78,7 +82,7 @@ describe('the settings page', () => {
       'Peek at badges',
     ]);
     expect(textOf($('.colophon'))).toBe(
-      'RoNoscez 0.1.0 is free and open source. It is not made by or connected to Roblox. Privacy policy · Source code',
+      `RoNoscez 0.1.0 is free and open source. It is not made by or connected to Roblox. Privacy policy · Source codeLanguageSame as Roblox${Object.values(LANGUAGE_NAMES).join('')}`,
     );
     expect($$<HTMLAnchorElement>('.colophon a').map(({ href }) => href)).toEqual([
       'https://github.com/VoxDroid/RoNoscez/blob/main/PRIVACY.md',
@@ -159,7 +163,7 @@ describe('switches and options', () => {
     });
     const browser = setting('Better server list');
     // The attribute, not `.value`: happy-dom reads the wrong one when the third option is preselected.
-    expect($('option[selected]', byName('Show first', browser)).getAttribute('value')).toBe('most');
+    expect(byName<HTMLSelectElement>('Show first', browser).value).toBe('most');
     expect(byName('Remember the servers I join', browser).getAttribute('aria-checked')).toBe('false');
     expect(byName('Quick join').getAttribute('aria-checked')).toBe('false');
     expect($('.options', setting('Quick join')).hidden).toBe(true);
@@ -643,6 +647,44 @@ describe('careful buttons', () => {
   });
 });
 
+describe('the menu at the top', () => {
+  /** What the browser would measure: the height of the header, and how far down each link of the menu is. */
+  function measure(height: number, rows: () => number) {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(height);
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.matches('nav a:last-child') ? rows() * 40 : 0;
+    });
+  }
+  const crowded = () => document.body.classList.contains('crowded');
+
+  it('gets a line of its own only as long as its words need more than one', async () => {
+    let rows = 1;
+    measure(117, () => rows);
+    await open();
+    expect(crowded()).toBe(true);
+    expect(document.body.style.getPropertyValue('--top')).toBe('117px');
+    rows = 0;
+    dispatchEvent(new Event('resize'));
+    expect(crowded()).toBe(false);
+  });
+
+  it('is measured again when its letters are there', async () => {
+    let rows = 0;
+    let loaded = () => {};
+    const ready = new Promise<void>((resolve) => {
+      loaded = resolve;
+    });
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { ready } });
+    measure(76, () => rows);
+    await open();
+    expect(crowded()).toBe(false);
+    rows = 1;
+    loaded();
+    await vi.waitFor(() => expect(crowded()).toBe(true));
+    Reflect.deleteProperty(document, 'fonts');
+  });
+});
+
 describe('drawing', () => {
   // "Your data" waits for storage. Whatever is chosen meanwhile is overwritten when it arrives.
   it('does not let a slow view replace the one chosen after it', async () => {
@@ -702,5 +744,48 @@ describe('right after installing', () => {
   it('is not there at any other time', async () => {
     await open();
     expect(dialog()).toBeNull();
+  });
+});
+
+describe('the language', () => {
+  const ARABIC = { language: 'ar', settings: 'الإعدادات', languageOf: 'اللغة' };
+  const list = () => $<HTMLSelectElement>('.colophon select');
+  afterEach(() => {
+    speak(null);
+    document.documentElement.removeAttribute('dir');
+    document.documentElement.removeAttribute('data-rn-dir');
+  });
+
+  it('is the one of Roblox, and every other one can be chosen by its own name', async () => {
+    await open();
+    expect(byName('Language')).toBe(list());
+    expect([...list().options].map((option) => option.textContent)).toEqual(['Same as Roblox', ...Object.values(LANGUAGE_NAMES)]);
+    expect(list().value).toBe('');
+  });
+
+  it('is the one that Roblox was last seen in, from the side where it starts', async () => {
+    textFiles({ ar: ARABIC });
+    await open('', { spoken: 'ar' });
+    expect(document.title).toBe('RoNoscez · الإعدادات');
+    const { lang, dir, dataset } = document.documentElement;
+    expect([lang, dir, dataset['rnDir']]).toEqual(['ar', 'rtl', 'rtl']);
+    expect(list().value).toBe('');
+  });
+
+  it('changes everything on the page when another one is chosen', async () => {
+    const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined);
+    await open();
+    choose('Language', 'ar');
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(stored()['language']).toBe('ar');
+  });
+
+  it('shows another choice when it comes from a backup, or goes with everything else', async () => {
+    await open('', { language: 'de' });
+    expect(list().value).toBe('de');
+    await vault().language.set('fr');
+    expect(list().value).toBe('fr');
+    await chrome.storage.local.clear();
+    expect(list().value).toBe('');
   });
 });

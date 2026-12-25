@@ -129,7 +129,8 @@ main > section {
   flex-direction: column;
   box-sizing: border-box;
   height: calc(100vh - var(--top));
-  padding: 16px 44px 28px 32px;
+  padding-block: 16px 28px;
+  padding-inline: 32px 44px;
   overflow: hidden;
 }
 
@@ -243,7 +244,8 @@ main > section {
 /* It looks over the edge of the window. */
 .watching {
   flex: 1;
-  margin: 40px 0 0 -8px;
+  margin-block: 40px 0;
+  margin-inline: -8px 0;
 }
 
 /* This large, the bright lid of the dark theme would be a lamp. */
@@ -258,8 +260,9 @@ main > section {
 
 .cards {
   box-sizing: border-box;
-  padding: 36px clamp(16px, 3vw, 48px) 40px clamp(16px, 2.4vw, 36px);
-  border-radius: 56px 0 0;
+  padding-block: 36px 40px;
+  padding-inline: clamp(16px, 2.4vw, 36px) clamp(16px, 3vw, 48px);
+  border-start-start-radius: 56px;
   background: var(--rn-page);
   animation: rn-appear 180ms var(--rn-ease);
 }
@@ -320,7 +323,7 @@ main > section {
 
 .rn .feature > .line > .rn-toggle::before {
   top: 6px;
-  left: 6px;
+  inset-inline-start: 6px;
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -333,7 +336,7 @@ main > section {
 .rn .feature > .line > .rn-toggle::after {
   box-sizing: border-box;
   top: 13px;
-  left: 13px;
+  inset-inline-start: 13px;
   width: 18px;
   height: 17px;
   border: 5px solid var(--rn-pupil);
@@ -361,7 +364,8 @@ main > section {
 .options {
   display: grid;
   gap: 6px;
-  margin: 10px 0 2px 60px;
+  margin-block: 10px 2px;
+  margin-inline: 60px 0;
 }
 
 .options .line {
@@ -429,31 +433,35 @@ main > section {
   font-size: 13px;
 }
 
+.rn .colophon .rn-select {
+  display: flex;
+  width: max-content;
+  margin-top: 14px;
+}
+
 main > .rn-empty {
   margin: 0 32px;
 }
 
-/* Too little room for the search next to the menu */
-@media (max-width: 1240px) {
-  body.rn {
-    --top: 116px;
-  }
+/* Too little room for the search next to the menu. The script measures that, because some languages have longer words. */
+body.rn.crowded {
+  --top: 116px;
+}
 
-  .top {
-    flex-wrap: wrap;
-    align-content: center;
-    gap: 8px 24px;
-  }
+.crowded .top {
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 8px 24px;
+}
 
-  .top nav {
-    order: 1;
-    flex: 1 0 100%;
-    margin-left: -13px;
-  }
+.crowded .top nav {
+  order: 1;
+  flex: 1 0 100%;
+  margin-inline-start: -13px;
+}
 
-  .rn .brand {
-    flex: 1;
-  }
+.rn.crowded .brand {
+  flex: 1;
 }
 
 /* Too little room for the picture */
@@ -480,7 +488,7 @@ main > .rn-empty {
 
   .cards {
     min-height: 60vh;
-    border-radius: 40px 0 0;
+    border-start-start-radius: 40px;
   }
 }
 
@@ -497,7 +505,7 @@ main > .rn-empty {
 
   .top nav {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
     margin: 0;
   }
 
@@ -538,11 +546,21 @@ main > .rn-empty {
 
   .cards {
     padding: 16px 6px 28px;
-    border-radius: 32px 0 0;
+    border-start-start-radius: 32px;
   }
 
   .rn .setting {
     padding: 12px 14px;
+  }
+
+  /* Two buttons with long words go below what they are about. */
+  .setting:not(.feature) > .line {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .setting:not(.feature) > .line > :first-child {
+    flex-basis: 180px;
   }
 }
 
@@ -578,11 +596,12 @@ main > .rn-empty {
 
 /* It looks around the corner, as on the page of what is kept. */
 .welcome-eye > .rn-eye {
-  margin-left: -70px;
+  margin-inline-start: -70px;
 }
 
 .welcome-words {
-  padding: 36px 44px 32px 40px;
+  padding-block: 36px 32px;
+  padding-inline: 40px 44px;
 }
 
 .rn .welcome-words h2 {

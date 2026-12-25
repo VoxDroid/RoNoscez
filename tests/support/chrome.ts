@@ -4,15 +4,19 @@ type Changes = Record<string, chrome.storage.StorageChange>;
 
 /** Event with the three methods that extensions use, plus `fire` for tests. */
 export class FakeEvent<A extends unknown[]> {
-  #listeners = new Set<(...values: A) => void>();
-  addListener(listener: (...values: A) => void): void {
+  #listeners = new Set<(...values: A) => unknown>();
+  addListener(listener: (...values: A) => unknown): void {
     this.#listeners.add(listener);
   }
-  removeListener(listener: (...values: A) => void): void {
+  removeListener(listener: (...values: A) => unknown): void {
     this.#listeners.delete(listener);
   }
   fire(...values: A): void {
     for (const listener of [...this.#listeners]) listener(...values);
+  }
+  /** Sends a message as a page does: the listener gets a way to answer, and says whether it will use that later. */
+  ask(message: unknown, answer: (value: unknown) => void): unknown {
+    return [...this.#listeners].map((listener) => (listener as (...values: unknown[]) => unknown)(message, {}, answer))[0];
   }
   get size(): number {
     return this.#listeners.size;

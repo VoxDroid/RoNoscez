@@ -1,4 +1,4 @@
-import { type Child, h } from '../../core/dom.ts';
+import { type Child, h, sideways } from '../../core/dom.ts';
 import { full, monthOf } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Where } from '../../core/watch.ts';
@@ -12,7 +12,7 @@ function build(): HTMLElement {
   root.addEventListener('keydown', (event) => {
     const tabs = [...root.querySelectorAll<HTMLElement>('[role=tab]')];
     const at = tabs.indexOf(event.target as HTMLElement);
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    const step = sideways(event);
     // With a key held down, the arrows belong to the browser: Alt and left goes back.
     if (at < 0 || !step || !event.isTrusted || event.altKey || event.ctrlKey || event.metaKey) return;
     const next = tabs.at((at + step) % tabs.length) as HTMLElement;

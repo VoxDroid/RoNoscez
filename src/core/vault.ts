@@ -144,6 +144,7 @@ const arrangement = obj({ order: few(name, 200), hidden: few(name, 200) });
 
 const sighting = obj({ at: num, game: maybe(name), placeId: maybe(id) });
 const seen: Parser<Seen> = obj({ userId: maybe(id), at: num, asked: or(num, 0), people: map(record(sighting), latest) });
+const UNASKED: { userId: number | null; language: string; at: number } = { userId: null, language: '', at: 0 };
 const NOBODY: Seen = { userId: null, at: 0, asked: 0, people: {} };
 
 /** More than the longest history that we know of, and a third of what a browser lets an extension save. */
@@ -213,6 +214,12 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
       { folded: false, communities: 'name' },
       chosen,
     ),
+    /** The language of the texts, if somebody chose one here. Otherwise it is the one of Roblox. */
+    language: new Cell(area, 'language', name, '', chosen),
+    /** The language in the settings of the account, for those that Roblox does not show its pages in. */
+    account: new Cell(area, 'account', obj({ userId: maybe(id), language: name, at: num }), UNASKED, history),
+    /** What Roblox was last spoken in, for the settings page: that one cannot see it. */
+    spoken: new Cell(area, 'spoken', name, '', history),
     /** One entry for each account that was used in this browser. */
     friends: new Cell(area, 'friends', few(watch, 10), [], history),
     /** When friends were last seen online. */

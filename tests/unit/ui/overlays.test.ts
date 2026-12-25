@@ -324,6 +324,13 @@ describe('putNear', () => {
     expect(place(new DOMRect(50, 60, 80, 30), { width: 200, height: 700 })).toEqual(['94px', '50px']);
   });
 
+  it('ends where the anchor ends when people read from the right', () => {
+    const style = vi.spyOn(globalThis, 'getComputedStyle').mockReturnValue({ direction: 'rtl' } as CSSStyleDeclaration);
+    expect(place(new DOMRect(500, 100, 80, 30), size)).toEqual(['134px', '380px']);
+    expect(place(new DOMRect(50, 100, 80, 30), size)).toEqual(['134px', '8px']);
+    style.mockRestore();
+  });
+
   it('never leaves the window at the sides', () => {
     expect(place(new DOMRect(1000, 100, 20, 30), size)).toEqual(['134px', '816px']);
     expect(place(new DOMRect(-50, 100, 20, 30), size)).toEqual(['134px', '8px']);

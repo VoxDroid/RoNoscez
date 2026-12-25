@@ -43,6 +43,6 @@ describe('what can change an account', () => {
   it('has no other way out', () => {
     expect(having(/['"`]POST['"`]/)).toEqual(['core/http.ts']);
     expect(having(/['"`](PUT|PATCH|DELETE)['"`]|sendBeacon|XMLHttpRequest|WebSocket|\.submit\(/)).toEqual([]);
-    expect(having(/\bfetch\(/)).toEqual(['background.ts', 'content.ts', 'core/http.ts']);
+    expect(having(/\bfetch\(/)).toEqual(['background.ts', 'content.ts', 'core/http.ts', 'core/speech.ts']);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { append, fill, h, safeUrl, svg } from '../../../src/core/dom.ts';
+import { append, fill, h, safeUrl, sideways, svg } from '../../../src/core/dom.ts';
 
 describe('h', () => {
   it('builds elements with attributes, listeners and children', () => {
@@ -81,5 +81,23 @@ describe('svg, append and fill', () => {
     expect(element.innerHTML).toBe('new<i></i>');
     append(element, 'er');
     expect(element.innerHTML).toBe('new<i></i>er');
+  });
+});
+
+describe('the arrow keys', () => {
+  it.each([
+    ['ltr', 'ArrowRight', 1],
+    ['ltr', 'ArrowLeft', -1],
+    ['rtl', 'ArrowRight', -1],
+    ['rtl', 'ArrowLeft', 1],
+    ['ltr', 'Enter', 0],
+  ])('go on where people read %s: %s is %i', (way, key, expected) => {
+    const seen: number[] = [];
+    const box = h('div', { style: `direction: ${way}` });
+    box.addEventListener('keydown', (event) => seen.push(sideways(event)));
+    document.body.append(box);
+    box.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    expect(seen[0] === expected || Math.abs(Number(seen[0])) + Math.abs(expected) === 0).toBe(true);
+    box.remove();
   });
 });

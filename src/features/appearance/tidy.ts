@@ -5,6 +5,7 @@ import { matchPage, onNavigate, pathOf } from '../../core/router.ts';
 import type { Run } from '../../core/runtime.ts';
 import { CONTENT } from '../../core/skeleton.ts';
 import { LONGEST_NAME } from '../../core/vault.ts';
+import { saysSponsored } from '../../core/words.ts';
 import { toggle } from '../../ui/controls.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { isPaid, PAID } from '../home/card.ts';
@@ -73,7 +74,7 @@ export function partsOf(content: Element): Map<string, HTMLElement[]> {
         if (!next.matches('.rn')) part.push(next as HTMLElement);
     }
     const alone = part.length === 1 && isHead(first, title);
-    if (!name || alone || parts.has(name) || /sponsored/i.test(name)) continue;
+    if (!name || alone || parts.has(name) || saysSponsored(name)) continue;
     if (part.some((element) => isPaid(element) || element.matches(FRAME) || element.querySelector(FRAME))) continue;
     parts.set(name, part);
     taken.push(...part);

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openSettings } from '../../../src/core/settings-page.ts';
 import type { FakeChrome } from '../../support/chrome.ts';
 import { FakeRoblox, status } from '../../support/roblox.ts';
+import { textFiles } from '../../support/texts.ts';
 
 const fake = () => chrome as unknown as FakeChrome;
 let open: () => Promise<void>;
@@ -45,6 +46,35 @@ describe('the background script', () => {
       expect(open).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('a page that needs the texts of another language', () => {
+  const GERMAN = { language: 'de', by: 'Von $1' };
+  /** Sends a message, and gives back what the script answers and whether it keeps the line open. */
+  function send(message: unknown) {
+    let open: unknown;
+    const answer = new Promise((resolve) => {
+      open = fake().runtime.onMessage.ask(message, resolve);
+    });
+    return { open, answer };
+  }
+
+  it('gets them', async () => {
+    textFiles({ de: GERMAN });
+    const { open, answer } = send({ texts: 'de' });
+    expect(open).toBe(true);
+    expect(await answer).toEqual(GERMAN);
+  });
+
+  it('hears so when there are none', async () => {
+    textFiles({});
+    expect(await send({ texts: 'de' }).answer).toBeUndefined();
+  });
+
+  it('gets no answer about anything else', () => {
+    expect(send({ texts: 'nope' }).open).toBeUndefined();
+    expect(send('ronoscez:settings').open).toBeUndefined();
+  });
 });
 
 describe('looking for friends while Roblox is closed', () => {

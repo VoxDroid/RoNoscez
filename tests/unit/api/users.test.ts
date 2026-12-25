@@ -37,6 +37,21 @@ describe('whether somebody follows you', () => {
   });
 });
 
+describe('the language of the account', () => {
+  const LOCALE = 'locale /v1/locales/user-locale';
+  it('is the one in its settings, and is asked for anew each time', async () => {
+    const { api, asked } = setup({ [LOCALE]: { supportedLocale: { id: 1, locale: 'ru_ru' }, nativeLanguage: null } });
+    expect(await api.users.language()).toBe('ru_ru');
+    expect(await api.users.language()).toBe('ru_ru');
+    expect(asked()).toHaveLength(2);
+  });
+
+  it('is an error when Roblox says something else', async () => {
+    const { api } = setup({ [LOCALE]: { supportedLocale: null } });
+    await expect(api.users.language()).rejects.toMatchObject({ kind: 'shape' });
+  });
+});
+
 describe('how many friends, followers and followed', () => {
   const numbers: Record<string, number> = { friends: 1, followers: 2, followings: 3 };
   const routes = { [COUNT]: (call: Call) => ({ count: numbers[call.url.pathname.split('/')[4] ?? ''] }) };
@@ -174,6 +189,7 @@ it('asks nothing for somebody who has left', async () => {
   const signal = gone();
   const all = [
     api.users.follows(8, signal),
+    api.users.language(signal),
     api.users.counts(5, signal),
     api.users.outfits(5, signal),
     api.users.outfit(3, signal),

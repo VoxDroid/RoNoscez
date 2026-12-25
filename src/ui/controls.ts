@@ -60,8 +60,9 @@ export function select<V extends string>(
   const list = h(
     'select',
     { onChange: () => onChange(list.value as V) },
-    choices.map((choice) => h('option', { value: choice.value, selected: choice.value === value }, choice.label)),
+    choices.map((choice) => h('option', { value: choice.value }, choice.label)),
   );
+  list.value = value;
   return h('label', { class: 'rn-select' }, h('span', { class: 'rn-hidden' }, label), list, icon('chevron', 16));
 }
 

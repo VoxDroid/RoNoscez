@@ -30,7 +30,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .rn .rn-panel-body h3 {
@@ -74,7 +74,7 @@
 
 .rn .rn-fact .rn-button {
   height: 24px;
-  margin-left: -6px;
+  margin-inline-start: -6px;
   padding: 0 6px;
   font-size: 14px;
 }
@@ -114,7 +114,7 @@
 
 .rn .rn-pill.rn-seen {
   gap: 8px;
-  padding-left: 8px;
+  padding-inline-start: 8px;
   background: var(--rn-pupil);
   color: #fff;
 }
@@ -157,7 +157,7 @@
 .rn.rn-shelf .rn-pill.rn-seen,
 .rn.rn-shelf .rn-button.rn-plain {
   height: 24px;
-  margin-right: 8px;
+  margin-inline-end: 8px;
   padding: 0;
   border-radius: 4px;
   background: none;
@@ -502,7 +502,7 @@
   flex: none;
   width: 20px;
   height: 20px;
-  margin-right: -6px;
+  margin-inline-end: -6px;
   box-shadow: 0 0 0 2px var(--rn-page);
 }
 
@@ -513,7 +513,7 @@
 .rn .rn-faces > span:last-child {
   display: block;
   overflow: hidden;
-  margin-left: 12px;
+  margin-inline-start: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -542,7 +542,7 @@
 
 .rn .rn-inside > * {
   flex: none;
-  margin-right: -4px;
+  margin-inline-end: -4px;
   border-radius: 50%;
   transition: scale 160ms var(--rn-ease);
 }
@@ -829,7 +829,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 12px 8px 20px;
+  padding-block: 16px 8px;
+  padding-inline: 20px 12px;
 }
 
 .rn-dialog > header h2 {
@@ -1416,7 +1417,8 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   gap: 12px;
   width: fit-content;
   margin: 12px 0;
-  padding: 10px 20px 10px 14px;
+  padding-block: 10px;
+  padding-inline: 14px 20px;
   border-radius: 20px 0;
   background: var(--rn-fill);
   font-size: 16px;
@@ -1505,15 +1507,20 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   display: none;
 }
 
+[dir="rtl"] {
+  --rn-page-side: -1;
+}
+
 @media (min-width: 1141px) {
   .rn.rn-fold {
     display: block;
-    margin: 0 4px 0 6px;
+    margin-block: 0;
+    margin-inline: 6px 4px;
   }
 
   .rbx-navbar-header > div:has(> .rn-fold) {
     width: auto;
-    margin-right: 20px;
+    margin-inline-end: 20px;
   }
 
   /*
@@ -1521,7 +1528,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
    * the browser look at every element again. Only these use it.
    */
   [data-rn-folded] .logged-in :is(.container-main, .left-nav-offset) {
-    margin-left: 80px !important;
+    margin-inline-start: 80px !important;
   }
 
   [data-rn-folded] .logged-in :is(.container-footer, .security-banner, .groups-list-sidebar, .group-cover-photo-fullwidth) {
@@ -1554,6 +1561,10 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
       transition: scale 260ms cubic-bezier(0.2, 0, 0, 1);
     }
 
+    &:dir(rtl) nav > ul > li > a > .size-1800 {
+      transform-origin: 100% 50%;
+    }
+
     & nav > ul > li > :is(a, button) > :not([role="presentation"], .size-1000, .size-1800),
     & nav > ul > li > a > img {
       transition: opacity 160ms;
@@ -1563,7 +1574,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     & a:has(.foundation-web-status-indicator) > .size-1000::after {
       position: absolute;
       top: 6px;
-      left: 32px;
+      inset-inline-start: 32px;
       width: 10px;
       height: 10px;
       border-radius: 50%;
@@ -1577,7 +1588,8 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
   [data-rn-menu]:not([data-rn-menu="open"])::after {
     position: absolute;
-    inset: 0 0 0 auto;
+    inset-block: 0;
+    inset-inline-end: 0;
     width: 1px;
     background: var(--color-stroke-default, transparent);
     content: "";
@@ -1585,14 +1597,18 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
   [data-rn-menu="folded"],
   [data-rn-menu="peek"]:not(:hover, :has(:focus-visible)) {
-    translate: -209px;
+    translate: calc(-209px * var(--rn-page-side, 1));
 
     & > div {
-      translate: 209px;
+      translate: calc(209px * var(--rn-page-side, 1));
     }
 
     & nav > ul > li > :is(a, button):has(> .size-1000) {
       clip-path: inset(0 calc(100% - 48px) 0 0 round 8px);
+    }
+
+    &:dir(rtl) nav > ul > li > :is(a, button):has(> .size-1000) {
+      clip-path: inset(0 0 0 calc(100% - 48px) round 8px);
     }
 
     & nav > ul > li > :is(a, button) > :not([role="presentation"], .size-1000, .size-1800),
@@ -1765,7 +1781,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   /* Meanwhile the closed chat takes its place. */
   [data-rn-motion~="chat"] .react-chat-window[hidden] {
     position: absolute;
-    right: 0;
+    inset-inline-end: 0;
     bottom: 0;
     opacity: 0;
     scale: 0.96;
@@ -1838,7 +1854,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 @keyframes rn-chat {
   from {
     opacity: 0;
-    translate: 12px 0;
+    translate: calc(12px * var(--rn-page-side, 1)) 0;
   }
 }
 
@@ -1916,7 +1932,8 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn .rn-arranged > li {
   position: relative;
   min-height: 60px;
-  padding: 8px 12px 8px 4px;
+  padding-block: 8px;
+  padding-inline: 4px 12px;
   border-radius: 12px;
   background: var(--rn-fill);
   transition: none;
@@ -1961,7 +1978,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   place-items: center;
   align-self: stretch;
   width: 32px;
-  margin-right: -12px;
+  margin-inline-end: -12px;
   color: var(--rn-faint);
   cursor: grab;
   touch-action: none;
@@ -1980,7 +1997,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn .rn-glimpse img {
   width: 36px;
   height: 36px;
-  margin-right: -18px;
+  margin-inline-end: -18px;
   border-radius: 8px;
   background: var(--rn-page);
   box-shadow: 0 0 0 2px var(--rn-page);
@@ -2597,7 +2614,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 .rn .rn-month > header > :last-child {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--rn-text);
   font-weight: 600;
 }

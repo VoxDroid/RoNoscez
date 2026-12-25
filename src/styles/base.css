@@ -243,7 +243,8 @@
   max-width: 100%;
   text-overflow: ellipsis;
   height: 32px;
-  padding: 0 30px 0 12px;
+  padding-block: 0;
+  padding-inline: 12px 30px;
   border-radius: 8px;
   background: var(--rn-fill);
   color: var(--rn-text);
@@ -260,7 +261,7 @@
 
 .rn .rn-select .rn-icon {
   position: absolute;
-  right: 9px;
+  inset-inline-end: 9px;
   pointer-events: none;
 }
 
@@ -280,7 +281,7 @@
 .rn .rn-toggle::after {
   position: absolute;
   top: 4px;
-  left: 4px;
+  inset-inline-start: 4px;
   width: 20px;
   height: 20px;
   border-radius: 10px;
@@ -295,7 +296,7 @@
 
 .rn .rn-toggle::after {
   top: 8px;
-  left: 9px;
+  inset-inline-start: 9px;
   box-sizing: border-box;
   width: 10px;
   height: 11px;
@@ -313,12 +314,12 @@
 
 .rn .rn-toggle[aria-checked="true"]::before {
   background: var(--rn-saffron);
-  translate: 20px;
+  translate: calc(20px * var(--rn-side, 1));
 }
 
 .rn .rn-toggle[aria-checked="true"]::after {
   scale: 1;
-  translate: 20px;
+  translate: calc(20px * var(--rn-side, 1));
 }
 
 .rn .rn-search {
@@ -382,7 +383,24 @@
 }
 
 .rn .rn-row-text > * {
+  text-align: inherit;
   unicode-bidi: plaintext;
+}
+
+/*
+ * The language of RoNoscez can run the other way than the page does. Then its
+ * parts go their own way, and what moves sideways moves to the other side.
+ */
+[data-rn-dir="rtl"] {
+  --rn-side: -1;
+}
+
+[data-rn-dir="rtl"] .rn {
+  direction: rtl;
+}
+
+[data-rn-dir="ltr"] .rn {
+  direction: ltr;
 }
 
 /* Letters go their own way, but a name stays next to its picture. */
@@ -391,7 +409,7 @@
   text-align: left;
 }
 
-[dir="rtl"] .rn :is(.rn-row-text, .rn-tile) {
+[data-rn-dir="rtl"] .rn :is(.rn-row-text, .rn-tile) {
   text-align: right;
 }
 

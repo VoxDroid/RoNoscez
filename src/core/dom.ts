@@ -74,3 +74,9 @@ export function fill(element: Element, ...children: Child[]): void {
   append(fragment, children);
   element.replaceChildren(fragment);
 }
+
+/** The arrow keys as a step to the next (1) or the one before (-1), which depends on the way that people read. */
+export function sideways({ key, currentTarget }: KeyboardEvent): number {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[key] ?? 0;
+  return getComputedStyle(currentTarget as Element).direction === 'rtl' ? -step : step;
+}

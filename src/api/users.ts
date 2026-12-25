@@ -121,6 +121,12 @@ export function users(http: Http) {
     get: (userId: number, signal?: AbortSignal) =>
       http.get(url('users', `/v1/users/${userId}`), user, { ttl: 10 * MINUTE, signal }),
 
+    /** The language in the settings of the account, as in "pt_br". Pages can be in another one. */
+    async language(signal?: AbortSignal): Promise<string> {
+      const shape = obj({ supportedLocale: obj({ locale: str }) });
+      return (await http.get(url('locale', '/v1/locales/user-locale'), shape, { ttl: 0, signal })).supportedLocale.locale;
+    },
+
     /** Limited items. Fails with "forbidden" when the inventory is private. */
     collectibles: (userId: number, signal?: AbortSignal) =>
       allPages(

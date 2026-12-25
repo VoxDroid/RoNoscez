@@ -1,4 +1,4 @@
-import { h } from '../../core/dom.ts';
+import { h, sideways } from '../../core/dom.ts';
 import { t } from '../../core/i18n.ts';
 import { join } from '../../core/join.ts';
 import type { Run } from '../../core/runtime.ts';
@@ -18,7 +18,7 @@ export const cardActions: Run<'cardActions'> = ({ api, vault, options, isOn, sig
     hidden: true,
     onKeydown: (event: KeyboardEvent) => {
       const buttons = [...bar.querySelectorAll<HTMLElement>('button:not([hidden])')];
-      const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      const step = sideways(event);
       if (step) buttons.at((buttons.indexOf(event.target as HTMLElement) + step) % buttons.length)?.focus();
       else if (event.key === 'Tab' || event.key === 'Escape') card.link.focus();
       else return;

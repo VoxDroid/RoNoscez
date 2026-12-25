@@ -1,5 +1,7 @@
-import { expect, it, vi } from 'vitest';
-import { language, plural, t } from '../../../src/core/i18n.ts';
+import { afterEach, expect, it, vi } from 'vitest';
+import { language, plural, speak, t } from '../../../src/core/i18n.ts';
+
+afterEach(() => speak(null));
 
 it('fills in the values', () => {
   expect(t('ratingHint', '10', 2)).toBe('10 likes, 2 dislikes');
@@ -33,4 +35,41 @@ it.each([
 ])('uses the language of the texts in a browser that speaks %s', (browser, expected) => {
   vi.spyOn(chrome.i18n, 'getUILanguage').mockReturnValue(browser);
   expect(language()).toBe(expected);
+});
+
+it('speaks another language than the browser once it has the texts', () => {
+  speak({
+    language: 'pl',
+    close: 'Zamknij',
+    placeIn: '$2: nr $1$3',
+    members_one: '$1 członek',
+    members_few: '$1 członków?',
+    members_other: '$1 +',
+  });
+  expect(language()).toBe('pl');
+  expect(t('close')).toBe('Zamknij');
+  // Values can move, and one that nobody handed over leaves nothing behind.
+  expect(t('placeIn', 3, 'RPG')).toBe('RPG: nr 3');
+  expect([1, 3, 5000].map((count) => plural('members', count))).toEqual(['1 członek', '3 członków?', '5000 +']);
+  expect(t('undo')).toBe('undo');
+  speak(null);
+  expect(t('close')).toBe('Close');
+});
+
+it('puts nothing into a value that looks like one itself', () => {
+  speak({ language: 'de', by: 'Von $1', placeIn: '$1 in $2' });
+  expect(t('by', '$2 & $&')).toBe('Von $2 & $&');
+  expect(t('placeIn', '$2', 'x')).toBe('$2 in x');
+});
+
+it.each([
+  ['ar', 'en-US', 'ar-u-nu-latn'],
+  ['ar', 'ar-EG', 'ar-EG-u-nu-latn'],
+  ['pt-BR', 'pt-BR', 'pt-BR'],
+  ['pt-BR', 'pt-PT', 'pt-BR'],
+])('writes numbers for texts in %s in a browser that speaks %s as %s', (texts, browser, expected) => {
+  vi.spyOn(chrome.i18n, 'getUILanguage').mockReturnValue(browser);
+  speak({ language: texts, members_other: '$1' });
+  expect(language()).toBe(expected);
+  expect(plural('members', 12)).toBe('12');
 });

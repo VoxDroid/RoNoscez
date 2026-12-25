@@ -1,9 +1,11 @@
 import { users } from './api/users.ts';
 import { FRIENDS_ACCESS } from './core/access.ts';
 import { ApiError, Http } from './core/http.ts';
+import type { Texts } from './core/i18n.ts';
 import { EVERY, look } from './core/online.ts';
 import { Settings } from './core/settings.ts';
 import { OPEN_SETTINGS } from './core/settings-page.ts';
+import { keepTexts, wantsTexts } from './core/speech.ts';
 import { createVault } from './core/vault.ts';
 
 /**
@@ -60,8 +62,12 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   else void schedule(true);
 });
 
-chrome.runtime.onMessage.addListener((message) => {
+chrome.runtime.onMessage.addListener((message, _sender, answer: (texts?: Texts) => void) => {
   if (message === OPEN_SETTINGS) void chrome.runtime.openOptionsPage();
+  if (!wantsTexts(message)) return;
+  keepTexts(chrome.storage.local, message.texts).then(answer, () => answer());
+  // Keeps the line open until the texts are there.
+  return true;
 });
 
 // Some browsers forget timers, for example when the extension was switched off for a while.

@@ -1,8 +1,10 @@
 import { CATALOG, FEATURE_IDS, type FeatureId, type OptionSpec, SECTIONS, type Section } from '../catalog.ts';
 import { FRIENDS_ACCESS } from '../core/access.ts';
 import { fill, h } from '../core/dom.ts';
-import { language, type MessageKey, plural, t } from '../core/i18n.ts';
+import { type MessageKey, plural, t } from '../core/i18n.ts';
+import { direction } from '../core/language.ts';
 import { type OptionValue, Settings } from '../core/settings.ts';
+import { forSettings, readTexts, speakIn } from '../core/speech.ts';
 import { createVault, eraseVault, exportVault, importVault, type Vault } from '../core/vault.ts';
 import { button, linkButton, searchBox, select, toggle } from '../ui/controls.ts';
 import { download } from '../ui/download.ts';
@@ -10,6 +12,7 @@ import { eye } from '../ui/eye.ts';
 import { type IconName, icon } from '../ui/icons.ts';
 import { empty } from '../ui/layout.ts';
 import { toast } from '../ui/overlays.ts';
+import { LANGUAGE_NAMES } from './languages.ts';
 import { type Sketch, sketch } from './sketch.ts';
 import { PRIVACY, SOURCE, welcome } from './welcome.ts';
 
@@ -300,6 +303,7 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
 /** Draws the settings into the page. The toolbar window shows the same thing, only narrower. */
 export async function start(root: HTMLElement): Promise<void> {
   const vault = createVault(chrome.storage.local, { failed: () => toast(t('notSaved'), 'warning') });
+  const spoken = await speakIn(await forSettings(vault), readTexts);
   const settings = await new Settings(vault.settings).load();
   const main = h('main');
   /** Says how many settings a search finds, for those who do not see it. */
@@ -384,6 +388,7 @@ export async function start(root: HTMLElement): Promise<void> {
         h('a', { href: PRIVACY, target: '_blank', rel: 'noopener' }, t('privacyPolicy')),
         ' · ',
         h('a', { href: SOURCE, target: '_blank', rel: 'noopener' }, t('sourceCode')),
+        languages,
       ),
     );
     // What was pressed is gone with the rest. The keyboard goes on at the top of the new list instead of at the top of the page.
@@ -394,6 +399,21 @@ export async function start(root: HTMLElement): Promise<void> {
       (title ?? main.querySelector<HTMLElement>('[role=switch]'))?.focus({ preventScroll: true });
     }
   };
+
+  const chosen = await vault.language.get();
+  const languages = select(
+    t('languageOf'),
+    // Everybody has to find their own language, whatever the page speaks right now.
+    [{ value: '', label: t('languageSame') }, ...Object.entries(LANGUAGE_NAMES).map(([value, label]) => ({ value, label }))],
+    chosen,
+    // Every word on the page changes, so it starts over.
+    (next) => void vault.language.set(next).then(() => location.reload()),
+  );
+
+  // A backup can bring another choice, and deleting everything takes it away.
+  vault.language.onChange((now) => {
+    (languages.querySelector('select') as HTMLSelectElement).value = now;
+  }, new AbortController().signal);
 
   const search = searchBox(t('searchSettings'), (value) => {
     query = value.toLowerCase();
@@ -411,20 +431,31 @@ export async function start(root: HTMLElement): Promise<void> {
   }, new AbortController().signal);
 
   document.title = `RoNoscez · ${t('settings')}`;
-  document.documentElement.lang = language();
+  document.documentElement.lang = spoken;
+  document.documentElement.dir = direction(spoken);
+  document.documentElement.dataset['rnDir'] = direction(spoken);
   document.documentElement.classList.toggle('popup', location.search === '?popup');
-  fill(
-    root,
-    h(
-      'header',
-      { class: 'top' },
-      h('h1', { class: 'brand' }, eye(2, 32), 'RoNoscez'),
-      h('nav', { 'aria-label': t('settings') }, links),
-      search,
-    ),
-    main,
-    said,
+  const top = h(
+    'header',
+    { class: 'top' },
+    h('h1', { class: 'brand' }, eye(2, 32), 'RoNoscez'),
+    h('nav', { 'aria-label': t('settings') }, links),
+    search,
   );
+  fill(root, top, main, said);
   await draw();
+  /** The menu gets a line of its own when it does not fit next to the search, and the page starts below that. */
+  const adjust = () => {
+    const { classList, style } = document.body;
+    classList.remove('crowded');
+    style.removeProperty('--top');
+    classList.toggle('crowded', links[0]?.offsetTop !== links.at(-1)?.offsetTop);
+    const { offsetHeight } = top;
+    if (offsetHeight > 0) style.setProperty('--top', `${offsetHeight}px`);
+  };
+  adjust();
+  addEventListener('resize', adjust);
+  // Until its letters are loaded, the menu can have another width.
+  void document.fonts?.ready.then(adjust);
   if (location.search === '?welcome') welcome(settings, draw);
 }

@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { keysFor, mistakes, placeholders, readMessages } from '../../../scripts/languages.ts';
 import { manifest } from '../../../scripts/manifest.ts';
 import { CATALOG, FEATURE_IDS, SECTIONS } from '../../../src/catalog.ts';
+import { LANGUAGES } from '../../../src/core/language.ts';
 
 const read = (path: string) => readFileSync(resolve(path), 'utf8');
 const messages = JSON.parse(read('locales/en.json')) as Record<string, string>;
@@ -161,8 +163,6 @@ const used = new Set([
   ...(JSON.stringify(manifest('chrome')).match(/__MSG_\w+__/g) ?? []).map((name) => name.slice(6, -2)),
 ]);
 
-const placeholders = (text: string) => [...new Set(text.match(/\$[1-9]/g))].sort();
-
 describe('the English messages', () => {
   it('has keys that browsers accept', () => {
     expect(keys.filter((key) => !/^[A-Za-z0-9_@]+$/.test(key))).toEqual([]);
@@ -226,33 +226,55 @@ describe('the catalogue', () => {
   });
 });
 
-/** What is wrong with a translation, compared with the English texts. */
-function mistakes(translation: Record<string, string>): string[] {
-  const base = (key: string) => key.replace(/_(zero|two|few|many)$/, '_other');
-  return [
-    ...keys.filter((key) => !translation[key]?.trim()).map((key) => `${key} is missing`),
-    ...Object.entries(translation).flatMap(([key, text]) => {
-      const english = messages[key] ?? messages[base(key)];
-      if (english === undefined) return [`${key} does not exist`];
-      return String(placeholders(text)) === String(placeholders(english))
-        ? []
-        : [`${key} has other values than the English text`];
-    }),
-  ];
-}
-
 describe('translations', () => {
+  const names = readdirSync(resolve('locales')).map((file) => file.replace('.json', ''));
+
+  it('are there for every language that RoNoscez says it speaks, and for no other', () => {
+    expect(names.sort()).toEqual(LANGUAGES.map((code) => code.replace('-', '_')).sort());
+  });
+
+  it.each(names)('%s is complete', (name) => {
+    expect(mistakes(name, readMessages(name), messages)).toEqual([]);
+  });
+
+  it.each(names)('%s has its keys in the order of the English texts and each only once', (name) => {
+    const written = [...read(`locales/${name}.json`).matchAll(/^\s*"([^"]+)":/gm)].map((match) => String(match[1]));
+    expect(written).toEqual(Object.keys(readMessages(name)));
+  });
+
   it('finds what is wrong with one', () => {
-    expect(mistakes(messages)).toEqual([]);
-    expect(mistakes({ ...messages, members_few: '$1 członkowie' })).toEqual([]);
-    expect(mistakes({ ...messages, close: ' ', nonsense: 'x', ping: 'ms' })).toEqual([
+    expect(mistakes('en', messages, messages)).toEqual([]);
+    const wrong = {
+      ...messages,
+      close: ' ',
+      nonsense: 'x',
+      ping: 'ms',
+      extensionAbout: 'x'.repeat(133),
+      copied: 'Copied ',
+      language: 'de',
+    };
+    expect(mistakes('en', wrong, messages)).toEqual([
       'close is missing',
+      'language is not "en"',
+      'extensionAbout is longer than 132',
+      'close has a space at its start or end',
+      'copied has a space at its start or end',
       'ping has other values than the English text',
-      'nonsense does not exist',
+      'nonsense is not needed',
     ]);
   });
 
-  it.each(readdirSync(resolve('locales')))('%s is complete', (file) => {
-    expect(mistakes(JSON.parse(read(`locales/${file}`)))).toEqual([]);
+  it('knows how many forms a language has for "1 friend, 2 friends"', () => {
+    const english = { language: 'en', a_one: '$1 friend', a_other: '$1 friends', sort_other: 'Another' };
+    const keys = (name: string) => keysFor(name, english).join(' ');
+    expect(keys('en')).toBe('language a_one a_other sort_other');
+    expect(keys('ja')).toBe('language a_other sort_other');
+    expect(keys('ru')).toBe('language a_one a_few a_many a_other sort_other');
+    expect(keys('ar')).toBe('language a_zero a_one a_two a_few a_many a_other sort_other');
+    // A form for exactly one number can be a word. In Russian the one for 1 is also the one for 21.
+    const arabic = { a_zero: 'لا', a_one: 'صديق', a_two: 'صديقان', a_few: '$1', a_many: '$1', a_other: '$1', sort_other: 'x' };
+    expect(mistakes('ar', { language: 'ar', ...arabic }, english)).toEqual([]);
+    const russian = { a_many: '$1 друзей', a_one: 'друг', a_few: '$1 друга', a_other: '$1 друга', sort_other: 'x' };
+    expect(mistakes('ru', { language: 'ru', ...russian }, english)).toEqual(['a_one has other values than the English text']);
   });
 });

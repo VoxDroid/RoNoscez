@@ -5,6 +5,7 @@ import { plural, t } from '../../core/i18n.ts';
 import { serverLink } from '../../core/join.ts';
 import type { Run } from '../../core/runtime.ts';
 import { whenVisible } from '../../core/visible.ts';
+import { isOtherServers } from '../../core/words.ts';
 import { button, select } from '../../ui/controls.ts';
 import { empty, failure, loadInto, panel, pill } from '../../ui/layout.ts';
 import { copyText } from '../../ui/overlays.ts';
@@ -24,10 +25,10 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
   const { placeId, placeName } = await experienceMeta(context);
   const tab = await first('#game-instances');
   const { root, body, actions, detail } = panel(t('serverBrowser'), 'servers');
-  // The newer layout has no names to go by, only its heading. In other languages both lists stay.
+  // The newer layout has no names to go by, only its heading.
   each('#game-instances .flex.flex-col.gap-large', (section) => {
     const heading = section.querySelector('h3');
-    if (heading && /^other servers$/i.test(heading.textContent.trim())) section.classList.add('rn-other-servers');
+    if (heading && isOtherServers(heading.textContent)) section.classList.add('rn-other-servers');
   });
   let sort: Prefer = options.sort;
   let needed = 1;

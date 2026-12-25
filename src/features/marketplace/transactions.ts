@@ -103,8 +103,8 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
       status.textContent = t('foundOf', full(entries.length), `${full(pile.entries.length)}${so}`);
       fill(
         sums,
-        came !== 0 && h('span', { class: 'rn-good' }, t('cameIn'), robux(came), so),
-        went !== 0 && h('span', {}, t('wentOut'), robux(Math.abs(went)), so),
+        came !== 0 && h('span', { class: 'rn-good' }, t('cameIn'), ' ', robux(came), so),
+        went !== 0 && h('span', {}, t('wentOut'), ' ', robux(Math.abs(went)), so),
       );
       fill(
         list,

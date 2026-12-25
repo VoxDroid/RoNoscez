@@ -3,6 +3,7 @@ import { FEATURE_IDS, type FeatureId } from '../../../src/catalog.ts';
 import type { Context } from '../../../src/core/runtime.ts';
 import { $, $$, page } from '../../support/feature.ts';
 import { FakeRoblox, status } from '../../support/roblox.ts';
+import { textFiles } from '../../support/texts.ts';
 
 type Fake = (context: Context<FeatureId>) => void | Promise<void>;
 
@@ -19,9 +20,11 @@ async function load(fakes?: Partial<Record<FeatureId, Fake>>, settings: Record<s
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-afterEach(async () => {
-  // The script runs for as long as the tab lives. Switching everything off stops what it started.
-  await chrome.storage.local.set({ settings: Object.fromEntries(FEATURE_IDS.map((id) => [id, { on: false }])) });
+afterEach(() => {
+  // The script runs for as long as the tab lives, or until its extension is gone.
+  document.body.replaceChildren();
+  vi.stubGlobal('chrome', { ...chrome, runtime: {} });
+  document.dispatchEvent(new Event('visibilitychange'));
   vi.doUnmock('../../../src/features/index.ts');
 });
 
@@ -239,5 +242,110 @@ describe('the content script', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(roblox.calls).toHaveLength(2);
     expect(done).toHaveBeenCalledExactlyOnceWith('a');
+  });
+
+  describe('in another language', () => {
+    const GERMAN = { language: 'de', close: 'Schließen' };
+    const ARABIC = { language: 'ar', close: 'إغلاق' };
+    const html = document.documentElement;
+    const LOCALE = 'locale /v1/locales/user-locale';
+    const kept = (language: string, all: object) => ({ texts: { language, version: '0.1.0', all } });
+    /** Loads the script with a feature that notes the word for "Close" each time it starts. */
+    async function words(language: string, values: Record<string, unknown> = {}) {
+      html.lang = language;
+      history.replaceState(null, '', '/games/1');
+      await chrome.storage.local.set(values);
+      const said: string[] = [];
+      const gone = vi.fn();
+      await load({
+        experienceFacts: async ({ signal }) => {
+          const { t } = await import('../../../src/core/i18n.ts');
+          said.push(t('close'));
+          signal.addEventListener('abort', gone);
+        },
+      });
+      return { said, gone };
+    }
+    afterEach(() => {
+      html.lang = '';
+      document.head.querySelector('meta[name="user-data"]')?.remove();
+    });
+
+    it('speaks the one of the page', async () => {
+      const { said } = await words('de', kept('de', GERMAN));
+      await vi.waitFor(() => expect(said).toEqual(['Schließen']));
+      expect(html.hasAttribute('data-rn-dir')).toBe(false);
+    });
+
+    it('says nothing about it when the language could not be remembered', async () => {
+      vi.spyOn(chrome.storage.local, 'set').mockImplementation(async (values) => {
+        if ('spoken' in (values as object)) throw new Error('full');
+      });
+      const { said } = await words('en');
+      await vi.waitFor(() => expect(said).toEqual(['Close']));
+      expect(document.querySelector('.rn-toast')).toBeNull();
+    });
+
+    it.each([
+      ['Arabic on an Arabic page', 'ar', '', 'rtl'],
+      ['English on an Arabic page', 'ar', 'en', 'ltr'],
+      ['Arabic on an English page', 'en', 'ar', 'rtl'],
+    ])('turns its parts around: %s', async (_, language, chosen, way) => {
+      const { said } = await words(language, { language: chosen, ...kept('ar', ARABIC) });
+      await vi.waitFor(() => expect(said).toHaveLength(1));
+      expect(html.getAttribute('data-rn-dir')).toBe(way);
+    });
+
+    it('starts over when somebody chooses another one, and only then', async () => {
+      const { said, gone } = await words('en', kept('de', GERMAN));
+      await vi.waitFor(() => expect(said).toEqual(['Close']));
+      await chrome.storage.local.set({ language: 'en' });
+      await settle();
+      expect(said).toEqual(['Close']);
+      await chrome.storage.local.set({ language: 'de' });
+      await vi.waitFor(() => expect(said).toEqual(['Close', 'Schließen']));
+      expect(gone).toHaveBeenCalledOnce();
+      await chrome.storage.local.set({ language: '' });
+      await vi.waitFor(() => expect(said).toEqual(['Close', 'Schließen', 'Close']));
+      expect(gone).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits with that while there are words that could not be saved', async () => {
+      const { said } = await words('en', kept('de', GERMAN));
+      await vi.waitFor(() => expect(said).toEqual(['Close']));
+      page('<div class="rn rn-unsaved"></div>');
+      await chrome.storage.local.set({ language: 'de' });
+      await settle();
+      expect(said).toEqual(['Close']);
+      document.body.replaceChildren();
+    });
+
+    it('asks Roblox for the one of the account where the page is English', async () => {
+      const roblox = new FakeRoblox({ [LOCALE]: { supportedLocale: { locale: 'ru_ru' } } });
+      vi.stubGlobal('fetch', roblox.fetch);
+      document.head.insertAdjacentHTML('beforeend', '<meta name="user-data" data-userid="7">');
+      const { said } = await words('en', kept('ru', { language: 'ru', close: 'Закрыть' }));
+      await vi.waitFor(() => expect(said).toEqual(['Close', 'Закрыть']));
+      await settle();
+      expect(roblox.calls).toHaveLength(1);
+    });
+
+    it('goes on in English when Roblox does not say', async () => {
+      const roblox = new FakeRoblox({ [LOCALE]: status(403) });
+      vi.stubGlobal('fetch', roblox.fetch);
+      document.head.insertAdjacentHTML('beforeend', '<meta name="user-data" data-userid="7">');
+      const { said } = await words('en');
+      await vi.waitFor(() => expect(roblox.calls).toHaveLength(1));
+      await settle();
+      expect(said).toEqual(['Close']);
+    });
+
+    it('gets the texts from the background script the first time', async () => {
+      textFiles({ de: GERMAN });
+      vi.spyOn(chrome.runtime, 'sendMessage').mockResolvedValue(GERMAN as never);
+      const { said } = await words('de');
+      await vi.waitFor(() => expect(said).toEqual(['Schließen']));
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledExactlyOnceWith({ texts: 'de' });
+    });
   });
 });
