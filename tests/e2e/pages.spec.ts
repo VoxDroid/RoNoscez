@@ -133,7 +133,7 @@ test('parts of a page are tidied away from the gear menu, and stay away', async 
   await expect(dialog.getByRole('switch', { name: 'Show News' })).toBeVisible();
   await expect(dialog.getByRole('switch', { name: /For you/ })).toHaveCount(0);
   await dialog.getByRole('switch', { name: 'Show Games' }).click();
-  await dialog.getByRole('switch', { name: 'Show Links at the bottom' }).click();
+  await dialog.getByRole('switch', { name: 'Show Links at the bottom of the page' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByText('About Games')).toBeHidden();
   await expect(page.locator('#footer-container')).toBeHidden();
@@ -146,4 +146,56 @@ test('parts of a page are tidied away from the gear menu, and stay away', async 
   await expect(page.getByText('About News')).toBeVisible();
   await expect(page.getByText('About For you')).toBeVisible();
   expect(complaints).toEqual([]);
+});
+
+test('what Roblox recommends is hidden on every page with one switch, but never what is paid for', async ({
+  visit,
+  store,
+  complaints,
+}) => {
+  await store({ tidy: { everywhere: ['recommended'] } });
+  const row = (more = '') => `<div data-testid="home-page-game-grid"><h2>Recommended For You</h2><p>Games</p>${more}</div>`;
+  const home = await visit('/home', shell(`<div id="HomeContainer">${row()}</div>`));
+  await expect(home.getByText('Games')).toBeHidden();
+  const paid = await visit('/home', shell(`<div id="HomeContainer">${row('<div class="sponsored-tile">Ad</div>')}</div>`));
+  await expect(paid.getByText('Games')).toBeVisible();
+  const item = await visit(
+    '/catalog/5/Hat',
+    shell(
+      '<h1>Hat</h1><div id="item-recommendations-container"><div class="recommendations-container"><h1>Recommendations</h1></div></div>',
+    ),
+  );
+  await expect(item.getByRole('heading', { name: 'Hat' })).toBeVisible();
+  await expect(item.getByRole('heading', { name: 'Recommendations' })).toBeHidden();
+  expect(complaints).toEqual([]);
+});
+
+test('a window keeps its shape while it fades away', async ({ visit }) => {
+  const page = await visit('/somewhere', shell('<div id="content"><div><h2>News</h2><p>About News</p></div></div>'));
+  await page.getByRole('button', { name: 'Tidy this page' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.waitForTimeout(500);
+  const shapes = page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const seen: string[] = [];
+        const look = () => {
+          const dialog = document.querySelector<HTMLElement>('dialog.rn');
+          if (!dialog?.getClientRects().length) return resolve(seen);
+          seen.push(
+            `${dialog.offsetWidth}x${dialog.offsetHeight}, title over ${dialog.children[1]?.className}: ${
+              (dialog.children[0] as HTMLElement).offsetTop < (dialog.children[1] as HTMLElement).offsetTop
+            }`,
+          );
+          requestAnimationFrame(look);
+        };
+        look();
+      }),
+  );
+  await page.keyboard.press('Escape');
+  const seen = await shapes;
+  // It takes some pictures to fade, and it is the same in all of them.
+  expect(seen.length).toBeGreaterThan(2);
+  expect([...new Set(seen)]).toHaveLength(1);
+  expect(seen[0]).toContain('true');
 });

@@ -4,15 +4,15 @@ import { $, $$, byName, page, run, textOf } from '../../../support/feature.ts';
 
 const HOME = 'https://www.roblox.com/home';
 const entry = (href: string, label: string) =>
-  `<li><a href="${href}"><span class="size-1000"></span><span class="text-truncate-end">${label}</span></a></li>`;
+  `<li><a class="entry" href="${href}"><div role="presentation"></div><span class="icon size-1000"></span><span class="text-truncate-end">${label}</span></a></li>`;
 const ENTRIES = `<li><a href="/users/profile"><span class="size-1800"></span>me</a></li>
   ${entry('https://www.roblox.com/home', 'Home')}${entry('/users/friends#!/requests', 'Friends')}${entry('/trades', 'Trade')}
-  <li><button>Official Store</button></li><li><a href="/games/5/event"><img alt=""></a></li>`;
+  <li><button><span class="size-1000"></span>Official Store</button></li><li><a href="/games/5/event"><img alt=""></a></li>`;
 const HTML = `<div class="left-nav"><div><nav><ul>${ENTRIES}</ul></nav></div></div>`;
 const list = () => $('.left-nav ul');
 const shown = () =>
   ([...list().children] as HTMLElement[])
-    .filter((item) => !item.classList.contains('rn-row-off'))
+    .filter((item) => !item.matches('.rn-row-off, .rn-arrange-menu'))
     .sort((a, b) => Number(a.style.order) - Number(b.style.order))
     .map((item) => textOf(item));
 
@@ -55,6 +55,47 @@ describe('arranging the menu', () => {
     expect(errors).toEqual([]);
   });
 
+  it('is an entry like the others, made of the same parts, below the last one with an icon', async () => {
+    page(HTML.replace(ENTRIES, `${entry('/home', 'Home')}<li><a href="/games/5/event"><img alt=""></a></li>`));
+    await run('menuEntries', HOME);
+    await vi.waitFor(() => byName('Arrange menu'));
+    const own = $('.rn-arrange-menu');
+    expect(own.previousElementSibling?.textContent).toBe('Home');
+    expect(own.nextElementSibling?.querySelector('img')).not.toBeNull();
+    const button = $('button', own);
+    expect(button.className).toBe('entry');
+    expect([...button.children].map((part) => part.getAttribute('role') ?? part.className)).toEqual([
+      'presentation',
+      'icon size-1000',
+      'text-truncate-end',
+    ]);
+    expect($$('svg', button)).toHaveLength(1);
+  });
+
+  it('is there too when Roblox draws its entries in another way', async () => {
+    await open('<div class="left-nav"><nav><ul><li><a href="/home">Home</a></li><li>text</li></ul></nav></div>');
+    expect($('.rn-arrange-menu').previousElementSibling?.textContent).toBe('Home');
+  });
+
+  it('is not in a menu without entries', async () => {
+    await chrome.storage.local.set({ menu: { order: ['/trades'], hidden: [] } });
+    page('<div class="left-nav"><nav><ul><li>text</li></ul></nav></div>');
+    const { errors } = await run('menuEntries', HOME);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect($$('.rn-arrange-menu')).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('stays below the entries, above the picture, however they are arranged', async () => {
+    await chrome.storage.local.set({ menu: { order: ['/trades', '/home'], hidden: [] } });
+    await open();
+    const order = (element: Element) => Number((element as HTMLElement).style.order);
+    await vi.waitFor(() => expect(order($('[href="/trades"]').parentElement as Element)).toBeGreaterThan(0));
+    const withIcon = $$('.left-nav li:has(.size-1000):not(.rn-arrange-menu)').map(order);
+    expect(order($('.rn-arrange-menu'))).toBe(Math.max(...withIcon));
+    expect(order($('.left-nav li:has(img)'))).toBeGreaterThan(order($('.rn-arrange-menu')));
+  });
+
   it('starts as it was left, also for entries that come later', async () => {
     await chrome.storage.local.set({ menu: { order: ['/trades', '/home'], hidden: [] } });
     await open();
@@ -80,7 +121,7 @@ describe('arranging the menu', () => {
     const { stop } = await open();
     await vi.waitFor(() => expect($$('.rn-row-off')).toHaveLength(1));
     stop();
-    expect($$('.rn, .rn-row-off, .left-nav [style*="order"]')).toHaveLength(0);
+    expect($$('.rn, .rn-arrange-menu, .rn-row-off, .left-nav [style*="order"]')).toHaveLength(0);
   });
 
   it('adds nothing when it is turned off while it reads what was saved', async () => {

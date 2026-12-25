@@ -165,6 +165,8 @@ describe('the shape of a page before it has content', () => {
     ['/home', '<div class="grid-item-container"></div>'],
     ['/users/7/profile', '<h2>About</h2>'],
     ['/trades', '<table></table>'],
+    ['/users/1/inventory', '<div class="request-error-page-content"></div>'],
+    ['/report-abuse/', '<div id="abuse-report-web-platform-web-app"><p class="error-message"></p></div>'],
   ])('is not drawn on %s when the content is there already', async (path, ready) => {
     content(ready);
     await run('headStart', path);

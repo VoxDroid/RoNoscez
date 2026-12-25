@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { sortThings } from '../../../../src/features/marketplace/inventory.ts';
-import { $, $$, byName, choose, page, run, textOf } from '../../../support/feature.ts';
+import { $, $$, byName, choose, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 import { item, pause, read, saveElsewhere } from './fixtures.ts';
 
@@ -93,6 +93,23 @@ describe('the inventory on the page', () => {
     expect(byName('Show everything').getAttribute('aria-expanded')).toBe('false');
     await pause(10);
     expect(roblox.calls).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it('is on your own inventory as the menu opens it, without a number in the address', async () => {
+    signIn(42);
+    page('<div id="inventory-container"><h1>Inventory</h1></div>');
+    const { roblox } = await run('inventorySearch', 'https://www.roblox.com/users/inventory', ROUTES);
+    await vi.waitFor(() => expect($$('.rn-inventory-bar')).toHaveLength(1));
+    press();
+    await vi.waitFor(() => expect(roblox.to(CATEGORIES)).toHaveLength(1));
+  });
+
+  it('is not there without a number when nobody is signed in', async () => {
+    page('<div id="inventory-container"><h1>Inventory</h1></div>');
+    const { errors } = await run('inventorySearch', 'https://www.roblox.com/users/inventory', ROUTES);
+    await pause(10);
+    expect($$('.rn-inventory-bar')).toHaveLength(0);
     expect(errors).toEqual([]);
   });
 

@@ -12,7 +12,8 @@ export type Page =
   | { kind: 'communities' }
   | { kind: 'transactions' }
   | { kind: 'trades' }
-  | { kind: 'inventory'; id: number }
+  /** Without an id it is your own. That is where the menu leads. */
+  | { kind: 'inventory'; id: number | null }
   | { kind: 'avatar' }
   | { kind: 'badge'; id: number }
   | { kind: 'other' };
@@ -27,7 +28,8 @@ const LOCALE = /^\/(?!my\/avatar)[a-z]{2}(?:-[a-z]{2,4})?(?=\/)/i;
 /** The path of a page without its language. */
 export const pathOf = (url: string | URL): string => new URL(url).pathname.replace(LOCALE, '');
 
-const LIST = /^\/charts\/v2\/([\w-]+)/i;
+/** One chart, or a row of Home behind its "See All", which has v2 in its address. */
+const LIST = /^\/charts\/(?:v2\/)?([\w-]+)/i;
 const ROUTES: Route[] = [
   [/^\/home\/?$/i, () => ({ kind: 'home' })],
   [/^\/(?:charts|discover)(?:\/|$)/i, () => ({ kind: 'charts' })],
@@ -42,6 +44,7 @@ const ROUTES: Route[] = [
   [/^\/communities\/?$/i, () => ({ kind: 'communities' })],
   [/^\/transactions\/?$/i, () => ({ kind: 'transactions' })],
   [/^\/(?:trades|users\/\d+\/trade)\/?$/i, () => ({ kind: 'trades' })],
+  [/^\/users\/inventory\/?$/i, () => ({ kind: 'inventory', id: null })],
   [/^\/users\/(\d+)\/inventory\/?$/i, (id) => ({ kind: 'inventory', id })],
   [/^\/my\/avatar\/?$/i, () => ({ kind: 'avatar' })],
   [/^\/badges\/(\d+)(?:\/|$)/i, (id) => ({ kind: 'badge', id })],

@@ -31,6 +31,8 @@ export const AHEAD = JSON.stringify({
 
 const CARDS =
   '.game-card, .grid-item-container, .item-card, .item-card-container, .avatar-card, .base-tile, .friends-carousel-tile, .section-content-off, .item-cards-empty, [data-testid*="skeleton" i], [class*="shimmer" i]';
+/** What Roblox puts there when there is no such page, or when something went wrong. */
+const SORRY = '.request-error-page-content, #abuse-report-web-platform-web-app .error-message';
 /** What there is to look at once a page of each shape is ready. A page of cards often has its title long before them. */
 const CONTENT = {
   tiles: CARDS,
@@ -56,7 +58,7 @@ export const headStart: Run<'headStart'> = async ({ options, signal, place, firs
   if (!options.shapes) return;
   const content = await first('#content');
   const shape = shapeOf(pathOf(location.href));
-  const ready = `#content :is(${CONTENT[shape]})`;
+  const ready = `#content :is(${CONTENT[shape]}, ${SORRY})`;
   // On the way through the site by its own links, the page is there already.
   if (document.querySelector(ready)) return;
   const shapes = h(

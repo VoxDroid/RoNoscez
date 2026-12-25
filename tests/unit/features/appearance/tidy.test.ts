@@ -7,6 +7,7 @@ const section = (title: string, more = '') => `<div class="section" data-of="${t
 const content = (html: string) => page(`${MENU}<div id="content">${html}</div><footer id="footer-container"></footer>`);
 const part = (title: string) => $(`[data-of="${title}"]`);
 const tidied = () => $$('.rn-tidied').map((element) => element.dataset['of']);
+const ALWAYS = ['Links at the bottom of the page', 'Recommendations'];
 const saved = async () => (await chrome.storage.local.get('tidy'))['tidy'];
 const frame = () => new Promise((resolve) => setTimeout(resolve, 40));
 const names = (html: string) => {
@@ -65,6 +66,17 @@ describe('the parts of a page', () => {
     expect(names(html)).toEqual([]);
   });
 
+  it('can have a big title too, when it is not the first one', () => {
+    expect(names('<div><h1>Red Hat</h1></div><div><h1>Reviews</h1></div>')).toEqual(['Reviews']);
+  });
+
+  it.each(['item-list-container-recommendations', 'item-recommendations-container'])(
+    'do not offer #%s, which has a switch for every page',
+    (id) => {
+      expect(names(`<div id="${id}"><h2>Recommended</h2></div><div><h2>About</h2></div>`)).toEqual(['About']);
+    },
+  );
+
   it('are listed once for one title', () => {
     expect(names('<div id="a"><h2>Twice</h2></div><div id="b"><h2>Twice</h2></div>')).toEqual(['Twice']);
   });
@@ -82,18 +94,20 @@ describe('tidy pages', () => {
     return $<HTMLDialogElement>('dialog');
   };
   const labels = (dialog: Element) => $$('.rn-row strong', dialog).map(textOf);
+  const now = (dialog: Element) => $$('.rn-row p', dialog).map(textOf);
+  const everywhere = () => document.documentElement.getAttribute('data-rn-tidy');
 
   it('offers the parts of the page in the menu behind the gear, and hides what is turned off', async () => {
     content(`${section('About') + section('Recommended')}<div data-of="gone"><h2 data-unseen>Unseen</h2></div>`);
     const { errors } = await run('tidyPages', '/games/1/x');
     const dialog = open();
-    expect(labels(dialog)).toEqual(['About', 'Recommended', 'Links at the bottom']);
-    expect(dialog.textContent).toContain('It stays like that on every page of this kind.');
-    expect($$('.rn-row p', dialog).map(textOf)).toEqual(['On every page']);
-    expect(dialog.querySelector('.rn-empty')).toBeNull();
+    expect(labels(dialog)).toEqual([...ALWAYS, 'About', 'Recommended']);
+    expect($$('.rn-group-title', dialog).map(textOf)).toEqual(['On every page', 'On pages like this one']);
+    expect(now(dialog)).toEqual(['Shown', 'Shown', 'Shown', 'Shown']);
 
     byName('Show Recommended', dialog).click();
     expect(tidied()).toEqual(['Recommended']);
+    expect(now(dialog)).toEqual(['Shown', 'Shown', 'Shown', 'Hidden']);
     await vi.waitFor(async () => expect(await saved()).toEqual({ experience: ['Recommended'] }));
 
     byName('Show About', dialog).click();
@@ -110,23 +124,26 @@ describe('tidy pages', () => {
     await run('tidyPages', '/games/1/x');
     await vi.waitFor(() => expect(tidied()).toEqual(['About']));
     const dialog = open();
-    expect(labels(dialog)).toEqual(['About', 'Links at the bottom']);
+    expect(labels(dialog)).toEqual([...ALWAYS, 'About']);
     expect(byName('Show About', dialog).getAttribute('aria-checked')).toBe('false');
   });
 
-  it('hides the links at the bottom on every page', async () => {
+  it('hides the links at the bottom, and what Roblox recommends, on every page', async () => {
     content('');
     const { stop } = await run('tidyPages', '/trades');
     await frame();
-    byName('Show Links at the bottom', open()).click();
-    expect(document.documentElement.hasAttribute('data-rn-no-footer')).toBe(true);
+    const dialog = open();
+    byName('Show Links at the bottom of the page', dialog).click();
+    expect(everywhere()).toBe('footer');
     await vi.waitFor(async () => expect(await saved()).toEqual({ everywhere: ['footer'] }));
+    byName('Show Recommendations', dialog).click();
+    expect(everywhere()).toBe('footer recommended');
     history.pushState(null, '', '/home');
     dispatchEvent(new PopStateEvent('popstate'));
     await frame();
-    expect(document.documentElement.hasAttribute('data-rn-no-footer')).toBe(true);
+    expect(everywhere()).toBe('footer recommended');
     stop();
-    expect(document.documentElement.hasAttribute('data-rn-no-footer')).toBe(false);
+    expect(everywhere()).toBeNull();
   });
 
   it('keeps what another tab changed for other pages, and what was chosen before everything was read', async () => {
@@ -153,17 +170,18 @@ describe('tidy pages', () => {
     page(MENU);
     await run('tidyPages', '/trades');
     const dialog = open();
-    expect(labels(dialog)).toEqual(['Links at the bottom']);
-    expect($('.rn-empty', dialog).textContent).toBe('This page has no parts that can be left out.');
+    expect(labels(dialog)).toEqual(ALWAYS);
+    expect(textOf($('.rn-lead', dialog))).toBe('This page has no other parts that can be hidden.');
   });
 
   it('leaves the rows of Home to the place that arranges them', async () => {
     content(section('Continue'));
     await run('tidyPages', '/home');
     const dialog = open();
-    expect(labels(dialog)).toEqual(['Links at the bottom']);
-    expect(dialog.textContent).toContain('press Arrange Home on that page');
-    expect(dialog.querySelector('.rn-empty')).toBeNull();
+    expect(labels(dialog)).toEqual(ALWAYS);
+    expect(textOf($('.rn-lead', dialog))).toBe(
+      'The other rows of Home have a place of their own: press Arrange rows at the top of that page.',
+    );
   });
 
   it('does not offer what is paid for, and never hides it, whatever is saved', async () => {
@@ -172,7 +190,7 @@ describe('tidy pages', () => {
     await run('tidyPages', '/games/1/x');
     await frame();
     expect(tidied()).toEqual([]);
-    expect(labels(open())).toEqual(['Links at the bottom']);
+    expect(labels(open())).toEqual(ALWAYS);
   });
 
   it('brings a hidden part back when something paid for arrives in it', async () => {
@@ -238,7 +256,7 @@ describe('tidy pages', () => {
     content(section('&lt;img id="bad"&gt;'));
     await run('tidyPages', '/games/1/x');
     const dialog = open();
-    expect(labels(dialog)[0]).toBe('<img id="bad">');
+    expect(labels(dialog).at(-1)).toBe('<img id="bad">');
     expect(dialog.querySelector('img')).toBeNull();
   });
 });

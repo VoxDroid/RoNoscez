@@ -5,15 +5,17 @@ import { matchPage, onNavigate, pathOf } from '../../core/router.ts';
 import type { Run } from '../../core/runtime.ts';
 import { LONGEST_NAME } from '../../core/vault.ts';
 import { toggle } from '../../ui/controls.ts';
-import { empty } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { isPaid, PAID } from '../home/card.ts';
 import { gearEntry } from './link.ts';
 
-const TITLES = 'h2, h3';
+const TITLES = 'h1, h2, h3';
 /** Saved under this name instead of a kind of page, because it is on all of them. */
 const EVERYWHERE = 'everywhere';
-const FOOTER = 'footer';
+/** What there is on many pages. The style sheet knows where, so it is out of sight before anybody sees it. */
+const ALWAYS = ['footer', 'recommended'] as const;
+/** What the second one is about. On a page it is not offered once more. */
+const RECOMMENDED = '#item-list-container-recommendations, #item-recommendations-container';
 
 /** What the parts of a page are saved under: they are the same on every page of a kind. */
 export function placeName(address: string): string {
@@ -30,13 +32,17 @@ const own = (title: Element) => !title.closest('.rn, li, a, dialog, [role=dialog
  */
 export function partsOf(content: Element): Map<string, HTMLElement> {
   const parts = new Map<string, HTMLElement>();
-  for (const title of [...content.querySelectorAll<HTMLElement>(TITLES)].filter(own)) {
+  const titles = [...content.querySelectorAll<HTMLElement>(TITLES)].filter(own);
+  // The first big title is the one of the page. Roblox has more of them, for parts such as "Recommendations".
+  const main = titles.find((title) => title.localName === 'h1');
+  for (const title of titles) {
+    if (title === main || title.closest(RECOMMENDED)) continue;
     const name = String(title.textContent)
       .trim()
       .replace(/\s*\([\d.,+]+\)$/, '')
       .slice(0, LONGEST_NAME);
     let part: HTMLElement = title;
-    const alone = (around: Element) => [...around.querySelectorAll(`h1, ${TITLES}`)].filter(own).length === 1;
+    const alone = (around: Element) => titles.filter((other) => around.contains(other)).length === 1;
     while (part.parentElement && part.parentElement !== content && alone(part.parentElement)) part = part.parentElement;
     // Next to other things without anything around it, it is only a line of text.
     if (!name || part === title || parts.has(name) || isPaid(part) || /sponsored/i.test(name)) continue;
@@ -51,12 +57,12 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
   let saved: Record<string, string[]> = {};
   let touched: HTMLElement[] = [];
   const hidden = (where: string) => saved[where] ?? [];
-  const markFooter = markRoot('data-rn-no-footer', () => (hidden(EVERYWHERE).includes(FOOTER) ? '' : null), signal);
+  const markAlways = markRoot('data-rn-tidy', () => hidden(EVERYWHERE).join(' ') || null, signal);
 
   const apply = () => {
     for (const part of touched) part.classList.remove('rn-tidied');
     touched = [];
-    markFooter();
+    markAlways();
     const names = hidden(placeName(location.href));
     const content = document.querySelector('#content');
     if (names.length === 0 || !content) return;
@@ -92,24 +98,42 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
       // Another tab may have changed another kind of page.
       void vault.tidy.update((all) => ({ ...all, ...next }));
     };
-    const line = (at: string, name: string, label: string) =>
-      h(
+    /** A switch for one part. Its line says what is so now, because "on" could mean either. */
+    const line = (at: string, name: string, label: string) => {
+      const now = h('p');
+      const say = (on: boolean) => {
+        now.textContent = t(on ? 'partShown' : 'partHidden');
+      };
+      say(!hidden(at).includes(name));
+      return h(
         'li',
         { class: 'rn-row' },
-        h('div', { class: 'rn-row-text' }, h('strong', {}, label), at === EVERYWHERE && h('p', {}, t('onEveryPage'))),
-        toggle(t('showRow', label), !hidden(at).includes(name), (on) => change(at, name, on)),
+        h('div', { class: 'rn-row-text' }, h('strong', {}, label), now),
+        toggle(t('showRow', label), !hidden(at).includes(name), (on) => {
+          change(at, name, on);
+          say(on);
+        }),
       );
+    };
     openDialog(
       t('tidyPage'),
       [
-        h('p', { class: 'rn-lead' }, t(where === 'home' ? 'tidyHome' : 'tidyAbout')),
+        h('h3', { class: 'rn-group-title' }, t('onEveryPage')),
         h(
           'ul',
           { class: 'rn-rows' },
-          names.map((name) => line(where, name, name)),
-          line(EVERYWHERE, FOOTER, t('footer')),
+          ALWAYS.map((name) => line(EVERYWHERE, name, t(`tidy_${name}`))),
         ),
-        names.length === 0 && where !== 'home' && empty(t('tidyNothing')),
+        h('h3', { class: 'rn-group-title' }, t('onPagesLikeThis')),
+        where === 'home'
+          ? h('p', { class: 'rn-lead' }, t('tidyHome'))
+          : names.length > 0
+            ? h(
+                'ul',
+                { class: 'rn-rows' },
+                names.map((name) => line(where, name, name)),
+              )
+            : h('p', { class: 'rn-lead' }, t('tidyNothing')),
       ],
       signal,
     );

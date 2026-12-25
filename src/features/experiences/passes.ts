@@ -6,7 +6,7 @@ import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { whenVisible } from '../../core/visible.ts';
 import { button, select } from '../../ui/controls.ts';
-import { empty, facts, loadInto, moreList, panel, pill } from '../../ui/layout.ts';
+import { facts, loadInto, moreList, panel, pill } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
 import { robux } from '../../ui/robux.ts';
@@ -59,7 +59,7 @@ export const experiencePasses: Run<'experiencePasses'> = async (context) => {
     openDialog(t('passes'), [h('div', { class: 'rn-toolbar' }, select(t('sort'), sorts, 'cheapest', draw)), area], signal);
   };
 
-  place(root, 'prepend', store);
+  const remove = place(root, 'prepend', store);
   await whenVisible(root, signal);
   await loadInto({
     into: body,
@@ -69,7 +69,11 @@ export const experiencePasses: Run<'experiencePasses'> = async (context) => {
       return { passes: data.filter((pass) => pass.isForSale || pass.isOwned), complete };
     },
     show: ({ passes, complete }) => {
-      if (passes.length === 0) return empty(t('noPasses'), 'ticket');
+      // Roblox says so itself, right below.
+      if (passes.length === 0) {
+        remove();
+        return null;
+      }
       detail.textContent = `${full(passes.length)}${complete ? '' : '+'}`;
       const sum = totals(passes);
       fill(actions, button({ label: t('seeAll'), size: 'small', onClick: () => list(passes) }));

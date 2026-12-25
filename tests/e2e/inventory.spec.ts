@@ -94,3 +94,14 @@ test('a whole inventory is searched and filtered on its page, with the keyboard 
   await expect(toggle).toBeFocused();
   expect(complaints).toEqual([]);
 });
+
+test('the search is on your own inventory too, which the menu opens without a number', async ({ visit, complaints }) => {
+  const own = html.replace(
+    '<meta name="csrf-token"',
+    '<meta name="user-data" data-userid="42" data-name="tester"><meta name="csrf-token"',
+  );
+  const page = await visit('/users/inventory', own, answers);
+  await page.getByRole('searchbox', { name: 'Search this inventory' }).fill('hat');
+  await expect(page.locator('.rn-inventory .rn-tile-name')).toHaveText(['Blue Hat', 'Red Hat']);
+  expect(complaints).toEqual([]);
+});

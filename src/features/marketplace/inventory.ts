@@ -1,5 +1,5 @@
 import { type Item, isLimited, priceOf } from '../../api/items.ts';
-import type { Owned } from '../../api/users.ts';
+import { currentUser, type Owned } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
 import { day, full, moment } from '../../core/format.ts';
 import { together } from '../../core/http.ts';
@@ -59,8 +59,10 @@ function keepIn(into: Element, wanted: readonly Element[]): void {
  * somebody comes near it.
  */
 export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signal, place, first }) => {
-  const { id } = page as { id: number };
   const heading = await first('#inventory-container h1');
+  // Who is signed in is only known once the page is there.
+  const id = (page as { id: number | null }).id ?? currentUser();
+  if (id === null) return;
   let things: Thing[] = [];
   let complete = true;
   const items = new Map<number, Item>();

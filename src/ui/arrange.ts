@@ -57,10 +57,12 @@ export interface ArrangeOptions {
   /** The element with the rows. Looked up every time, because Roblox may have drawn it again. */
   parentNow: () => HTMLElement | null;
   findRows: (parent: Element) => Row[];
+  /** Runs after everything has its place. */
+  applied?: () => void;
 }
 
 /** Lets people put the parts of a page in another order, and leave some out. */
-export async function arranger({ cell, title, signal, parentNow, findRows }: ArrangeOptions) {
+export async function arranger({ cell, title, signal, parentNow, findRows, applied }: ArrangeOptions) {
   let saved: Arrangement = { order: [], hidden: [] };
   let touched: HTMLElement[] = [];
 
@@ -112,6 +114,7 @@ export async function arranger({ cell, title, signal, parentNow, findRows }: Arr
       if (!child.matches('.rn')) above = slots.has(child) || parts.has(child) ? child : null;
       else if (above) child.style.order = above.style.order;
     }
+    applied?.();
   };
 
   let waiting = false;

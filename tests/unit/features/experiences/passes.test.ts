@@ -166,11 +166,15 @@ describe('experience passes', () => {
   it.each([
     ['an empty list', []],
     ['only passes that nobody can buy', [pass(1, 'Gone', 5, { isForSale: false })]],
-  ])('says there are no passes for %s', async (_, passes) => {
-    await open({ [PASSES]: { gamePasses: passes } });
-    await vi.waitFor(() => expect(textOf($('.rn-passes .rn-empty'))).toBe('This experience sells no passes.'));
-    expect($$('.rn-passes button')).toHaveLength(0);
-    expect(textOf($('.rn-passes .rn-panel-detail'))).toBe('');
+  ])('leaves it to Roblox to say that there are none for %s', async (_, passes) => {
+    let asked = false;
+    const answer = () => {
+      asked = true;
+      return { gamePasses: passes };
+    };
+    await open({ [PASSES]: answer });
+    await vi.waitFor(() => expect(asked).toBe(true));
+    await vi.waitFor(() => expect($$('.rn-passes')).toHaveLength(0));
   });
 
   it('offers another try after an error', async () => {

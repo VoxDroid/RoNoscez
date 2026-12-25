@@ -141,19 +141,6 @@ describe('the search in all charts', () => {
     expect([searchParams.get('device'), searchParams.get('country')]).toEqual([device, country]);
   });
 
-  it.each([
-    ['/charts/up-and-coming', ['Sword Fight', 'Obby Tower']],
-    ['/charts/unknown', ['Obby Tower', 'Sword Fight', 'Cafe Tycoon']],
-    ['/charts', ['Obby Tower', 'Sword Fight', 'Cafe Tycoon']],
-  ])('looks in what %s is about', async (path, expected) => {
-    await open(`https://www.roblox.com${path}`);
-    await pick('Sort by', 'players');
-    await pick('Sort by', 'place');
-    await type(' ');
-    await pick('Playing', 'few');
-    expect(names()).toEqual(expected);
-  });
-
   it('finds by name, with cards that link to the experiences', async () => {
     await open();
     await type('tycoon');
@@ -495,10 +482,7 @@ describe('charts that take their time or fail', () => {
   it('loads again when the address asks for other charts', async () => {
     const { roblox } = await open();
     await type('o');
-    await go('/charts/up-and-coming');
-    expect(names()).toEqual(['Sword Fight', 'Obby Tower']);
-    expect(chips()).toEqual([]);
-    await go('/charts/up-and-coming#top');
+    await go('/charts?genre=all#top');
     expect(roblox.to(SORTS)).toHaveLength(1);
     await go('/charts?device=phone');
     expect(roblox.to(SORTS)).toHaveLength(2);
@@ -584,6 +568,16 @@ describe('one long list, such as Continue', () => {
     expect($('option[value="place"]', byName('Sort by')).textContent).toBe('As Roblox has it');
     expect(roblox.to(SORTS)).toHaveLength(0);
     expect(errors).toEqual([]);
+  });
+
+  it('is on the page of one chart too, below what Roblox says about it', async () => {
+    page(
+      '<div class="header-section"><h1>Trending</h1><p>About</p></div><div class="game-sort-detail-container"><div class="game-grid"></div></div>',
+    );
+    await run('chartFinder', 'https://www.roblox.com/charts/top-trending?device=computer', listRoutes());
+    await rest();
+    expect($('.header-section').nextElementSibling?.matches('.rn-finder')).toBe(true);
+    expect(box().placeholder).toBe('Find in this list');
   });
 
   it('finds what is on the page, with what Roblox says about each', async () => {

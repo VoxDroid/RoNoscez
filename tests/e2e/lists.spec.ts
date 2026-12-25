@@ -213,7 +213,12 @@ test('an entry of the menu can be hidden, and stays hidden', async ({ visit, com
   const entry = (name: string) => `<li><a href="/${name.toLowerCase()}"><span class="text-truncate-end">${name}</span></a></li>`;
   const html = shell(`<div class="left-nav"><nav><ul>${['Home', 'Messages', 'Trade'].map(entry).join('')}</ul></nav></div>`, ME);
   const page = await visit('/home', html);
-  await page.getByRole('button', { name: 'Arrange menu' }).click();
+  const own = page.getByRole('button', { name: 'Arrange menu' });
+  // It looks like the entries above it.
+  const [mine, theirs] = [await own.boundingBox(), await page.getByRole('link', { name: 'Trade' }).boundingBox()];
+  expect(mine?.x).toBe(theirs?.x);
+  expect(mine?.y).toBeGreaterThan(theirs?.y ?? 0);
+  await own.click();
   await page
     .getByRole('dialog')
     .getByRole('switch', { name: /Messages/ })

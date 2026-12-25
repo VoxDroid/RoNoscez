@@ -768,9 +768,13 @@
   scale: 1;
 }
 
+/* The direction stays while the window closes. Otherwise its title would jump next to what is in it for that moment. */
+.rn-dialog {
+  flex-direction: column;
+}
+
 .rn-dialog[open] {
   display: flex;
-  flex-direction: column;
 }
 
 :is(.rn-dialog, .rn-palette)[open]::backdrop {
@@ -1978,15 +1982,15 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   margin-top: 16px;
 }
 
-.rn.rn-arrange-menu {
-  margin-top: 8px;
-  transition: opacity 160ms;
-}
-
-[data-rn-menu="folded"] .rn-arrange-menu,
-[data-rn-menu="peek"]:not(:hover, :has(:focus-visible)) .rn-arrange-menu {
-  opacity: 0;
-  pointer-events: none;
+/* An entry of the menu like the others: the classes of Roblox give it its size, and it folds by the same rules. */
+.rn-arrange-menu > button {
+  width: 100%;
+  padding-block: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
 /* What Roblox adds without a title, such as the dots while it reads on, belongs at the end. */
@@ -2167,7 +2171,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 /* Somebody paid for a place in a row, so a row like that stays. */
 [data-rn-finding]
-  :is(.games-list-container, .game-sort-detail-grid-container):not(
+  :is(.games-list-container, .game-sort-detail-grid-container, .game-sort-detail-container .game-grid):not(
     :has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i])
   ) {
   display: none;
@@ -2712,7 +2716,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 /* Parts of a page that somebody does not want to see */
 
 .rn-tidied,
-[data-rn-no-footer] :is(#footer-container, footer.container-footer) {
+[data-rn-tidy~="footer"] :is(#footer-container, footer.container-footer),
+[data-rn-tidy~="recommended"]
+  :is(
+    #item-list-container-recommendations,
+    #item-recommendations-container .recommendations-container:not(.sponsored-layer),
+    [data-testid="home-page-game-grid"]
+  ):not(:has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i])) {
   display: none !important;
 }
 
@@ -2739,4 +2749,20 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 .rn .rn-chips-more {
   margin-top: -6px;
+}
+
+.rn .rn-group-title {
+  margin: 4px 0 2px;
+  padding: 0 8px;
+  color: var(--rn-faint);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rn .rn-rows + .rn-group-title {
+  margin-top: 16px;
+}
+
+.rn .rn-group-title + .rn-lead {
+  padding: 4px 8px 8px;
 }

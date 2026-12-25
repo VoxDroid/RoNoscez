@@ -126,6 +126,22 @@ test('a long list such as Continue is searched too, also while Roblox is still a
   expect(complaints).toEqual([]);
 });
 
+test('the page of one chart has the search too, in the place of its list', async ({ visit, complaints }) => {
+  const list = shell(
+    `<div class="header-section"><h1>Trending</h1><p>About</p></div>
+    <div class="game-sort-detail-container"><div class="game-grid"><ul>${card(1, 'Obby Tower')}${card(2, 'Cafe Tycoon')}</ul></div></div>`,
+  );
+  const page = await visit('/charts/top-trending?device=computer', list);
+  const theirs = page.locator('.game-grid');
+  await expect(theirs).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Find in this list' }).fill('cafe');
+  await expect(page.locator('.rn-found .game-card-name')).toHaveText(['Cafe Tycoon']);
+  await expect(theirs).toBeHidden();
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect(theirs).toBeVisible();
+  expect(complaints).toEqual([]);
+});
+
 test('a row of Home that Roblox split in two is one row with one title', async ({ visit, complaints }) => {
   const row = (id: string, title: string) =>
     `<div id="${id}"><div class="home-sort-header-container"><h2>${title}</h2></div><p>Cards of ${id}</p></div>`;

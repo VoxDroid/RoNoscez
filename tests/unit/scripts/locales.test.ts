@@ -89,6 +89,7 @@ const DYNAMIC: Record<string, readonly string[]> = {
   players: charted('PLAYERS'),
   time: charted('TIMES'),
   order: charted('ORDERS'),
+  tidy: literals(/const ALWAYS = \[([^\]]*)\]/.exec(sources.get('src/features/appearance/tidy.ts') ?? '')?.[1] ?? ''),
   noteOn: CATALOG.notes.pages as readonly string[],
   section: [...SECTIONS, 'privacy'],
 };

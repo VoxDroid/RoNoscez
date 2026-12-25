@@ -42,9 +42,6 @@ function kept(key: string): Wish {
   }
 }
 
-/** Which chart the page is about, or an empty text for all of them. */
-const chartOf = (path: string) => /\/charts\/([\w-]+)/.exec(path)?.[1] ?? '';
-
 /** The cards that are on the page. Roblox has all of them there, but not much written on them. */
 function cardsOnPage(): Pick<Found, 'universeId' | 'placeId' | 'name'>[] {
   return [...document.querySelectorAll<HTMLAnchorElement>('.game-sort-detail-container a.game-card-link[id]')].flatMap((link) => {
@@ -58,9 +55,9 @@ function cardsOnPage(): Pick<Found, 'universeId' | 'placeId' | 'name'>[] {
 export const chartFinder: Run<'chartFinder'> = async ({ api, page, signal, place, each, first }) => {
   // Roblox's own search looks alike and has nothing to filter.
   if (!location.pathname.includes('/charts')) return;
-  /** The page behind "See All" on Home: one long list, such as Continue. */
+  /** The page behind "See All": one chart, or one long list such as Continue. */
   const { list: single } = page as { list?: string };
-  const anchor = await first(single ? '.game-sort-detail-container > h1' : '.filters-container');
+  const anchor = await first(single ? '.game-sort-detail-container > h1, .header-section' : '.filters-container');
   /** What is looked for in one list has nothing to do with another one. */
   const key = single ? `${KEPT}:${single}` : KEPT;
   let looking = kept(key);
@@ -344,8 +341,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, page, signal, place
     if (single) return loadList();
     const query = new URLSearchParams(location.search);
     const [device, country] = [query.get('device') ?? 'computer', query.get('country') ?? 'all'];
-    const chart = chartOf(location.pathname);
-    const wanted = [device, country, chart].join('|');
+    const wanted = [device, country].join('|');
     if (wanted === asked) return;
     asked = wanted;
     ready = false;
@@ -354,8 +350,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, page, signal, place
       const charts = await api.charts.all(device, country, signal);
       // The address can have moved on while Roblox was answering.
       if (wanted !== asked) return;
-      const one = charts.filter(({ sortId }) => sortId === chart);
-      all = gather(one.length > 0 ? one : charts);
+      all = gather(charts);
       ready = true;
       drawControls();
       await draw();
