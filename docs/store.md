@@ -24,7 +24,7 @@ be true for the code. When something changes, change it here first.
 >
 > Finding things
 > • Quick search on every page with Ctrl+K
-> • Filter and sort the charts by genre, players, rating and age
+> • Filter and sort the charts by genre, players, rating and how new they are
 > • Pin experiences to Home, arrange its rows and hide what you do not want
 >
 > Marketplace and Robux

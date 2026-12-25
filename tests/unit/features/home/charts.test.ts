@@ -300,7 +300,7 @@ describe('what needs every experience to be asked about', () => {
     ['old', ['Obby Tower'], 'Made 7 years ago'],
   ])('filters by age: %s', async (time, expected, said) => {
     await open();
-    await pick('Age', time);
+    await pick('Time', time);
     expect(names()).toEqual(expected);
     expect(textOf($$('.rn-card-lines small')[1])).toBe(said);
   });
@@ -336,7 +336,7 @@ describe('what needs every experience to be asked about', () => {
     );
     await pick('Sort by', 'visits');
     expect(names()).toEqual(['Cafe Tycoon', 'Obby Tower', 'Sword Fight']);
-    await pick('Age', 'new');
+    await pick('Time', 'new');
     expect(names()).toEqual(['Cafe Tycoon']);
     expect(errors).toEqual([]);
   });
@@ -431,7 +431,7 @@ describe('the wish that is kept', () => {
     for (const name of ['Playing', 'Rating', 'Maturity', 'Sort by']) {
       expect(byName(name).closest('label')?.hasAttribute('data-on')).toBe(true);
     }
-    expect(byName('Age').closest('label')?.hasAttribute('data-on')).toBe(false);
+    expect(byName('Time').closest('label')?.hasAttribute('data-on')).toBe(false);
   });
 
   it('can be let go even where its genre and maturity are not', async () => {

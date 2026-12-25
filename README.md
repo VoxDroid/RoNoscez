@@ -40,7 +40,7 @@ Also:
 - **Trades and Robux:** all your trades and who got more, every transaction in one
   list that you can save, and everything you ever spent, by year and by experience.
 - **Charts:** search and filter over 900 experiences at once, by genre, players,
-  rating and age.
+  rating and how new they are.
 - **Experiences:** badges by rarity with the date you won them, what all passes
   cost, and places that the page does not show.
 - **The site itself:** pages that open sooner and fade into each other, arrange Home
