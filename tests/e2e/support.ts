@@ -99,7 +99,7 @@ export const test = base.extend<Tools>({
         if (request.method() === 'OPTIONS') return route.fulfill({ status: 200, headers });
         if (!key) return route.fulfill({ status: 404, headers, json: { errors: [] } });
         const answer = all[key];
-        const json = typeof answer === 'function' ? answer({ url, body: request.postDataJSON() }) : answer;
+        const json = typeof answer === 'function' ? await answer({ url, body: request.postDataJSON() }) : answer;
         return route.fulfill({ headers, json });
       });
       await page.goto(`https://www.roblox.com${path}`);

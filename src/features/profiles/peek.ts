@@ -1,5 +1,5 @@
 import { currentUser } from '../../api/users.ts';
-import { h } from '../../core/dom.ts';
+import { fill, h } from '../../core/dom.ts';
 import { ago, day, full, moment, short } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import { isOnline, type Seen, sighting } from '../../core/online.ts';
@@ -41,42 +41,82 @@ function presence(seen: Seen, me: number, id: number): HTMLElement {
     h(
       'span',
       {},
-      now ? t('onlineNow') : person ? `${t('lastOnline', ago(person.at))} · ${moment(person.at)}` : t('notSeen'),
+      now ? t('onlineNow') : person ? t('lastOnline', ago(person.at)) : t('notSeen'),
       person?.game && h('small', {}, now ? person.game : t('lastPlaying', person.game)),
+      person && !now && h('small', {}, moment(person.at)),
     ),
   );
 }
+
+/** What the page itself already shows of somebody, which is there before Roblox answers. */
+function already({ link, tile }: PersonLink): { name: string; face: string | undefined } {
+  const inside = tile ?? link;
+  const pictures = [...inside.querySelectorAll('img')].map(({ src }) => src);
+  return {
+    name: inside.querySelector('.friends-carousel-display-name')?.textContent?.trim() ?? '',
+    face: pictures.find((src) => /^https:\/\/\w+\.rbxcdn\.com\/.*AvatarHeadshot/i.test(src)),
+  };
+}
+
+/** Runs when the answer is there, with null when there is none. */
+const answered = <T>(answer: Promise<T>, then: (value: T | null) => void): Promise<void> => answer.catch(() => null).then(then);
 
 /** A small window about a person, without opening their profile. */
 export const personPeek: Run<'personPeek'> = ({ api, vault, isOn, signal }) =>
   peek(
     {
       find: personAt,
-      draw: async ({ id }) => {
+      draw: async (card, show) => {
+        const { id } = card;
         const me = currentUser();
-        const [user, counts, insight, seen] = await Promise.all([
-          api.users.get(id, signal),
-          api.users.counts(id, signal),
-          me ? api.users.insight(id).catch(() => null) : null,
-          vault.seen.get(),
-        ]);
-        const isFriend = me && (insight?.friendsSince || sighting(seen, me, id));
-        return [
+        // Undefined is on its way, and null is not coming.
+        let user: Awaited<ReturnType<typeof api.users.get>> | null | undefined;
+        let counts: Awaited<ReturnType<typeof api.users.counts>> | null | undefined;
+        let insight: Awaited<ReturnType<typeof api.users.insight>> | undefined;
+        const asked = [
+          answered(api.users.get(id, signal), (value) => (user = value)),
+          answered(api.users.counts(id, signal), (value) => (counts = value)),
+          answered(me ? api.users.insight(id) : Promise.resolve(null), (value) => (insight = value)),
+        ];
+        const seen = await vault.seen.get();
+        const friend = me ? sighting(seen, me, id) : undefined;
+        const { name, face } = already(card);
+
+        const value = <T>(from: T | null | undefined, read: (from: T) => string) =>
+          from ? read(from) : from === null ? '–' : h('span', { class: 'rn-wait' });
+        const title = h('strong');
+        const handle = h('p');
+        const more = h('div');
+        const update = () => {
+          fill(title, (!user && name) || value(user, ({ displayName }) => displayName));
+          fill(handle, user !== null && value(user, ({ name: known }) => `@${known}`));
+          const isFriend = me && (insight?.friendsSince || friend);
+          fill(more, [
+            isFriend && isOn('lastOnline') && presence(seen, me, id),
+            facts(
+              { label: t('joined'), value: value(user, ({ created }) => day(created)) },
+              { label: t('friends'), value: value(counts, ({ friends }) => full(friends)) },
+              { label: t('followers'), value: value(counts, ({ followers }) => short(followers)) },
+              insight?.friendsSince || (friend && insight === undefined)
+                ? { label: t('friendsSinceLabel'), value: value(insight, ({ friendsSince }) => day(friendsSince as number)) }
+                : null,
+              insight?.mutual.length ? { label: t('mutualFriends'), value: full(insight.mutual.length) } : null,
+            ),
+          ]);
+          show();
+        };
+        update();
+        show([
           h(
             'div',
             { class: 'rn-peek-person' },
-            picture(api.thumbnails.get('AvatarHeadShot', id), 'round'),
-            h('div', {}, h('strong', {}, user.displayName), h('p', {}, `@${user.name}`)),
+            picture(face ? Promise.resolve(face) : api.thumbnails.get('AvatarHeadShot', id), 'round'),
+            h('div', {}, title, handle),
           ),
-          isFriend && isOn('lastOnline') && presence(seen, me, id),
-          facts(
-            { label: t('joined'), value: day(user.created) },
-            { label: t('friends'), value: full(counts.friends) },
-            { label: t('followers'), value: short(counts.followers) },
-            insight?.mutual.length ? { label: t('mutualFriends'), value: full(insight.mutual.length) } : null,
-            insight?.friendsSince ? { label: t('friendsSinceLabel'), value: day(insight.friendsSince) } : null,
-          ),
-        ];
+          more,
+        ]);
+        await Promise.all(asked.map((answer) => answer.then(update)));
+        if (!user && !counts && !friend) throw new Error('Nothing is known about them');
       },
     },
     signal,

@@ -12,13 +12,13 @@ export const cardPeek: Run<'cardPeek'> = ({ api, signal }) =>
   peek(
     {
       find: cardAt,
-      draw: async ({ placeId }) => {
+      draw: async ({ placeId }, show) => {
         const universeId = await api.experiences.ofPlace(placeId, signal);
-        if (!universeId) return null;
+        if (!universeId) return;
         const [details, votes] = await Promise.all([api.experiences.get(universeId), api.experiences.votes(universeId)]);
-        if (!details) return null;
+        if (!details) return;
         const share = rating(votes);
-        return [
+        show([
           h('strong', {}, details.name),
           h('p', {}, [t('by', details.creator.name), details.genre_l1].filter(Boolean).join(' · ')),
           facts(
@@ -29,7 +29,7 @@ export const cardPeek: Run<'cardPeek'> = ({ api, signal }) =>
             { label: t('updated'), value: ago(details.updated) },
             { label: t('created'), value: ago(details.created) },
           ),
-        ];
+        ]);
       },
     },
     signal,

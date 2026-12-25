@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PAUSE } from '../../../../src/ui/peek.ts';
+import { ASK, PAUSE } from '../../../../src/ui/peek.ts';
 import { $, $$, run, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 import { addCard, addElsewhere, experience, hover, saveElsewhere } from './fixtures.ts';
@@ -44,8 +44,11 @@ describe('peek', () => {
     const link = addCard(20, 'One');
     const { roblox } = await run('cardPeek', HOME, routes());
     hover(link);
-    await vi.advanceTimersByTimeAsync(PAUSE - 1);
+    await vi.advanceTimersByTimeAsync(ASK - 1);
     expect(roblox.calls).toHaveLength(0);
+    // It asks before it shows, so that most of it is there by then.
+    await vi.advanceTimersByTimeAsync(PAUSE - ASK);
+    expect(roblox.calls).not.toHaveLength(0);
     expect(windows()).toHaveLength(0);
     await rest();
     expect(windows()).toHaveLength(1);
@@ -102,7 +105,7 @@ describe('peek', () => {
     const elsewhere = addElsewhere();
     const { roblox } = await run('cardPeek', HOME, routes());
     hover(link);
-    await vi.advanceTimersByTimeAsync(PAUSE - 1);
+    await vi.advanceTimersByTimeAsync(ASK - 1);
     hover(elsewhere);
     await rest();
     expect(roblox.calls).toHaveLength(0);

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { personAt } from '../../../../src/features/profiles/peek.ts';
-import { PAUSE } from '../../../../src/ui/peek.ts';
+import { ASK, PAUSE } from '../../../../src/ui/peek.ts';
 import { $, $$, page, run, signIn, textOf } from '../../../support/feature.ts';
+import { status } from '../../../support/roblox.ts';
 import { hover } from '../home/fixtures.ts';
 
 const HOME = 'https://www.roblox.com/home';
@@ -69,8 +70,8 @@ describe('peeking at people', () => {
       'Joined: Jan 2, 2020',
       'Friends: 12',
       'Followers: 2.7M',
-      'Mutual friends: 1',
       'Friends since: May 6, 2024',
+      'Mutual friends: 1',
     ]);
     expect(errors).toEqual([]);
   });
@@ -108,13 +109,13 @@ describe('peeking at people', () => {
 
     it('says how long ago, at what time, and what they played', async () => {
       await look({ ago: HOUR, game: 'Tower' });
-      expect(textOf(line())).toMatch(/^Last online 1 hour ago · .+Playing Tower$/);
+      expect(textOf(line())).toMatch(/^Last online 1 hour agoPlaying Tower\w+, .+ at /);
       expect(openness()).toBe('1');
     });
 
     it('nearly closes the eye after a day', async () => {
       await look({ ago: 25 * HOUR, game: null });
-      expect(line()?.querySelector('small')).toBeNull();
+      expect(line()?.querySelectorAll('small')).toHaveLength(1);
       expect(openness()).toBe('0');
     });
 
@@ -137,6 +138,140 @@ describe('peeking at people', () => {
       await look(person, routes, on);
       expect($$('.rn-peek')).toHaveLength(1);
       expect(line()).toBeNull();
+    });
+  });
+
+  describe('while Roblox is still answering', () => {
+    const FACE = 'https://tr.rbxcdn.com/30DAY-AvatarHeadshot-AB/150/150/AvatarHeadshot/Webp/noFilter';
+    const tile = (src: string) =>
+      page(
+        `<div class="friends-carousel-tile"><a id="ann" href="/users/9/profile"><img src="${src}"></a><div class="friends-carousel-display-name"> Ann </div></div>`,
+      );
+    const late = () => {
+      const answers: Record<string, (value: unknown) => void> = {};
+      const routes = Object.fromEntries(
+        Object.keys({ ...ROUTES, [INSIGHTS]: 0 }).map((key) => [key, () => new Promise((resolve) => (answers[key] = resolve))]),
+      );
+      return { answers, routes };
+    };
+
+    it('shows what the page has already, and fills in the rest', async () => {
+      const at = Date.now();
+      await chrome.storage.local.set({
+        seen: { userId: 7, at, asked: at, people: { '7:9': { at: at - 3_600_000, game: null, placeId: null } } },
+      });
+      signIn(7);
+      tile(FACE);
+      const { answers, routes } = late();
+      const { roblox } = await run('personPeek', HOME, routes, {}, ['lastOnline']);
+      hover($('#ann'));
+      await vi.advanceTimersByTimeAsync(PAUSE + 5);
+      expect(textOf($('.rn-peek-person'))).toBe('Ann');
+      expect($('.rn-peek img').getAttribute('src')).toBe(FACE);
+      expect(roblox.to('thumbnails /v1/batch')).toHaveLength(0);
+      expect(textOf($('.rn-peek-presence'))).toMatch(/^Last online 1 hour ago/);
+      expect(read()).toEqual(['Joined: ', 'Friends: ', 'Followers: ', 'Friends since: ']);
+      const [head, face] = [$('.rn-peek-person'), $('.rn-peek img')];
+
+      answers['users /v1/users/9']?.(ROUTES['users /v1/users/9']);
+      await vi.advanceTimersByTimeAsync(5);
+      expect(read()[0]).toBe('Joined: Jan 2, 2020');
+      expect(textOf($('.rn-peek-person'))).toBe('Ann@ann');
+      answers[INSIGHTS]?.({ userInsights: [] });
+      await vi.advanceTimersByTimeAsync(5);
+      expect(read()).toHaveLength(3);
+      // What was there stays, so nothing blinks.
+      expect($('.rn-peek-person')).toBe(head);
+      expect($('.rn-peek img')).toBe(face);
+    });
+
+    it('asks for the picture when the page has another kind', async () => {
+      tile('https://tr.rbxcdn.com/30DAY-Avatar-AB/150/150/Avatar/Webp/noFilter');
+      const { roblox } = await run('personPeek', HOME, ROUTES);
+      hover($('#ann'));
+      await rest();
+      expect(roblox.to('thumbnails /v1/batch')).toHaveLength(1);
+    });
+
+    it('waits for a name that the page does not have', async () => {
+      page(LINK);
+      await run('personPeek', HOME, late().routes);
+      hover($('#ann'));
+      await rest();
+      expect($$('.rn-peek-person .rn-wait')).toHaveLength(2);
+    });
+
+    it('comes sooner for the next person', async () => {
+      page('<a id="ann" href="/users/9/profile">Ann</a><a id="bob" href="/users/8/profile">Bob</a><p id="gap"></p>');
+      const never = () => new Promise(() => undefined);
+      await run('personPeek', HOME, { 'users /v1/users/*': never, 'friends /v1/users/*/followers/count': never });
+      const open = () => $$('.rn-peek:not(.rn-leaving)').length;
+      hover($('#ann'));
+      await rest();
+      expect(open()).toBe(1);
+      hover($('#bob'));
+      expect(open()).toBe(0);
+      await vi.advanceTimersByTimeAsync(ASK + 5);
+      expect(open()).toBe(1);
+      hover($('#gap'));
+      await vi.advanceTimersByTimeAsync(1000);
+      hover($('#ann'));
+      await vi.advanceTimersByTimeAsync(ASK + 5);
+      expect(open()).toBe(0);
+    });
+  });
+
+  describe('when Roblox does not answer', () => {
+    const DOWN = Object.fromEntries(Object.keys(ROUTES).map((key) => [key, status(404)]));
+
+    it('shows what there is', async () => {
+      page(LINK);
+      await run('personPeek', HOME, { ...ROUTES, 'users /v1/users/9': status(404) });
+      hover($('#ann'));
+      await rest();
+      expect(read()).toEqual(['Joined: –', 'Friends: 12', 'Followers: 2.7M']);
+      expect(textOf($('.rn-peek-person'))).toBe('–');
+    });
+
+    it('goes away when there is nothing at all', async () => {
+      page(LINK);
+      const { errors } = await run('personPeek', HOME, DOWN);
+      hover($('#ann'));
+      await rest();
+      expect($$('.rn-peek')).toHaveLength(0);
+      expect(errors).toEqual([]);
+    });
+
+    it('still knows when a friend was there', async () => {
+      const at = Date.now();
+      await chrome.storage.local.set({
+        seen: { userId: 7, at, asked: at, people: { '7:9': { at: at - 3_600_000, game: null, placeId: null } } },
+      });
+      signIn(7);
+      page(LINK);
+      await run('personPeek', HOME, DOWN, {}, ['lastOnline']);
+      hover($('#ann'));
+      await rest();
+      expect(textOf($('.rn-peek-presence'))).toMatch(/^Last online/);
+    });
+
+    it('leaves the next window alone when the one before fails late', async () => {
+      page('<a id="ann" href="/users/9/profile">Ann</a><a id="bob" href="/users/8/profile">Bob</a>');
+      const waiting: ((value: unknown) => void)[] = [];
+      await run('personPeek', HOME, {
+        ...Object.fromEntries(Object.keys(ROUTES).map((key) => [key, () => new Promise((resolve) => waiting.push(resolve))])),
+        'users /v1/users/8': { id: 8, name: 'bob', displayName: 'Bob', created: '2020-01-02T12:00:00Z' },
+        'friends /v1/users/8/friends/count': { count: 1 },
+        'friends /v1/users/8/followers/count': { count: 1 },
+        'friends /v1/users/8/followings/count': { count: 1 },
+      });
+      hover($('#ann'));
+      await rest();
+      hover($('#bob'));
+      await rest();
+      for (const answer of waiting) answer(status(404));
+      await vi.advanceTimersByTimeAsync(2000);
+      expect($$('.rn-peek:not(.rn-leaving)').map((each) => textOf($('strong', each)))).toEqual(['Bob']);
     });
   });
 
