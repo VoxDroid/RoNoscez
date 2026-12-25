@@ -102,6 +102,26 @@ describe('the content script', () => {
     vi.restoreAllMocks();
   });
 
+  it('stays, and says so every time, while there are words that could not be saved', async () => {
+    history.replaceState(null, '', '/games/1');
+    const stop = vi.fn();
+    await load({ experienceFacts: ({ signal }) => signal.addEventListener('abort', stop) });
+    await settle();
+    page('<div class="rn rn-unsaved"></div>');
+    vi.stubGlobal('chrome', { ...chrome, runtime: {} });
+    for (let time = 0; time < 2; time++) {
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect($$('.rn-toast').at(-1)?.textContent).toBe(
+        'RoNoscez was updated and cannot save your note any more. Copy it, then load this page again.',
+      );
+      for (const note of $$('.rn-toast')) note.remove();
+    }
+    expect(stop).not.toHaveBeenCalled();
+    $('.rn-unsaved').classList.remove('rn-unsaved');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
   it('says so when something could not be saved', async () => {
     history.replaceState(null, '', '/games/1');
     await load({

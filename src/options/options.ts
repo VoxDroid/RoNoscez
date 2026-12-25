@@ -388,9 +388,10 @@ export async function start(root: HTMLElement): Promise<void> {
     );
     // What was pressed is gone with the rest. The keyboard goes on at the top of the new list instead of at the top of the page.
     if (inside && !held?.isConnected) {
-      const start = main.querySelector('h2') as HTMLElement;
-      start.tabIndex = -1;
-      start.focus({ preventScroll: true });
+      const title = main.querySelector('h2');
+      if (title) title.tabIndex = -1;
+      // What a search finds has no title.
+      (title ?? main.querySelector<HTMLElement>('[role=switch]'))?.focus({ preventScroll: true });
     }
   };
 

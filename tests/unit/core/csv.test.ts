@@ -36,6 +36,10 @@ describe('a table for spreadsheets', () => {
     );
   });
 
+  it('leaves a face alone', () => {
+    expect(csv([['Shades ;-)', 1]])).toBe('\uFEFF"Shades ;-)",1\r\n');
+  });
+
   it('can always be read back', () => {
     const parse = (text: string) => {
       const rows: string[][] = [['']];

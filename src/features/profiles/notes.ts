@@ -71,6 +71,8 @@ export const notes: Run<'notes'> = async ({ vault, page, signal, place, first })
     maxlength: LONGEST_NOTE,
     rows: 3,
     onKeydown: here,
+    // Whoever comes with the Tab key pressed that somewhere else, but lets go of it here.
+    onKeyup: here,
     onPointerdown: here,
     onDrop: here,
     onInput: () => {
@@ -79,12 +81,14 @@ export const notes: Run<'notes'> = async ({ vault, page, signal, place, first })
         return;
       }
       written = text.value;
+      root.classList.add('rn-unsaved');
       clearTimeout(timer);
       timer = setTimeout(save, PAUSE);
     },
     onBlur: () => {
       save();
-      present = false;
+      // In another window for a moment, the box keeps its place, and dictation or a panel of signs goes on in it.
+      if (shadow.activeElement !== text) present = false;
       edit(false);
     },
   });
@@ -101,11 +105,17 @@ export const notes: Run<'notes'> = async ({ vault, page, signal, place, first })
   const save = () => {
     clearTimeout(timer);
     const value = text.value.trim();
-    if (value === kept) return;
+    if (value === kept) {
+      root.classList.remove('rn-unsaved');
+      return;
+    }
     kept = value;
     saving++;
     note
       .set(value)
+      .then(() => {
+        if (text.value.trim() === value) root.classList.remove('rn-unsaved');
+      })
       .catch(() => {
         // It is not saved, so the next chance has to try again.
         kept = null;

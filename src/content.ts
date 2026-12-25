@@ -15,19 +15,21 @@ async function start(): Promise<void> {
   const { signal } = life;
   betweenPages(signal);
   // Looked up now, because after an update of the extension this is no longer possible.
-  const [notSaved, updated] = [t('notSaved'), t('orphaned')];
+  const [notSaved, updated, copyFirst] = [t('notSaved'), t('orphaned'), t('orphanedNote')];
   /**
    * After an update, or when it is turned off, the script in an open page goes
    * on without its extension: it can save and look up nothing any more. Then it
-   * says so once, tidies up after itself and leaves, but not while somebody
-   * is writing: those words are nowhere else.
+   * says so, tidies up after itself and leaves. What somebody wrote and could
+   * not be saved is nowhere else, so as long as there is any, everything stays.
    */
   let told = false;
   const orphaned = () => {
     if (chrome.runtime?.id) return false;
-    if (!told) toast(updated, 'refresh');
+    const words = document.querySelector('.rn-unsaved') !== null;
+    if (words) toast(copyFirst, 'warning');
+    else if (!told) toast(updated, 'refresh');
     told = true;
-    if (!document.activeElement?.closest('.rn')) life.abort();
+    if (!words && !document.activeElement?.closest('.rn')) life.abort();
     return true;
   };
   const vault = createVault(chrome.storage.local, {

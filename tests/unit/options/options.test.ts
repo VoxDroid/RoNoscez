@@ -465,6 +465,25 @@ describe('your data', () => {
     expect(document.activeElement).toBe(byName('Search settings'));
   });
 
+  it('keeps the keyboard among what a search found, when that is drawn anew', async () => {
+    await open();
+    await search('server');
+    const flip = $('main [role=switch]');
+    flip.focus();
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    await vault().settings.set({ theme: { on: true } });
+    await settle();
+    expect(flip.isConnected).toBe(false);
+    expect(document.activeElement).toBe($('main [role=switch]'));
+    // Nothing is left to go to when nothing is found any more.
+    $('main').replaceChildren(Object.assign(document.createElement('button'), { id: 'held' }));
+    $('#held').focus();
+    byName<HTMLInputElement>('Search settings').value = 'zzzz';
+    byName('Search settings').dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 140));
+    expect($$('main [role=switch]')).toHaveLength(0);
+  });
+
   it('does not take a double click for a second thought', async () => {
     await open('#privacy', seed());
     const erase = byName('Delete everything');

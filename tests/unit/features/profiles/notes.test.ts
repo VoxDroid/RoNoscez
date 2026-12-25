@@ -63,7 +63,7 @@ describe('notes', () => {
     expect(document.documentElement.textContent).not.toContain('secret');
   });
 
-  it.each(['keydown', 'pointerdown', 'drop'])('takes no words that nobody wrote, until there is a %s', async (sign) => {
+  it.each(['keydown', 'keyup', 'pointerdown', 'drop'])('takes no words that nobody wrote, until there is a %s', async (sign) => {
     const { vault } = await open({ 'profile:42': 'mine' });
     // What a script of the page can do: have the browser write into the box.
     const written = (text: string) => {
@@ -82,6 +82,44 @@ describe('notes', () => {
     window.dispatchEvent(new Event('pagehide'));
     await settle();
     expect(await vault.notes()).toEqual({ 'profile:42': 'by me' });
+  });
+
+  it('takes dictated words after a look at another window', async () => {
+    const { vault } = await open({ 'profile:42': 'old' });
+    box().focus();
+    box().dispatchEvent(new Event('pointerdown'));
+    // The window loses the focus, but the box stays the one that would have it.
+    box().dispatchEvent(new FocusEvent('blur'));
+    box().value = 'old, and dictated words';
+    box().dispatchEvent(new Event('input'));
+    await vi.waitFor(async () => expect(await vault.notes()).toEqual({ 'profile:42': 'old, and dictated words' }));
+  });
+
+  it('shows while there are words that are not saved', async () => {
+    const { vault } = await open();
+    const unsaved = () => $('.rn-notes').classList.contains('rn-unsaved');
+    const write = vi.spyOn(chrome.storage.local, 'set').mockRejectedValueOnce(new Error('gone'));
+    add().click();
+    type('words');
+    expect(unsaved()).toBe(true);
+    await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+    await settle();
+    expect(unsaved()).toBe(true);
+    type('words and more');
+    await vi.waitFor(async () => expect(await vault.notes()).toEqual({ 'profile:42': 'words and more' }));
+    expect(unsaved()).toBe(false);
+    // Back to what is saved, so nothing is missing.
+    type('words and more!');
+    type('words and more');
+    expect(unsaved()).toBe(true);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(unsaved()).toBe(false);
+    // Somebody writes on while it is being saved.
+    type('one');
+    window.dispatchEvent(new Event('pagehide'));
+    type('two');
+    await settle();
+    expect(unsaved()).toBe(true);
   });
 
   it('saves once after a pause in typing, not for every key', async () => {
