@@ -44,6 +44,13 @@ const ROUTES = {
 const TITLE = 'All trades';
 const names = () => $$('dialog article .rn-row-text > a').map(textOf);
 const gains = () => $$('dialog article .rn-row-side > strong').map(textOf);
+/** The names and prices on one side of a trade. */
+const listed = (side: number, root: ParentNode) =>
+  $$('li', $$('.rn-sides > div', root)[side]).map((line) => [
+    $('a', line).getAttribute('href'),
+    textOf($('a', line)),
+    textOf($('.rn-robux', line)),
+  ]);
 const note = () => textOf($('dialog .rn-note'));
 const pause = () => new Promise((resolve) => setTimeout(resolve, 10));
 const type = (text: string) => {
@@ -88,17 +95,40 @@ describe('all trades', () => {
     expect(names()).toEqual(['Ann', 'Bob']);
     expect(note()).toBe('2 of 2+');
     const [first, second] = $$('dialog article');
-    expect($$('.rn-swap a', first).map((link) => [link.getAttribute('href'), link.getAttribute('aria-label')])).toEqual([
-      ['/catalog/100/item', 'Red Hat'],
-      ['/bundles/150/item', 'Crown'],
-    ]);
-    expect(textOf($('.rn-swap', first))).toContain('+ 101 Robux');
+    expect($$('.rn-sides h3', first).map(textOf)).toEqual(['You gave', 'You got']);
+    expect(listed(0, first as Element)).toEqual([['/catalog/100/item', 'Red Hat', 'Robux 100']]);
+    expect(listed(1, first as Element)).toEqual([['/bundles/150/item', 'Crown', 'Robux 150']]);
+    expect(textOf($$('.rn-sides > div', first)[1])).toContain('+ 101 Robux');
+    // Shut until asked for, with a word for those who do not see the pictures.
+    expect($<HTMLDetailsElement>('details', first).open).toBe(false);
+    expect(textOf($('summary', first))).toBe('+ 101 RobuxWhat was traded');
     expect(textOf($('.rn-row-side small', first))).toBe('100 for 220 today');
-    expect($$('.rn-swap a', second).map((link) => link.getAttribute('aria-label'))).toEqual(['Sword', 'Shoes']);
+    expect([...listed(0, second as Element), ...listed(1, second as Element)].map(([, name]) => name)).toEqual([
+      'Sword',
+      'Shoes',
+    ]);
+    // What the trades looked into add up to: 120 more and 50 less.
+    expect(textOf($('dialog .rn-net'))).toBe('Over 2 trades looked into, you got 70 Robux more');
     expect(roblox.calls.filter(({ method }) => method !== 'GET').every(({ url }) => url.host.startsWith('thumbnails'))).toBe(
       true,
     );
     expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ['less', 'you got 50 Robux less', 2],
+    ['even', 'both sides are worth the same', 3],
+  ])('says when the trades together came out %s', async (_, words, id) => {
+    await open({ 'trades /v1/trades/Completed': { data: [trade(id, 'Zed')], nextPageCursor: null } });
+    await vi.waitFor(() => expect(textOf($('dialog .rn-net'))).toBe(`Over 1 trades looked into, ${words}`));
+  });
+
+  it('adds up only completed trades, because the others did not happen', async () => {
+    await open();
+    await vi.waitFor(() => expect(gains()).toHaveLength(2));
+    choose('Kind', 'Inactive');
+    await vi.waitFor(() => expect(gains()).toEqual(['You get 1 more']));
+    expect($('dialog .rn-net').hidden).toBe(true);
   });
 
   it('reads more after a press, and asks about each trade once', async () => {

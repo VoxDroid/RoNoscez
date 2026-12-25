@@ -5,7 +5,7 @@ import { button, searchBox } from '../../ui/controls.ts';
 import { empty, loadInto } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { people } from '../../ui/people.ts';
-import { shelf } from '../../ui/shelf.ts';
+import { at, shelf } from '../../ui/shelf.ts';
 
 /** Long enough to finish typing a name, because every look is a question to Roblox. */
 const TYPING = 500;
@@ -40,5 +40,5 @@ export const communityMember: Run<'communityMember'> = async ({ api, page, signa
       signal,
     ).addEventListener('close', () => closing.abort());
   };
-  shelf(place, header, button({ label: t('findMember'), icon: 'search', size: 'small', onClick: show }));
+  shelf(place, header, at('member', button({ label: t('findMember'), icon: 'search', size: 'small', onClick: show })));
 };

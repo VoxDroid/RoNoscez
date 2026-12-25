@@ -63,6 +63,46 @@ describe('the owners of a limited item', () => {
     expect(errors).toEqual([]);
   });
 
+  it('shows twelve at a time, and adds what is read later below', async () => {
+    const many = Array.from({ length: 15 }, (_, index) => copy(index, 1));
+    const answers: Record<string, object> = {
+      first: { data: many, nextPageCursor: 'p2' },
+      p2: { data: [copy(20, null)], nextPageCursor: 'p3' },
+      p3: { data: [copy(21, 2)], nextPageCursor: null },
+    };
+    await open({ [OWNERS]: ({ url }: Call) => answers[url.searchParams.get('cursor') ?? 'first'] });
+    await vi.waitFor(() => expect(rows()).toHaveLength(12));
+    byName('Show more').click();
+    expect(rows()).toHaveLength(15);
+    byName('Read more').click();
+    // Nobody new shows it, and what is there stays.
+    await vi.waitFor(() => expect(note()).toBe('1 of 16 copies belongs to somebody who keeps that private.'));
+    expect(rows()).toHaveLength(15);
+    expect($$('.rn-item-owners .rn-empty')).toHaveLength(0);
+    await vi.waitFor(() => expect(byName('Read more').disabled).toBe(false));
+    byName('Read more').click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(16));
+  });
+
+  it('takes away the word about nobody when somebody comes', async () => {
+    await open({ [OWNERS]: ({ url }: Call) => (url.searchParams.get('cursor') ? PAGES['Asc'] : PAGES['Desc']) });
+    await vi.waitFor(() => expect($$('.rn-item-owners .rn-empty')).toHaveLength(1));
+    byName('Read more').click();
+    await vi.waitFor(() => expect(rows()).toHaveLength(3));
+    expect($$('.rn-item-owners .rn-empty')).toHaveLength(0);
+  });
+
+  it('shares one panel with the friends who own it, whichever of the two is on', async () => {
+    signIn();
+    page(PAGE);
+    const { stop } = await run('itemOwners', WHERE, ROUTES, {}, ['friendsOwn']);
+    await vi.waitFor(() => expect($$('.rn-ownership .rn-panel-actions button')).toHaveLength(2));
+    expect($$('.rn-ownership')).toHaveLength(1);
+    expect($('.rn-item-panels > .rn-ownership').style.order).toBe('2');
+    stop();
+    expect($$('.rn')).toHaveLength(0);
+  });
+
   it('starts at the other end when asked, and says when nobody shows it', async () => {
     await open();
     await vi.waitFor(() => expect(rows()).toHaveLength(3));

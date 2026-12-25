@@ -13,6 +13,7 @@ function chart(source: ChartPoint[], label = 'Price history') {
     label,
     (point) => `${point.at}: ${point.value}`,
     (value) => `${value} R$`,
+    (at) => `day ${at}`,
   );
   document.body.append(figure);
   const plot = $('.rn-chart-plot', figure);
@@ -36,10 +37,32 @@ describe('lineChart', () => {
     expect([plot.getAttribute('aria-valuemin'), plot.getAttribute('aria-valuemax')]).toEqual(['1', '3']);
     expect(plot.getAttribute('tabindex')).toBe('0');
     expect($('svg', figure).getAttribute('aria-hidden')).toBe('true');
-    expect($('.rn-chart-line', figure).getAttribute('d')).toBe('M1.0 192.0L360.0 8.0L719.0 100.0');
-    expect($('.rn-chart-area', figure).getAttribute('d')).toBe('M1.0 192.0L360.0 8.0L719.0 100.0L719 200L1 200Z');
+    expect($('.rn-chart-line', figure).getAttribute('d')).toBe('M1.0 176.0L360.0 24.0L719.0 100.0');
+    expect($('.rn-chart-area', figure).getAttribute('d')).toBe('M1.0 176.0L360.0 24.0L719.0 100.0L719 200L1 200Z');
     expect(textOf($('.rn-chart-high', figure))).toBe('30 R$');
     expect(textOf($('.rn-chart-low', figure))).toBe('10 R$');
+  });
+
+  it('writes the first, the middle and the last date under the line', () => {
+    const { figure } = chart(points(10, 30, 20));
+    expect($$('.rn-chart-dates small', figure).map(textOf)).toEqual(['day 0', 'day 1', 'day 2']);
+    expect($('.rn-chart-middle', figure).textContent).toBe('day 1');
+    expect($$('.rn-chart-level', figure).map((line) => line.getAttribute('y1'))).toEqual(['24', '176']);
+  });
+
+  it.each([
+    ['one date for one moment', [0, 0], ['day 0']],
+    ['no middle that repeats an end', [0, 1], ['day 0', 'day 1']],
+  ])('writes %s', (_, times, dates) => {
+    const figure = lineChart(
+      times.map((at) => ({ at, value: 1 })),
+      'Price',
+      () => '',
+      String,
+      // Whole days, as a date is written.
+      (at) => `day ${Math.round(at)}`,
+    );
+    expect($$('.rn-chart-dates small', figure).map(textOf)).toEqual(dates);
   });
 
   it('starts at the newest point', () => {
@@ -93,7 +116,7 @@ describe('lineChart', () => {
     const { figure, dot } = chart(source);
     expect($('.rn-chart-line', figure).getAttribute('d')).not.toMatch(/NaN|Infinity/);
     expect(dot.style.left).toMatch(/^\d/);
-    expect(dot.style.top).toBe('96%');
+    expect(dot.style.top).toBe('88%');
   });
 
   it('tells screen readers the point that is marked', () => {
@@ -116,6 +139,7 @@ describe('lineChart', () => {
     const figure = lineChart(
       points(1, 2),
       HOSTILE,
+      () => HOSTILE,
       () => HOSTILE,
       () => HOSTILE,
     );

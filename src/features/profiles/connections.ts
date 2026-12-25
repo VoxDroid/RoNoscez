@@ -4,7 +4,7 @@ import { full } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { pill } from '../../ui/layout.ts';
-import { shelf } from '../../ui/shelf.ts';
+import { at, shelf } from '../../ui/shelf.ts';
 
 /** A number that Roblox shortened, such as "2.7M" or "12K+". */
 const SHORT = /\d[\d.,]*\s?[KMB]\+?/;
@@ -46,7 +46,7 @@ export const connections: Run<'connections'> = async ({ api, page, signal, each,
   };
   const follows = async () => {
     if (!me || me === id || !(await api.users.follows(id, signal))) return;
-    shelf(place, header, pill(t('followsYou'), 'check'));
+    shelf(place, header, at('followsYou', pill(t('followsYou'), 'check')));
   };
   await Promise.all([numbers(), follows()]);
 };

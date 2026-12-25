@@ -32,6 +32,12 @@ describe('trade search', () => {
     expect(errors).toEqual([]);
   });
 
+  it('stands in the row under the heading of the page', async () => {
+    page('<div class="trades-header"><h1>Trades</h1></div>');
+    await open(row('Ann'));
+    await vi.waitFor(() => expect($('.trades-header + .rn-trades-bar > .rn-trade-search')).toBeDefined());
+  });
+
   it('is not there without trades, until there is one', async () => {
     await open('');
     await vi.waitFor(() => expect($('.rn-trade-search').hidden).toBe(true));

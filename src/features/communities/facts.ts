@@ -7,7 +7,7 @@ import { button } from '../../ui/controls.ts';
 import { moreList, pill } from '../../ui/layout.ts';
 import { copyText, openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
-import { shelf } from '../../ui/shelf.ts';
+import { at, shelf } from '../../ui/shelf.ts';
 
 /** From here on Roblox writes "10K+". */
 const ROUNDED = 10_000;
@@ -18,10 +18,11 @@ const BUSIEST = 100;
 export const communityFacts: Run<'communityFacts'> = async ({ api, page, signal, place, first }) => {
   const { id } = page as { id: number };
   const header = await first('.group-profile-header');
-  const slots = Array.from({ length: 4 }, () => h('span', { class: 'rn-slot' }));
+  const slots = (['members', 'created', 'visits', 'playing'] as const).map((name) => at(name, h('span', { class: 'rn-slot' })));
   const [members, created, visits, playing] = slots as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
   const copy = button({ label: t('communityId', id), icon: 'copy', size: 'small', onClick: () => void copyText(String(id)) });
-  shelf(place, header, slots, copy);
+  copy.classList.add('rn-plain');
+  shelf(place, header, slots, at('id', copy));
 
   const show = (works: Work[]) =>
     openDialog(

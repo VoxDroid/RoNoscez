@@ -8,7 +8,7 @@ import { askFriends } from '../../ui/friends.ts';
 import { empty } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { people } from '../../ui/people.ts';
-import { shelf } from '../../ui/shelf.ts';
+import { at, shelf } from '../../ui/shelf.ts';
 
 /** Which of your friends are in a community, and as what. One question for each friend, so it waits for a press. */
 export const communityFriends: Run<'communityFriends'> = async ({ api, page, signal, place, first }) => {
@@ -38,5 +38,9 @@ export const communityFriends: Run<'communityFriends'> = async ({ api, page, sig
           : empty(t('noFriendIn')),
     });
   };
-  shelf(place, header, button({ label: t('communityFriends'), icon: 'users', size: 'small', onClick: show }));
+  shelf(
+    place,
+    header,
+    at('friendsInside', button({ label: t('communityFriends'), icon: 'users', size: 'small', onClick: show })),
+  );
 };

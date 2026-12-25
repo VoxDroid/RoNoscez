@@ -3,6 +3,7 @@ import { full } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { searchBox } from '../../ui/controls.ts';
+import { tradeBar } from './tradeBar.ts';
 
 const OUT = 'data-rn-out';
 
@@ -27,7 +28,9 @@ export const tradeSearch: Run<'tradeSearch'> = async ({ signal, each, place, fir
   });
   const bar = h('div', { class: 'rn rn-trade-search' }, search, status);
   bar.hidden = true;
-  place(bar, 'before', list);
+  const heading = document.querySelector('.trades-header');
+  if (heading) tradeBar(place, heading, bar);
+  else place(bar, 'before', list);
   each('#trade-row-scroll-container .trade-row', () => {
     bar.hidden = false;
     if (text) sift();

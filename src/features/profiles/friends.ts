@@ -71,7 +71,7 @@ export const friendList: Run<'friendList'> = async ({ api, vault, page, signal, 
     }));
   };
 
-  const row = ({ id, name, displayName, now, seen, insight }: Friend) =>
+  const row = ({ id, name, displayName, now, seen, insight }: Friend, sort: Sort) =>
     h(
       'article',
       { class: 'rn-row rn-person' },
@@ -81,9 +81,16 @@ export const friendList: Run<'friendList'> = async ({ api, vault, page, signal, 
         'div',
         { class: 'rn-row-side' },
         now
-          ? h('strong', { class: 'rn-good' }, now.game ?? t('onlineNow'))
+          ? h('strong', { class: 'rn-good', title: now.game }, now.game ?? t('onlineNow'))
           : seen && h('span', { title: moment(seen.at) }, t('lastOnline', ago(seen.at))),
-        insight?.friendsSince ? h('small', {}, t('friendsSince', day(insight.friendsSince))) : null,
+        // Whoever sorts by the age of the accounts wants to see it.
+        sort === 'account'
+          ? insight?.created
+            ? h('small', {}, t('joinedOn', day(insight.created)))
+            : null
+          : insight?.friendsSince
+            ? h('small', {}, t('friendsSince', day(insight.friendsSince)))
+            : null,
       ),
     );
 
@@ -99,7 +106,7 @@ export const friendList: Run<'friendList'> = async ({ api, vault, page, signal, 
       fill(
         list,
         h('p', { class: 'rn-note', role: 'status' }, t('foundOf', full(visible.length), full(friends.length))),
-        visible.length > 0 ? moreList(visible, row, 30, 'rn-rows') : empty(t('nothingMatches')),
+        visible.length > 0 ? moreList(visible, (friend) => row(friend, sort), 30, 'rn-rows') : empty(t('nothingMatches')),
       );
     };
     draw();

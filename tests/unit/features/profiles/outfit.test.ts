@@ -59,7 +59,7 @@ describe('outfitCost', () => {
 describe('outfit price', () => {
   it('puts the price under the heading and lists the items, dearest first', async () => {
     const { roblox, errors } = await ready();
-    expect(textOf(button())).toBe('1,250 Robux');
+    expect(textOf(button())).toBe('Outfit: 1,250 Robux');
     expect(button().title).toBe('Price of the items that are for sale, 3 of 5');
     expect($('.profile-currently-wearing h2 + .rn button')).toBe(button());
     expect(roblox.to(DETAILS)[0]?.body).toEqual({
@@ -86,19 +86,19 @@ describe('outfit price', () => {
 
   it('counts one item as one', async () => {
     await ready([item(1, 'Hat', 5)]);
-    expect(textOf(button())).toBe('5 Robux');
+    expect(textOf(button())).toBe('Outfit: 5 Robux');
     expect(button().title).toBe('Price of the 1 item in this outfit');
   });
 
   it('calls an outfit of free items free', async () => {
     await ready([item(1, 'Gift', 0), item(2, 'Gift 2', 0)]);
-    expect(textOf(button())).toBe('Free');
+    expect(textOf(button())).toBe('Outfit: Free');
   });
 
   // Nothing here can be had for nothing: none of it can be had at all.
   it('does not call an outfit free when none of it is for sale', async () => {
     await ready([item(1, 'Gone', 100, { isOffSale: true }), item(2, 'Lost', null)]);
-    expect(textOf(button())).toBe('Off sale');
+    expect(textOf(button())).toBe('Outfit: Off sale');
     button().click();
     expect(facts()[0]).toEqual(['Costs today', 'Off sale']);
   });
@@ -142,7 +142,7 @@ describe('outfit price', () => {
     await settle();
     expect(roblox.calls).toHaveLength(0);
     page(HTML);
-    await vi.waitFor(() => expect(textOf(button())).toBe('250 Robux'));
+    await vi.waitFor(() => expect(textOf(button())).toBe('Outfit: 250 Robux'));
   });
 
   it('adds nothing when the page is left during a request', async () => {

@@ -33,6 +33,15 @@ describe('the ranks of a community', () => {
     expect(errors).toEqual([]);
   });
 
+  it('leaves a huge rank off the scale, and does not call a few people nobody', async () => {
+    await open({ [ROLES]: { roles: [role('Member', 1, 1_000_000), role('Staff', 100, 200), role('Owner', 255, 1)] } }, 0);
+    await vi.waitFor(() => byName('3 ranks').click());
+    expect(rows()).toEqual(['Owner 2551<0.1%', 'Staff 100200<0.1%', 'Member 11,000,000100%']);
+    const meters = $$<HTMLMeterElement>('dialog meter');
+    expect(meters.map((meter) => meter.getAttribute('max'))).toEqual(['200', '200', '200']);
+    expect(meters.map((meter) => meter.classList.contains('rn-off-scale'))).toEqual([false, false, true]);
+  });
+
   it('keeps the base role when it is the only one', async () => {
     await open({ [ROLES]: { roles: [role('Member', 1, undefined, true)] } }, 0);
     await vi.waitFor(() => byName('1 rank').click());

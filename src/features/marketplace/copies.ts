@@ -5,11 +5,15 @@ import { ago, day, full, moment } from '../../core/format.ts';
 import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { button, select } from '../../ui/controls.ts';
-import { empty, failure, moreList, panel, skeleton } from '../../ui/layout.ts';
+import { empty, failure, moreList, skeleton } from '../../ui/layout.ts';
 import { picture } from '../../ui/picture.ts';
 import { ITEM_ANCHOR, type ItemPage } from './facts.ts';
+import { ownersPanel } from './panels.ts';
 
 type Order = 'Asc' | 'Desc';
+
+/** Owners shown at once, so that the page below them stays in reach. */
+const STEP = 12;
 
 /** Who owns the copies of a limited item. Roblox tells this only about its own older ones. */
 export const itemOwners: Run<'itemOwners'> = async ({ api, page, signal, place, first }) => {
@@ -20,8 +24,8 @@ export const itemOwners: Run<'itemOwners'> = async ({ api, page, signal, place, 
   const { itemRestrictions } = await api.items.get(id, type, signal);
   if (!itemRestrictions.some((name) => name.startsWith('Limited'))) return;
 
-  const { root, body, actions } = panel(t('itemOwners'), 'item-owners');
-  const list = h('div');
+  const { body, actions } = ownersPanel(place, anchor, t('itemOwners'));
+  const list = h('div', { class: 'rn-owners-list' });
   const status = h('p', { class: 'rn-note', role: 'status' });
   const more = button({ label: t('readMore'), onClick: () => void read() });
   more.classList.add('rn-wide');
@@ -62,25 +66,32 @@ export const itemOwners: Run<'itemOwners'> = async ({ api, page, signal, place, 
       const { data, next } = await api.items.copies(id, order, cursor, scope);
       const open = data.flatMap(({ owner }) => (owner === null || names.has(owner) ? [] : [owner]));
       for (const person of await api.users.people([...new Set(open)], scope)) names.set(person.id, person);
+      const shows = (copy: Copy): copy is Copy & { owner: number } => copy.owner !== null && names.has(copy.owner);
       copies = [...copies, ...data];
       more.hidden = !next || next === cursor;
       cursor = next;
-      const known = copies.filter((copy): copy is Copy & { owner: number } => copy.owner !== null && names.has(copy.owner));
-      status.textContent = plural('copiesHidden', copies.length - known.length, full(copies.length));
-      fill(list, known.length > 0 ? moreList(known, row, 100, 'rn-rows rn-two') : empty(t('noOwners')));
+      status.textContent = plural('copiesHidden', copies.filter((copy) => !shows(copy)).length, full(copies.length));
+      // What was read before stays as it is, and the new ones come below it, a few at a time.
+      waiting.remove();
+      const known = data.filter(shows);
+      if (known.length > 0) {
+        list.querySelector(':scope > .rn-empty')?.remove();
+        list.append(moreList(known, row, STEP, 'rn-rows rn-two'));
+      } else if (!list.hasChildNodes()) fill(list, empty(t('noOwners')));
     } catch (error) {
       if (scope.aborted) return;
-      waiting.replaceWith(
-        failure(error, () => {
-          fill(list);
-          void read();
-        }),
-      );
+      const problem = failure(error, () => {
+        problem.remove();
+        void read();
+      });
+      waiting.replaceWith(problem);
     } finally {
       if (turn === mine) more.disabled = false;
     }
   };
 
+  const head = h('div', { class: 'rn-part-head' }, h('h3', {}, t('allOwners')));
+  const part = h('div', { class: 'rn-item-owners', hidden: true }, head, status, list, more);
   const start = () => {
     turn.abort();
     turn = new AbortController();
@@ -89,32 +100,31 @@ export const itemOwners: Run<'itemOwners'> = async ({ api, page, signal, place, 
     status.textContent = '';
     more.hidden = true;
     fill(list);
-    fill(body, status, list, more);
     void read();
   };
-  fill(
-    body,
-    button({
-      label: t('itemOwnersLook'),
-      icon: 'users',
-      onClick: () => {
-        actions.append(
-          select<Order>(
-            t('sort'),
-            [
-              { value: 'Asc', label: t('oldestCopies') },
-              { value: 'Desc', label: t('newestCopies') },
-            ],
-            order,
-            (value) => {
-              order = value;
-              start();
-            },
-          ),
-        );
-        start();
-      },
-    }),
+  const sorts = select<Order>(
+    t('sort'),
+    [
+      { value: 'Asc', label: t('oldestCopies') },
+      { value: 'Desc', label: t('newestCopies') },
+    ],
+    order,
+    (value) => {
+      order = value;
+      start();
+    },
   );
-  place(root, 'before', anchor);
+  const open = button({
+    label: t('itemOwnersLook'),
+    icon: 'users',
+    size: 'small',
+    onClick: () => {
+      open.hidden = true;
+      part.hidden = false;
+      head.append(sorts);
+      start();
+    },
+  });
+  place(open, 'append', actions);
+  place(part, 'append', body);
 };

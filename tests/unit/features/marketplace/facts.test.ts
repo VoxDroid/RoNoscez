@@ -32,7 +32,8 @@ describe('item details', () => {
     page(PAGE);
     const { errors } = await run('itemFacts', ASSET, routes());
     await loaded();
-    expect($('#asset-resale-data-container').previousElementSibling).toBe($('.rn-item-facts'));
+    expect($('#asset-resale-data-container').previousElementSibling).toBe($('.rn-item-panels'));
+    expect($('.rn-item-panels > .rn-item-facts').style.order).toBe('1');
     expect(textOf($('.rn-item-facts h2'))).toBe('Details');
     expect($('.rn-item-facts .rn-panel-body').hasAttribute('aria-busy')).toBe(false);
     expect(errors).toEqual([]);
@@ -132,7 +133,8 @@ describe('item details', () => {
     expect($$('.rn-item-facts')).toHaveLength(0);
     page(PAGE);
     await loaded();
-    expect($('#asset-resale-data-container').previousElementSibling).toBe($('.rn-item-facts'));
+    expect($('#asset-resale-data-container').previousElementSibling).toBe($('.rn-item-panels'));
+    expect($('.rn-item-panels > .rn-item-facts').style.order).toBe('1');
   });
 
   it('comes back when Roblox draws that part of the page again', async () => {

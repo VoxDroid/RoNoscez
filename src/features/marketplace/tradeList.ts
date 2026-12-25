@@ -10,6 +10,8 @@ import { icon } from '../../ui/icons.ts';
 import { empty, failure, moreList, skeleton } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
+import { robux as amount } from '../../ui/robux.ts';
+import { tradeBar } from './tradeBar.ts';
 import { afterFee } from './trades.ts';
 
 export interface Swap {
@@ -58,36 +60,73 @@ export const tradeList: Run<'tradeList'> = async ({ api, signal, place, first })
     let reading: AbortController | null = null;
 
     const status = h('p', { class: 'rn-note', role: 'status' });
+    const net = h('p', { class: 'rn-note rn-net' });
+    /** What all completed trades that were looked into gained or lost. The others never happened. */
+    const sum = () => {
+      const done = (piles.get('Completed')?.trades ?? []).flatMap(({ id }) => swaps.get(id) ?? []);
+      net.hidden = kind !== 'Completed' || done.length === 0;
+      if (net.hidden) return;
+      const gain = done.reduce((total, swap) => total + swap.received - swap.given, 0);
+      net.className = `rn-note rn-net${gain > 0 ? ' rn-good' : gain < 0 ? ' rn-bad' : ''}`;
+      const [amount, trades] = [full(Math.abs(gain)), full(done.length)];
+      net.textContent =
+        gain > 0
+          ? t('tradeNetMore', amount, trades)
+          : gain < 0
+            ? t('tradeNetLess', amount, trades)
+            : t('tradeNetEven', amount, trades);
+    };
     const problem = h('div');
     const list = h('div');
     const more = button({ label: t('readMore'), onClick: () => void read(true) });
     more.classList.add('rn-wide');
 
-    const things = ({ items, robux }: Offer) => [
-      items.map((item: Thing) =>
+    const kindOf = (item: Thing) => (item.itemTarget.itemType === 'Bundle' ? 'bundles' : 'catalog');
+    const pictureOf = ({ itemTarget }: Thing) =>
+      picture(api.thumbnails.get(itemTarget.itemType === 'Bundle' ? 'BundleThumbnail' : 'Asset', itemTarget.targetId));
+    const robuxLine = (robux: number) => robux > 0 && h('span', { class: 'rn-swap-robux' }, `+ ${t('robuxAmount', full(robux))}`);
+    /** The pictures of one side, as a glance. Their names are in the lists that open below. */
+    const glance = ({ items, robux }: Offer) => [items.map(pictureOf), robuxLine(robux)];
+    /** One side in words: every item with its picture, name and price. */
+    const side = (title: string, { items, robux }: Offer) =>
+      h(
+        'div',
+        {},
+        h('h3', {}, title),
         h(
-          'a',
-          {
-            href: `/${item.itemTarget.itemType === 'Bundle' ? 'bundles' : 'catalog'}/${item.itemTarget.targetId}/item`,
-            title: `${item.itemName} · ${full(item.recentAveragePrice)}`,
-            'aria-label': item.itemName,
-          },
-          picture(
-            api.thumbnails.get(item.itemTarget.itemType === 'Bundle' ? 'BundleThumbnail' : 'Asset', item.itemTarget.targetId),
+          'ul',
+          {},
+          items.map((item) =>
+            h(
+              'li',
+              {},
+              pictureOf(item),
+              h('a', { href: `/${kindOf(item)}/${item.itemTarget.targetId}/item`, title: item.itemName }, item.itemName),
+              amount(item.recentAveragePrice),
+            ),
           ),
         ),
-      ),
-      robux > 0 && h('span', { class: 'rn-swap-robux' }, `+ ${t('robuxAmount', full(robux))}`),
-    ];
+        robuxLine(robux),
+      );
 
     const row = (trade: Trade) => {
-      const items = h('div', { class: 'rn-swap' });
+      const glances = h('summary', { class: 'rn-swap' });
+      const sides = h('div', { class: 'rn-sides' });
+      const items = h('details', { class: 'rn-traded', hidden: true }, glances, sides);
       const worth = h('div', { class: 'rn-row-side' });
       const write = () => {
         const swap = swaps.get(trade.id);
         if (!swap) return;
         const gain = swap.received - swap.given;
-        fill(items, things(swap.mine), icon('arrow', 16), things(swap.theirs));
+        items.hidden = false;
+        fill(
+          glances,
+          glance(swap.mine),
+          icon('arrow', 16),
+          glance(swap.theirs),
+          h('span', { class: 'rn-hidden' }, t('tradeItems')),
+        );
+        fill(sides, side(t('tradeGave'), swap.mine), side(t('tradeGot'), swap.theirs));
         fill(
           worth,
           h(
@@ -126,6 +165,7 @@ export const tradeList: Run<'tradeList'> = async ({ api, signal, place, first })
       return [user.name, user.displayName, ...names].join('\n').toLowerCase().includes(text);
     };
     const count = (pile: Pile, found: number) => {
+      sum();
       const known = pile.trades.filter(({ id }) => swaps.has(id)).length;
       const all = pile.trades.length;
       status.textContent = [
@@ -138,6 +178,7 @@ export const tradeList: Run<'tradeList'> = async ({ api, signal, place, first })
     const draw = () => {
       const pile = piles.get(kind);
       more.hidden = !pile || pile.complete;
+      sum();
       if (!pile) return;
       const found = pile.trades.filter(fits);
       waiting.clear();
@@ -207,16 +248,13 @@ export const tradeList: Run<'tradeList'> = async ({ api, signal, place, first })
     );
     openDialog(
       t('tradeList'),
-      [h('div', { class: 'rn-toolbar' }, search, kinds), status, problem, list, more],
+      [h('div', { class: 'rn-toolbar' }, search, kinds), status, net, problem, list, more],
       signal,
       'rn-wide-dialog',
     ).addEventListener('close', () => closing.abort());
     draw();
     void read(false);
   };
-  place(
-    h('div', { class: 'rn rn-pills rn-above' }, button({ label: t('tradeList'), icon: 'search', size: 'small', onClick: open })),
-    'after',
-    heading,
-  );
+  const start = button({ label: t('tradeList'), icon: 'search', size: 'small', onClick: open });
+  tradeBar(place, heading, h('div', { class: 'rn rn-pills rn-trades-all' }, start));
 };

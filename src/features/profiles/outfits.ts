@@ -6,7 +6,7 @@ import { button } from '../../ui/controls.ts';
 import { empty, loadInto, moreList } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
-import { shelf } from '../../ui/shelf.ts';
+import { at, shelf } from '../../ui/shelf.ts';
 import { priceList } from './outfit.ts';
 
 /** The outfits that somebody saved, and what is in each. Roblox lets everybody ask, but shows them nowhere. */
@@ -57,5 +57,5 @@ export const savedOutfits: Run<'savedOutfits'> = async ({ api, page, signal, pla
       },
     });
   };
-  shelf(place, header, button({ label: t('savedOutfits'), icon: 'person', size: 'small', onClick: show }));
+  shelf(place, header, at('outfits', button({ label: t('savedOutfits'), icon: 'person', size: 'small', onClick: show })));
 };

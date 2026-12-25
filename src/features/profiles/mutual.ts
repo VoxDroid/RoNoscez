@@ -6,7 +6,7 @@ import { button } from '../../ui/controls.ts';
 import { pill } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { people } from '../../ui/people.ts';
-import { shelf } from '../../ui/shelf.ts';
+import { at, shelf } from '../../ui/shelf.ts';
 
 /** The friends you share with somebody, and since when you are friends. */
 export const mutualFriends: Run<'mutualFriends'> = async ({ api, page, signal, place, first }) => {
@@ -23,7 +23,8 @@ export const mutualFriends: Run<'mutualFriends'> = async ({ api, page, signal, p
     place,
     header,
     friendsSince !== null &&
-      pill(t('friendsSince', day(friendsSince)), undefined, `${moment(friendsSince)} (${ago(friendsSince)})`),
-    mutual.length > 0 && button({ label: plural('mutualCount', mutual.length), icon: 'users', size: 'small', onClick: show }),
+      at('friendsSince', pill(t('friendsSince', day(friendsSince)), 'users', `${moment(friendsSince)} (${ago(friendsSince)})`)),
+    mutual.length > 0 &&
+      at('mutual', button({ label: plural('mutualCount', mutual.length), icon: 'users', size: 'small', onClick: show })),
   );
 };

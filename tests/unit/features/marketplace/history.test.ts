@@ -163,7 +163,7 @@ describe('price history', () => {
   it('draws the days of the period, oldest first', async () => {
     await show();
     expect(textOf($('.rn-chart figcaption'))).toBe('Jan 8, 2026: 8,000 Robux');
-    expect([textOf($('.rn-chart-high')), textOf($('.rn-chart-low'))]).toEqual(['8K', '6K']);
+    expect([textOf($('.rn-chart-high')), textOf($('.rn-chart-low'))]).toEqual(['8,000 Robux', '6,000 Robux']);
     const plot = $('.rn-chart-plot');
     expect(plot.getAttribute('aria-label')).toBe('Price history');
     plot.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));

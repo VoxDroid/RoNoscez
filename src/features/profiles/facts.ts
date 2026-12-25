@@ -5,11 +5,11 @@ import { ApiError } from '../../core/http.ts';
 import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { button, searchBox, select } from '../../ui/controls.ts';
-import { empty, facts, moreList } from '../../ui/layout.ts';
+import { empty, facts, moreList, pill } from '../../ui/layout.ts';
 import { copyText, openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
 import { robux } from '../../ui/robux.ts';
-import { shelf } from '../../ui/shelf.ts';
+import { at, shelf } from '../../ui/shelf.ts';
 
 type Sort = 'dearest' | 'cheapest' | 'name';
 
@@ -47,9 +47,14 @@ export const profileFacts: Run<'profileFacts'> = async (context) => {
     element.title = hint;
     return element;
   };
-  const showId = chip(t('userId', userId), 'copy', t('copyHint'), () => void copyText(String(userId)));
-  const joined = h('span');
-  const worth = h('span', { class: 'rn-slot' });
+  const showId = at(
+    'id',
+    chip(t('userId', userId), 'copy', t('copyHint'), () => void copyText(String(userId))),
+  );
+  // Looks like the facts beside it, and can still be pressed.
+  showId.classList.add('rn-plain');
+  const joined = at('joined', h('span', { class: 'rn-slot' }));
+  const worth = at('collectibles', h('span', { class: 'rn-slot' }));
   shelf(place, header, joined, worth, showId);
 
   const collection = (items: Collectible[], complete: boolean) => {
@@ -117,9 +122,7 @@ export const profileFacts: Run<'profileFacts'> = async (context) => {
   await Promise.all([
     api.users.get(userId, signal).then((user) => {
       const age = ago(user.created);
-      joined.replaceWith(
-        h('span', { class: 'rn-pill', title: `${moment(user.created)} (${age})` }, t('joinedOn', day(user.created))),
-      );
+      joined.append(pill(t('joinedOn', day(user.created)), 'clock', `${moment(user.created)} (${age})`));
     }),
     api.users.collectibles(userId, signal).then(
       ({ data, complete }) => {
@@ -130,7 +133,7 @@ export const profileFacts: Run<'profileFacts'> = async (context) => {
       (error) => {
         // Many people keep their inventory private. That is worth saying, not failing over.
         if (!(error instanceof ApiError && error.kind === 'forbidden')) throw error;
-        worth.append(h('span', { class: 'rn-pill' }, t('privateInventory')));
+        at('privateInventory', worth).append(pill(t('privateInventory'), 'bag'));
       },
     ),
   ]);

@@ -4,6 +4,7 @@ import type { Run } from '../../core/runtime.ts';
 import { moreList, panel } from '../../ui/layout.ts';
 import { picture } from '../../ui/picture.ts';
 import { ITEM_ANCHOR, type ItemPage } from './facts.ts';
+import { itemPanel } from './panels.ts';
 
 /** The bundles that contain an item, which is often the only way to get it. */
 export const itemBundles: Run<'itemBundles'> = async ({ api, page, signal, place, first }) => {
@@ -27,5 +28,5 @@ export const itemBundles: Run<'itemBundles'> = async ({ api, page, signal, place
       'rn-tiles',
     ),
   );
-  place(root, 'before', anchor);
+  itemPanel(place, anchor, 'bundles', root);
 };

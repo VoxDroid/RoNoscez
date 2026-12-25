@@ -5,6 +5,7 @@ import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { promote } from '../../core/vault.ts';
 import { empty, moreList, panel, pill } from '../../ui/layout.ts';
+import { picture } from '../../ui/picture.ts';
 
 interface Friend {
   id: number;
@@ -81,6 +82,7 @@ export const friendWatch: Run<'friendWatch'> = async ({ api, vault, page, signal
     h(
       'article',
       { class: 'rn-row' },
+      picture(api.thumbnails.get('AvatarHeadShot', change.id), 'round'),
       h(
         'div',
         { class: 'rn-row-text' },
@@ -89,6 +91,6 @@ export const friendWatch: Run<'friendWatch'> = async ({ api, vault, page, signal
       ),
       change.gone ? pill(t('friendGone'), 'close') : pill(t('friendNew'), 'check'),
     );
-  fill(body, changes.length > 0 ? moreList(changes, row, 5, 'rn-rows') : empty(t('noFriendChanges'), 'users'));
+  fill(body, changes.length > 0 ? moreList(changes, row, 6, 'rn-rows rn-two') : empty(t('noFriendChanges'), 'users'));
   place(root, 'before', await first('#friends-web-app'));
 };

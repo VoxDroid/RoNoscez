@@ -1,6 +1,6 @@
 import { isLimited, type Point, priceOf } from '../../api/items.ts';
 import { fill, h } from '../../core/dom.ts';
-import { full, percent, short, wholeDay } from '../../core/format.ts';
+import { full, percent, wholeDay } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { whenVisible } from '../../core/visible.ts';
@@ -92,7 +92,8 @@ export const itemHistory: Run<'itemHistory'> = async ({ api, page, signal, place
               shown.map((point) => ({ at: point.date, value: point.value })),
               t('priceHistory'),
               (point) => t('chartPoint', wholeDay(point.at), full(Math.round(point.value))),
-              short,
+              (value) => t('robuxAmount', full(Math.round(value))),
+              wholeDay,
             ),
         );
       };

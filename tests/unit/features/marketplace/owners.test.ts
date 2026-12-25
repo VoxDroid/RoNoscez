@@ -14,7 +14,7 @@ const ROUTES = {
   [owns(4)]: () => status(400),
   'users /v1/users': { data: [{ id: 2, name: 'bob', displayName: 'Bob' }] },
 };
-const body = () => textOf($('.rn-friends-own .rn-panel-body'));
+const body = () => textOf($('.rn-friends-own > div'));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 async function open(routes: Record<string, unknown> = {}, me = 7) {
@@ -25,17 +25,17 @@ async function open(routes: Record<string, unknown> = {}, me = 7) {
 
 async function look(routes: Record<string, unknown> = {}) {
   const running = await open(routes);
-  await vi.waitFor(() => byName('Ask Roblox which friends own this').click());
+  await vi.waitFor(() => byName('Check my friends').click());
   return running;
 }
 
 describe('friends who own an item', () => {
   it('asks only after a press, and lists who does', async () => {
     const { roblox, errors } = await open();
-    await vi.waitFor(() => byName('Ask Roblox which friends own this'));
+    await vi.waitFor(() => byName('Check my friends'));
     await settle();
     expect(roblox.calls).toEqual([]);
-    byName('Ask Roblox which friends own this').click();
+    byName('Check my friends').click();
     expect($('.rn-friends-own progress').getAttribute('aria-label')).toBe('Loading');
     await vi.waitFor(() => expect($$('.rn-friends-own article')).toHaveLength(1));
     expect(textOf($('.rn-friends-own article'))).toBe('Bob@bob');

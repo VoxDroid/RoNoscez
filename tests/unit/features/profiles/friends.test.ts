@@ -77,6 +77,20 @@ describe('all friends', () => {
     await vi.waitFor(() => expect(textOf($('dialog .rn-empty'))).toBe('Nothing matches your search.'));
   });
 
+  it('says when an account was made while it sorts by that', async () => {
+    await open();
+    await vi.waitFor(() => byName('All friends').click());
+    await vi.waitFor(() => expect(names()).toHaveLength(4));
+    choose('Sort', 'account');
+    expect(names()).toEqual(['Carl', 'Dora', 'Bob', 'Ann']);
+    expect($$('dialog .rn-row-side').map(textOf)).toEqual([
+      'TowerJoined Jan 2, 2023',
+      'Joined Jan 2, 2019',
+      'Online nowJoined Jan 2, 2008',
+      '',
+    ]);
+  });
+
   it('works without the dates', async () => {
     await open(WHERE, { [INSIGHTS]: undefined });
     await vi.waitFor(() => byName('All friends').click());

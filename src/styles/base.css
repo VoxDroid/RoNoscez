@@ -230,9 +230,12 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  min-width: 0;
 }
 
 .rn .rn-select select {
+  max-width: 100%;
+  text-overflow: ellipsis;
   height: 32px;
   padding: 0 30px 0 12px;
   border-radius: 8px;
@@ -400,8 +403,19 @@
 
 .rn .rn-row-side {
   display: grid;
-  flex: none;
+  /* It gets shorter too, so that a long text on this side cannot crush the name. */
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, auto);
   justify-items: end;
+  min-width: 0;
+  max-width: 45%;
+}
+
+.rn .rn-row-side > * {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .rn .rn-empty {

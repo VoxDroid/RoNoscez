@@ -6,7 +6,14 @@ import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { button } from '../../ui/controls.ts';
 import { openDialog } from '../../ui/overlays.ts';
-import { shelf } from '../../ui/shelf.ts';
+import { at, shelf } from '../../ui/shelf.ts';
+
+/** A bar that is this many times longer than the next one is left off the scale. */
+const MUCH = 4;
+/** Anything smaller would be written as 0%. */
+const TINY = 0.0005;
+
+const share = (part: number) => (part > 0 && part < TINY ? t('underShare', percent(0.001, 1)) : percent(part, 1));
 
 /** The ranks of a community from the top down, and how many people have each. */
 export const communityRanks: Run<'communityRanks'> = async ({ api, page, signal, place, first }) => {
@@ -18,7 +25,10 @@ export const communityRanks: Run<'communityRanks'> = async ({ api, page, signal,
     me ? api.users.communities(me, signal).then((all) => all.find((community) => community.id === id)?.role) : undefined,
   ]);
   if (ranks.length === 0) return;
-  const most = Math.max(1, ...ranks.map((rank) => rank.memberCount));
+  const counts = ranks.map((rank) => rank.memberCount).sort((a, b) => b - a);
+  const [largest, next] = [counts[0] as number, counts[1] ?? 0];
+  // The rank that everybody starts in can be so large that no other bar would show. Then the next one sets the scale.
+  const most = Math.max(1, next > 0 && largest > next * MUCH ? next : largest);
   const total = Math.max(
     1,
     ranks.reduce((sum, rank) => sum + rank.memberCount, 0),
@@ -29,9 +39,10 @@ export const communityRanks: Run<'communityRanks'> = async ({ api, page, signal,
       { class: 'rn-bar' },
       h('span', {}, h('strong', {}, name), ' ', h('small', {}, name === mine ? `${rank} · ${t('you')}` : rank)),
       h('span', {}, full(memberCount)),
-      h('small', {}, percent(memberCount / total, 1)),
-      h('meter', { max: most, value: memberCount, 'aria-hidden': 'true' }),
+      h('small', {}, share(memberCount / total)),
+      h('meter', { class: memberCount > most && 'rn-off-scale', max: most, value: memberCount, 'aria-hidden': 'true' }),
     );
   const show = () => openDialog(t('ranks'), h('ul', {}, ranks.map(row)), signal);
-  shelf(place, header, button({ label: plural('rankCount', ranks.length), icon: 'badge', size: 'small', onClick: show }));
+  const open = button({ label: plural('rankCount', ranks.length), icon: 'badge', size: 'small', onClick: show });
+  shelf(place, header, at('ranks', open));
 };

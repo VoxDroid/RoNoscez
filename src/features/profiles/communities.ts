@@ -6,7 +6,7 @@ import { button } from '../../ui/controls.ts';
 import { moreList } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
-import { shelf } from '../../ui/shelf.ts';
+import { at, shelf } from '../../ui/shelf.ts';
 
 /** The communities that both of you are in. */
 export const sharedCommunities: Run<'sharedCommunities'> = async ({ api, page, signal, place, first }) => {
@@ -32,5 +32,6 @@ export const sharedCommunities: Run<'sharedCommunities'> = async ({ api, page, s
       ),
     );
   const show = () => openDialog(t('sharedCommunities'), moreList(shared, row, 20, 'rn-rows'), signal);
-  shelf(place, header, button({ label: plural('sharedCount', shared.length), icon: 'home', size: 'small', onClick: show }));
+  const open = button({ label: plural('sharedCount', shared.length), icon: 'home', size: 'small', onClick: show });
+  shelf(place, header, at('shared', open));
 };

@@ -140,13 +140,58 @@
   display: contents;
 }
 
-/* Whatever loads first, the note comes last. An open one gets a line of its own. */
-.rn-shelf .rn-notes {
-  order: 1;
+/* The row under a name. Its places are in shelf.ts, and the Tab key follows them. */
+.rn.rn-shelf {
+  gap: 4px 8px;
+  reading-flow: flex-visual;
 }
 
+/* What only says something is plain text, on a line above the buttons. */
+.rn.rn-shelf:has(.rn-pill, .rn-plain)::before {
+  flex-basis: 100%;
+  order: 20;
+  content: "";
+}
+
+.rn.rn-shelf .rn-pill,
+.rn.rn-shelf .rn-pill.rn-seen,
+.rn.rn-shelf .rn-button.rn-plain {
+  height: 24px;
+  margin-right: 8px;
+  padding: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--rn-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.rn.rn-shelf .rn-button.rn-plain:hover {
+  text-decoration: underline;
+}
+
+.rn.rn-shelf .rn-seen .rn-eye-lid {
+  fill: light-dark(var(--rn-iris), var(--rn-petal));
+}
+
+/* Round, like the buttons of Roblox beside them. */
+.rn.rn-shelf .rn-button:not(.rn-plain) {
+  border-radius: 999px;
+}
+
+/* An open note gets a line of its own. */
 .rn-shelf .rn-notes.rn-open {
   flex: 1 1 100%;
+}
+
+/* The text of the outfit starts where its heading does. */
+.rn.rn-outfit-price .rn-button {
+  margin-inline-start: -8px;
+}
+
+/* A rank that is off the scale fills its bar, faded so that it does not pass for the next one. */
+.rn .rn-bar meter.rn-off-scale {
+  opacity: 0.45;
 }
 
 .game-calls-to-action > .rn-shelf {
@@ -229,6 +274,122 @@
 .rn meter::-moz-meter-bar {
   border-radius: 3px;
   background: var(--rn-accent);
+}
+
+/* The panels of an item page share one column, so that they keep their places. */
+.rn-item-panels {
+  display: flex;
+  flex-direction: column;
+  margin: 24px 0;
+}
+
+.rn-item-panels > .rn-panel {
+  margin: 0 0 24px;
+}
+
+.rn-item-panels > .rn-panel:last-child {
+  margin-bottom: 0;
+}
+
+/* Who owns it: one line until somebody asks. */
+.rn-ownership > .rn-panel-header {
+  margin-bottom: 0;
+}
+
+.rn .rn-ownership .rn-panel-body > div:not([hidden]) {
+  margin-top: 12px;
+}
+
+.rn .rn-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.rn .rn-part-head h3 {
+  margin: 0;
+}
+
+/* While there are names left to show, reading further can wait. */
+.rn-owners-list:has(.rn-wide) ~ .rn-wide {
+  display: none !important;
+}
+
+.rn-friend-changes .rn-two {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+}
+
+.rn.rn-friend-changes .rn-row {
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+}
+
+.rn.rn-friend-changes .rn-picture {
+  width: 32px;
+  height: 32px;
+}
+
+/* The search and the button for all trades share a line. */
+.rn.rn-trades-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.rn-trades-bar > .rn-trade-search {
+  flex: 1 1 140px;
+  order: -1;
+  min-width: 0;
+}
+
+.rn.rn-trades-bar > .rn-trade-search {
+  padding: 0;
+}
+
+.rn.rn-trades-bar .rn-button {
+  height: 36px;
+}
+
+.rn .rn-trade-search .rn-note {
+  margin-bottom: 0;
+}
+
+.rn .rn-traded summary {
+  cursor: pointer;
+}
+
+.rn .rn-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 0 24px;
+  padding-top: 4px;
+}
+
+.rn .rn-sides li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.rn .rn-sides li a {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rn .rn-sides .rn-picture {
+  width: 32px;
+  height: 32px;
 }
 
 /* Placeholders */
@@ -450,13 +611,75 @@
   background: var(--rn-fill);
 }
 
-/* One row, however wide the window is. The rest is a scroll away. */
-.rn-recent-items .rn-tiles {
-  grid-template-columns: none;
-  grid-auto-flow: column;
-  grid-auto-columns: 140px;
-  overflow-x: auto;
-  scrollbar-width: thin;
+/* One row of whole cards. Those that do not fit are left out, not cut through. */
+.rn-recent-items {
+  container-type: inline-size;
+}
+
+@container (width < 268px) {
+  .rn-recent-items li:nth-child(n + 2) {
+    display: none;
+  }
+}
+
+@container (width < 408px) {
+  .rn-recent-items li:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@container (width < 548px) {
+  .rn-recent-items li:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@container (width < 688px) {
+  .rn-recent-items li:nth-child(n + 5) {
+    display: none;
+  }
+}
+
+@container (width < 828px) {
+  .rn-recent-items li:nth-child(n + 6) {
+    display: none;
+  }
+}
+
+@container (width < 968px) {
+  .rn-recent-items li:nth-child(n + 7) {
+    display: none;
+  }
+}
+
+@container (width < 1108px) {
+  .rn-recent-items li:nth-child(n + 8) {
+    display: none;
+  }
+}
+
+@container (width < 1248px) {
+  .rn-recent-items li:nth-child(n + 9) {
+    display: none;
+  }
+}
+
+@container (width < 1388px) {
+  .rn-recent-items li:nth-child(n + 10) {
+    display: none;
+  }
+}
+
+@container (width < 1528px) {
+  .rn-recent-items li:nth-child(n + 11) {
+    display: none;
+  }
+}
+
+@container (width < 1668px) {
+  .rn-recent-items li:nth-child(n + 12) {
+    display: none;
+  }
 }
 
 /* Floating parts */
@@ -785,22 +1008,43 @@
   translate: -50% -50%;
 }
 
+.rn-chart-level {
+  stroke: var(--rn-line);
+  stroke-dasharray: 4;
+  vector-effect: non-scaling-stroke;
+}
+
 .rn .rn-chart-high,
 .rn .rn-chart-low {
   position: absolute;
-  left: 6px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: var(--rn-page);
+  left: 0;
+  color: var(--rn-soft);
   pointer-events: none;
 }
 
 .rn .rn-chart-high {
-  top: 0;
+  top: 2px;
 }
 
 .rn .rn-chart-low {
-  bottom: 4px;
+  bottom: 2px;
+}
+
+.rn-chart {
+  container-type: inline-size;
+}
+
+.rn .rn-chart-dates {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 4px;
+}
+
+/* In a narrow window the first and the last date are enough. */
+@container (width < 420px) {
+  .rn .rn-chart-middle {
+    display: none;
+  }
 }
 
 /* Single features */
@@ -845,7 +1089,7 @@
 
 .rn .rn-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 40px;
+  grid-template-columns: minmax(0, 1fr) auto 48px;
   align-items: center;
   gap: 0 12px;
   width: 100%;
@@ -1438,4 +1682,20 @@
     #chat-container
   ):hover {
   filter: none !important;
+}
+
+/* A long name of a folder gets shorter in its list, instead of making the window wider. */
+.rn .rn-row > .rn-select {
+  flex: 0 1 auto;
+  max-width: 45%;
+}
+
+/* Facts that came late stand in a wrapper, on the same line as the others. */
+.rn.rn-shelf .rn-slot:not(:empty) {
+  display: inline-flex;
+}
+
+/* The search gets as narrow as its place, not as wide as its field likes to be. */
+.rn.rn-trades-bar > .rn-trade-search {
+  grid-template-columns: minmax(0, 1fr);
 }

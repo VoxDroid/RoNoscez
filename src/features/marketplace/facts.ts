@@ -6,6 +6,7 @@ import type { Run } from '../../core/runtime.ts';
 import { facts, loadInto, panel } from '../../ui/layout.ts';
 import { robux } from '../../ui/robux.ts';
 import { copyable } from '../experiences/facts.ts';
+import { itemPanel } from './panels.ts';
 
 export type ItemPage = Extract<Page, { kind: 'item' }>;
 
@@ -16,7 +17,7 @@ export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, fi
   const { id, type } = page as ItemPage;
   const anchor = await first(ITEM_ANCHOR);
   const { root, body } = panel(t('itemDetails'), 'item-facts');
-  place(root, 'before', anchor);
+  itemPanel(place, anchor, 'facts', root);
   await loadInto({
     into: body,
     signal,

@@ -61,7 +61,7 @@ export const outfitValue: Run<'outfitValue'> = async ({ api, page, signal, place
   const forSale = unavailable < items.length;
   const show = () => openDialog(t('outfit'), priceList(api, items), signal);
   const open = button({
-    label: total > 0 ? t('outfitCosts', full(total)) : t(forSale ? 'free' : 'offSale'),
+    label: total > 0 ? t('outfitCosts', full(total)) : t(forSale ? 'outfitFree' : 'outfitOffSale'),
     icon: 'coin',
     kind: 'quiet',
     size: 'small',
@@ -71,5 +71,5 @@ export const outfitValue: Run<'outfitValue'> = async ({ api, page, signal, place
     unavailable > 0
       ? t('outfitHintSome', full(items.length - unavailable), full(items.length))
       : plural('outfitHint', items.length);
-  place(h('div', { class: 'rn' }, open), 'after', heading);
+  place(h('div', { class: 'rn rn-outfit-price' }, open), 'after', heading);
 };

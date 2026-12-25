@@ -122,14 +122,16 @@ describe('friend watch', () => {
     ]);
   });
 
-  it('shows five changes at first and keeps hostile names as text', async () => {
+  it('shows six changes at first and keeps hostile names as text', async () => {
     const hostile = '<img src=x onerror=alert(1)>';
     const changes = Array.from({ length: 7 }, (_, index) => ({ id: index + 1, name: hostile, gone: true, at: NOW }));
     await open(find(50), { userId: 7, at: 1, friends: [{ id: 50, name: 'x' }], changes });
     await panelShown();
-    expect(rows()).toHaveLength(5);
+    expect(rows()).toHaveLength(6);
     expect(rows()[0]?.[0]).toBe(`@${hostile}`);
-    expect($$('img')).toHaveLength(0);
+    // Only the pictures of the people, none from a name.
+    expect($$('.rn-friend-changes article img[src="x"]')).toHaveLength(0);
+    expect($$('.rn-friend-changes .rn-picture-round')).toHaveLength(6);
     byName('Show more').click();
     expect(rows()).toHaveLength(7);
   });
