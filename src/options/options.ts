@@ -29,6 +29,9 @@ const ICONS: Record<View, IconName> = {
   privacy: 'lock',
 };
 
+/** Whether the page started over because of another language. */
+const CHOSE = 'chose-language';
+
 const text = (key: string) => t(key as MessageKey);
 
 /** A line with a title, an explanation and something to press. */
@@ -401,13 +404,22 @@ export async function start(root: HTMLElement): Promise<void> {
   };
 
   const chosen = await vault.language.get();
+  let choosing: ReturnType<typeof setTimeout> | undefined;
   const languages = select(
     t('languageOf'),
     // Everybody has to find their own language, whatever the page speaks right now.
     [{ value: '', label: t('languageSame') }, ...Object.entries(LANGUAGE_NAMES).map(([value, label]) => ({ value, label }))],
     chosen,
-    // Every word on the page changes, so it starts over.
-    (next) => void vault.language.set(next).then(() => location.reload()),
+    (next) => {
+      clearTimeout(choosing);
+      // From the keyboard, every key on the way to a language is a choice already.
+      choosing = setTimeout(async () => {
+        await vault.language.set(next);
+        sessionStorage.setItem(CHOSE, '1');
+        // Every word on the page changes, so it starts over.
+        location.reload();
+      }, 500);
+    },
   );
 
   // A backup can bring another choice, and deleting everything takes it away.
@@ -457,5 +469,8 @@ export async function start(root: HTMLElement): Promise<void> {
   addEventListener('resize', adjust);
   // Until its letters are loaded, the menu can have another width.
   void document.fonts?.ready.then(adjust);
+  // The keyboard goes on where it was before the page started over.
+  if (sessionStorage.getItem(CHOSE)) languages.querySelector('select')?.focus();
+  sessionStorage.removeItem(CHOSE);
   if (location.search === '?welcome') welcome(settings, draw);
 }

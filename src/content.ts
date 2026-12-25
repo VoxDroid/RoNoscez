@@ -81,6 +81,8 @@ async function start(): Promise<void> {
     await start();
   };
   for (const cell of [vault.language, vault.account]) cell.onChange(() => void changed(), signal);
+  // It can have changed once more while the texts were on their way, when nobody listened yet.
+  void changed();
   await watcher.first(SIGNED_IN, signal);
   const me = currentUser();
   // Without an answer it stays as it is, and the next page asks again.

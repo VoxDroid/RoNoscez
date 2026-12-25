@@ -775,9 +775,19 @@ describe('the language', () => {
   it('changes everything on the page when another one is chosen', async () => {
     const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined);
     await open();
+    expect(document.activeElement).not.toBe(list());
+    // As with the keys "f" and "r": only the last one counts.
+    choose('Language', 'fil');
     choose('Language', 'ar');
+    expect(stored()['language']).toBeUndefined();
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
     expect(stored()['language']).toBe('ar');
+    // That loads the page again, and the keyboard is where it was.
+    await open();
+    expect(document.activeElement).toBe(list());
+    document.body.replaceChildren();
+    await open();
+    expect(document.activeElement).not.toBe(list());
   });
 
   it('shows another choice when it comes from a backup, or goes with everything else', async () => {

@@ -310,6 +310,19 @@ describe('the content script', () => {
       expect(gone).toHaveBeenCalledTimes(2);
     });
 
+    it('does not miss a second choice while the texts of the first one are on their way', async () => {
+      let arrive = (_: unknown) => {};
+      vi.spyOn(chrome.runtime, 'sendMessage').mockImplementation(((message: { texts: string }) =>
+        message.texts === 'de' ? Promise.resolve(GERMAN) : new Promise((resolve) => (arrive = resolve))) as never);
+      const { said } = await words('en');
+      await vi.waitFor(() => expect(said).toEqual(['Close']));
+      await chrome.storage.local.set({ language: 'fil' });
+      await vi.waitFor(() => expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ texts: 'fil' }));
+      await chrome.storage.local.set({ language: 'de' });
+      arrive({ language: 'fil', close: 'Isara' });
+      await vi.waitFor(() => expect(said.at(-1)).toBe('Schließen'));
+    });
+
     it('waits with that while there are words that could not be saved', async () => {
       const { said } = await words('en', kept('de', GERMAN));
       await vi.waitFor(() => expect(said).toEqual(['Close']));

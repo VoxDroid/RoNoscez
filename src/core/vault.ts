@@ -194,6 +194,8 @@ export interface VaultOptions {
 export function createVault(area: chrome.storage.StorageArea, { failed, incognito = false }: VaultOptions = {}) {
   const chosen = { failed };
   const history = { failed, frozen: incognito };
+  /** Nobody asked for it, and it is found out again next time. */
+  const aside = { frozen: incognito };
   return {
     settings: new Cell(area, 'settings', named(named(optionValue)), {}, chosen),
     pins: new Cell(area, 'pins', few(experience, 500), [], chosen),
@@ -217,9 +219,9 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
     /** The language of the texts, if somebody chose one here. Otherwise it is the one of Roblox. */
     language: new Cell(area, 'language', name, '', chosen),
     /** The language in the settings of the account, for those that Roblox does not show its pages in. */
-    account: new Cell(area, 'account', obj({ userId: maybe(id), language: name, at: num }), UNASKED, history),
+    account: new Cell(area, 'account', obj({ userId: maybe(id), language: name, at: num }), UNASKED, aside),
     /** What Roblox was last spoken in, for the settings page: that one cannot see it. */
-    spoken: new Cell(area, 'spoken', name, '', history),
+    spoken: new Cell(area, 'spoken', name, '', aside),
     /** One entry for each account that was used in this browser. */
     friends: new Cell(area, 'friends', few(watch, 10), [], history),
     /** When friends were last seen online. */
