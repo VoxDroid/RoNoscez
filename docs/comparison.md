@@ -102,6 +102,7 @@ What a visit costs, signed out, with the settings that each extension starts wit
 Every number is the median of five visits with a new browser profile, taken in
 turns on 25 December 2026 with Chromium on Windows. "Busy" is the work of the page
 on its main thread in the first eight seconds, Roblox's own work included.
+RoNoscez was a little smaller then: 156 kB on a page.
 
 | Page          | Extension |     Busy | Memory | Requests |
 | ------------- | --------- | -------: | -----: | -------: |
