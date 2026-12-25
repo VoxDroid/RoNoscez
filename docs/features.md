@@ -161,4 +161,4 @@ you choose a file.
   When Roblox does not answer, the value is left out.
 - **Languages:** RoNoscez speaks [31 languages](../CONTRIBUTING.md#languages). The rows of Home and
   the parts of pages are remembered by their title, so after changing the language of
-  Roblox, what you hid or moved there has to be chosen again.
+  Roblox, what you hid or moved there has to be chosen again. On Arabic pages, the menu cannot be folded.

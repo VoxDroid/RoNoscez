@@ -1507,20 +1507,15 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   display: none;
 }
 
-[dir="rtl"] {
-  --rn-page-side: -1;
-}
-
 @media (min-width: 1141px) {
   .rn.rn-fold {
     display: block;
-    margin-block: 0;
-    margin-inline: 6px 4px;
+    margin: 0 4px 0 6px;
   }
 
   .rbx-navbar-header > div:has(> .rn-fold) {
     width: auto;
-    margin-inline-end: 20px;
+    margin-right: 20px;
   }
 
   /*
@@ -1528,7 +1523,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
    * the browser look at every element again. Only these use it.
    */
   [data-rn-folded] .logged-in :is(.container-main, .left-nav-offset) {
-    margin-inline-start: 80px !important;
+    margin-left: 80px !important;
   }
 
   [data-rn-folded] .logged-in :is(.container-footer, .security-banner, .groups-list-sidebar, .group-cover-photo-fullwidth) {
@@ -1561,10 +1556,6 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
       transition: scale 260ms cubic-bezier(0.2, 0, 0, 1);
     }
 
-    &:dir(rtl) nav > ul > li > a > .size-1800 {
-      transform-origin: 100% 50%;
-    }
-
     & nav > ul > li > :is(a, button) > :not([role="presentation"], .size-1000, .size-1800),
     & nav > ul > li > a > img {
       transition: opacity 160ms;
@@ -1574,7 +1565,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     & a:has(.foundation-web-status-indicator) > .size-1000::after {
       position: absolute;
       top: 6px;
-      inset-inline-start: 32px;
+      left: 32px;
       width: 10px;
       height: 10px;
       border-radius: 50%;
@@ -1588,8 +1579,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
   [data-rn-menu]:not([data-rn-menu="open"])::after {
     position: absolute;
-    inset-block: 0;
-    inset-inline-end: 0;
+    inset: 0 0 0 auto;
     width: 1px;
     background: var(--color-stroke-default, transparent);
     content: "";
@@ -1597,18 +1587,14 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
   [data-rn-menu="folded"],
   [data-rn-menu="peek"]:not(:hover, :has(:focus-visible)) {
-    translate: calc(-209px * var(--rn-page-side, 1));
+    translate: -209px;
 
     & > div {
-      translate: calc(209px * var(--rn-page-side, 1));
+      translate: 209px;
     }
 
     & nav > ul > li > :is(a, button):has(> .size-1000) {
       clip-path: inset(0 calc(100% - 48px) 0 0 round 8px);
-    }
-
-    &:dir(rtl) nav > ul > li > :is(a, button):has(> .size-1000) {
-      clip-path: inset(0 0 0 calc(100% - 48px) round 8px);
     }
 
     & nav > ul > li > :is(a, button) > :not([role="presentation"], .size-1000, .size-1800),
@@ -1854,7 +1840,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 @keyframes rn-chat {
   from {
     opacity: 0;
-    translate: calc(12px * var(--rn-page-side, 1)) 0;
+    translate: 12px 0;
   }
 }
 
@@ -2012,6 +1998,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   display: flex;
   justify-content: flex-end;
   height: 0;
+}
+
+/* Next to the title of Roblox, so it goes the way of the page and not that of its own words. */
+[data-rn-dir] .rn-arrange {
+  direction: inherit;
 }
 
 .rn-arrange .rn-button {

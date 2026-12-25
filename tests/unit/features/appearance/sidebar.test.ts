@@ -47,6 +47,16 @@ describe('the menu on the left', () => {
     expect(errors).toEqual([]);
   });
 
+  it('is left alone on a page that runs from right to left, where Roblox builds it another way', async () => {
+    html.lang = 'ar';
+    const { errors } = await open();
+    await settle();
+    expect(document.querySelector('.rn-fold')).toBeNull();
+    expect(menu()).toBeNull();
+    expect(errors).toEqual([]);
+    html.lang = '';
+  });
+
   it('starts folded when it was left so, also a menu that comes later', async () => {
     await chrome.storage.local.set({ view: { folded: true } });
     await open({ peek: false }, '');

@@ -1,6 +1,7 @@
 import { currentUser } from '../../api/users.ts';
 import { h } from '../../core/dom.ts';
 import { t } from '../../core/i18n.ts';
+import { direction } from '../../core/language.ts';
 import { markRoot } from '../../core/root.ts';
 import type { Run } from '../../core/runtime.ts';
 import { footerParts } from '../../core/skeleton.ts';
@@ -34,6 +35,8 @@ function parts(): Element[] {
  * again, it is only shown up to a line.
  */
 export const sideBar: Run<'sideBar'> = async ({ vault, options, signal, each, place, first }) => {
+  // Roblox leaves its menu on the left on Arabic pages, but turns it around inside: its icons are not at the edge there.
+  if (direction(document.documentElement.lang) === 'rtl') return;
   let folded = false;
   const markFolded = markRoot(FOLDED, () => (folded ? '' : null), signal);
   const toggle = button({ label: t('foldMenu'), icon: 'sidebar', kind: 'quiet', iconOnly: true, onClick: () => press() });

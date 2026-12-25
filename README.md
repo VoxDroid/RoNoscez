@@ -72,6 +72,9 @@ npx pnpm@10.30.1 build
   `dist/firefox`. Firefox removes
   it when it closes.
 
+For a new version, put its files in the place of the old ones and press the reload
+arrow of RoNoscez on that same page. Restarting the browser is not enough.
+
 Turn off other Roblox extensions that change the same pages, or you may see
 things twice.
 

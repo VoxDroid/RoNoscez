@@ -15,7 +15,7 @@ follow [Semantic Versioning](https://semver.org).
   German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Malay,
   Norwegian, Polish, Portuguese (Brazil), Romanian, Russian, Spanish, Swedish, Thai,
   Turkish, Ukrainian and Vietnamese.
-- From right to left where people read that way.
+- From right to left where people read that way. The menu cannot be folded there yet.
 
 ### Fixed
 
