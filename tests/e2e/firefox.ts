@@ -89,6 +89,11 @@ try {
     '/users/156/profile',
     `/2006/.test(document.querySelector('.user-profile-header .rn-pills')?.textContent)`,
   );
+  await check(
+    'a German page is spoken to in German',
+    '/de/games/920587237/Adopt-Me',
+    `[...document.querySelectorAll('.rn-experience-facts *')].some((e) => e.textContent === 'Erstellt')`,
+  );
   await check('an item has a price history', '/catalog/1365767/Valkyrie-Helm', `document.querySelector('.rn-chart-line')`);
 
   /** Presses the mouse in the middle of an element, as a person does: a script cannot press our buttons. */

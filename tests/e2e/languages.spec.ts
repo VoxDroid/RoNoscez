@@ -67,7 +67,7 @@ test('another language is chosen in the settings, and an open page changes at on
 
 test('Arabic goes from right to left, on the page and in the settings', async ({ visit, settings }) => {
   const page = await visit('/ar/communities/7/x', inLanguage('ar', 'rtl'), ANSWERS);
-  const pill = page.getByText(members('ar', 'many', '12,345')).or(page.getByText(members('ar', 'other', '12,345')));
+  const pill = page.locator('.rn-pill').filter({ hasText: '12,345' });
   await expect(pill.first()).toBeVisible();
   expect(await pill.first().evaluate((element) => getComputedStyle(element).direction)).toBe('rtl');
   await settings.reload();

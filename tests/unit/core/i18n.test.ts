@@ -71,5 +71,14 @@ it.each([
   vi.spyOn(chrome.i18n, 'getUILanguage').mockReturnValue(browser);
   speak({ language: texts, members_other: '$1' });
   expect(language()).toBe(expected);
-  expect(plural('members', 12)).toBe('12');
+  expect(plural('members', 12).replace(/[\u2068\u2069]/g, '')).toBe('12');
+});
+
+it('keeps the signs of a name with it where the text runs from right to left', () => {
+  speak({ language: 'ar', by: 'من $1', members_other: '$1 عضوًا', close: 'إغلاق' });
+  expect(t('by', 'Adopt Me!')).toBe('من \u2068Adopt Me!\u2069');
+  expect(plural('members', 100)).toBe('\u2068100\u2069 عضوًا');
+  expect(t('close')).toBe('إغلاق');
+  speak(null);
+  expect(t('by', 'Adopt Me!')).toBe('By Adopt Me!');
 });

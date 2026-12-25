@@ -1,4 +1,5 @@
 import type en from '../../locales/en.json';
+import { direction } from './language.ts';
 
 export type MessageKey = keyof typeof en;
 export type Texts = Readonly<Record<string, string>>;
@@ -11,14 +12,20 @@ export function speak(texts: Texts | null): void {
   loaded = texts;
 }
 
+/** Keeps the signs of a name with it, as in "Adopt Me!", where the words around it run the other way. */
+const apart = (value: string) => `\u2068${value}\u2069`;
+
 function find(key: string, values: string[]): string {
   if (!loaded) return chrome.i18n.getMessage(key, values);
   return (loaded[key] ?? '').replace(/\$([1-9])/g, (_, index) => values[Number(index) - 1] ?? '');
 }
 
+const say = (key: string, values: string[]) =>
+  find(key, values.length > 0 && direction(find('language', [])) === 'rtl' ? values.map(apart) : values);
+
 /** Text in the language that RoNoscez speaks right now. $1, $2… in a message take the values. */
 export function t(key: MessageKey, ...values: (string | number)[]): string {
-  return find(key, values.map(String)) || key;
+  return say(key, values.map(String)) || key;
 }
 
 /**
@@ -37,7 +44,7 @@ export function language(): string {
 export function plural(key: PluralKey, count: number, ...values: (string | number)[]): string {
   const form = new Intl.PluralRules(language()).select(count);
   const all = [formatCount(count), ...values.map(String)];
-  return find(`${key}_${form}`, all) || t(`${key}_other` as MessageKey, ...all);
+  return say(`${key}_${form}`, all) || t(`${key}_other` as MessageKey, ...all);
 }
 
 function formatCount(count: number): string {
