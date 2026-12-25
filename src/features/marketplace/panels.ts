@@ -1,6 +1,6 @@
-import { h } from '../../core/dom.ts';
 import type { Where } from '../../core/watch.ts';
 import { type Panel, panel } from '../../ui/layout.ts';
+import { stack } from '../../ui/stack.ts';
 
 type Place = (node: Element, where: Where, anchor: Element) => () => void;
 
@@ -9,10 +9,7 @@ export const ITEM_PLACE = { facts: 1, owners: 2, bundles: 3 } as const;
 
 /** Puts a panel of an item page in its place, in one column that all of them share. */
 export function itemPanel(place: Place, anchor: Element, name: keyof typeof ITEM_PLACE, root: HTMLElement): void {
-  const column = anchor.parentElement?.querySelector(':scope > .rn-item-panels') ?? h('div', { class: 'rn rn-item-panels' });
-  root.style.order = String(ITEM_PLACE[name]);
-  place(column, 'before', anchor);
-  place(root, 'append', column);
+  stack(place, 'before', anchor, 'rn-item-panels', ITEM_PLACE[name], root);
 }
 
 /**

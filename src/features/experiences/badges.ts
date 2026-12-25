@@ -1,20 +1,32 @@
 import type { Badge } from '../../api/experiences.ts';
-import { currentUser } from '../../api/users.ts';
+import { currentUser, type Person } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
 import { ago, full, moment, percent } from '../../core/format.ts';
 import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { whenVisible } from '../../core/visible.ts';
-import { select } from '../../ui/controls.ts';
+import { button, select } from '../../ui/controls.ts';
 import { empty, loadInto, moreList, panel } from '../../ui/layout.ts';
+import { toast } from '../../ui/overlays.ts';
+import { pickFriend } from '../../ui/pick.ts';
 import { picture } from '../../ui/picture.ts';
 import { experienceMeta } from './meta.ts';
 
 type Sort = 'original' | 'rarest' | 'easiest' | 'newest';
-type Show = 'all' | 'won' | 'left';
+type Show = 'all' | 'won' | 'left' | 'theirs';
 
-export function arrange(badges: readonly Badge[], won: ReadonlyMap<number, number>, sort: Sort, show: Show): Badge[] {
-  const list = badges.filter((badge) => show === 'all' || won.has(badge.id) === (show === 'won'));
+/** `theirs` are the badges of the friend you compare with. Under that name, only what they have and you do not is shown. */
+export function arrange(
+  badges: readonly Badge[],
+  won: ReadonlyMap<number, number>,
+  sort: Sort,
+  show: Show,
+  theirs: ReadonlyMap<number, number> = new Map(),
+): Badge[] {
+  const list = badges.filter(({ id }) => {
+    if (show === 'theirs') return theirs.has(id) && !won.has(id);
+    return show === 'all' || won.has(id) === (show === 'won');
+  });
   if (sort === 'rarest') list.sort((a, b) => a.statistics.awardedCount - b.statistics.awardedCount);
   if (sort === 'easiest') list.sort((a, b) => b.statistics.awardedCount - a.statistics.awardedCount);
   if (sort === 'newest') list.sort((a, b) => b.created - a.created);
@@ -34,6 +46,8 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
   const user = currentUser();
   let sort: Sort = 'original';
   let show: Show = 'all';
+  /** A friend whose badges stand next to yours. */
+  let other: { person: Person; dates: Map<number, number> } | null = null;
 
   const row = (badge: Badge, wonAt: number | undefined, known: boolean) => {
     const { awardedCount, pastDayAwardedCount, winRatePercentage } = badge.statistics;
@@ -46,6 +60,13 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
         { class: 'rn-row-text' },
         h('a', { href: `/badges/${badge.id}/badge` }, badge.displayName),
         h('p', {}, badge.displayDescription),
+        other?.dates.has(badge.id) &&
+          h(
+            'span',
+            { class: 'rn-other', title: moment(other.dates.get(badge.id) as number) },
+            picture(api.thumbnails.get('AvatarHeadShot', other.person.id), 'round'),
+            t('friendWon', other.person.displayName, ago(other.dates.get(badge.id) as number)),
+          ),
       ),
       h(
         'div',
@@ -90,10 +111,15 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
       root.classList.add('rn-instead');
       const dates = won ?? new Map<number, number>();
       const count = `${full(badges.length)}${complete ? '' : '+'}`;
-      detail.textContent = won ? t('badgesWon', full(dates.size), count) : count;
       const list = h('div');
       const draw = () => {
-        const visible = arrange(badges, dates, sort, show);
+        const mine = won ? t('badgesWon', full(dates.size), count) : count;
+        fill(
+          detail,
+          mine,
+          other && [' · ', h('span', { class: 'rn-other-name' }, other.person.displayName), ': ', full(other.dates.size)],
+        );
+        const visible = arrange(badges, dates, sort, show, other?.dates);
         fill(
           list,
           visible.length > 0
@@ -102,19 +128,61 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
         );
       };
       const sorts = (['original', 'rarest', 'easiest', 'newest'] as const).map((value) => ({ value, label: t(`sort_${value}`) }));
-      const shows = (['all', 'won', 'left'] as const).map((value) => ({ value, label: t(`show_${value}`) }));
-      fill(
-        actions,
-        won &&
-          select(t('filter'), shows, show, (value) => {
-            show = value;
+      /** The button that was pressed is a new one now. */
+      const focusCompare = () => actions.querySelector<HTMLElement>('.rn-compare')?.focus();
+      const compare = async (person: Person) => {
+        const ids = badges.map(({ id }) => id);
+        const found = await api.experiences.badgeDates(person.id, ids, signal).catch(() => null);
+        if (signal.aborted) return;
+        // Roblox gives the same answer for somebody who has none and for one who keeps them private.
+        if (!found?.size) return toast(t('friendNoBadges', person.displayName), 'badge');
+        other = { person, dates: found };
+        drawActions();
+        draw();
+        focusCompare();
+      };
+      const stop = () => {
+        other = null;
+        if (show === 'theirs') show = 'all';
+        drawActions();
+        draw();
+        focusCompare();
+      };
+      const compareButton = () => {
+        const control = button({
+          label: other ? t('stopComparing', other.person.displayName) : t('compareWith'),
+          icon: other ? 'close' : 'users',
+          kind: 'quiet',
+          size: 'small',
+          onClick: () =>
+            other ? stop() : user && pickFriend(api, user, t('compareWith'), signal, (person) => void compare(person)),
+        });
+        control.classList.add('rn-compare');
+        return control;
+      };
+      const drawActions = () =>
+        fill(
+          actions,
+          won && badges.length > 0 && compareButton(),
+          won &&
+            select(
+              t('filter'),
+              [
+                ...(['all', 'won', 'left'] as const).map((value) => ({ value, label: t(`show_${value}`) })),
+                ...(other ? [{ value: 'theirs' as const, label: t('show_theirs', other.person.displayName) }] : []),
+              ],
+              show,
+              (value: Show) => {
+                show = value;
+                draw();
+              },
+            ),
+          select(t('sort'), sorts, sort, (value) => {
+            sort = value;
             draw();
           }),
-        select(t('sort'), sorts, sort, (value) => {
-          sort = value;
-          draw();
-        }),
-      );
+        );
+      drawActions();
       draw();
       return [
         won && h('progress', { class: 'rn-progress', max: badges.length, value: dates.size, 'aria-label': t('badges') }),

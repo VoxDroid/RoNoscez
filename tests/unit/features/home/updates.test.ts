@@ -1,0 +1,256 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Experience } from '../../../../src/api/experiences.ts';
+import { moment } from '../../../../src/core/format.ts';
+import { news } from '../../../../src/features/home/updates.ts';
+import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
+import { type Call, status } from '../../../support/roblox.ts';
+import { experience, saveElsewhere } from './fixtures.ts';
+
+const HOME = 'https://www.roblox.com/home';
+const GAME = 'https://www.roblox.com/games/70/Game';
+const PLAYED = 'apis /search-landing-page-api/v1';
+const GAMES = 'games /v1/games';
+const THUMBNAILS = 'thumbnails /v1/batch';
+const PAGE = '<div id="HomeContainer"><div class="friend-carousel-container"></div><div id="next"></div></div>';
+const META = '<div id="game-detail-meta-data" data-universe-id="7" data-place-id="70" data-root-place-id="70"></div>';
+const NOW = Date.parse('2026-06-15T12:00:00Z');
+const DAY = 86_400_000;
+
+/** How many days ago each one was updated. */
+const UPDATED: Record<number, number> = { 1: 2, 2: 1, 3: 6, 4: 8, 5: 3 };
+
+const recent = (id: number) => ({ universeId: id, rootPlaceId: id * 10, name: `Experience ${id}` });
+const history = (...ids: number[]) => ({
+  sorts: [
+    { sortId: 'Other', games: [recent(99)] },
+    { sortId: 'RecentlyVisited', games: ids.map(recent) },
+  ],
+});
+const asked = (call: { url: URL }) => (call.url.searchParams.get('universeIds') ?? '').split(',').map(Number);
+const details = (call: { url: URL }) => ({
+  data: asked(call).map((id) => experience(id, { updated: new Date(NOW - (UPDATED[id] ?? 1) * DAY).toISOString() })),
+});
+
+function routes(extra: Record<string, unknown> = {}) {
+  return {
+    [PLAYED]: history(1, 2, 3, 4),
+    [GAMES]: details,
+    [THUMBNAILS]: ({ body }: Call) => ({
+      data: (body as { requestId: string; targetId: number }[]).map(({ requestId, targetId }) => ({
+        requestId,
+        state: 'Completed',
+        imageUrl: `https://tr.rbxcdn.com/${targetId}`,
+      })),
+    }),
+    ...extra,
+  };
+}
+
+const pin = (universeId: number) => ({ universeId, placeId: universeId * 10, name: `Experience ${universeId}` });
+const names = () => $$('.rn-updates .rn-tile-name').map(textOf);
+const panel = () => document.querySelector('.rn-updates');
+const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+async function open(over: Record<string, unknown> = routes(), also: ('hiddenExperiences' | 'friendsPlaying')[] = []) {
+  signIn();
+  page(PAGE);
+  return run('freshUpdates', HOME, over, {}, also);
+}
+
+/** A route that is answered when the test says so. */
+function held() {
+  let give: (value: unknown) => void = () => undefined;
+  const promise = new Promise((resolve) => (give = resolve));
+  return { route: () => promise, give: (value: unknown) => give(value) };
+}
+
+beforeEach(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(NOW);
+});
+
+describe('news', () => {
+  const made = (id: number, days: number) => ({ id, updated: NOW - days * DAY }) as Experience;
+  const ids = (list: Experience[]) => list.map((entry) => entry.id);
+
+  it('is what was updated within a week, the latest first', () => {
+    expect(ids(news([made(1, 3), made(2, 1), made(3, 6.9), made(4, 7), made(5, 30)], {}, NOW))).toEqual([2, 1, 3]);
+    expect(news([], {}, NOW)).toEqual([]);
+  });
+
+  it('is only what changed after the last visit', () => {
+    const known = [made(1, 3), made(2, 3), made(3, 3)];
+    const visits = { 1: NOW - 2 * DAY, 2: NOW - 4 * DAY, 3: NOW - 3 * DAY };
+    expect(ids(news(known, visits, NOW))).toEqual([2]);
+  });
+
+  it('leaves the list that it was given as it was', () => {
+    const known = [made(1, 3), made(2, 1)];
+    news(known, {}, NOW);
+    expect(ids(known)).toEqual([1, 2]);
+  });
+});
+
+describe('new updates on Home', () => {
+  it('shows what you play or pinned and was updated of late, below your friends', async () => {
+    // One that is pinned and played at once.
+    await saveElsewhere({ pins: [pin(5), pin(1)] });
+    const { roblox, errors } = await open();
+    await vi.waitFor(() => expect(names()).toEqual(['Experience 2', 'Experience 1', 'Experience 5', 'Experience 3']));
+
+    expect(textOf($('.rn-updates h2'))).toBe('New updates');
+    const column = $('.friend-carousel-container').nextElementSibling as HTMLElement;
+    expect(column.classList.contains('rn-home-panels')).toBe(true);
+    expect(column.firstElementChild).toBe(panel());
+
+    const first = $<HTMLAnchorElement>('.rn-updates .rn-tile');
+    expect([first.getAttribute('href'), first.title]).toEqual(['/games/20/experience', 'Experience 2']);
+    expect(textOf($('.rn-tile-numbers', first))).toBe('Updated yesterday');
+    expect($('.rn-tile-numbers > span', first).title).toBe(moment(NOW - DAY));
+    await vi.waitFor(() => expect($('img', first).getAttribute('src')).toBe('https://tr.rbxcdn.com/2'));
+
+    // Each one once, all in one question.
+    expect(roblox.to(GAMES).map((call) => asked(call).sort())).toEqual([[1, 2, 3, 4, 5]]);
+    expect(errors).toEqual([]);
+  });
+
+  it('leaves out what you have seen since its update', async () => {
+    // Seen after the update of 1, and before the update of 2.
+    await saveElsewhere({ visits: { 1: NOW - DAY, 2: NOW - 2 * DAY } });
+    await open(routes({ [PLAYED]: history(1, 2) }));
+    await vi.waitFor(() => expect(names()).toEqual(['Experience 2']));
+  });
+
+  it.each([
+    [['hiddenExperiences' as const], ['Experience 1']],
+    [[], ['Experience 2', 'Experience 1']],
+  ])('leaves out what is hidden only while hiding is on (%j)', async (also, expected) => {
+    await saveElsewhere({ hidden: [pin(2)], pins: [pin(2)] });
+    await open(routes({ [PLAYED]: history(1, 2) }), also);
+    await vi.waitFor(() => expect(names()).toEqual(expected));
+  });
+
+  it.each([
+    ['fails', status(500)],
+    ['is refused', status(403)],
+    ['has no list of what was played', { sorts: [{ sortId: 'Other', games: [recent(2)] }] }],
+  ])('shows the pinned ones when the history %s', async (_, answer) => {
+    await saveElsewhere({ pins: [pin(1)] });
+    const { errors } = await open(routes({ [PLAYED]: answer }));
+    await vi.waitFor(() => expect(names()).toEqual(['Experience 1']));
+    expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ['nothing was played or pinned', { [PLAYED]: history() }],
+    ['nothing is new', { [PLAYED]: history(4) }],
+    ['Roblox says nothing about them', { [GAMES]: { data: [] } }],
+    ['the details fail', { [GAMES]: status(500) }],
+  ])('adds nothing when %s', async (_, broken) => {
+    const { errors } = await open(routes(broken));
+    await pause();
+    expect($$('.rn')).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('shows the others when Roblox says nothing about one', async () => {
+    await open(routes({ [PLAYED]: history(1, 2), [GAMES]: { data: [experience(2, { updated: new Date(NOW).toISOString() })] } }));
+    await vi.waitFor(() => expect(names()).toEqual(['Experience 2']));
+  });
+
+  it('asks nothing and adds nothing without an account', async () => {
+    await saveElsewhere({ pins: [pin(1)] });
+    page(PAGE);
+    const { roblox } = await run('freshUpdates', HOME, routes());
+    await pause();
+    expect(roblox.calls).toHaveLength(0);
+    expect($$('.rn')).toHaveLength(0);
+  });
+
+  it('waits for Roblox to draw the row of friends', async () => {
+    signIn();
+    const { roblox } = await run('freshUpdates', HOME, routes());
+    await pause();
+    expect(roblox.calls).toHaveLength(0);
+    page(PAGE);
+    await vi.waitFor(() => expect(names()).toHaveLength(3));
+  });
+
+  it('shows twelve at first, and goes on where the keyboard was', async () => {
+    const many = Array.from({ length: 14 }, (_, index) => index + 10);
+    await open(routes({ [PLAYED]: history(...many) }));
+    await vi.waitFor(() => expect(names()).toHaveLength(12));
+    byName('Show more').click();
+    expect(names()).toHaveLength(14);
+    expect(document.activeElement).toBe($$('.rn-updates .rn-tile')[12]);
+  });
+
+  it('keeps hostile names as text', async () => {
+    const name = '<img src=x onerror=alert(1)>';
+    await open(
+      routes({ [PLAYED]: history(1), [GAMES]: { data: [experience(1, { name, updated: new Date(NOW).toISOString() })] } }),
+    );
+    await vi.waitFor(() => expect(names()).toEqual([name]));
+    expect($('.rn-updates .rn-tile').title).toBe(name);
+    expect($$('.rn-updates .rn-tile-name img')).toHaveLength(0);
+  });
+
+  it.each([PLAYED, GAMES])('adds nothing when turned off while %s is answering', async (route) => {
+    const late = held();
+    const { roblox, vault, errors } = await open(routes({ [route]: late.route }));
+    await vi.waitFor(() => expect(roblox.to(route)).toHaveLength(1));
+    await vault.settings.update((saved) => ({ ...saved, freshUpdates: { on: false } }));
+    late.give(route === PLAYED ? history(1) : { data: [experience(1, { updated: new Date(NOW).toISOString() })] });
+    await pause();
+    expect($$('.rn')).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('asks about no experience once turned off while the history is on its way', async () => {
+    await saveElsewhere({ pins: [pin(1)] });
+    const late = held();
+    const { roblox, vault } = await open(routes({ [PLAYED]: late.route }));
+    await vi.waitFor(() => expect(roblox.to(PLAYED)).toHaveLength(1));
+    await vault.settings.update((saved) => ({ ...saved, freshUpdates: { on: false } }));
+    await pause();
+    expect(roblox.to(GAMES)).toHaveLength(0);
+    expect(roblox.to(THUMBNAILS)).toHaveLength(0);
+  });
+
+  it('takes the row away when turned off', async () => {
+    const { vault } = await open();
+    await vi.waitFor(() => expect(names()).toHaveLength(3));
+    await vault.settings.update((saved) => ({ ...saved, freshUpdates: { on: false } }));
+    expect($$('.rn')).toHaveLength(0);
+    expect($('#next').previousElementSibling?.className).toBe('friend-carousel-container');
+  });
+});
+
+describe('the visit to an experience', () => {
+  it('is noted, with nothing to see and nothing asked', async () => {
+    await saveElsewhere({ visits: { 3: 5, 7: 6 } });
+    page(META);
+    const { roblox, vault, errors } = await run('freshUpdates', GAME, routes());
+    await vi.waitFor(async () => expect(await vault.visits.get()).toEqual({ 3: 5, 7: NOW }));
+    expect(roblox.calls).toHaveLength(0);
+    expect($$('.rn')).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('takes the experience out of the row on Home', async () => {
+    page(META);
+    const visit = await run('freshUpdates', GAME, routes());
+    await vi.waitFor(async () => expect(await visit.vault.visits.get()).toEqual({ 7: NOW }));
+    visit.stop();
+    document.body.innerHTML = '';
+    await open(routes({ [PLAYED]: history(7, 1) }));
+    await vi.waitFor(() => expect(names()).toEqual(['Experience 1']));
+  });
+
+  it('is not noted when turned off before Roblox has drawn the page', async () => {
+    const { vault } = await run('freshUpdates', GAME, routes());
+    await vault.settings.update((saved) => ({ ...saved, freshUpdates: { on: false } }));
+    page(META);
+    await pause();
+    expect(await vault.visits.get()).toEqual({});
+  });
+});

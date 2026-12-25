@@ -21,7 +21,17 @@ export function outfitCost(items: readonly Item[]): { total: number; unavailable
   return { total, unavailable };
 }
 
-/** What a set of items costs together, and each of them, the dearest first. */
+const worthOf = (items: readonly Item[]) => outfitCost(items).total;
+
+/** Items by the kind that Roblox names, the dearest kind and the dearest item first. Without a name they come last. */
+export function byKind(items: readonly Item[]): [kind: string, items: Item[]][] {
+  const kinds = Map.groupBy(items, (item) => item.taxonomy[0]?.taxonomyName ?? '');
+  return [...kinds]
+    .map(([kind, list]): [string, Item[]] => [kind, list.sort((a, b) => (priceOf(b) ?? -1) - (priceOf(a) ?? -1))])
+    .sort(([a, one], [b, other]) => Number(!a) - Number(!b) || worthOf(other) - worthOf(one));
+}
+
+/** What a set of items costs together, and each of them, by kind. */
 export function priceList(api: Pick<Api, 'thumbnails'>, items: readonly Item[]): Child {
   const { total, unavailable } = outfitCost(items);
   return [
@@ -30,21 +40,24 @@ export function priceList(api: Pick<Api, 'thumbnails'>, items: readonly Item[]):
       { label: t('itemsWorn'), value: full(items.length) },
       { label: t('notForSale'), value: full(unavailable) },
     ),
-    moreList(
-      [...items].sort((a, b) => (priceOf(b) ?? -1) - (priceOf(a) ?? -1)),
-      (item) => {
-        const price = priceOf(item);
-        return h(
-          'article',
-          { class: 'rn-row' },
-          picture(api.thumbnails.get('Asset', item.id)),
-          h('div', { class: 'rn-row-text' }, h('a', { href: `/catalog/${item.id}/item` }, item.name)),
-          price === null ? pill(t('offSale')) : price === 0 ? pill(t('free')) : robux(price),
-        );
-      },
-      20,
-      'rn-rows',
-    ),
+    byKind(items).map(([kind, list]) => [
+      kind && h('h3', {}, kind),
+      moreList(
+        list,
+        (item) => {
+          const price = priceOf(item);
+          return h(
+            'article',
+            { class: 'rn-row' },
+            picture(api.thumbnails.get('Asset', item.id)),
+            h('div', { class: 'rn-row-text' }, h('a', { href: `/catalog/${item.id}/item` }, item.name)),
+            price === null ? pill(t('offSale')) : price === 0 ? pill(t('free')) : robux(price),
+          );
+        },
+        20,
+        'rn-rows',
+      ),
+    ]),
   ];
 }
 

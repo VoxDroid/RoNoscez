@@ -17,6 +17,7 @@ export const PLACE = {
   created: 6,
   playing: 7,
   id: 8,
+  label: 9,
   collectibles: 21,
   mutual: 22,
   shared: 23,
@@ -25,6 +26,7 @@ export const PLACE = {
   friendsInside: 26,
   member: 27,
   ranks: 28,
+  favorite: 39,
   notes: 40,
 } as const;
 

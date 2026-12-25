@@ -3,7 +3,7 @@ import { FRIENDS_ACCESS } from '../core/access.ts';
 import { fill, h } from '../core/dom.ts';
 import { type MessageKey, plural, t } from '../core/i18n.ts';
 import { direction } from '../core/language.ts';
-import { type OptionValue, Settings } from '../core/settings.ts';
+import { LONGEST_TEXT, type OptionValue, Settings } from '../core/settings.ts';
 import { forSettings, readTexts, speakIn } from '../core/speech.ts';
 import { createVault, eraseVault, exportVault, importVault, type Vault } from '../core/vault.ts';
 import { button, linkButton, searchBox, select, toggle } from '../ui/controls.ts';
@@ -69,7 +69,11 @@ function optionControl(settings: Settings, id: FeatureId, key: string, spec: Opt
     const choices = spec.values.map((choice) => ({ value: choice, label: text(`f_${id}_o_${key}_${choice}`) }));
     return select(label, choices, String(value), save);
   }
-  const input = h('input', { type: 'color', 'aria-label': label, value: String(value), onChange: () => save(input.value) });
+  const about =
+    spec.type === 'color'
+      ? { type: 'color' }
+      : { type: 'text', maxlength: LONGEST_TEXT, placeholder: text(`f_${id}_o_${key}_hint`) };
+  const input = h('input', { ...about, 'aria-label': label, value: String(value), onChange: () => save(input.value.trim()) });
   return input;
 }
 
@@ -190,7 +194,7 @@ function pickFile(): Promise<File | undefined> {
 }
 
 async function data(vault: Vault, settings: Settings, redraw: () => Promise<void>): Promise<HTMLElement> {
-  const [pins, hidden, notes, servers, items, friends, seen, spent] = await Promise.all([
+  const [pins, hidden, notes, servers, items, friends, seen, spent, watched, favorites, labels, visits] = await Promise.all([
     vault.pins.get(),
     vault.hidden.get(),
     vault.notes(),
@@ -199,6 +203,10 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
     vault.friends.get(),
     vault.seen.get(),
     vault.spent.get(),
+    vault.watched.get(),
+    vault.favorites.get(),
+    vault.labels.get(),
+    vault.visits.get(),
   ]);
   const experiences = (cell: 'pins' | 'hidden', list: typeof pins): Entry[] =>
     list.map((entry) => ({
@@ -245,8 +253,21 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
       saved(t('data_pins'), '', experiences('pins', pins), redraw),
       saved(t('data_hidden'), '', experiences('hidden', hidden), redraw),
       saved(t('data_notes'), '', written, redraw),
-      kept(t('data_history'), t('data_history_about'), servers.length + items.length, () =>
-        Promise.all([vault.servers.clear(), vault.items.clear()]),
+      saved(
+        t('data_watched'),
+        '',
+        watched.map((entry) => ({
+          label: entry.name,
+          remove: () =>
+            vault.watched.update((list) => list.filter((other) => other.id !== entry.id || other.type !== entry.type)),
+        })),
+        redraw,
+      ),
+      kept(t('data_people'), t('data_people_about'), favorites.length + labels.length, () =>
+        Promise.all([vault.favorites.clear(), vault.labels.clear()]),
+      ),
+      kept(t('data_history'), t('data_history_about'), servers.length + items.length + Object.keys(visits).length, () =>
+        Promise.all([vault.servers.clear(), vault.items.clear(), vault.visits.clear()]),
       ),
       kept(t('data_friends'), t('data_friends_about'), friends.length, () => vault.friends.clear()),
       kept(t('data_seen'), t('data_seen_about'), Object.keys(seen.people).length, () =>

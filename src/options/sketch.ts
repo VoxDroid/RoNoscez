@@ -35,13 +35,17 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
       [16, 40, 316, 148],
       [348, 40, 150, 12],
       [348, 60, 92, 8],
-      [348, 150, 196, 38],
       [16, 546, 40, 40],
     ],
     parts: {
       friendsPlayed: [
         [348, 84, 196, 50],
         ['faces', 4],
+      ],
+      liveNumbers: [[348, 142, 92, 40], ['button']],
+      experienceEvents: [
+        [452, 142, 92, 40],
+        ['lines', 2],
       ],
       experienceFacts: [
         [16, 204, 528, 48],
@@ -114,8 +118,12 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
         ['tiles', 6],
       ],
       friendsPlaying: [
-        [112, 284, 432, 76],
-        ['tiles', 5],
+        [112, 284, 210, 76],
+        ['tiles', 3],
+      ],
+      freshUpdates: [
+        [334, 284, 210, 76],
+        ['tiles', 3],
       ],
       chartFinder: [
         [112, 372, 432, 40],
@@ -187,6 +195,10 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
         ['rows', 1],
       ],
       friendList: [[376, 62, 168, 32], ['field']],
+      favoriteFriends: [
+        [228, 508, 102, 76],
+        ['faces', 3],
+      ],
       friendRequests: [
         [376, 106, 168, 170],
         ['rows', 4],
@@ -207,7 +219,7 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
     ],
     roblox: [
       [16, 40, 104, 100],
-      [132, 40, 120, 12],
+      [132, 40, 90, 12],
       [356, 40, 76, 98],
       [356, 280, 36, 30],
       [402, 280, 36, 30],
@@ -254,7 +266,10 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
         [118, 418, 138, 50],
         ['facts', 2],
       ],
+      priceWatch: [[232, 40, 78, 16], ['button']],
       exactRobux: [[454, 364, 90, 24], ['button']],
+      balanceAfter: [[302, 364, 66, 24], ['button']],
+      realMoney: [[378, 364, 66, 24], ['button']],
       transactions: [
         [302, 398, 242, 130],
         ['rows', 3],

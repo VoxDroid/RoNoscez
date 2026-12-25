@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Folder } from '../../../../src/core/vault.ts';
-import { addFolder, moveTo, removeFolder, turn } from '../../../../src/features/communities/folders.ts';
-import { $, $$, byName, choose, page, run, signIn, textOf } from '../../../support/feature.ts';
+import type { Folder } from '../../../src/core/vault.ts';
+import { addFolder, editFolders, moveTo, removeFolder, turn } from '../../../src/ui/folders.ts';
+import { $, $$, byName, choose, page, run, signIn, textOf } from '../../support/feature.ts';
 
 const folder = (name: string, ids: number[] = [], closed = false): Folder => ({ name, ids, closed });
 
@@ -153,5 +153,61 @@ describe('folders in the list of your communities', () => {
     stop();
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect($('#c9').style.order).toBe('');
+  });
+});
+
+describe('the window for folders', () => {
+  const words = {
+    title: 'Shelves',
+    about: 'About shelves',
+    members: 'Things',
+    count: (count: number) => `${count} things`,
+    name: 'Shelf name',
+    none: 'No shelf',
+    of: (name: string) => `Shelf of ${name}`,
+  };
+
+  function window(
+    all = [
+      { id: 1, name: 'Rope' },
+      { id: 2, name: 'Lamp', about: 'By the door' },
+    ],
+  ) {
+    let folders: Folder[] = [folder('Attic', [2])];
+    editFolders({
+      words,
+      all,
+      picture: (id) => Object.assign(document.createElement('img'), { alt: `picture ${id}` }),
+      now: () => folders,
+      change: (change) => {
+        folders = change(folders);
+      },
+      signal: new AbortController().signal,
+    });
+    return () => folders;
+  }
+
+  it('speaks the words that it is given, whatever it is about', () => {
+    const folders = window();
+    expect(textOf($('dialog h2'))).toBe('Shelves');
+    expect(textOf($('dialog .rn-note'))).toBe('About shelves');
+    expect(textOf($('dialog h3'))).toBe('Things');
+    expect(textOf($('dialog li.rn-row'))).toBe('Attic1 things');
+    expect(byName<HTMLInputElement>('Shelf name').placeholder).toBe('Shelf name');
+    expect($$('option', byName('Shelf of Lamp')).map(textOf)).toEqual(['No shelf', 'Attic']);
+    expect(byName<HTMLSelectElement>('Shelf of Lamp').value).toBe('Attic');
+    choose('Shelf of Rope', 'Attic');
+    expect(folders()).toEqual([folder('Attic', [2, 1])]);
+    expect(textOf($('dialog li.rn-row'))).toBe('Attic2 things');
+    choose('Shelf of Rope', '');
+    expect(folders()).toEqual([folder('Attic', [2])]);
+  });
+
+  it('shows the picture of each, and something below the name only where there is something', () => {
+    window();
+    const [rope, lamp] = $$('dialog article');
+    expect($('img', rope).getAttribute('alt')).toBe('picture 1');
+    expect($$('p', rope)).toEqual([]);
+    expect(textOf($('p', lamp))).toBe('By the door');
   });
 });

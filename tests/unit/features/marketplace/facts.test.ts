@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { $, $$, byName, page, run, textOf } from '../../../support/feature.ts';
+import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 import { DETAILS, item, pause, read, saveElsewhere } from './fixtures.ts';
 
@@ -325,5 +325,76 @@ describe('item details', () => {
     await run('itemFacts', ASSET, routes({}, entry));
     await loaded();
     expect(labels()).not.toContain('Last price');
+  });
+});
+
+describe('since when something is yours', () => {
+  const INVENTORY = 'inventory /v2/users/7/inventory/8';
+  const MINE = { assetType: 8, owned: true };
+  const thing = (assetId: number, created: string) => ({ assetId, assetName: 'Fine Hat', created });
+  const list = (entries: unknown[], nextPageCursor: string | null = null) => ({ data: entries, nextPageCursor });
+
+  async function open(routesFor: Record<string, unknown>, entry: Record<string, unknown> = MINE, me = 7) {
+    if (me) signIn(me);
+    page(PAGE);
+    const running = await run('itemFacts', ASSET, routes(routesFor, entry));
+    await loaded();
+    return running;
+  }
+
+  it('says how long ago, and when exactly while pointed at', async () => {
+    const { roblox, errors } = await open({
+      [INVENTORY]: list([thing(99, '2020-01-01T12:00:00Z'), thing(100, '2025-12-10T12:00:00Z')]),
+    });
+    await vi.waitFor(() => expect(facts()).toContainEqual(['Yours since', '4 weeks ago']));
+    expect(hint('Yours since')).toMatch(/December 10, 2025/);
+    expect(labels().indexOf('Yours since')).toBeLessThan(labels().indexOf('Updated'));
+    expect(roblox.to(INVENTORY).map((call) => call.url.search)).toEqual(['?limit=100&sortOrder=Desc']);
+    expect(errors).toEqual([]);
+  });
+
+  it('looks at up to five pages of that kind of thing', async () => {
+    let asked = 0;
+    const { roblox } = await open({
+      [INVENTORY]: () => list([thing(++asked, '2025-01-01T12:00:00Z')], `page${asked}`),
+    });
+    await vi.waitFor(() => expect(roblox.to(INVENTORY)).toHaveLength(5));
+    await pause(10);
+    expect(roblox.to(INVENTORY)).toHaveLength(5);
+    expect(labels()).not.toContain('Yours since');
+  });
+
+  it.each([
+    ['it is not among what you have', list([thing(99, '2025-01-01T12:00:00Z')])],
+    ['you have nothing of that kind', list([])],
+    ['the list is private', status(403)],
+    ['the list cannot be had', status(500)],
+  ])('says nothing when %s', async (_, answer) => {
+    const { roblox, errors } = await open({ [INVENTORY]: answer });
+    await vi.waitFor(() => expect(roblox.to(INVENTORY).length).toBeGreaterThan(0));
+    await pause(10);
+    expect(labels()).not.toContain('Yours since');
+    expect(labels()).toContain('Favorites');
+    expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ['somebody else has it, or nobody', { assetType: 8, owned: false }, 7],
+    ['Roblox does not say what kind it is', { assetType: null, owned: true }, 7],
+    ['nobody is signed in', MINE, 0],
+  ])('asks for no list when %s', async (_, entry, me) => {
+    const { roblox } = await open({ [INVENTORY]: list([thing(100, '2025-01-01T12:00:00Z')]) }, entry, me);
+    await pause(10);
+    expect(roblox.to(INVENTORY)).toEqual([]);
+    expect(labels()).not.toContain('Yours since');
+  });
+
+  it('shows the rest at once, and adds the date when the list arrives', async () => {
+    let late: (value: unknown) => void = () => undefined;
+    await open({ [INVENTORY]: () => new Promise((resolve) => (late = resolve)) });
+    expect(labels()).toContain('Favorites');
+    expect(labels()).not.toContain('Yours since');
+    late(list([thing(100, '2026-01-09T12:00:00Z')]));
+    await vi.waitFor(() => expect(facts()).toContainEqual(['Yours since', 'yesterday']));
   });
 });

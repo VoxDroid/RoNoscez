@@ -7,6 +7,7 @@ import { button } from '../../ui/controls.ts';
 import { panel } from '../../ui/layout.ts';
 import { picture } from '../../ui/picture.ts';
 import { robux } from '../../ui/robux.ts';
+import { stack } from '../../ui/stack.ts';
 import type { ItemPage } from './facts.ts';
 
 const KEPT = 24;
@@ -57,7 +58,8 @@ export const recentItems: Run<'recentItems'> = async ({ api, vault, page, signal
       },
     }),
   );
-  const remove = place(root, 'after', await first(visiting ? '#item-list-container-recommendations' : '.catalog-header'));
+  const anchor = await first(visiting ? '#item-list-container-recommendations' : '.catalog-header');
+  const remove = visiting ? place(root, 'after', anchor) : stack(place, 'after', anchor, 'rn-market-panels', 2, root);
   // Names and pictures are enough to be useful, so prices may arrive or fail later.
   const items = await api.items.many(others, signal).catch(() => []);
   for (const item of items) {

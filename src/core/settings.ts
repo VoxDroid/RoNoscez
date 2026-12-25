@@ -1,6 +1,9 @@
 import { CATALOG, FEATURE_IDS, type FeatureId, type OptionSpec, type OptionsOf } from '../catalog.ts';
 import type { Cell } from './vault.ts';
 
+/** Room for something like "PHP 1,234.50". */
+export const LONGEST_TEXT = 20;
+
 export type OptionValue = string | boolean;
 type Saved = Record<string, Record<string, OptionValue>>;
 
@@ -79,5 +82,7 @@ function accept(spec: OptionSpec, value: unknown): boolean {
       return spec.values.includes(value as string);
     case 'color':
       return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+    case 'text':
+      return typeof value === 'string' && value.length <= LONGEST_TEXT;
   }
 }

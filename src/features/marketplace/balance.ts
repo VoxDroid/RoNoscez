@@ -7,7 +7,7 @@ import type { Run } from '../../core/runtime.ts';
 const PAUSE = 500;
 
 /** Roblox writes small numbers in full, and those need no help. */
-const isExact = (text: string) => /^\d[\d.,\s]*$/.test(text.trim());
+export const isExact = (text: string) => /^\d[\d.,\s]*$/.test(text.trim());
 
 /** The full balance in the header, where Roblox writes a rounded "1K+". */
 export const exactRobux: Run<'exactRobux'> = async ({ api, signal, each, place, first }) => {

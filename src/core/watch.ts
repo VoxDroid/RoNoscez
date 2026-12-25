@@ -97,7 +97,12 @@ export class Watcher {
     const kept: Kept = { node, where, anchor, selector, left: RESTORES, last: 0, away: null, remove };
     this.#observe();
     this.#kept.add(kept);
-    anchor[where](node);
+    // Something that several features share is there already. Putting it in again would take the focus out of it.
+    const inside = where === 'append' || where === 'prepend';
+    const there = inside
+      ? node.parentElement === anchor
+      : anchor[where === 'before' ? 'previousElementSibling' : 'nextElementSibling'] === node;
+    if (!there) anchor[where](node);
     signal.addEventListener('abort', remove);
     return remove;
   }

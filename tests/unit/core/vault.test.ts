@@ -150,11 +150,16 @@ it('keeps every kind of data under its own name, empty at first', async () => {
     hidden: [],
     servers: [],
     items: [],
+    watched: [],
+    visits: {},
+    shelves: [],
+    favorites: [],
+    labels: [],
     rows: { order: [], hidden: [] },
     menu: { order: [], hidden: [] },
     tidy: {},
     folders: [],
-    view: { folded: false, communities: 'name' },
+    view: { folded: false, communities: 'name', shelf: '' },
     language: '',
     spoken: '',
     account: { userId: null, language: '', at: 0 },
@@ -262,6 +267,55 @@ describe('limits', () => {
   });
 });
 
+describe('followed prices, visits, favorites and labels', () => {
+  const watched = (id: number) => ({ id, type: 'Asset' as const, name: 'Hat', price: 5, at: 1 });
+
+  it('keeps a hundred prices, a favorite for every friend that one can have, and fifty labels or folders', async () => {
+    const many = <T>(count: number, make: (id: number) => T) => Array.from({ length: count }, (_, index) => make(index + 1));
+    const folders = many(60, (id) => ({ name: String(id), ids: [], closed: false }));
+    await vault.watched.set(many(150, watched));
+    await vault.favorites.set(many(1200, (id) => id));
+    await vault.labels.set(folders);
+    await vault.shelves.set(folders);
+    const sizes = [await vault.watched.get(), await vault.favorites.get(), await vault.labels.get(), await vault.shelves.get()];
+    expect(sizes.map((list) => list.length)).toEqual([100, 1000, 50, 50]);
+  });
+
+  it('keeps the latest five hundred visits, whichever order they were written in', async () => {
+    const all = Object.fromEntries(Array.from({ length: 600 }, (_, index) => [String(index + 1), (index * 7) % 600]));
+    await vault.visits.set(all);
+    const kept = Object.values(await vault.visits.get());
+    expect(kept).toHaveLength(500);
+    expect(Math.min(...kept)).toBe(100);
+    storage.values = { visits: all };
+    expect(Object.keys(await vault.visits.get())).toHaveLength(500);
+  });
+
+  it('drops a price or a favorite that makes no sense, and keeps the rest', async () => {
+    storage.values = {
+      watched: [watched(1), { ...watched(2), type: 'Place' }, { ...watched(3), price: 'dear' }, { ...watched(4), price: null }],
+      favorites: [3, -1, 'x', 4],
+      visits: [1],
+    };
+    expect((await vault.watched.get()).map((entry) => [entry.id, entry.price])).toEqual([
+      [1, 5],
+      [4, null],
+    ]);
+    expect(await vault.favorites.get()).toEqual([3, 4]);
+    expect(await vault.visits.get()).toEqual({});
+  });
+
+  it('remembers no visit in a private window, but what somebody chose there', async () => {
+    const secret = createVault(storage.area, { incognito: true });
+    await secret.visits.update(() => ({ '200': 1 }));
+    expect(storage.values).toEqual({});
+    await secret.watched.update(() => [watched(1)]);
+    await secret.favorites.update(() => [9]);
+    await secret.labels.update(() => [{ name: 'School', ids: [9], closed: false }]);
+    expect(Object.keys(storage.values)).toEqual(['watched', 'favorites', 'labels']);
+  });
+});
+
 describe('a private window', () => {
   it('writes nothing down about where someone has been, but keeps what they ask for', async () => {
     const seen = { id: 1, type: 'Asset' as const, name: 'Hat', at: 1 };
@@ -307,6 +361,12 @@ describe('backup', () => {
     await vault.note('profile:1').set('Good trader');
     await vault.settings.set({ theme: { on: true, accent: '#ff0000' } });
     await vault.friends.set([{ userId: 7, at: 5, friends: [{ id: 1, name: 'a' }], changes: [] }]);
+    await vault.watched.set([{ id: 1, type: 'Asset', name: 'Hat', price: null, at: 5 }]);
+    await vault.visits.set({ '200': 5 });
+    await vault.shelves.set([{ name: 'Obbies', ids: [200], closed: true }]);
+    await vault.favorites.set([9, 4]);
+    await vault.labels.set([{ name: 'School', ids: [9], closed: false }]);
+    await vault.view.set({ folded: true, communities: 'rank', shelf: 'Obbies' });
     const text = await exportVault(vault);
     const other = new FakeStorage();
     expect(await importVault(createVault(other.area), other.area, text)).toBe(true);
@@ -320,7 +380,6 @@ describe('backup', () => {
       menu: { order: [], hidden: [] },
       tidy: {},
       folders: [],
-      view: { folded: false, communities: 'name' },
       language: '',
       spoken: '',
       account: { userId: null, language: '', at: 0 },
@@ -425,7 +484,7 @@ it('turns every kind of line break in a note into the one of a text box', async 
 
 it('shows the pages unfolded and by name when what was saved about that is odd', async () => {
   storage.values = { view: {} };
-  expect(await vault.view.get()).toEqual({ folded: false, communities: 'name' });
+  expect(await vault.view.get()).toEqual({ folded: false, communities: 'name', shelf: '' });
 });
 
 it('still reads a backup of exactly the largest size', async () => {

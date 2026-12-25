@@ -1,7 +1,7 @@
 import { Batch } from '../core/batch.ts';
 import type { Http } from '../core/http.ts';
 import { bool, date, type Infer, id, maybe, num, obj, oneOf, or, some, str } from '../core/schema.ts';
-import { allPages, HOUR, MINUTE, pageOf, url } from './shared.ts';
+import { allPages, HOUR, MINUTE, pageOf, SESSION, url } from './shared.ts';
 
 const experience = obj({
   id,
@@ -41,6 +41,17 @@ const badge = obj({
   /** The experience that it is from. Lists of the badges of one do not repeat it. */
   awardingUniverse: or(obj({ id, name: str, rootPlaceId: id }), null),
 });
+
+const event = obj({ id: str, title: str, displayTitle: or(str, ''), eventTime: obj({ startUtc: date, endUtc: date }) });
+const recent = obj({ universeId: id, rootPlaceId: id, name: str });
+
+/** Something that happens in an experience at a time that its makers set. */
+export interface Happening {
+  id: string;
+  title: string;
+  start: number;
+  end: number;
+}
 
 const product = obj({ ProductId: id, DisplayName: str, PriceInRobux: maybe(num), IsForSale: bool });
 
@@ -95,6 +106,38 @@ export function experiences(http: Http) {
     },
 
     get: (universeId: number) => details.get(universeId),
+
+    /** The same, but as it is at this moment. */
+    async live(universeId: number, signal?: AbortSignal): Promise<Experience | null> {
+      const address = url('games', '/v1/games', { universeIds: universeId });
+      return (await http.get(address, obj({ data: some(experience) }), { ttl: 0, signal })).data[0] ?? null;
+    },
+
+    /** What this account played of late, the last one first. Roblox does not say when that was. */
+    async played(signal?: AbortSignal): Promise<{ universeId: number; placeId: number; name: string }[]> {
+      const shape = obj({ sorts: some(obj({ sortId: str, games: or(some(recent), []) })) });
+      const address = url('apis', '/search-landing-page-api/v1', { sessionId: SESSION });
+      const { sorts } = await http.get(address, shape, { ttl: MINUTE, signal });
+      const games = sorts.find((sort) => sort.sortId === 'RecentlyVisited')?.games ?? [];
+      return games.map(({ universeId, rootPlaceId, name }) => ({ universeId, placeId: rootPlaceId, name }));
+    },
+
+    /** Up to 25 events: those that are over, the latest first, or those that are not, the next first. */
+    async events(universeId: number, which: 'over' | 'ahead', signal?: AbortSignal): Promise<Happening[]> {
+      // To the minute, so that asking again soon is answered from memory.
+      const now = new Date(Math.floor(Date.now() / MINUTE) * MINUTE).toISOString();
+      const query = { limit: 25, [which === 'over' ? 'endsBefore' : 'endsAfter']: now };
+      const address = url('apis', `/virtual-events/v2/universes/${universeId}/experience-events`, query);
+      const { data } = await http.get(address, pageOf(event), { ttl: 5 * MINUTE, signal });
+      return data
+        .map(({ id, title, displayTitle, eventTime }) => ({
+          id,
+          title: displayTitle || title,
+          start: eventTime.startUtc,
+          end: eventTime.endUtc,
+        }))
+        .sort((a, b) => (which === 'over' ? b.end - a.end : a.start - b.start));
+    },
     votes: (universeId: number) => ratings.get(universeId),
 
     places: (universeId: number, signal?: AbortSignal) =>

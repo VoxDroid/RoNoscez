@@ -1,4 +1,6 @@
+import type { Api } from '../../api/index.ts';
 import { isLimited, lastOnSale, lastPrice, type Market, type Point, priceOf } from '../../api/items.ts';
+import { currentUser } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
 import { ago, day, full, moment } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
@@ -18,6 +20,15 @@ export const ITEM_ANCHOR = '#asset-resale-data-container';
 /** Where Roblox writes the price, or that there is none. */
 const PRICE_ROW = '.price-row-container .price-container-text';
 
+/** Pages of a hundred things, the newest first. Whoever has more of a kind does without the date of an old one. */
+const FAR = 5;
+
+/** Since when somebody has something. Roblox only says so in the list of everything of that kind. */
+async function ownedSince(api: Api, me: number, id: number, kind: number, signal: AbortSignal): Promise<number | null> {
+  const { data } = await api.users.inventory(me, { id: kind, type: 'Asset' }, FAR, signal);
+  return data.find((entry) => entry.assetId === id)?.created ?? null;
+}
+
 export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, first }) => {
   const { id, type } = page as ItemPage;
   const anchor = await first(ITEM_ANCHOR);
@@ -31,6 +42,7 @@ export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, fi
       const all = h('div');
       const { collectibleItemId: code } = item;
       let updated: number | null = null;
+      let since: number | null = null;
       let market: Market | null = null;
       let average = 0;
       let prices: Point[] = [];
@@ -61,6 +73,7 @@ export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, fi
             averageFact(item, average),
             lastSoldFact(prices),
             ...saleFacts(item, market, true, said),
+            since === null ? null : { label: t('yoursSince'), value: ago(since), hint: moment(since) },
             updated === null ? null : { label: t('updated'), value: ago(updated), hint: moment(updated) },
             {
               label: t('favorites'),
@@ -86,6 +99,8 @@ export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, fi
           () => undefined,
         );
       draw();
+      const me = currentUser();
+      if (me && item.owned && item.assetType) add(ownedSince(api, me, id, item.assetType, signal), (value) => (since = value));
       if (type === 'Asset') add(api.items.updated(id, signal), (value) => (updated = value));
       if (code) add(api.items.market(code, signal), (value) => (market = value));
       if (code && isLimited(item)) add(api.items.history(code, signal), (value) => ({ average, prices } = value));

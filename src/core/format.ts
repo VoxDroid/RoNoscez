@@ -31,6 +31,11 @@ export function duration(minutes: number): string {
   return rest === 0 ? part(hours, 'hour') : `${part(hours, 'hour')} ${part(rest, 'minute')}`;
 }
 
+/** An amount of money, without a sign for the currency. */
+export function money(value: number, digits: number): string {
+  return value.toLocaleString(language(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
 export function day(time: number): string {
   return new Date(time).toLocaleDateString(language(), { dateStyle: 'medium' });
 }

@@ -1,6 +1,6 @@
 import type { Http } from '../core/http.ts';
 import { bool, type Infer, id, num, obj, or, some, str } from '../core/schema.ts';
-import { allPages, MINUTE, url } from './shared.ts';
+import { allPages, MINUTE, SESSION, url } from './shared.ts';
 
 const charted = obj({
   universeId: id,
@@ -19,9 +19,6 @@ const page = obj({ sorts: some(chart), nextSortsPageToken: or(str, '') });
 
 export type Charted = Infer<typeof charted>;
 export type Chart = Infer<typeof chart>;
-
-/** Roblox asks for one, but does not use it for what it answers. */
-const SESSION = '00000000-0000-4000-8000-000000000000';
 
 export function charts(http: Http) {
   return {

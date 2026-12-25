@@ -77,7 +77,7 @@ describe('the list of your communities', () => {
 
   it('adds nothing when the page is left while it reads what was saved', async () => {
     const { vault, roblox, stop } = await open('');
-    let answer: (view: { folded: boolean; communities: string }) => void = () => undefined;
+    let answer: (view: { folded: boolean; communities: string; shelf: string }) => void = () => undefined;
     vi.spyOn(vault.view, 'get').mockReturnValue(
       new Promise((resolve) => {
         answer = resolve;
@@ -87,7 +87,7 @@ describe('the list of your communities', () => {
     await vi.waitFor(() => expect(roblox.calls).toHaveLength(1));
     await settle();
     stop();
-    answer({ folded: false, communities: 'rank' });
+    answer({ folded: false, communities: 'rank', shelf: '' });
     await settle();
     expect($$('.rn')).toHaveLength(0);
   });
@@ -96,4 +96,31 @@ describe('the list of your communities', () => {
 it('puts the larger community first among equal ranks', () => {
   const one = (id: number, memberCount: number, rank: number): Membership => ({ id, name: '', memberCount, role: '', rank });
   expect([...places([one(1, 5, 1), one(2, 9, 1), one(3, 1, 2)], 'rank').keys()]).toEqual([3, 2, 1]);
+});
+
+it('shows each community with its picture and your role in the window for folders', async () => {
+  signIn(7);
+  page(HTML);
+  const { errors } = await run('communityList', WHERE, {
+    ...ROUTES,
+    'thumbnails /v1/batch': (call: { body: unknown }) => ({
+      data: (call.body as { requestId: string; type: string; targetId: number }[]).map(({ requestId, type, targetId }) => ({
+        requestId,
+        state: 'Completed',
+        imageUrl: `https://tr.rbxcdn.com/${type}/${targetId}`,
+      })),
+    }),
+  });
+  await vi.waitFor(() => byName('Folders').click());
+  expect(textOf($('dialog h2'))).toBe('Folders');
+  byName<HTMLInputElement>('Name of a new folder').value = 'A';
+  byName('Add').click();
+  expect(textOf($('dialog h3'))).toBe('Communities');
+  expect($$('dialog article .rn-row-text').map(textOf)).toEqual(['C1Member', 'C2Owner', 'C3Fan']);
+  await vi.waitFor(() =>
+    expect($$('dialog article img').map((img) => img.getAttribute('src'))).toEqual(
+      [1, 2, 3].map((id) => `https://tr.rbxcdn.com/GroupIcon/${id}`),
+    ),
+  );
+  expect(errors).toEqual([]);
 });

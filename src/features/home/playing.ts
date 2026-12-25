@@ -5,6 +5,7 @@ import { EVERY, isOnline, type Present, type Seen } from '../../core/online.ts';
 import type { Run } from '../../core/runtime.ts';
 import { moreList, panel } from '../../ui/layout.ts';
 import { picture } from '../../ui/picture.ts';
+import { HOME_ANCHOR, homePanel } from './panels.ts';
 
 const FACES = 3;
 
@@ -38,7 +39,7 @@ function noted(seen: Seen, me: number): Present[] | null {
 
 /** A row on Home with what your friends are playing right now. */
 export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, isOn, signal, place, first }) => {
-  const anchor = await first('.friend-carousel-container');
+  const anchor = await first(HOME_ANCHOR);
   const me = currentUser();
   if (!me) return;
   const { root, body } = panel(t('friendsPlaying'), 'friends-playing');
@@ -86,7 +87,7 @@ export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, isOn, 
   };
 
   const seen = noted(await vault.seen.get(), me);
-  place(root, 'after', anchor);
+  homePanel(place, anchor, 'friends', root);
   // Later on, this follows what "Last online" finds out, and asks nothing itself.
   vault.seen.onChange((next) => {
     const present = noted(next, me);

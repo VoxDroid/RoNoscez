@@ -28,6 +28,10 @@ const item = obj({
   saleLocationType: or(str, ''),
   isRecolorable: or(bool, false),
   bundledItems: or(some(obj({ id, type: str })), []),
+  /** Which kind of asset, by Roblox's number for it. */
+  assetType: or(num, null),
+  /** Whether the person who is signed in has it. */
+  owned: or(bool, false),
 });
 
 /** What the catalogue does not say about things that have a code of their own as something to sell. */

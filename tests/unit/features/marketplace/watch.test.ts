@@ -1,0 +1,477 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createVault, type Watched } from '../../../../src/core/vault.ts';
+import { changeOf } from '../../../../src/features/marketplace/watch.ts';
+import { $, $$, byName, page, run, textOf } from '../../../support/feature.ts';
+import { status } from '../../../support/roblox.ts';
+import { DETAILS, item, pause, saveElsewhere } from './fixtures.ts';
+
+const ITEM = 'https://www.roblox.com/catalog/100/Fine-Hat';
+const BUNDLE = 'https://www.roblox.com/bundles/100/Fine-Bundle';
+const HOME = 'https://www.roblox.com/home';
+const MARKET = 'https://www.roblox.com/catalog';
+const MANY = 'catalog /v1/catalog/items/details';
+const THUMBNAILS = 'thumbnails /v1/batch';
+const ITEM_PAGE = '<div class="price-row-container"><div class="price-container-text">250</div></div>';
+const HOME_PAGE = '<div class="friend-carousel-container"></div>';
+const MARKET_PAGE = '<div class="catalog-header"></div>';
+const NOW = Date.parse('2026-01-10T12:00:00Z');
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(NOW));
+});
+
+const watched = (id: number, price: number | null, extra: Partial<Watched> = {}): Watched => ({
+  id,
+  type: 'Asset',
+  name: `Item ${id}`,
+  price,
+  at: Date.parse('2026-01-02T12:00:00Z'),
+  ...extra,
+});
+const save = (...list: unknown[]) => saveElsewhere({ watched: list });
+const stored = async () => ((await chrome.storage.local.get('watched'))['watched'] ?? []) as Watched[];
+const turnOff = () => createVault(chrome.storage.local).settings.update((saved) => ({ ...saved, priceWatch: { on: false } }));
+
+/** An item that costs this much today. Null is for one that is off sale. */
+const costing = (price: number | null, extra: Record<string, unknown> = {}) =>
+  item({ price, lowestResalePrice: 0, itemRestrictions: [], isOffSale: price === null, ...extra });
+/** Answers about many items at once: what each costs now, by "type:id". Those without an entry are unknown to Roblox. */
+const prices = (now: Record<string, number | null>) => ({
+  [MANY]: (call: { body: unknown }) => ({
+    data: (call.body as { items: { id: number; itemType: string }[] }).items.flatMap((wanted) => {
+      const key = `${wanted.itemType}:${wanted.id}`;
+      return key in now ? [costing(now[key] as number | null, wanted)] : [];
+    }),
+  }),
+  [THUMBNAILS]: (call: { body: unknown }) => ({
+    data: (call.body as { requestId: string; type: string; targetId: number }[]).map(({ requestId, type, targetId }) => ({
+      requestId,
+      state: 'Completed',
+      imageUrl: `https://tr.rbxcdn.com/${type}/${targetId}`,
+    })),
+  }),
+});
+
+describe('what happened to a price', () => {
+  it.each([
+    [100, 100, null],
+    [null, null, null],
+    [0, 0, null],
+    [100, 99, 'cheaper'],
+    [100, 0, 'cheaper'],
+    [0, 5, 'dearer'],
+    [100, 101, 'dearer'],
+    [100, null, 'gone'],
+    [0, null, 'gone'],
+    [null, 0, 'back'],
+    [null, 100, 'back'],
+  ])('from %s to %s is %s', (before, now, change) => {
+    expect(changeOf(before, now)).toBe(change);
+  });
+});
+
+describe('watching a price, on the page of an item', () => {
+  const button = () => $<HTMLButtonElement>('.rn-watch-price button');
+  const was = () => textOf(document.querySelector('.rn-watch-price .rn-was'));
+  const toast = () => textOf(document.querySelector('.rn-toast'));
+
+  async function open(entry: Record<string, unknown> = costing(250), where = ITEM) {
+    page(ITEM_PAGE);
+    const running = await run('priceWatch', where, { [DETAILS]: entry });
+    await vi.waitFor(() => button());
+    return running;
+  }
+
+  it('offers it below the price, with a button that says whether it is on', async () => {
+    const { roblox, errors } = await open();
+    expect($('.price-row-container').nextElementSibling).toBe($('.rn-watch-price'));
+    expect(textOf(button())).toBe('Watch the price');
+    expect(button().getAttribute('aria-pressed')).toBe('false');
+    expect(was()).toBe('');
+    expect(roblox.calls.map((call) => call.url.href)).toEqual([
+      'https://catalog.roblox.com/v1/catalog/items/100/details?itemType=Asset',
+    ]);
+    expect(errors).toEqual([]);
+  });
+
+  it('saves the price of today, and forgets it again', async () => {
+    await open();
+    button().click();
+    await vi.waitFor(() => expect(textOf(button())).toBe('Watching the price'));
+    expect(button().getAttribute('aria-pressed')).toBe('true');
+    expect(toast()).toBe('You will see here, on Home and in the Marketplace when the price of Fine Hat changes.');
+    const [saved] = await stored();
+    expect({ ...saved, at: 0 }).toEqual({ id: 100, type: 'Asset', name: 'Fine Hat', price: 250, at: 0 });
+    // The time of the press; waiting moves the made-up clock on a little.
+    expect((saved?.at as number) - NOW).toBeLessThan(5000);
+
+    button().click();
+    await vi.waitFor(async () => expect(await stored()).toEqual([]));
+    await vi.waitFor(() => expect(toast()).toBe('No longer watching Fine Hat'));
+    expect(textOf(button())).toBe('Watch the price');
+  });
+
+  it.each([
+    ['off sale', costing(null), null],
+    ['free', costing(0), 0],
+    ['sold by its owners for less', costing(250, { lowestResalePrice: 90 }), 90],
+  ])('saves what it costs when it is %s', async (_, entry, price) => {
+    await open(entry);
+    button().click();
+    await vi.waitFor(async () => expect((await stored()).map((saved) => saved.price)).toEqual([price]));
+    // Nothing changed since a moment ago.
+    expect(was()).toBe('');
+  });
+
+  it.each([
+    ['cheaper', 300, costing(250), 'WasRobux 300'],
+    ['dearer', 100, costing(250), 'WasRobux 100'],
+    ['gone', 100, costing(null), 'WasRobux 100'],
+    ['back', null, costing(250), 'WasOff sale'],
+    ['free before', 0, costing(250), 'WasFree'],
+    ['the same', 250, costing(250), ''],
+    ['still off sale', null, costing(null), ''],
+  ])('says what it cost when somebody began, if that is %s', async (_, before, now, text) => {
+    await save(watched(100, before));
+    await open(now);
+    expect(textOf(button())).toBe('Watching the price');
+    expect(was()).toBe(text);
+    if (text) expect($('.rn-was').title).toBe('Jan 2, 2026');
+  });
+
+  it('tells an asset and a bundle with the same number apart', async () => {
+    await save(watched(100, 5, { type: 'Asset' }));
+    await open(costing(250, { itemType: 'Bundle' }), BUNDLE);
+    expect(textOf(button())).toBe('Watch the price');
+    button().click();
+    await vi.waitFor(async () => expect((await stored()).map((saved) => saved.type)).toEqual(['Bundle', 'Asset']));
+    button().click();
+    await vi.waitFor(async () => expect((await stored()).map((saved) => saved.type)).toEqual(['Asset']));
+  });
+
+  it('keeps a hundred, and lets the oldest go', async () => {
+    await save(...Array.from({ length: 100 }, (_, index) => watched(index + 1000, 1)));
+    await open();
+    button().click();
+    await vi.waitFor(async () => expect((await stored())[0]?.id).toBe(100));
+    const ids = (await stored()).map((saved) => saved.id);
+    expect(ids).toHaveLength(100);
+    expect(ids).not.toContain(1099);
+  });
+
+  it('keeps the keyboard on the button when it is drawn anew', async () => {
+    await open();
+    button().focus();
+    button().click();
+    await vi.waitFor(() => expect(textOf(button())).toBe('Watching the price'));
+    expect(document.activeElement).toBe(button());
+  });
+
+  it('takes the keyboard from nobody when another tab changes it', async () => {
+    await open();
+    await save(watched(100, 900));
+    expect([textOf(button()), was()]).toEqual(['Watching the price', 'WasRobux 900']);
+    expect(document.activeElement).toBe(document.body);
+    await save();
+    expect([textOf(button()), was()]).toEqual(['Watch the price', '']);
+  });
+
+  it('waits for the place in the page', async () => {
+    const { roblox } = await run('priceWatch', ITEM, { [DETAILS]: costing(250) });
+    await pause(10);
+    expect(roblox.calls).toEqual([]);
+    page(ITEM_PAGE);
+    await vi.waitFor(() => button());
+  });
+
+  it('adds nothing and says why when the item cannot be read', async () => {
+    page(ITEM_PAGE);
+    const { errors } = await run('priceWatch', ITEM, { [DETAILS]: status(500) });
+    await vi.waitFor(() => expect(errors).toMatchObject([{ kind: 'server' }]));
+    expect($$('.rn')).toEqual([]);
+  });
+
+  it('adds nothing when it is turned off while the item is on its way', async () => {
+    page(ITEM_PAGE);
+    let late: (value: unknown) => void = () => undefined;
+    const { roblox, errors } = await run('priceWatch', ITEM, {
+      [DETAILS]: () => new Promise((resolve) => (late = resolve)),
+    });
+    await vi.waitFor(() => expect(roblox.to(DETAILS)).toHaveLength(1));
+    await turnOff();
+    late(costing(250));
+    await pause(10);
+    expect($$('.rn')).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it('takes its button away when turned off, and keeps what is watched', async () => {
+    await save(watched(100, 900));
+    await open();
+    await turnOff();
+    expect($$('.rn-watch-price')).toEqual([]);
+    expect(await stored()).toHaveLength(1);
+  });
+});
+
+describe('watched prices on Home and in the Marketplace', () => {
+  const names = () => $$('.rn-watched .rn-tile-name').map(textOf);
+  const numbers = () => $$('.rn-watched li').map((tile) => textOf(tile.querySelector('.rn-tile-numbers')));
+  const changes = () =>
+    $$('.rn-watched li').map((tile) => {
+      const change = tile.querySelector('.rn-change');
+      return change ? `${change.className.replace('rn-change ', '')}: ${textOf(change)}` : '';
+    });
+  const row = () => $('.rn-watched');
+  /** Whether there is nothing of ours to see. */
+  const unseen = () => $$('.rn-watched:not([hidden])').length === 0;
+  const crosses = () => $$<HTMLButtonElement>('.rn-watched button');
+  const focused = () => document.activeElement?.getAttribute('aria-label');
+  const asked = (roblox: { to: (route: string) => { body: unknown }[] }) =>
+    roblox.to(MANY).map((call) => (call.body as { items: { id: number }[] }).items.map(({ id }) => id));
+
+  async function open(where = MARKET, now: Record<string, number | null> = {}, extra: Record<string, unknown> = {}) {
+    page(where === HOME ? HOME_PAGE : MARKET_PAGE);
+    const running = await run('priceWatch', where, { ...prices(now), ...extra });
+    await pause(10);
+    return running;
+  }
+
+  const FIVE = [watched(1, 300), watched(2, 100), watched(3, 500), watched(4, null), watched(5, 80)];
+  const NOWADAYS = { 'Asset:1': 300, 'Asset:2': 250, 'Asset:3': null, 'Asset:4': 0, 'Asset:5': 30 };
+
+  it('lists them all in the Marketplace, those that changed first', async () => {
+    await save(...FIVE);
+    const { roblox, errors } = await open(MARKET, NOWADAYS);
+    expect(textOf($('h2', row()))).toBe('Watched prices');
+    expect(names()).toEqual(['Item 2', 'Item 3', 'Item 4', 'Item 5', 'Item 1']);
+    expect(numbers()).toEqual(['Robux 250', '', 'Free', 'Robux 30', 'Robux 300']);
+    expect(changes()).toEqual([
+      'rn-dearer: Robux 150',
+      'rn-gone: Went off sale',
+      'rn-back: Back on sale',
+      'rn-cheaper: Robux 50',
+      '',
+    ]);
+    expect($('.rn-change').title).toBe('Jan 2, 2026');
+    expect(roblox.to(MANY)).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  it('lists only those that changed on Home', async () => {
+    await save(...FIVE);
+    await open(HOME, NOWADAYS);
+    expect(row().hidden).toBe(false);
+    expect(names()).toEqual(['Item 2', 'Item 3', 'Item 4', 'Item 5']);
+  });
+
+  it('is not put on Home while nothing has changed', async () => {
+    await save(watched(1, 300));
+    const { roblox } = await open(HOME, { 'Asset:1': 300 });
+    expect($$('.rn')).toEqual([]);
+    // Another tab starts over with the price of that day.
+    await save(watched(1, 400));
+    await vi.waitFor(() => expect(changes()).toEqual(['rn-cheaper: Robux 100']));
+    expect(row().hidden).toBe(false);
+    // And back again: what was shown goes out of sight.
+    await save(watched(1, 300));
+    await vi.waitFor(() => expect(row().hidden).toBe(true));
+    expect(roblox.to(MANY)).toHaveLength(1);
+  });
+
+  it('shows that something is still off sale in the Marketplace', async () => {
+    await save(watched(1, null));
+    await open(MARKET, { 'Asset:1': null });
+    expect(row().hidden).toBe(false);
+    expect([numbers(), changes()]).toEqual([['Off sale'], ['']]);
+  });
+
+  it('links each to its page, with its picture, and keeps a hostile name as text', async () => {
+    const name = '<img src=x onerror=alert(1)>';
+    await save(watched(1, 1, { name }), watched(2, 1, { type: 'Bundle' }));
+    await open(MARKET, { 'Asset:1': 1, 'Bundle:2': 1 });
+    await vi.waitFor(() => expect($$('.rn-watched img')).toHaveLength(2));
+    const tiles = $$<HTMLAnchorElement>('.rn-watched .rn-tile');
+    expect(tiles.map((tile) => [tile.getAttribute('href'), tile.title])).toEqual([
+      ['/catalog/1/item', name],
+      ['/bundles/2/item', 'Item 2'],
+    ]);
+    expect($$('.rn-watched img').map((img) => img.getAttribute('src'))).toEqual([
+      'https://tr.rbxcdn.com/Asset/1',
+      'https://tr.rbxcdn.com/BundleThumbnail/2',
+    ]);
+    expect(names()).toEqual([name, 'Item 2']);
+  });
+
+  it('says nothing about one that Roblox does not know any more', async () => {
+    await save(watched(1, 5), watched(2, 5), watched(2, 5, { type: 'Bundle', name: 'The bundle' }));
+    await open(MARKET, { 'Bundle:2': 5 });
+    expect(names()).toEqual(['The bundle']);
+    // It is still watched: maybe it comes back.
+    expect(await stored()).toHaveLength(3);
+  });
+
+  it('stops watching the one whose cross is pressed, and goes when the last one is', async () => {
+    await save(watched(1, 5), watched(1, 5, { type: 'Bundle', name: 'The bundle' }), watched(2, 5));
+    await open(MARKET, { 'Asset:1': 5, 'Bundle:1': 5, 'Asset:2': 5 });
+    byName('Stop watching The bundle').click();
+    await vi.waitFor(() => expect(names()).toEqual(['Item 1', 'Item 2']));
+    expect((await stored()).map((saved) => `${saved.type}:${saved.id}`)).toEqual(['Asset:1', 'Asset:2']);
+    byName('Stop watching Item 1').click();
+    byName('Stop watching Item 2').click();
+    await vi.waitFor(() => expect(row().hidden).toBe(true));
+    expect(await stored()).toEqual([]);
+  });
+
+  it('follows what another tab stops watching', async () => {
+    await save(watched(1, 5), watched(2, 5));
+    await open(MARKET, { 'Asset:1': 5, 'Asset:2': 5 });
+    await save(watched(2, 5));
+    expect(names()).toEqual(['Item 2']);
+  });
+
+  it.each([
+    ['Marketplace', MARKET],
+    ['Home', HOME],
+  ])('asks nothing and adds nothing in the %s when nothing is watched', async (_, where) => {
+    const { roblox, errors } = await open(where);
+    expect(roblox.calls).toEqual([]);
+    expect($$('.rn')).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ['is busy', status(429)],
+    ['fails', status(500)],
+    ['refuses', status(403)],
+    ['knows none of them', { data: [] }],
+  ])('stays out of sight, without complaining, when Roblox %s', async (_, answer) => {
+    await save(watched(1, 5));
+    const { errors } = await open(MARKET, {}, { [MANY]: answer });
+    expect(unseen()).toBe(true);
+    expect($$('.rn')).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ['Marketplace', MARKET],
+    ['Home', HOME],
+  ])('shows in the %s what another tab starts to watch, also when nothing was watched', async (_, where) => {
+    const { roblox, errors } = await open(where, { 'Asset:1': 5, 'Asset:2': 5 });
+    await save(watched(1, 9));
+    await vi.waitFor(() => expect(names()).toEqual(['Item 1']));
+    await save(watched(2, 9), watched(1, 9));
+    await vi.waitFor(() => expect(names()).toEqual(['Item 2', 'Item 1']));
+    // Only what is not known yet is asked about.
+    expect(asked(roblox)).toEqual([[1], [2]]);
+    expect($$('.rn-watched')).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  it('keeps what it has when another tab adds one that cannot be asked about', async () => {
+    await save(watched(1, 5));
+    const { roblox, errors } = await open(MARKET, { 'Asset:1': 5 });
+    roblox.routes[MANY] = status(400);
+    await save(watched(2, 5), watched(1, 5));
+    await vi.waitFor(() => expect(roblox.to(MANY).length).toBeGreaterThan(1));
+    await pause(10);
+    expect(names()).toEqual(['Item 1']);
+    expect(errors).toEqual([]);
+  });
+
+  it('draws nothing when it is turned off while it asks about what another tab added', async () => {
+    const { roblox, errors } = await open(HOME);
+    let late: (value: unknown) => void = () => undefined;
+    roblox.routes[MANY] = () => new Promise((resolve) => (late = resolve));
+    await save(watched(1, 9));
+    await vi.waitFor(() => expect(roblox.to(MANY)).toHaveLength(1));
+    await turnOff();
+    late({ data: [costing(5, { id: 1 })] });
+    await pause(10);
+    expect($$('.rn')).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  describe('for the keyboard, after a press on a cross', () => {
+    const three = async () => {
+      await save(watched(1, 5), watched(2, 5), watched(3, 5));
+      await open(MARKET, { 'Asset:1': 5, 'Asset:2': 5, 'Asset:3': 5 });
+    };
+    const press = async (name: string) => {
+      const cross = byName(`Stop watching ${name}`);
+      cross.focus();
+      cross.click();
+      await vi.waitFor(() => expect(names()).not.toContain(name));
+    };
+
+    it('goes on at the cross that is in its place', async () => {
+      await three();
+      await press('Item 2');
+      expect(focused()).toBe('Stop watching Item 3');
+      await press('Item 3');
+      expect(focused()).toBe('Stop watching Item 1');
+    });
+
+    it('goes on at the first after the first one', async () => {
+      await three();
+      await press('Item 1');
+      expect(focused()).toBe('Stop watching Item 2');
+    });
+
+    it('is left where it is when it was not on a cross', async () => {
+      await three();
+      crosses()[0]?.blur();
+      await save(watched(3, 5));
+      await vi.waitFor(() => expect(names()).toEqual(['Item 3']));
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+
+  it('stands below your friends on Home', async () => {
+    await save(watched(1, 9));
+    await open(HOME, { 'Asset:1': 5 });
+    expect($('.friend-carousel-container').nextElementSibling).toBe($('.rn-home-panels'));
+    expect($('.rn-home-panels > .rn-watched').style.order).toBe('2');
+  });
+
+  it('stands below the header of the Marketplace, above what was looked at last', async () => {
+    await save(watched(1, 9));
+    await saveElsewhere({ items: [{ id: 3, type: 'Asset', name: 'Seen', at: 1 }] });
+    page(MARKET_PAGE);
+    await run('priceWatch', MARKET, prices({ 'Asset:1': 5 }), {}, ['recentItems']);
+    await vi.waitFor(() => expect($$('.rn-market-panels > section')).toHaveLength(2));
+    expect($$('.rn-market-panels')).toHaveLength(1);
+    expect($('.catalog-header').nextElementSibling).toBe($('.rn-market-panels'));
+    expect([$('.rn-watched').style.order, $('.rn-recent-items').style.order]).toEqual(['1', '2']);
+  });
+
+  it('is removed when turned off', async () => {
+    await save(watched(1, 9));
+    await open(HOME, { 'Asset:1': 5 });
+    await turnOff();
+    expect($$('.rn')).toEqual([]);
+    // A change that comes later draws nothing.
+    await save(watched(1, 7));
+    expect($$('.rn')).toEqual([]);
+  });
+
+  it.each([
+    ['Marketplace', MARKET, MARKET_PAGE],
+    ['Home', HOME, HOME_PAGE],
+  ])('adds nothing to the %s when it is turned off while the prices are on their way', async (_, where, html) => {
+    await save(watched(1, 9));
+    page(html);
+    let late: (value: unknown) => void = () => undefined;
+    const { roblox, errors } = await run('priceWatch', where, {
+      [MANY]: () => new Promise((resolve) => (late = resolve)),
+    });
+    await vi.waitFor(() => expect(roblox.to(MANY)).toHaveLength(1));
+    expect($$('.rn')).toEqual([]);
+    await turnOff();
+    late({ data: [costing(5, { id: 1 })] });
+    await pause(10);
+    expect($$('.rn')).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+});

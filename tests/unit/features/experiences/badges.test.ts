@@ -68,6 +68,16 @@ describe('arrange', () => {
     expect(ids(arrange(list, won, 'original', 'left'))).toEqual([1, 2]);
     expect(arrange([], won, 'rarest', 'all')).toEqual([]);
   });
+
+  it('finds what a friend has and you do not', () => {
+    const theirs = new Map([
+      [3, 200],
+      [1, 200],
+    ]);
+    expect(ids(arrange(list, won, 'original', 'theirs', theirs))).toEqual([1]);
+    expect(ids(arrange(list, won, 'original', 'theirs'))).toEqual([]);
+    expect(ids(arrange(list, won, 'original', 'all', theirs))).toEqual([1, 2, 3]);
+  });
 });
 
 describe('winRate', () => {
@@ -288,4 +298,165 @@ it('says that there are more badges than it has read', async () => {
   let page = 0;
   await open({ [LIST]: () => ({ data: [badge(++page, `B${page}`, 5)], nextPageCursor: `next-${page}` }) });
   await vi.waitFor(() => expect(detail()).toMatch(/^\d+\+$/));
+});
+
+describe('comparing with a friend', () => {
+  const FRIENDS = 'friends /v1/users/7/friends/find';
+  const PEOPLE = 'users /v1/users';
+  const THEIRS = 'badges /v1/users/*/badges/awarded-dates';
+  const dates = (...ids: number[]) => ({ data: ids.map((badgeId) => ({ badgeId, awardedDate: '2026-06-10T12:00:00Z' })) });
+  /** You have 3. Amy (2) has 1 and 3, Bob (3) has 2, and Cat (4) has none or keeps them private. */
+  const HAVE: Record<string, unknown> = { 7: dates(3), 2: dates(1, 3), 3: dates(2), 4: dates() };
+  const who = (url: URL) => url.pathname.split('/')[3] as string;
+
+  const routes = (extra: Record<string, unknown> = {}) => ({
+    [LIST]: { data: THREE },
+    [FRIENDS]: { PageItems: [{ id: 2 }, { id: 3 }, { id: 4 }], NextCursor: null },
+    [PEOPLE]: {
+      data: [
+        { id: 2, name: 'amy', displayName: 'Amy' },
+        { id: 3, name: 'bob', displayName: 'Bob' },
+        { id: 4, name: 'cat', displayName: 'Cat' },
+      ],
+    },
+    [THEIRS]: ({ url }: { url: URL }) => HAVE[who(url)],
+    ...extra,
+  });
+
+  async function ready(extra: Record<string, unknown> = {}) {
+    signIn();
+    const running = await open(routes(extra));
+    await vi.waitFor(() => expect(names()).toHaveLength(3));
+    return running;
+  }
+
+  async function compare(name: string, button = 'Compare with a friend') {
+    byName(button).click();
+    await vi.waitFor(() => expect($$('dialog .rn-person')).toHaveLength(3));
+    $$<HTMLButtonElement>('dialog .rn-person')
+      .find((person) => textOf($('strong', person)) === name)
+      ?.click();
+  }
+
+  const others = () => $$('.rn-badges article').map((badge) => textOf(badge.querySelector('.rn-other')));
+  const filters = () => $$<HTMLOptionElement>('option', byName('Filter')).map((option) => textOf(option));
+  const toasted = () => textOf(document.querySelector('.rn-toast > span'));
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  it('shows beside each badge when the friend won it, and how many they have', async () => {
+    const { roblox, errors } = await ready();
+    await compare('Amy');
+    await vi.waitFor(() => expect(detail()).toBe('1 of 3 won · Amy: 2'));
+    expect(others()).toEqual(['Amy won it 5 days ago', '', 'Amy won it 5 days ago']);
+    expect($('.rn-badges .rn-other').title).toBe(moment(Date.parse('2026-06-10T12:00:00Z')));
+    expect(filters()).toEqual(['All', 'Won', 'Still to win', 'Only Amy has it']);
+    expect(byName('Stop comparing with Amy')).toBeDefined();
+    expect($('.rn-progress').getAttribute('value')).toBe('1');
+    const asked = roblox.to(THEIRS).at(-1);
+    expect([who(asked?.url as URL), asked?.url.searchParams.get('badgeIds')]).toEqual(['2', '1,2,3']);
+    await vi.waitFor(() =>
+      expect(roblox.to('thumbnails /v1/batch').flatMap(({ body }) => body as { type: string }[])).toContainEqual(
+        expect.objectContaining({ type: 'AvatarHeadShot', targetId: 2 }),
+      ),
+    );
+    expect(errors).toEqual([]);
+  });
+
+  it('lists what only the friend has, and keeps the order that was chosen', async () => {
+    await ready();
+    choose('Sort by', 'rarest');
+    await compare('Amy');
+    await vi.waitFor(() => expect(others()).toHaveLength(3));
+    await vi.waitFor(() => expect(byName('Stop comparing with Amy')).toBeDefined());
+    expect(names()).toEqual(['Legend', 'Explorer', 'Welcome']);
+    expect(byName<HTMLSelectElement>('Sort by').value).toBe('rarest');
+    choose('Filter', 'theirs');
+    expect(names()).toEqual(['Welcome']);
+
+    // Another friend takes their place, under the same filter.
+    byName('Stop comparing with Amy').click();
+    expect(names()).toEqual(['Legend', 'Explorer', 'Welcome']);
+    await compare('Bob');
+    await vi.waitFor(() => expect(detail()).toBe('1 of 3 won · Bob: 1'));
+    choose('Filter', 'theirs');
+    expect(names()).toEqual(['Legend']);
+  });
+
+  it('has the keyboard on the button that stops it, once a friend was chosen', async () => {
+    await ready();
+    await compare('Amy');
+    await vi.waitFor(() => expect(others()[0]).not.toBe(''));
+    expect(document.activeElement).toBe(byName('Stop comparing with Amy'));
+  });
+
+  it('stops comparing, with the keyboard back on the button', async () => {
+    await ready();
+    await compare('Amy');
+    await vi.waitFor(() => expect(others()[0]).not.toBe(''));
+    choose('Filter', 'theirs');
+    byName('Stop comparing with Amy').click();
+    expect(detail()).toBe('1 of 3 won');
+    expect(others()).toEqual(['', '', '']);
+    expect(filters()).toHaveLength(3);
+    expect(byName<HTMLSelectElement>('Filter').value).toBe('all');
+    expect(names()).toHaveLength(3);
+    expect(document.activeElement).toBe(byName('Compare with a friend'));
+  });
+
+  it('keeps a filter of your own when the comparing stops', async () => {
+    await ready();
+    await compare('Amy');
+    await vi.waitFor(() => expect(others()[0]).not.toBe(''));
+    choose('Filter', 'left');
+    byName('Stop comparing with Amy').click();
+    expect(byName<HTMLSelectElement>('Filter').value).toBe('left');
+    expect(names()).toEqual(['Welcome', 'Legend']);
+  });
+
+  it.each([
+    ['has none, or keeps them private', 'Cat', {}],
+    ['is refused', 'Amy', { [THEIRS]: (call: { url: URL }) => (who(call.url) === '7' ? dates(3) : status(403)) }],
+    ['fails', 'Amy', { [THEIRS]: (call: { url: URL }) => (who(call.url) === '7' ? dates(3) : status(500)) }],
+  ])('says so and changes nothing when the answer about the friend %s', async (_, name, broken) => {
+    const { errors } = await ready(broken);
+    await compare(name);
+    await vi.waitFor(() => expect(toasted()).toBe(`${name} has none of these badges, or keeps them private.`));
+    expect(detail()).toBe('1 of 3 won');
+    expect(others()).toEqual(['', '', '']);
+    expect(filters()).toHaveLength(3);
+    expect(byName('Compare with a friend')).toBeDefined();
+    expect(errors).toEqual([]);
+  });
+
+  it('says nothing and shows nothing when turned off while the answer is on its way', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const { roblox, vault, errors } = await ready({
+      [THEIRS]: (call: { url: URL }) => (who(call.url) === '7' ? dates(3) : new Promise((resolve) => (answer = resolve))),
+    });
+    await compare('Amy');
+    await vi.waitFor(() => expect(roblox.to(THEIRS)).toHaveLength(2));
+    await vault.settings.update((saved) => ({ ...saved, experienceBadges: { on: false } }));
+    answer(dates(1));
+    await pause();
+    expect($$('.rn')).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('closes the list of friends when turned off', async () => {
+    const { vault } = await ready();
+    byName('Compare with a friend').click();
+    await vault.settings.update((saved) => ({ ...saved, experienceBadges: { on: false } }));
+    await vi.waitFor(() => expect($$('dialog')).toHaveLength(0));
+  });
+
+  it.each([
+    ['somebody who is signed out', false, {}],
+    ['somebody whose own dates are refused', true, { [THEIRS]: status(403) }],
+    ['an experience without badges', true, { [LIST]: { data: [] } }],
+  ])('is not offered to %s', async (_, signedIn, extra) => {
+    if (signedIn) signIn();
+    await open(routes(extra));
+    await vi.waitFor(() => expect($$('.rn-badges select').length).toBeGreaterThan(0));
+    expect($$('.rn-badges .rn-compare')).toHaveLength(0);
+  });
 });

@@ -16,8 +16,10 @@ import { communityRanks } from './communities/ranks.ts';
 import { badgeFacts } from './experiences/badge.ts';
 import { badgePeek } from './experiences/badgePeek.ts';
 import { experienceBadges } from './experiences/badges.ts';
+import { experienceEvents } from './experiences/events.ts';
 import { experienceFacts } from './experiences/facts.ts';
 import { friendsPlayed } from './experiences/friends.ts';
+import { liveNumbers } from './experiences/live.ts';
 import { experiencePasses } from './experiences/passes.ts';
 import { experiencePlaces } from './experiences/places.ts';
 import { developerProducts } from './experiences/products.ts';
@@ -29,6 +31,8 @@ import { cardPeek } from './home/peek.ts';
 import { pins } from './home/pins.ts';
 import { friendsPlaying } from './home/playing.ts';
 import { homeRows } from './home/rows.ts';
+import { freshUpdates } from './home/updates.ts';
+import { balanceAfter } from './marketplace/after.ts';
 import { avatarSearch } from './marketplace/avatar.ts';
 import { exactRobux } from './marketplace/balance.ts';
 import { itemBundles } from './marketplace/bundles.ts';
@@ -44,10 +48,13 @@ import { tradeList } from './marketplace/tradeList.ts';
 import { tradeSearch } from './marketplace/tradeSearch.ts';
 import { tradeBalance } from './marketplace/trades.ts';
 import { transactions } from './marketplace/transactions.ts';
+import { priceWatch } from './marketplace/watch.ts';
 import { wearMore } from './marketplace/wear.ts';
+import { realMoney } from './marketplace/worth.ts';
 import { sharedCommunities } from './profiles/communities.ts';
 import { connections } from './profiles/connections.ts';
 import { profileFacts } from './profiles/facts.ts';
+import { favoriteFriends } from './profiles/favorites.ts';
 import { friendList } from './profiles/friends.ts';
 import { mutualFriends } from './profiles/mutual.ts';
 import { notes } from './profiles/notes.ts';
@@ -124,4 +131,11 @@ export const features: Features = {
   spending,
   streamerMode,
   theme,
+  liveNumbers,
+  experienceEvents,
+  freshUpdates,
+  favoriteFriends,
+  priceWatch,
+  balanceAfter,
+  realMoney,
 };

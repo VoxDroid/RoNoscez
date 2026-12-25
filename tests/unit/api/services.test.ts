@@ -166,8 +166,15 @@ describe('items', () => {
       saleLocationType: '',
       isRecolorable: false,
       bundledItems: [],
+      assetType: null,
+      owned: false,
     });
     expect(query(roblox.calls[0])).toEqual({ itemType: 'Asset' });
+  });
+
+  it('reads which kind of asset it is, and whether you have it', async () => {
+    const { api } = setup({ 'catalog /v1/catalog/items/1/details': { ...base, assetType: 8, owned: true } });
+    expect(await api.items.get(1, 'Asset')).toMatchObject({ assetType: 8, owned: true });
   });
 
   it('reads many in one request, and none without a request', async () => {

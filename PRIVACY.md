@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed: 25 December 2026
+Last changed: 26 December 2026
 
 **RoNoscez collects nothing.** There is no server, no analytics and no account.
 The people who make it get nothing from your browser.
@@ -9,20 +9,24 @@ The people who make it get nothing from your browser.
 
 In your browser, in the extension's own storage. Websites cannot open it:
 
-| What                                                                     | When                                                                                |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| Settings that differ from the defaults                                   | when you change them                                                                |
-| Pinned and hidden experiences, order of the rows on Home and of the menu | when you choose them                                                                |
-| Whether the menu is folded, order and folders of your communities        | when you change them                                                                |
-| The language you choose, and the one Roblox last had                     | when you choose one, and when you open Roblox                                       |
-| The language in the settings of your account, and your user ID           | where Roblox shows its pages in English                                             |
-| The parts of pages that you hide                                         | when you choose them                                                                |
-| Private notes                                                            | when you write them                                                                 |
-| The last servers you joined through RoNoscez                             | when you join; can be turned off                                                    |
-| The last items you looked at                                             | when you open an item; can be turned off                                            |
-| When a friend was last online, and in which experience, and your user ID | while Roblox is open, or always if you choose that; _Last online_ can be turned off |
-| What you bought or sent, for how much, and to whom, and your user ID     | only if you press _Add it all up_ in _Lifetime spending_                            |
-| Your friends list, and who joined or left it                             | only if you turn on _Friend changes_                                                |
+| What                                                                                          | When                                                                                |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Settings that differ from the defaults                                                        | when you change them                                                                |
+| Pinned and hidden experiences and folders for them, order of the rows on Home and of the menu | when you choose them                                                                |
+| Your favorite friends, and the labels you give to friends                                     | when you choose them                                                                |
+| Items whose price you watch, with the price and the day you began                             | when you press _Watch the price_                                                    |
+| What 1,000 Robux cost you                                                                     | if you write it in the settings                                                     |
+| Whether the menu is folded, order and folders of your communities                             | when you change them                                                                |
+| The language you choose, and the one Roblox last had                                          | when you choose one, and when you open Roblox                                       |
+| The language in the settings of your account, and your user ID                                | where Roblox shows its pages in English                                             |
+| The parts of pages that you hide                                                              | when you choose them                                                                |
+| Private notes                                                                                 | when you write them                                                                 |
+| The last servers you joined through RoNoscez                                                  | when you join; can be turned off                                                    |
+| The last items you looked at                                                                  | when you open an item; can be turned off                                            |
+| When you last opened the page of each experience, up to 500                                   | when you open it; _New updates_ can be turned off                                   |
+| When a friend was last online, and in which experience, and your user ID                      | while Roblox is open, or always if you choose that; _Last online_ can be turned off |
+| What you bought or sent, for how much, and to whom, and your user ID                          | only if you press _Add it all up_ in _Lifetime spending_                            |
+| Your friends list, and who joined or left it                                                  | only if you turn on _Friend changes_                                                |
 
 One thing is kept elsewhere: what you are looking for in _Find in Charts_ stays in the
 tab, so that it is still there when you come back from an experience. Pages of
@@ -33,10 +37,11 @@ the extension deletes it too. A backup file is written only when you ask for it.
 contains everything in this table, for every Roblox account that was used in this browser.
 
 In Firefox, RoNoscez does not run in private windows. In a private window of another
-browser, it does not add to the servers, the items, your
-spending, the friends list or the times friends were online. What you choose or write yourself is saved there too.
+browser, it does not add to the servers, the items, the experiences
+you opened, your spending, the friends list or the times friends were online. What you choose or write yourself is saved there too.
 
-If several people use the same browser profile, they share this data. Only the
+If several people use the same browser profile, they share this data, also favorite
+friends, labels and watched prices. Only the
 friends lists and the times friends were online are kept apart for each Roblox
 account, and on Roblox your spending is shown only while the account that it belongs to is signed in.
 
@@ -70,9 +75,9 @@ passed to Roblox's own avatar editor, which saves it as always. A table that you
 spending_ or _All transactions_ is written to your computer and sent nowhere.
 
 What it asks for is listed in [Roblox services](docs/roblox-services.md). Nearly
-all of it is asked when you open a page or press something. One question is
+all of it is asked when you open a page or press something. Two questions are
 repeated: which of your friends are online, every two minutes while Roblox is
-open. Where the pages are in English, it also asks once a day which language your
+open, and how many people play an experience, every minute while its page is on the screen. Where the pages are in English, it also asks once a day which language your
 account is set to. If you turn on _Also look while Roblox is closed_, it is asked for as long as
 your browser runs, and Roblox may then show you as online. That
 choice counts for the whole browser profile: it looks for the friends of whoever

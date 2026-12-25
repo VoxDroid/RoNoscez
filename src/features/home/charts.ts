@@ -24,6 +24,7 @@ import type { Run } from '../../core/runtime.ts';
 import { button, searchBox, select } from '../../ui/controls.ts';
 import { icon } from '../../ui/icons.ts';
 import { empty, failure, skeleton } from '../../ui/layout.ts';
+import { toast } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
 import { rating } from '../experiences/facts.ts';
 import { isPaid } from './card.ts';
@@ -64,6 +65,8 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
   /** Everything that was found, and of that what is not hidden. */
   let known: Found[] = [];
   let all: Found[] = [];
+  /** What fits what is looked for, or null while that is being found out. */
+  let last: Found[] | null = null;
   let gone = new Set<number>();
   /** Which charts were asked for last, or an empty text when that failed. */
   let asked = '';
@@ -183,6 +186,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
   /** Shows what fits, or the rows of Roblox when nothing is asked for. */
   const draw = async (): Promise<void> => {
     const mine = ++turn;
+    last = null;
     drawChips();
     clear.hidden = isAnything(looking);
     markFinding();
@@ -220,6 +224,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
       });
     }
     found = sorted(found, looking.order, more);
+    last = found;
     status.textContent = plural('experiencesFound', found.length, full(all.length));
     fill(list, found.slice(0, limit).map(card));
     fill(message, found.length === 0 && empty(t('nothingMatches')));
@@ -238,6 +243,18 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
     void draw();
   };
 
+  /** Opens any one of those that fit. */
+  const surprise = button({
+    label: t('surprise'),
+    icon: 'dice',
+    size: 'small',
+    onClick: () => {
+      const from = isAnything(looking) && ready ? all : last;
+      const any = from?.[Math.floor(Math.random() * from.length)];
+      if (any) location.assign(`/games/${any.placeId}/experience`);
+      else toast(t(from ? 'nothingMatches' : asked ? 'loading' : 'error_server'));
+    },
+  });
   const clear = button({
     label: t('clear'),
     icon: 'close',
@@ -306,6 +323,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
         ORDERS.map((value) => ({ value, label: single && value === 'place' ? t('asOnPage') : t(`order_${value}`) })),
       ),
       clear,
+      surprise,
     ]);
   };
 

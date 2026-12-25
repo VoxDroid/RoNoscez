@@ -4,10 +4,12 @@ import { h } from '../../core/dom.ts';
 import { ago, day, duration, full, moment, percent, short } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
+import type { Spent } from '../../core/spent.ts';
 import { promote } from '../../core/vault.ts';
 import { button } from '../../ui/controls.ts';
 import { empty, type Fact, facts, loadInto, panel, skeleton } from '../../ui/layout.ts';
 import { copyText, toast } from '../../ui/overlays.ts';
+import { robux } from '../../ui/robux.ts';
 import { experienceMeta } from './meta.ts';
 
 const DAY = 86_400_000;
@@ -39,6 +41,15 @@ function ratingFact(votes: Votes | null): Fact | null {
 
 function weekFact(minutes: number | undefined): Fact | null {
   return minutes ? { label: t('yourWeek'), value: duration(minutes), hint: t('yourWeekHint') } : null;
+}
+
+/** What this account spent in an experience, as far as Lifetime spending has read it. */
+export function spentFact(spent: Spent, universeId: number): Fact | null {
+  if (spent.userId === null || spent.userId !== currentUser()) return null;
+  const total = spent.list.reduce((sum, entry) => (entry.universe === universeId ? sum + entry.amount : sum), 0);
+  return total > 0
+    ? { label: t('spentHere'), value: h('span', { class: 'rn-private' }, robux(total)), hint: t('spentHereHint', day(spent.at)) }
+    : null;
 }
 
 export const experienceFacts: Run<'experienceFacts'> = async (context) => {
@@ -91,12 +102,14 @@ export const experienceFacts: Run<'experienceFacts'> = async (context) => {
         api.experiences.get(universeId),
         api.experiences.votes(universeId).catch(() => null),
         currentUser() ? api.users.week(signal).catch(() => null) : null,
+        vault.spent.get(),
       ]),
-    show: ([details, votes, week]) =>
+    show: ([details, votes, week, spent]) =>
       details
         ? facts(
             ratingFact(votes),
             weekFact(week?.get(universeId)),
+            spentFact(spent, universeId),
             { label: t('updated'), value: ago(details.updated), hint: moment(details.updated) },
             { label: t('created'), value: day(details.created), hint: moment(details.created) },
             { label: t('visitsPerDay'), value: short(visitsPerDay(details)), hint: t('visitsPerDayHint', full(details.visits)) },

@@ -15,8 +15,9 @@ adds a better server list, badge dates, price history, quick search and
 - **Safe for your account.** It only reads. The one thing that you can change with
   it is what your avatar wears, and Roblox's own editor saves that. It cannot buy,
   trade, send or unfriend.
-- **Fast.** About 240 kB on a page and no framework. The only thing it repeats
-  is one small question every two minutes: which friends are online.
+- **Fast.** About 265 kB on a page and no framework. The only things it repeats
+  are small questions: every two minutes which friends are online, and every minute how
+  many people play the experience you are looking at.
 - **Native.** It uses Roblox's own colors, sizes and wording, in light and dark.
 - **In your language.** It speaks the one your Roblox account is set to, out of 31.
 - **Free.** All of it, with public code.
@@ -32,19 +33,22 @@ adds a better server list, badge dates, price history, quick search and
 
 Also:
 
-- **Friends:** when they were last online, what they are playing right now, who
+- **Friends:** favorites that come first on Home, labels in your own words, when they were last online, what they are playing right now, who
   played an experience or owns an item, mutual friends, and how old the account
   behind a friend request is.
 - **Avatar and items:** up to ten accessories at once, saved outfits and what they
   cost, a search for inventories and the avatar editor, owners of limited items.
 - **Trades and Robux:** all your trades and who got more, every transaction in one
   list that you can save, and everything you ever spent, by year and by experience.
+- **Prices:** follow an item and see when it gets cheaper, when it was last on sale and
+  for how much, what you have left after buying, and prices in real money.
 - **Charts:** search and filter over 900 experiences at once, by genre, players,
   rating and how new they are.
-- **Experiences:** badges by rarity with the date you won them, what all passes
-  cost, and places that the page does not show.
+- **Experiences:** badges by rarity with the date you won them, next to those of a
+  friend, what all passes cost, places that the page does not show, the next event and the
+  ones before, and what was updated of what you play.
 - **The site itself:** pages that open sooner and fade into each other, arrange Home
-  and the menu, hide the parts you never use, folders for communities, pins, private
+  and the menu, hide the parts you never use, folders for communities and pins, private
   notes and streamer mode.
 
 Every feature has its own switch. [The complete list](docs/features.md).

@@ -1,7 +1,10 @@
 import { fill, h } from '../../core/dom.ts';
-import { ago, moment, percent, short } from '../../core/format.ts';
-import { t } from '../../core/i18n.ts';
+import { ago, full, moment, percent, short } from '../../core/format.ts';
+import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
+import type { Folder } from '../../core/vault.ts';
+import { button } from '../../ui/controls.ts';
+import { editFolders, type FolderWords } from '../../ui/folders.ts';
 import { icon } from '../../ui/icons.ts';
 import { moreList, panel } from '../../ui/layout.ts';
 import { picture } from '../../ui/picture.ts';
@@ -10,11 +13,21 @@ import { rating } from '../experiences/facts.ts';
 /** For how long an update counts as news. */
 const NEWS = 3 * 24 * 60 * 60_000;
 
+const words = (): FolderWords => ({
+  title: t('folders'),
+  about: t('pinFoldersAbout'),
+  members: t('pinnedExperiences'),
+  count: (count) => plural('experienceCount', count),
+  name: t('folderName'),
+  none: t('noFolder'),
+  of: (name) => t('folderOf', name),
+});
+
 type Pin = { universeId: number; placeId: number; name: string };
 
 /** A row of pinned experiences at the top of Home and Charts. */
-export const pins: Run<'pins'> = async ({ api, vault, page, signal, place, first }) => {
-  const { root, body } = panel(t('pinnedExperiences'), 'pins');
+export const pins: Run<'pins'> = async ({ api, vault, options, page, signal, place, first }) => {
+  const { root, body, actions } = panel(t('pinnedExperiences'), 'pins');
 
   const tile = (pin: Pin) => {
     const numbers = h('span', { class: 'rn-tile-numbers' });
@@ -41,12 +54,83 @@ export const pins: Run<'pins'> = async ({ api, vault, page, signal, place, first
     );
   };
 
-  const draw = (list: readonly Pin[]) => {
+  let [list, folders, { shelf: open }]: [readonly Pin[], Folder[], { shelf: string }] = await Promise.all([
+    vault.pins.get(),
+    options.folders ? vault.shelves.get() : [],
+    vault.view.get(),
+  ]);
+  const chips = h('div', { class: 'rn-chips', role: 'group', 'aria-label': t('folders') });
+  const rows = h('div');
+  const chip = (name: string, label: string, count: number) =>
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'rn-chip',
+        'aria-pressed': String(name === open),
+        'data-name': name,
+        onClick: () => {
+          open = name;
+          void vault.view.update((view) => ({ ...view, shelf: name }));
+          draw();
+        },
+      },
+      label,
+      h('small', {}, full(count)),
+    );
+  const draw = () => {
     root.hidden = list.length === 0;
-    fill(body, moreList(list, tile, 24, 'rn-tiles'));
+    // A folder without anything in it is only in the window that makes them.
+    const filled = folders
+      .map(({ name, ids }) => ({ name, inside: list.filter(({ universeId }) => ids.includes(universeId)) }))
+      .filter(({ inside }) => inside.length > 0);
+    const shown = filled.find(({ name }) => name === open);
+    if (!shown) open = '';
+    chips.hidden = filled.length === 0;
+    const focused = chips.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset['name'] : undefined;
+    fill(
+      chips,
+      chip('', t('allPins'), list.length),
+      filled.map(({ name, inside }) => chip(name, name, inside.length)),
+    );
+    // The chip that somebody is on is a new one now.
+    if (focused !== undefined)
+      [...chips.children].find((other): other is HTMLElement => (other as HTMLElement).dataset['name'] === focused)?.focus();
+    fill(rows, moreList(shown?.inside ?? list, tile, 24, 'rn-tiles'));
   };
-  draw(await vault.pins.get());
-  vault.pins.onChange(draw, signal);
+  fill(body, chips, rows);
+  draw();
+  vault.pins.onChange((next) => {
+    list = next;
+    draw();
+  }, signal);
+  if (options.folders) {
+    vault.shelves.onChange((next) => {
+      folders = next;
+      draw();
+    }, signal);
+    actions.append(
+      button({
+        label: t('folders'),
+        icon: 'folder',
+        kind: 'quiet',
+        size: 'small',
+        onClick: () =>
+          editFolders({
+            words: words(),
+            all: list.map(({ universeId, name }) => ({ id: universeId, name })),
+            picture: (id) => picture(api.thumbnails.get('GameIcon', id)),
+            now: () => folders,
+            change: (change) => {
+              folders = change(folders);
+              draw();
+              void vault.shelves.update(change);
+            },
+            signal,
+          }),
+      }),
+    );
+  }
   if (page.kind !== 'home') {
     place(root, 'before', await first('.games-list-container'));
     return;

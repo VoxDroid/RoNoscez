@@ -49,6 +49,24 @@ describe('Settings', () => {
     expect(storage.values).toEqual({});
   });
 
+  it('saves a text that has room, and no longer one', async () => {
+    const settings = await load();
+    expect(settings.options('realMoney')).toEqual({ rate: '' });
+    await settings.set('realMoney', 'rate', 'PHP 1,234,567.50 !!!');
+    expect(settings.options('realMoney').rate).toHaveLength(20);
+    await settings.set('realMoney', 'rate', 'x'.repeat(21));
+    await settings.set('realMoney', 'rate', 5 as unknown as string);
+    await settings.set('realMoney', 'rate', true);
+    expect(storage.values['settings']).toEqual({ realMoney: { rate: 'PHP 1,234,567.50 !!!' } });
+    await settings.set('realMoney', 'rate', '');
+    expect(storage.values['settings']).toEqual({});
+  });
+
+  it.each([['x'.repeat(21)], [7], [true]])('does not use a saved text like %j', async (rate) => {
+    storage.values = { settings: { realMoney: { rate } } };
+    expect((await load()).options('realMoney')).toEqual({ rate: '' });
+  });
+
   it('uses the default for saved values that make no sense', async () => {
     storage.values = { settings: { theme: { on: 'maybe', accent: '#12', black: 'x' }, gone: { on: true } } };
     const settings = await load();

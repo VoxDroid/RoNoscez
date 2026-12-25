@@ -1,12 +1,13 @@
 import { currentUser, type Membership } from '../../api/users.ts';
 import { h } from '../../core/dom.ts';
 import { full } from '../../core/format.ts';
-import { t } from '../../core/i18n.ts';
+import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import type { Folder } from '../../core/vault.ts';
 import { button, select } from '../../ui/controls.ts';
+import { editFolders, type FolderChange, type FolderWords, turn } from '../../ui/folders.ts';
 import { icon } from '../../ui/icons.ts';
-import { editFolders, type FolderChange, turn } from './folders.ts';
+import { picture } from '../../ui/picture.ts';
 
 const SORTS = ['name', 'members', 'rank'] as const;
 const LINK = '.groups-list-items-container a.groups-list-item';
@@ -23,6 +24,16 @@ export function places(all: readonly Membership[], sort: Sort): Map<number, numb
   }[sort];
   return new Map([...all].sort(by).map((community, index) => [community.id, index]));
 }
+
+const words = (): FolderWords => ({
+  title: t('folders'),
+  about: t('foldersAbout'),
+  members: t('communitiesLabel'),
+  count: (count) => plural('communityCount', count),
+  name: t('folderName'),
+  none: t('noFolder'),
+  of: (name) => t('folderOf', name),
+});
 
 const idOf = (link: Element) => Number(/\/communities\/(\d+)/.exec(String(link.getAttribute('href')))?.[1]);
 
@@ -111,7 +122,15 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
     icon: 'folder',
     size: 'small',
     iconOnly: true,
-    onClick: () => editFolders({ api, all, now: () => folders, change, signal }),
+    onClick: () =>
+      editFolders({
+        words: words(),
+        all: all.map(({ id, name, role }) => ({ id, name, about: role })),
+        picture: (id) => picture(api.thumbnails.get('GroupIcon', id)),
+        now: () => folders,
+        change,
+        signal,
+      }),
   });
   place(h('div', { class: 'rn rn-toolbar rn-communities-sort' }, choice, options.folders && edit), 'after', search);
 

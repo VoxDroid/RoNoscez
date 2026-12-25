@@ -249,6 +249,31 @@ describe('keep', () => {
     expect([node.isConnected, watcher.active]).toEqual([false, false]);
   });
 
+  // Putting something in again, even where it was, takes the keyboard out of it.
+  it.each(['before', 'after', 'prepend', 'append'] as const)('leaves alone what is already where %s would put it', (where) => {
+    const anchor = h('div');
+    const node = h('p');
+    document.body.append(h('i'), anchor, h('i'));
+    watcher.keep(node, where, anchor, controller.signal);
+    // The made-up browser does not report every move, so the call itself is watched.
+    const insert = vi.spyOn(anchor, where);
+    watcher.keep(node, where, anchor, controller.signal);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['before', (anchor: Element) => anchor.previousElementSibling],
+    ['after', (anchor: Element) => anchor.nextElementSibling],
+    ['prepend', (anchor: Element) => anchor.firstElementChild],
+    ['append', (anchor: Element) => anchor.lastElementChild],
+  ] as const)('uses %s for what is somewhere else', (where, found) => {
+    const anchor = h('div', {}, h('i'));
+    const node = h('p');
+    document.body.append(node, h('i'), anchor, h('i'));
+    watcher.keep(node, where, anchor, controller.signal);
+    expect(found(anchor)).toBe(node);
+  });
+
   it('takes it out for good on request', async () => {
     const node = h('p');
     const takeOut = watcher.keep(node, 'append', document.body, controller.signal);

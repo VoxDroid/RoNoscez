@@ -1,12 +1,9 @@
-import type { Api } from '../../api/index.ts';
-import type { Membership } from '../../api/users.ts';
-import { fill, h } from '../../core/dom.ts';
-import { plural, t } from '../../core/i18n.ts';
-import { type Folder, LONGEST_NAME, MOST_FOLDERS } from '../../core/vault.ts';
-import { button, select } from '../../ui/controls.ts';
-import { moreList } from '../../ui/layout.ts';
-import { openDialog } from '../../ui/overlays.ts';
-import { picture } from '../../ui/picture.ts';
+import { fill, h } from '../core/dom.ts';
+import { t } from '../core/i18n.ts';
+import { type Folder, LONGEST_NAME, MOST_FOLDERS } from '../core/vault.ts';
+import { button, select } from './controls.ts';
+import { moreList } from './layout.ts';
+import { openDialog } from './overlays.ts';
 
 export type FolderChange = (folders: Folder[]) => Folder[];
 
@@ -23,7 +20,7 @@ export const removeFolder =
   (folders) =>
     folders.filter((folder) => folder.name !== name);
 
-/** Puts a community in one folder and takes it out of all others. No name means no folder. */
+/** Puts something in one folder and takes it out of all others. No name means no folder. */
 export const moveTo =
   (id: number, name: string): FolderChange =>
   (folders) =>
@@ -37,21 +34,42 @@ export const turn =
   (folders) =>
     folders.map((folder) => (folder.name === name ? { ...folder, closed: !folder.closed } : folder));
 
+/** Something that can be in a folder: a community, an experience or a friend. */
+export interface Member {
+  id: number;
+  name: string;
+  /** What stands below the name. */
+  about?: string;
+}
+
+/** The words for it, which are different for folders of communities, of experiences and labels of friends. */
+export interface FolderWords {
+  title: string;
+  about: string;
+  /** The heading above everything that can be put in one. */
+  members: string;
+  count: (count: number) => string;
+  name: string;
+  none: string;
+  of: (name: string) => string;
+}
+
 interface EditOptions {
-  api: Pick<Api, 'thumbnails'>;
-  all: readonly Membership[];
+  words: FolderWords;
+  all: readonly Member[];
+  picture: (id: number) => HTMLElement;
   now: () => Folder[];
   change: (change: FolderChange) => void;
   signal: AbortSignal;
 }
 
-/** Makes and removes folders, and says which community goes where. */
-export function editFolders({ api, all, now, change, signal }: EditOptions): void {
+/** Makes and removes folders, and says what goes where. */
+export function editFolders({ words, all, picture, now, change, signal }: EditOptions): void {
   const body = h('div');
   const input = h('input', {
     type: 'text',
-    placeholder: t('folderName'),
-    'aria-label': t('folderName'),
+    placeholder: words.name,
+    'aria-label': words.name,
     maxlength: LONGEST_NAME,
     autocomplete: 'off',
     onKeydown: (event: KeyboardEvent) => event.key === 'Enter' && add(),
@@ -62,17 +80,17 @@ export function editFolders({ api, all, now, change, signal }: EditOptions): voi
     draw();
     input.focus();
   };
-  const row = (community: Membership) => {
+  const row = (member: Member) => {
     const folders = now();
-    const mine = folders.find((folder) => folder.ids.includes(community.id))?.name ?? '';
-    const choices = [{ value: '', label: t('noFolder') }, ...folders.map(({ name }) => ({ value: name, label: name }))];
+    const mine = folders.find((folder) => folder.ids.includes(member.id))?.name ?? '';
+    const choices = [{ value: '', label: words.none }, ...folders.map(({ name }) => ({ value: name, label: name }))];
     return h(
       'article',
       { class: 'rn-row' },
-      picture(api.thumbnails.get('GroupIcon', community.id)),
-      h('div', { class: 'rn-row-text' }, h('strong', {}, community.name), h('p', {}, community.role)),
-      select(t('folderOf', community.name), choices, mine, (name) => {
-        change(moveTo(community.id, name));
+      picture(member.id),
+      h('div', { class: 'rn-row-text' }, h('strong', {}, member.name), member.about && h('p', {}, member.about)),
+      select(words.of(member.name), choices, mine, (name) => {
+        change(moveTo(member.id, name));
         drawFolders();
       }),
     );
@@ -85,7 +103,7 @@ export function editFolders({ api, all, now, change, signal }: EditOptions): voi
         h(
           'li',
           { class: 'rn-row' },
-          h('div', { class: 'rn-row-text' }, h('strong', {}, name), h('p', {}, plural('communityCount', ids.length))),
+          h('div', { class: 'rn-row-text' }, h('strong', {}, name), h('p', {}, words.count(ids.length))),
           button({
             label: t('removeFolder', name),
             icon: 'close',
@@ -103,13 +121,13 @@ export function editFolders({ api, all, now, change, signal }: EditOptions): voi
     );
   const draw = () => {
     drawFolders();
-    fill(body, list, now().length > 0 && [h('h3', {}, t('communitiesLabel')), moreList(all, row, 50, 'rn-rows')]);
+    fill(body, list, now().length > 0 && [h('h3', {}, words.members), moreList(all, row, 50, 'rn-rows')]);
   };
   draw();
   openDialog(
-    t('folders'),
+    words.title,
     [
-      h('p', { class: 'rn-note' }, t('foldersAbout')),
+      h('p', { class: 'rn-note' }, words.about),
       h(
         'div',
         { class: 'rn-toolbar' },

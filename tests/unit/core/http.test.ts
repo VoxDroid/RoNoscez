@@ -112,6 +112,16 @@ describe('answers', () => {
 });
 
 describe('saving answers', () => {
+  it('asks again for somebody who wants a newer answer than the one before', async () => {
+    const { http, roblox } = setup({ 'games /a': { n: 1 } });
+    await http.get(URL_A, value, { ttl: 1000 });
+    time += 50;
+    await http.get(URL_A, value, { ttl: 100 });
+    expect(roblox.calls).toHaveLength(1);
+    roblox.routes['games /a'] = { n: 2 };
+    expect(await http.get(URL_A, value, { ttl: 20 })).toEqual({ n: 2 });
+  });
+
   it('asks once for callers at the same moment and until the time is up', async () => {
     const { http, roblox } = setup({ 'games /a': { n: 1 } });
     await Promise.all([http.get(URL_A, value, { ttl: 100 }), http.get(URL_A, value, { ttl: 100 })]);

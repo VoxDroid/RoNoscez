@@ -43,5 +43,8 @@ export async function allPages<T>(
   return { data, complete: false };
 }
 
+/** Some services ask for the number of a session, but do not use it for what they answer. */
+export const SESSION = '00000000-0000-4000-8000-000000000000';
+
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;

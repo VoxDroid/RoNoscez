@@ -56,6 +56,12 @@ function mapped(prefix: string): string[] {
   for (const code of sources.values()) {
     const list = new RegExp(`\\[([^[\\]]*)\\] as const\\s*\\)\\s*\\.map\\([\\s\\S]{0,80}?t\\(\`${prefix}_\\$\\{`, 'g');
     for (const match of code.matchAll(list)) values.push(...literals(match[1] ?? ''));
+    // A list with a part that is not always there: `['a', ...(x ? (['b'] as const) : []), 'c'] as const`.
+    const parts = new RegExp(
+      `\\['(\\w+)', \\.\\.\\.\\([^\\n]*?\\['(\\w+)'\\] as const[^\\n]*?: \\[\\]\\), ([^\\]]*)\\] as const\\)\\.map\\([\\s\\S]{0,80}?t\\(\\\`${prefix}_\\$\\{`,
+      'g',
+    );
+    for (const match of code.matchAll(parts)) values.push(match[1] as string, match[2] as string, ...literals(match[3] ?? ''));
   }
   return values;
 }
@@ -106,6 +112,8 @@ function catalogueKeys(): string[] {
     ...Object.entries(CATALOG[id].options).flatMap(([option, spec]) => [
       `f_${id}_o_${option}`,
       ...(spec.type === 'choice' ? spec.values.map((value) => `f_${id}_o_${option}_${value}`) : []),
+      // A text field shows an example of what goes in it.
+      ...(spec.type === 'text' ? [`f_${id}_o_${option}_hint`] : []),
     ]),
   ]);
   const sections = DYNAMIC['section']?.flatMap((view) => [`section_${view}`, `section_${view}_about`]) ?? [];

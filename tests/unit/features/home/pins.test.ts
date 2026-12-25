@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { $, $$, page, run, textOf } from '../../../support/feature.ts';
+import { $, $$, byName, choose, page, run, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 import { experience, saveElsewhere } from './fixtures.ts';
 
@@ -222,5 +222,182 @@ describe('pinned experiences', () => {
     await save(pin(1));
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(roblox.calls).toHaveLength(0);
+  });
+});
+
+describe('folders of pinned experiences', () => {
+  const folder = (name: string, ids: number[]) => ({ name, ids, closed: false });
+  const chips = () => $$('.rn-pins .rn-chip').map((chip) => [textOf(chip), chip.getAttribute('aria-pressed')]);
+  const row = () => $('.rn-pins .rn-chips');
+  const chip = (name: string) => $<HTMLButtonElement>(`.rn-pins .rn-chip[data-name="${name}"]`);
+
+  async function open(shelves: unknown[] = [], extra: Record<string, unknown> = {}, where = HOME) {
+    homePage();
+    await saveElsewhere({ pins: [pin(1), pin(2), pin(3)], shelves, ...extra });
+    const running = await run('pins', where, routes());
+    await drawn(extra['view'] ? 1 : 3);
+    return running;
+  }
+
+  it('has no chips before there is a folder with something in it', async () => {
+    await open([folder('Empty', []), folder('Gone', [99])]);
+    expect(row().hidden).toBe(true);
+    expect(byName('Folders', $('.rn-pins'))).toBeDefined();
+    expect(names()).toEqual(['Pin 1', 'Pin 2', 'Pin 3']);
+  });
+
+  it('shows only what is in the folder that is pressed, and remembers it', async () => {
+    const { vault, errors } = await open([folder('Games', [3, 1, 99]), folder('Empty', [])]);
+    expect(row().hidden).toBe(false);
+    expect([row().getAttribute('role'), row().getAttribute('aria-label')]).toEqual(['group', 'Folders']);
+    expect(chips()).toEqual([
+      ['All3', 'true'],
+      ['Games2', 'false'],
+    ]);
+    await vault.view.set({ folded: true, communities: 'size', shelf: '' });
+
+    // With the keyboard, the chip has the focus when it is pressed.
+    chip('Games').focus();
+    chip('Games').click();
+    // In the order of the pins, not of the folder.
+    expect(names()).toEqual(['Pin 1', 'Pin 3']);
+    expect(chips()).toEqual([
+      ['All3', 'false'],
+      ['Games2', 'true'],
+    ]);
+    expect(document.activeElement).toBe(chip('Games'));
+    await vi.waitFor(async () => expect(await vault.view.get()).toEqual({ folded: true, communities: 'size', shelf: 'Games' }));
+
+    chip('').focus();
+    chip('').click();
+    expect(names()).toEqual(['Pin 1', 'Pin 2', 'Pin 3']);
+    expect(document.activeElement).toBe(chip(''));
+    await vi.waitFor(async () => expect((await vault.view.get()).shelf).toBe(''));
+    expect(errors).toEqual([]);
+  });
+
+  it('opens the folder that was left open', async () => {
+    await open([folder('Games', [2])], { view: { shelf: 'Games' } });
+    expect(names()).toEqual(['Pin 2']);
+    expect(chips()).toEqual([
+      ['All3', 'false'],
+      ['Games1', 'true'],
+    ]);
+  });
+
+  it('follows folders and pins that another tab changes, and shows all when the open one is gone', async () => {
+    const { vault } = await open([folder('Games', [2, 3])]);
+    chip('Games').click();
+    await vault.shelves.set([folder('Games', [2, 3]), folder('Work', [1])]);
+    expect(chips()).toEqual([
+      ['All3', 'false'],
+      ['Games2', 'true'],
+      ['Work1', 'false'],
+    ]);
+    expect(names()).toEqual(['Pin 2', 'Pin 3']);
+    await vault.pins.set([pin(1), pin(3), pin(4)]);
+    expect(names()).toEqual(['Pin 3']);
+    await vault.pins.set([pin(1), pin(4)]);
+    expect(chips()).toEqual([
+      ['All2', 'true'],
+      ['Work1', 'false'],
+    ]);
+    expect(names()).toEqual(['Pin 1', 'Pin 4']);
+    await vault.shelves.set([]);
+    expect(row().hidden).toBe(true);
+    expect(names()).toEqual(['Pin 1', 'Pin 4']);
+  });
+
+  it('keeps the keyboard on its chip when another tab changes pins or folders', async () => {
+    const { vault } = await open([folder('Games', [2, 3])]);
+    chip('Games').focus();
+    await vault.pins.set([pin(1), pin(2)]);
+    expect(document.activeElement).toBe(chip('Games'));
+    chip('').focus();
+    await vault.shelves.set([folder('Games', [2]), folder('Work', [1])]);
+    expect(document.activeElement).toBe(chip(''));
+  });
+
+  it('takes the keyboard nowhere else when its chip is gone, or when it was not on one', async () => {
+    const { vault } = await open([folder('Games', [2, 3])]);
+    chip('Games').focus();
+    await vault.shelves.set([folder('Work', [1])]);
+    expect(row().contains(document.activeElement)).toBe(false);
+    const button = byName('Folders', $('.rn-pins'));
+    button.focus();
+    await vault.shelves.set([folder('Games', [1])]);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('makes folders, fills them and removes them in a window', async () => {
+    const { vault, errors } = await open();
+    byName('Folders').click();
+    const window = $('dialog');
+    expect(textOf($('h2', window))).toBe('Folders');
+    expect(textOf($('.rn-note', window))).toBe(
+      'Folders stand above your pinned experiences on Home. A press on one shows only what is in it.',
+    );
+    expect($$('select', window)).toHaveLength(0);
+    byName<HTMLInputElement>('Name of a new folder', window).value = ' Games ';
+    byName('Add', window).click();
+    expect(textOf($('h3', window))).toBe('Pinned');
+    expect($$('article strong', window).map(textOf)).toEqual(['Pin 1', 'Pin 2', 'Pin 3']);
+    await vi.waitFor(() => expect($$('article img', window)).toHaveLength(3));
+    expect(row().hidden).toBe(true);
+
+    choose('Folder of Pin 2', 'Games', window);
+    expect(textOf($('ul .rn-row-text p', window))).toBe('1 experience');
+    expect(chips()).toEqual([
+      ['All3', 'true'],
+      ['Games1', 'false'],
+    ]);
+    choose('Folder of Pin 3', 'Games', window);
+    expect(textOf($('ul .rn-row-text p', window))).toBe('2 experiences');
+    await vi.waitFor(async () => expect(await vault.shelves.get()).toEqual([folder('Games', [2, 3])]));
+
+    choose('Folder of Pin 2', '', window);
+    await vi.waitFor(async () => expect((await vault.shelves.get())[0]?.ids).toEqual([3]));
+    byName('Remove the folder Games', window).click();
+    expect(row().hidden).toBe(true);
+    await vi.waitFor(async () => expect(await vault.shelves.get()).toEqual([]));
+    expect(errors).toEqual([]);
+  });
+
+  it('also stands on Charts', async () => {
+    page('<div class="games-list-container"></div>');
+    await saveElsewhere({ pins: [pin(1), pin(2)], shelves: [folder('Games', [2])] });
+    await run('pins', CHARTS, routes());
+    await drawn(2);
+    chip('Games').click();
+    expect(names()).toEqual(['Pin 2']);
+  });
+
+  it('has neither chips nor a button when folders are turned off', async () => {
+    homePage();
+    await saveElsewhere({ pins: [pin(1), pin(2)], shelves: [folder('Games', [2])], view: { shelf: 'Games' } });
+    const { vault } = await run('pins', HOME, routes(), { folders: false });
+    await drawn(2);
+    expect(row().hidden).toBe(true);
+    expect($$('.rn-pins .rn-panel-actions button')).toHaveLength(0);
+    await vault.shelves.set([folder('Work', [1])]);
+    expect(row().hidden).toBe(true);
+    expect(names()).toEqual(['Pin 1', 'Pin 2']);
+  });
+
+  it('keeps a hostile folder name as text', async () => {
+    const name = '<img src=x onerror=alert(1)>';
+    await open([folder(name, [1])]);
+    expect(chips()[1]).toEqual([`${name}1`, 'false']);
+    expect($$('.rn-chips img')).toHaveLength(0);
+  });
+
+  it('closes its window and stops following storage when turned off', async () => {
+    const { vault, stop } = await open([folder('Games', [2])]);
+    byName('Folders').click();
+    await vault.settings.update((saved) => ({ ...saved, pins: { on: false } }));
+    await vi.waitFor(() => expect($$('dialog')).toHaveLength(0));
+    expect($$('.rn')).toHaveLength(0);
+    stop();
+    expect(listeners()).toBe(0);
   });
 });

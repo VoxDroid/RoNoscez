@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { KEPT, SETTLED } from '../../../../src/features/home/charts.ts';
 import { $, $$, byName, choose, page, run, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
-import { experience, saveElsewhere } from './fixtures.ts';
+import { experience, saveElsewhere, toastText } from './fixtures.ts';
 
 const CHARTS = 'https://www.roblox.com/charts';
 const SORTS = 'apis /explore-api/v1/get-sorts';
@@ -746,5 +746,104 @@ describe('one long list, such as Continue', () => {
     expect($$('.rn-finder, .rn-results')).toHaveLength(0);
     expect(finding()).toBe(false);
     expect(errors).toEqual([]);
+  });
+});
+
+describe('Surprise me', () => {
+  const gone = () => vi.spyOn(location, 'assign').mockImplementation(() => undefined);
+
+  /** Presses it with each of these as the throw of the dice, and says where it went. */
+  async function thrown(...throws: number[]) {
+    const assign = gone();
+    const dice = vi.spyOn(Math, 'random');
+    for (const value of throws) {
+      dice.mockReturnValueOnce(value);
+      await press(byName('Surprise me'));
+    }
+    return assign.mock.calls.map(([where]) => where);
+  }
+
+  it('opens any one experience of the charts when nothing is asked for, never a paid one', async () => {
+    await open();
+    const opened = await thrown(0, 0.34, 0.999);
+    expect(opened.sort()).toEqual(['/games/10/experience', '/games/20/experience', '/games/30/experience']);
+  });
+
+  it('opens one of those that fit the wish, also after it is let go again', async () => {
+    await open();
+    await type('obby');
+    const assign = gone();
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    await press(byName('Surprise me'));
+    expect(assign).toHaveBeenLastCalledWith('/games/10/experience');
+    await press(byName('Clear'));
+    await press(byName('Surprise me'));
+    expect(assign).toHaveBeenLastCalledWith('/games/20/experience');
+  });
+
+  it('can open one that is not among the first sixty cards', async () => {
+    const many = [{ sortId: 'x', games: Array.from({ length: 70 }, (_, index) => game(index + 1, `Game ${index + 1}`)) }];
+    await open(CHARTS, routes({}, many));
+    await type('game');
+    expect(await thrown(0.999)).toEqual(['/games/700/experience']);
+  });
+
+  it('never opens one that is hidden', async () => {
+    await chrome.storage.local.set({ hidden: [{ universeId: 1, placeId: 10, name: 'Obby Tower' }] });
+    page('<div class="filters-container"></div><div class="games-list-container">Roblox</div>');
+    await run('chartFinder', CHARTS, routes(), {}, ['hiddenExperiences']);
+    await rest();
+    expect((await thrown(0, 0.999)).sort()).toEqual(['/games/20/experience', '/games/30/experience']);
+  });
+
+  it('says so when nothing fits', async () => {
+    await open();
+    await type('nothing like it');
+    expect(await thrown(0.5)).toEqual([]);
+    expect(toastText()).toBe('Nothing matches your search.');
+  });
+
+  it('says that it is loading while it looks up what was asked for, and then opens one that fits', async () => {
+    const late = later();
+    await open(CHARTS, routes({ [GAMES]: () => late.promise }));
+    await pick('Sort by', 'visits');
+    expect(await thrown(0)).toEqual([]);
+    expect(toastText()).toBe('Loading');
+    late.give({ data: [1, 2, 3].map((id) => experience(id, DETAILS[id])) });
+    await rest();
+    expect(await thrown(0)).toEqual(['/games/20/experience']);
+  });
+
+  it('opens nothing of an older wish while a newer one is looked up', async () => {
+    await open(CHARTS, routes({ [GAMES]: () => later().promise }));
+    await type('obby');
+    await pick('Time', 'new');
+    expect(await thrown(0)).toEqual([]);
+    expect(toastText()).toBe('Loading');
+  });
+
+  it('opens nothing of the charts of another device while the new ones are on their way', async () => {
+    await open(
+      CHARTS,
+      routes({
+        [SORTS]: (call: { url: URL }) => (call.url.searchParams.get('device') === 'phone' ? later().promise : { sorts: SOME }),
+      }),
+    );
+    await type('obby');
+    await go('/charts?device=phone');
+    expect(await thrown(0)).toEqual([]);
+    expect(toastText()).toBe('Loading');
+  });
+
+  it('says what went wrong when the charts did not come', async () => {
+    await open(CHARTS, routes({ [SORTS]: status(500) }));
+    expect(await thrown(0.5)).toEqual([]);
+    expect(toastText()).toBe('Something went wrong. Try again in a moment.');
+  });
+
+  it('says that it is loading while the charts are on their way', async () => {
+    await open(CHARTS, routes({ [SORTS]: () => later().promise }));
+    expect(await thrown(0.5)).toEqual([]);
+    expect(toastText()).toBe('Loading');
   });
 });

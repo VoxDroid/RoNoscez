@@ -72,7 +72,10 @@ describe('what friends are playing', () => {
         ['Tower', 'User 1'],
       ]),
     );
-    const row = $('.friend-carousel-container').nextElementSibling as HTMLElement;
+    // In the column below the friends, which other rows of RoNoscez share.
+    const column = $('.friend-carousel-container').nextElementSibling as HTMLElement;
+    expect(column.classList.contains('rn-home-panels')).toBe(true);
+    const row = column.firstElementChild as HTMLElement;
     expect(row.classList.contains('rn-friends-playing')).toBe(true);
     expect(row.hidden).toBe(false);
     const [kite, tower] = $$<HTMLAnchorElement>('.rn-tile', row);

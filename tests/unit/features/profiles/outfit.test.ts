@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Item } from '../../../../src/api/items.ts';
-import { outfitCost } from '../../../../src/features/profiles/outfit.ts';
+import { byKind, outfitCost } from '../../../../src/features/profiles/outfit.ts';
 import { $, $$, byName, page, run, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 
@@ -56,6 +56,44 @@ describe('outfitCost', () => {
   });
 });
 
+describe('items by kind', () => {
+  const thing = (name: string, price: number | null, kind?: string) =>
+    ({
+      name,
+      price,
+      isOffSale: false,
+      lowestResalePrice: 0,
+      itemRestrictions: [] as string[],
+      taxonomy: kind ? [{ taxonomyName: kind }, { taxonomyName: 'Narrower' }] : [],
+    }) as unknown as Item;
+  const read = (items: Item[]) => byKind(items).map(([kind, list]) => [kind, list.map((item) => item.name)]);
+
+  it('puts the dearest kind and the dearest item first, and those without a kind last', () => {
+    expect(
+      read([
+        thing('loose', 9000),
+        thing('cap', 5, 'Hats'),
+        thing('crown', 500, 'Hats'),
+        thing('sword', 600, 'Gear'),
+        thing('nothing', null, 'Faces'),
+        thing('other', 1),
+      ]),
+    ).toEqual([
+      ['Gear', ['sword']],
+      ['Hats', ['crown', 'cap']],
+      ['Faces', ['nothing']],
+      ['', ['loose', 'other']],
+    ]);
+  });
+
+  it('puts what cannot be bought below what is free', () => {
+    expect(read([thing('gone', null, 'Hats'), thing('gift', 0, 'Hats'), thing('lost', null, 'Hats')])).toEqual([
+      ['Hats', ['gift', 'gone', 'lost']],
+    ]);
+    expect(byKind([])).toEqual([]);
+  });
+});
+
 describe('outfit price', () => {
   it('puts the price under the heading and lists the items, dearest first', async () => {
     const { roblox, errors } = await ready();
@@ -82,6 +120,16 @@ describe('outfit price', () => {
     ]);
     expect($('dialog article a').getAttribute('href')).toBe('/catalog/4/item');
     expect(errors).toEqual([]);
+  });
+
+  it('lists them under the kind that Roblox names', async () => {
+    const hat = { taxonomy: [{ taxonomyName: 'Hats' }] };
+    const gear = { taxonomy: [{ taxonomyName: 'Gear' }] };
+    await ready([item(1, 'Cap', 5, hat), item(2, 'Sword', 50, gear), item(3, 'Odd', 500), item(4, 'Crown', 100, hat)]);
+    button().click();
+    expect($$('dialog h3').map(textOf)).toEqual(['Hats', 'Gear']);
+    expect(rows().map(([name]) => name)).toEqual(['Crown', 'Cap', 'Sword', 'Odd']);
+    expect($$('dialog ul.rn-rows')).toHaveLength(3);
   });
 
   it('counts one item as one', async () => {

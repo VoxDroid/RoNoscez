@@ -10,7 +10,8 @@ export type Section = 'experiences' | 'servers' | 'home' | 'profiles' | 'marketp
 export type OptionSpec =
   | { type: 'toggle'; default: boolean }
   | { type: 'choice'; values: readonly string[]; default: string }
-  | { type: 'color'; default: string };
+  | { type: 'color'; default: string }
+  | { type: 'text'; default: string };
 
 export interface FeatureSpec {
   section: Section;
@@ -27,6 +28,8 @@ const catalog = {
   friendsPlayed: { section: 'experiences', pages: ['experience'], on: true, options: {} },
   developerProducts: { section: 'experiences', pages: ['experience'], on: true, options: {} },
   experiencePlaces: { section: 'experiences', pages: ['experience'], on: true, options: {} },
+  liveNumbers: { section: 'experiences', pages: ['experience'], on: true, options: {} },
+  experienceEvents: { section: 'experiences', pages: ['experience'], on: true, options: {} },
   badgeFacts: { section: 'experiences', pages: ['badge'], on: true, options: {} },
   badgePeek: { section: 'experiences', pages: 'all', on: true, options: {} },
   serverBrowser: {
@@ -60,7 +63,9 @@ const catalog = {
     },
   },
   homeRows: { section: 'home', pages: ['home'], on: true, options: {} },
-  pins: { section: 'home', pages: ['home', 'charts'], on: true, options: {} },
+  pins: { section: 'home', pages: ['home', 'charts'], on: true, options: { folders: { type: 'toggle', default: true } } },
+  // On the page of an experience it only notes that somebody was there.
+  freshUpdates: { section: 'home', pages: ['home', 'experience'], on: true, options: {} },
   chartFinder: { section: 'home', pages: ['charts'], on: true, options: {} },
   friendsPlaying: { section: 'home', pages: ['home'], on: true, options: {} },
   hiddenExperiences: { section: 'home', pages: 'all', on: true, options: {} },
@@ -69,6 +74,7 @@ const catalog = {
   lastOnline: { section: 'profiles', pages: 'all', on: true, options: { background: { type: 'toggle', default: false } } },
   mutualFriends: { section: 'profiles', pages: ['profile'], on: true, options: {} },
   sharedCommunities: { section: 'profiles', pages: ['profile'], on: true, options: {} },
+  favoriteFriends: { section: 'profiles', pages: ['home', 'profile', 'friends'], on: true, options: {} },
   personPeek: { section: 'profiles', pages: 'all', on: true, options: {} },
   connections: { section: 'profiles', pages: ['profile'], on: true, options: {} },
   savedOutfits: { section: 'profiles', pages: ['profile'], on: true, options: {} },
@@ -81,6 +87,7 @@ const catalog = {
   itemHistory: { section: 'marketplace', pages: ['item'], on: true, options: {} },
   friendsOwn: { section: 'marketplace', pages: ['item'], on: true, options: {} },
   itemOwners: { section: 'marketplace', pages: ['item'], on: true, options: {} },
+  priceWatch: { section: 'marketplace', pages: ['item', 'marketplace', 'home'], on: true, options: {} },
   recentItems: { section: 'marketplace', pages: ['item', 'marketplace'], on: true, options: {} },
   inventorySearch: { section: 'marketplace', pages: ['inventory'], on: true, options: {} },
   avatarSearch: { section: 'marketplace', pages: ['avatar'], on: true, options: {} },
@@ -92,6 +99,8 @@ const catalog = {
   spending: { section: 'marketplace', pages: ['transactions'], on: true, options: {} },
   // After spending, so that its button ends up above it.
   transactions: { section: 'marketplace', pages: ['transactions'], on: true, options: {} },
+  balanceAfter: { section: 'marketplace', pages: 'all', on: true, options: {} },
+  realMoney: { section: 'marketplace', pages: 'all', on: false, options: { rate: { type: 'text', default: '' } } },
   exactRobux: { section: 'marketplace', pages: 'all', on: true, options: {} },
   communityFacts: { section: 'communities', pages: ['community'], on: true, options: {} },
   communityPeek: { section: 'communities', pages: 'all', on: true, options: {} },

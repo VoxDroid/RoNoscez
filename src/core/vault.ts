@@ -140,6 +140,23 @@ const folder = obj({ name, ids: few(id, 1000), closed: or(bool, false) });
 export type Folder = Infer<typeof folder>;
 export const MOST_FOLDERS = 50;
 
+/** An item whose price somebody wants to follow, with what it cost then. Null when it was not for sale. */
+const watched = obj({ id, type: oneOf('Asset', 'Bundle'), name, price: maybe(num), at: num });
+export type Watched = Infer<typeof watched>;
+export const MOST_WATCHED = 100;
+/** As many as Roblox lets anybody have. */
+const MOST_FRIENDS = 1000;
+
+/** The latest times only, so that this does not grow for ever. */
+const MOST_VISITS = 500;
+const visits: Parser<Record<string, number>> = map(record(num), (all) =>
+  Object.fromEntries(
+    Object.entries(all)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, MOST_VISITS),
+  ),
+);
+
 const arrangement = obj({ order: few(name, 200), hidden: few(name, 200) });
 
 const sighting = obj({ at: num, game: maybe(name), placeId: maybe(id) });
@@ -202,18 +219,28 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
     hidden: new Cell(area, 'hidden', few(experience, 500), [], chosen),
     servers: new Cell(area, 'servers', few(joined, 20), [], history),
     items: new Cell(area, 'items', few(item, 24), [], history),
+    /** Items whose price is followed. */
+    watched: new Cell(area, 'watched', few(watched, MOST_WATCHED), [], chosen),
+    /** When the page of each experience was last opened, to tell what is new since then. */
+    visits: new Cell(area, 'visits', visits, {}, history),
+    /** Folders for pinned experiences. */
+    shelves: new Cell(area, 'shelves', few(folder, MOST_FOLDERS), [], chosen),
+    /** Friends who come first. */
+    favorites: new Cell(area, 'favorites', few(id, MOST_FRIENDS), [], chosen),
+    /** Labels for friends. Each one is a name and who has it. */
+    labels: new Cell(area, 'labels', few(folder, MOST_FOLDERS), [], chosen),
     rows: new Cell(area, 'rows', arrangement, { order: [], hidden: [] }, chosen),
     menu: new Cell(area, 'menu', arrangement, { order: [], hidden: [] }, chosen),
     /** The parts of pages that are left out, by the kind of page. */
     tidy: new Cell(area, 'tidy', named(few(name, 100)), {}, chosen),
     /** Folders in the list of your communities. */
     folders: new Cell(area, 'folders', few(folder, MOST_FOLDERS), [], chosen),
-    /** How the pages were left: the menu folded, the communities sorted. */
+    /** How the pages were left: the menu folded, the communities sorted, a folder of pins open. */
     view: new Cell(
       area,
       'view',
-      obj({ folded: or(bool, false), communities: or(name, 'name') }),
-      { folded: false, communities: 'name' },
+      obj({ folded: or(bool, false), communities: or(name, 'name'), shelf: or(name, '') }),
+      { folded: false, communities: 'name', shelf: '' },
       chosen,
     ),
     /** The language of the texts, if somebody chose one here. Otherwise it is the one of Roblox. */

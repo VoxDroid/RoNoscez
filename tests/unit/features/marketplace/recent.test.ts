@@ -100,7 +100,9 @@ describe('recently viewed', () => {
   it('stands under the header of the Marketplace and saves nothing there', async () => {
     await save(entry(1));
     const { roblox } = await market();
-    expect($('.catalog-header').nextElementSibling).toBe($('.rn-recent-items'));
+    expect($('.catalog-header').nextElementSibling).toBe($('.rn-market-panels'));
+    // Below the prices that are watched, which share that place.
+    expect($('.rn-market-panels > .rn-recent-items').style.order).toBe('2');
     expect(await stored()).toEqual([entry(1)]);
     expect(roblox.to(DETAILS)).toEqual([]);
   });

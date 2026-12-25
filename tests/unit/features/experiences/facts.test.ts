@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Experience } from '../../../../src/api/experiences.ts';
-import { moment } from '../../../../src/core/format.ts';
-import { copyable, rating, visitsPerDay } from '../../../../src/features/experiences/facts.ts';
+import { day, moment } from '../../../../src/core/format.ts';
+import type { Spent } from '../../../../src/core/spent.ts';
+import { copyable, rating, spentFact, visitsPerDay } from '../../../../src/features/experiences/facts.ts';
 import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 
@@ -311,5 +312,69 @@ describe('experience facts', () => {
     const events = chrome.storage.local.onChanged as unknown as { size: number };
     // Only the settings themselves are still being followed.
     expect(events.size).toBe(1);
+  });
+});
+
+const bought = (amount: number, universe: number, extra: Record<string, unknown> = {}) => ({
+  at: NOW - 40 * DAY,
+  amount,
+  tickets: 0,
+  type: 'GamePass',
+  id: amount,
+  name: 'Pass',
+  place: 'Game',
+  universe,
+  who: 'Maker',
+  ...extra,
+});
+const spending = (userId: number | null, list = [bought(1200, 10), bought(50, 11), bought(34, 10)]): Spent => ({
+  userId,
+  at: NOW - 2 * DAY,
+  list,
+});
+
+describe('spentFact', () => {
+  it('adds up what the account that is signed in spent in this experience', () => {
+    signIn();
+    const found = spentFact(spending(7), 10);
+    expect(found?.label).toBe('You spent here');
+    expect(textOf(found?.value as HTMLElement)).toBe('Robux 1,234');
+    // Streamer mode covers what has this class.
+    expect((found?.value as HTMLElement | undefined)?.className).toBe('rn-private');
+    expect(found?.hint).toBe(`From Lifetime spending on the Transactions page, read on ${day(NOW - 2 * DAY)}`);
+  });
+
+  it.each([
+    ['nothing was spent here', spending(7), 12],
+    ['only Tickets were spent here', spending(7, [bought(0, 10, { tickets: 400 })]), 10],
+    ['it was another account', spending(8), 10],
+    ['nobody read it', spending(null), 10],
+  ])('is not there when %s', (_, spent, universeId) => {
+    signIn();
+    expect(spentFact(spent, universeId)).toBeNull();
+  });
+
+  it('is not there for somebody who is signed out', () => {
+    expect(spentFact(spending(7), 10)).toBeNull();
+    expect(spentFact(spending(null), 10)).toBeNull();
+  });
+});
+
+describe('what you spent in an experience', () => {
+  it('stands with the other numbers, after your week', async () => {
+    signIn();
+    await chrome.storage.local.set({ spent: spending(7) });
+    await ready({ ...ROUTES, [WEEK]: { universeWeeklyScreentimes: [{ universeId: 10, weeklyMinutes: 200 }] } });
+    expect(shown().slice(1, 3)).toEqual([
+      ['Your week', '3 hr 20 min'],
+      ['You spent here', 'Robux 1,234'],
+    ]);
+  });
+
+  it('is not shown to another account in the same browser', async () => {
+    signIn(8);
+    await chrome.storage.local.set({ spent: spending(7) });
+    await ready();
+    expect(value('You spent here')).toBeUndefined();
   });
 });

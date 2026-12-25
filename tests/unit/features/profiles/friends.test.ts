@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type Friend, sortFriends } from '../../../../src/features/profiles/friends.ts';
+import type { FakeStorage } from '../../../support/chrome.ts';
 import { $, $$, byName, choose, page, run, signIn, textOf } from '../../../support/feature.ts';
 
 const WHERE = 'https://www.roblox.com/users/friends';
@@ -119,6 +120,155 @@ describe('all friends', () => {
   it('is there on your own list by number', async () => {
     await open('https://www.roblox.com/users/7/friends');
     await vi.waitFor(() => byName('All friends'));
+  });
+});
+
+describe('favorites and labels among all friends', () => {
+  const PICTURES = {
+    'thumbnails /v1/batch': (call: { body: unknown }) => ({
+      data: (call.body as { requestId: string; targetId: number }[]).map(({ requestId, targetId }) => ({
+        requestId,
+        state: 'Completed',
+        imageUrl: `https://tr.rbxcdn.com/${targetId}`,
+      })),
+    }),
+  };
+  const label = (name: string, ids: number[]) => ({ name, ids, closed: false });
+  const save = (entries: Record<string, unknown>) => chrome.storage.local.set(entries);
+  const stored = async (key: string) => (await chrome.storage.local.get(key))[key];
+  const rowOf = (name: string) =>
+    $$('dialog.rn-wide-dialog .rn-person').find((row) => textOf($('.rn-row-text a', row)) === name) as HTMLElement;
+  const labelOn = (name: string) => textOf(rowOf(name).querySelector('.rn-label'));
+  const star = (name: string) => $<HTMLButtonElement>('.rn-star', rowOf(name));
+  const starred = (name: string) => star(name).getAttribute('aria-pressed');
+  const filters = () => $$('option', byName('Filter', $('dialog'))).map(textOf);
+  const friendNames = () => $$('dialog.rn-wide-dialog .rn-row-text a').map(textOf);
+  const front = () => $$('dialog').at(-1) as HTMLElement;
+
+  async function openList() {
+    signIn(7);
+    page('<div id="friends-web-app"></div>');
+    const running = await run('friendList', WHERE, { ...ROUTES, ...PICTURES }, {}, ['favoriteFriends']);
+    await vi.waitFor(() => byName('All friends').click());
+    await vi.waitFor(() => expect(friendNames()).toHaveLength(4));
+    return running;
+  }
+
+  it('is all left out while favorite friends is off', async () => {
+    await save({ favorites: [1], labels: [label('School', [1])] });
+    await open();
+    await vi.waitFor(() => byName('All friends').click());
+    await vi.waitFor(() => expect(names()).toHaveLength(4));
+    expect($$('dialog .rn-star, dialog .rn-label')).toEqual([]);
+    expect(filters()).toEqual(['Everyone', 'Online', 'Playing', 'With mutual friends']);
+    expect(() => byName('Labels')).toThrow();
+  });
+
+  it('shows the stars and labels that were saved, and filters by favorites', async () => {
+    await save({ favorites: [1, 3], labels: [label('School', [1, 2])] });
+    const { errors } = await openList();
+    expect(filters()).toContain('Favorites');
+    await vi.waitFor(() => expect(['Ann', 'Bob', 'Carl', 'Dora'].map(starred)).toEqual(['false', 'true', 'false', 'true']));
+    expect(['Ann', 'Bob', 'Carl', 'Dora'].map(labelOn)).toEqual(['', '', 'School', 'School']);
+    expect(star('Dora').getAttribute('aria-label')).toBe('Favorite: Dora');
+    choose('Filter', 'favorites');
+    expect(friendNames()).toEqual(['Bob', 'Dora']);
+    expect(textOf($('dialog [role=status].rn-note'))).toBe('2 of 4');
+    expect(errors).toEqual([]);
+  });
+
+  it('keeps a row whose star is taken away until something else is chosen, so that it can be put back', async () => {
+    await save({ favorites: [3] });
+    await openList();
+    choose('Filter', 'favorites');
+    await vi.waitFor(() => expect(starred('Bob')).toBe('true'));
+    star('Bob').focus();
+    star('Bob').click();
+    await vi.waitFor(() => expect(starred('Bob')).toBe('false'));
+    expect(friendNames()).toEqual(['Bob']);
+    expect(document.activeElement).toBe(star('Bob'));
+    expect(await stored('favorites')).toEqual([]);
+    choose('Sort', 'name');
+    expect(friendNames()).toEqual([]);
+    choose('Filter', 'all');
+    await vi.waitFor(() => expect(starred('Bob')).toBe('false'));
+  });
+
+  it('follows the stars and labels of another tab', async () => {
+    await openList();
+    await save({ favorites: [4] });
+    await vi.waitFor(() => expect(starred('Ann')).toBe('true'));
+    await save({ labels: [label('Work', [4])] });
+    expect(labelOn('Ann')).toBe('Work');
+    choose('Filter', 'favorites');
+    expect(friendNames()).toEqual(['Ann']);
+  });
+
+  it('opens a window in which labels are made and given', async () => {
+    const { errors } = await openList();
+    byName('Labels').click();
+    await vi.waitFor(() => expect($$('dialog')).toHaveLength(2));
+    const dialog = front();
+    expect(textOf($('h2', dialog))).toBe('Labels');
+    expect(textOf($('.rn-note', dialog))).toBe('Labels say who is who, on Home and in your friends list. Only you see them.');
+    expect($$('select', dialog)).toHaveLength(0);
+    const input = byName<HTMLInputElement>('Name of a new label', dialog);
+    expect(document.activeElement).toBe(input);
+    input.value = 'School';
+    byName('Add', dialog).click();
+    expect(textOf($('h3', dialog))).toBe('Friends');
+    expect($$('.rn-row-text p', $$('article', dialog)[0]).map(textOf)).toEqual(['@dora']);
+    await vi.waitFor(() =>
+      expect($$('article img', dialog).map((img) => img.getAttribute('src'))).toContain('https://tr.rbxcdn.com/1'),
+    );
+    expect($$('option', byName('Label of Dora', dialog)).map(textOf)).toEqual(['No label', 'School']);
+    choose('Label of Dora', 'School', dialog);
+    expect(textOf($('li.rn-row', dialog))).toBe('School1 friend');
+    choose('Label of Ann', 'School', dialog);
+    expect(textOf($('li.rn-row', dialog))).toBe('School2 friends');
+    await vi.waitFor(async () => expect(await stored('labels')).toEqual([label('School', [1, 4])]));
+    // The rows underneath say it at once.
+    expect([labelOn('Dora'), labelOn('Ann'), labelOn('Bob')]).toEqual(['School', 'School', '']);
+    byName('Remove the folder School', dialog).click();
+    await vi.waitFor(async () => expect(await stored('labels')).toEqual([]));
+    expect([labelOn('Dora'), labelOn('Ann')]).toEqual(['', '']);
+    expect(errors).toEqual([]);
+  });
+
+  it('keeps what another tab saved while the window is open', async () => {
+    await save({ labels: [label('School', [1])] });
+    await openList();
+    byName('Labels').click();
+    await vi.waitFor(() => expect($$('dialog')).toHaveLength(2));
+    await save({ labels: [label('School', [1, 2])] });
+    choose('Label of Ann', 'School', front());
+    await vi.waitFor(async () => expect(await stored('labels')).toEqual([label('School', [1, 2, 4])]));
+  });
+
+  it('stops listening when the list is closed', async () => {
+    const changes = (chrome.storage.local as unknown as FakeStorage).onChanged;
+    signIn(7);
+    page('<div id="friends-web-app"></div>');
+    await run('friendList', WHERE, { ...ROUTES, ...PICTURES }, {}, ['favoriteFriends']);
+    await vi.waitFor(() => byName('All friends'));
+    await settle();
+    const before = changes.size;
+    byName('All friends').click();
+    await vi.waitFor(() => expect(friendNames()).toHaveLength(4));
+    expect(changes.size).toBeGreaterThan(before);
+    byName('Close', $('dialog')).click();
+    await vi.waitFor(() => expect(changes.size).toBe(before));
+  });
+
+  it('does not pile up listeners while the list is searched', async () => {
+    const changes = (chrome.storage.local as unknown as FakeStorage).onChanged;
+    await openList();
+    const before = changes.size;
+    for (const value of ['online', 'all', 'online', 'all']) choose('Filter', value);
+    expect(changes.size).toBe(before);
+    // The stars that are there now still listen.
+    await save({ favorites: [4] });
+    await vi.waitFor(() => expect(starred('Ann')).toBe('true'));
   });
 });
 

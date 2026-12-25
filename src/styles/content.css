@@ -1400,6 +1400,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   margin-bottom: 12px;
 }
 
+/* Roblox's pages have no margin of their own in narrow windows, and give their titles one. */
+@media (width < 1000px) {
+  .rn-above {
+    margin-inline: 9px;
+  }
+}
+
 .rn .rn-peek-person {
   display: flex;
   align-items: center;
@@ -2076,7 +2083,10 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 /* Streamer mode. What the pointer is on can be read, at once, and is covered again slowly. */
 
-[data-rn-streamer~="balance"] :is(#nav-robux-amount, .rn-balance, .rn-spending, #nav-robux-balance, .balance-label):not(:hover),
+[data-rn-streamer~="balance"]
+  :is(#nav-robux-amount, .rn-balance, .rn-balance-after, .rn-private, .rn-spending, #nav-robux-balance, .balance-label):not(
+    :hover
+  ),
 [data-rn-streamer~="names"]
   :is(
     .age-bracket-label,
@@ -2094,6 +2104,12 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .trades-header-nowrap .paired-name,
     .friend-tile-dropdown-button,
     .rn-peek-person,
+    .rn-friend-tile,
+    .rn-friend-marks,
+    .rn-other,
+    .rn-other-name,
+    .rn-badges .rn-compare,
+    .rn-badges .rn-select:has([value="theirs"]),
     .rn-notes.rn-open:not(:focus-within),
     .rn-friends-playing .rn-faces > span:last-child,
     .rn-friend-changes .rn-row-text,
@@ -2811,4 +2827,242 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 .rn .rn-group-title + .rn-lead {
   padding: 4px 8px 8px;
+}
+
+/* Panels that share a column keep the distance they have elsewhere. */
+.rn.rn-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.rn.rn-market-panels {
+  margin-inline: 9px;
+}
+
+.rn .rn-label {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 1px 8px;
+  border-radius: 8px 0;
+  background: var(--rn-label);
+  color: light-dark(#202227, #f7f7f8);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rn-label[data-color="0"] {
+  --rn-label: light-dark(#d8ceff, #4b3a94);
+}
+
+.rn-label[data-color="1"] {
+  --rn-label: light-dark(#ffdf9e, #6f5210);
+}
+
+.rn-label[data-color="2"] {
+  --rn-label: light-dark(#bfe8d2, #1f5c40);
+}
+
+.rn-label[data-color="3"] {
+  --rn-label: light-dark(#ffcfca, #7a322d);
+}
+
+.rn-label[data-color="4"] {
+  --rn-label: light-dark(#c3e0ff, #24517d);
+}
+
+.rn-label[data-color="5"] {
+  --rn-label: light-dark(#e2e4ea, #4a4d57);
+}
+
+.rn.rn-friend-marks {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.avatar-card-caption > .rn-friend-marks {
+  justify-content: flex-start;
+}
+
+.rn.rn-friend-marks:empty {
+  display: none;
+}
+
+:is(.rn-friend-marks, .rn-friend-tile) .rn-icon,
+.rn .rn-star[aria-pressed="true"] .rn-icon {
+  color: var(--rn-saffron);
+}
+
+/* As large as Roblox's own ones next to it. */
+.rn.rn-friend-tile {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 112px;
+  color: var(--rn-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rn-friend-tile .rn-picture {
+  width: 90px;
+  height: 90px;
+}
+
+.rn-friend-tile > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.rn .rn-other {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--rn-soft);
+  font-size: 12px;
+}
+
+.rn-other .rn-picture {
+  width: 18px;
+  height: 18px;
+}
+
+.rn button.rn-row {
+  width: 100%;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rn-worth {
+  display: none;
+  margin-inline-start: 4px;
+  color: var(--rn-faint);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Only where there is room for it and somebody is looking for a price. Elsewhere it is in the hint. */
+.rn-worth.rn,
+.rn :is(.rn-facts dd, .rn-month > header) .rn-worth,
+.rn-last-sale .rn-worth {
+  display: inline;
+}
+
+.rn.rn-watch-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 8px 0;
+  color: var(--rn-soft);
+  font-size: 13px;
+}
+
+/* Words and a price on one line. Robux are taller than text. */
+.rn .rn-was {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rn-watched .rn-tiles > li {
+  position: relative;
+}
+
+.rn-watched .rn-tiles > li > .rn-button {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  opacity: 0;
+}
+
+.rn-watched .rn-tiles > li:is(:hover, :focus-within) > .rn-button {
+  opacity: 1;
+}
+
+.rn .rn-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--rn-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rn .rn-change:is(.rn-cheaper, .rn-back) {
+  color: var(--rn-good);
+}
+
+.rn .rn-change.rn-dearer {
+  color: var(--rn-bad);
+}
+
+.rn-cheaper > .rn-icon {
+  rotate: 90deg;
+}
+
+.rn-dearer > .rn-icon {
+  rotate: -90deg;
+}
+
+.rn.rn-live {
+  display: block;
+  color: var(--rn-soft);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.rn.rn-live.rn-good {
+  color: var(--rn-good);
+}
+
+.rn.rn-events {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.rn .rn-next-event:not([hidden]) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rn.rn-balance-after {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--rn-soft);
+  font-size: 13px;
+}
+
+.rn-pins .rn-chips:not([hidden]) {
+  margin-bottom: 12px;
+}
+
+.rn-pins .rn-chips[hidden] {
+  display: none;
+}
+
+/* Favorites are first on the screen, so the Tab key gets to them first too. */
+.friends-carousel-list-container:has(> .rn-friend-tile, > [style*="order"]) {
+  reading-flow: flex-visual;
 }

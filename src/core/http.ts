@@ -55,6 +55,8 @@ interface Asked {
 }
 
 interface Entry extends Asked {
+  /** When Roblox was asked, and until when that may be used again. */
+  at: number;
   until: number;
 }
 
@@ -94,8 +96,9 @@ export class Http {
     const now = this.#options.now();
     const key = universeId ? `${url}#${universeId}` : url;
     let entry = this.#cache.get(key);
-    if (!entry || entry.until <= now) {
-      entry = { until: now + ttl, ...this.#ask('GET', url, { universeId }) };
+    // Whoever wants something newer than others did gets it.
+    if (!entry || entry.until <= now || now - entry.at >= ttl) {
+      entry = { at: now, until: now + ttl, ...this.#ask('GET', url, { universeId }) };
       this.#remember(key, entry);
     }
     return read(url, parse, await waitFor(entry, signal));

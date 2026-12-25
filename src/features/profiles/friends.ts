@@ -4,13 +4,15 @@ import { ago, day, full, moment } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import { type Present, type Sighting, sighting } from '../../core/online.ts';
 import type { Run } from '../../core/runtime.ts';
+import type { Folder } from '../../core/vault.ts';
 import { button, searchBox, select } from '../../ui/controls.ts';
 import { empty, loadInto, moreList } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
+import { editLabels, labelOf, star } from './favorites.ts';
 
 type Sort = 'online' | 'name' | 'newest' | 'oldest' | 'account';
-type Show = 'all' | 'online' | 'playing' | 'mutual';
+type Show = 'all' | 'favorites' | 'online' | 'playing' | 'mutual';
 
 export interface Friend extends Person {
   /** Set while this friend is online. */
@@ -40,15 +42,16 @@ export function sortFriends(friends: readonly Friend[], sort: Sort): Friend[] {
   return [...friends].sort((a, b) => by(a, b) || name(a, b));
 }
 
-const FILTERS: Record<Show, (friend: Friend) => boolean> = {
+const FILTERS: Record<Show, (friend: Friend, favorites: readonly number[]) => boolean> = {
   all: () => true,
+  favorites: (friend, favorites) => favorites.includes(friend.id),
   online: (friend) => friend.now !== null,
   playing: (friend) => Boolean(friend.now?.game),
   mutual: (friend) => (friend.insight?.mutual.length ?? 0) > 0,
 };
 
 /** All of your friends in one list, which can be searched, filtered and sorted by more than Roblox does. */
-export const friendList: Run<'friendList'> = async ({ api, vault, page, signal, place, first }) => {
+export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, signal, place, first }) => {
   const app = await first('#friends-web-app');
   const me = currentUser();
   const { id } = page as { id: number | null };
@@ -56,6 +59,7 @@ export const friendList: Run<'friendList'> = async ({ api, vault, page, signal, 
 
   const load = async (here: AbortSignal): Promise<Friend[]> => {
     const [ids, online, seen] = await Promise.all([api.users.friends(me, here), api.users.online(me, here), vault.seen.get()]);
+    [favorites, labels] = await Promise.all([vault.favorites.get(), vault.labels.get()]);
     const present = new Map(online.map((friend) => [friend.id, friend]));
     const [people, insights] = await Promise.all([
       api.users.people(ids, here),
@@ -71,12 +75,18 @@ export const friendList: Run<'friendList'> = async ({ api, vault, page, signal, 
     }));
   };
 
-  const row = ({ id, name, displayName, now, seen, insight }: Friend, sort: Sort) =>
+  const row = ({ id, name, displayName, now, seen, insight }: Friend, sort: Sort, here: AbortSignal) =>
     h(
       'article',
       { class: 'rn-row rn-person' },
       picture(api.thumbnails.get('AvatarHeadShot', id), 'round'),
-      h('div', { class: 'rn-row-text' }, h('a', { href: `/users/${id}/profile` }, displayName), h('p', {}, `@${name}`)),
+      h(
+        'div',
+        { class: 'rn-row-text' },
+        h('a', { href: `/users/${id}/profile` }, displayName),
+        h('p', {}, `@${name}`),
+        isOn('favoriteFriends') && labelOf(labels, id),
+      ),
       h(
         'div',
         { class: 'rn-row-side' },
@@ -92,24 +102,38 @@ export const friendList: Run<'friendList'> = async ({ api, vault, page, signal, 
             ? h('small', {}, t('friendsSince', day(insight.friendsSince)))
             : null,
       ),
+      isOn('favoriteFriends') && star(vault, id, displayName, here, true),
     );
 
-  const show = (friends: readonly Friend[]) => {
+  let favorites: number[] = [];
+  let labels: Folder[] = [];
+  const show = (friends: readonly Friend[], here: AbortSignal) => {
     const list = h('div');
     let sort: Sort = 'online';
     let filter: Show = 'all';
     let text = '';
+    let drawing = new AbortController();
     const draw = () => {
+      // The stars of the rows before listen no longer.
+      drawing.abort();
+      drawing = new AbortController();
+      const now = AbortSignal.any([here, drawing.signal]);
       const visible = sortFriends(friends, sort).filter(
-        (friend) => FILTERS[filter](friend) && `${friend.displayName}\n${friend.name}`.toLowerCase().includes(text),
+        (friend) => FILTERS[filter](friend, favorites) && `${friend.displayName}\n${friend.name}`.toLowerCase().includes(text),
       );
       fill(
         list,
         h('p', { class: 'rn-note', role: 'status' }, t('foundOf', full(visible.length), full(friends.length))),
-        visible.length > 0 ? moreList(visible, (friend) => row(friend, sort), 30, 'rn-rows') : empty(t('nothingMatches')),
+        visible.length > 0 ? moreList(visible, (friend) => row(friend, sort, now), 30, 'rn-rows') : empty(t('nothingMatches')),
       );
     };
     draw();
+    // A star that is pressed stays in its row, also in the list of favorites, until something else is chosen.
+    vault.favorites.onChange((next) => (favorites = next), here);
+    vault.labels.onChange((next) => {
+      labels = next;
+      draw();
+    }, here);
     return [
       h(
         'div',
@@ -120,7 +144,9 @@ export const friendList: Run<'friendList'> = async ({ api, vault, page, signal, 
         }),
         select(
           t('filter'),
-          (['all', 'online', 'playing', 'mutual'] as const).map((value) => ({ value, label: t(`friends_${value}`) })),
+          (['all', ...(isOn('favoriteFriends') ? (['favorites'] as const) : []), 'online', 'playing', 'mutual'] as const).map(
+            (value) => ({ value, label: t(`friends_${value}`) }),
+          ),
           filter,
           (value) => {
             filter = value;
@@ -139,6 +165,8 @@ export const friendList: Run<'friendList'> = async ({ api, vault, page, signal, 
             draw();
           },
         ),
+        isOn('favoriteFriends') &&
+          button({ label: t('labels'), icon: 'folder', size: 'small', onClick: () => editLabels(api, vault, friends, signal) }),
       ),
       list,
     ];
@@ -149,7 +177,7 @@ export const friendList: Run<'friendList'> = async ({ api, vault, page, signal, 
     const closing = new AbortController();
     const here = AbortSignal.any([signal, closing.signal]);
     openDialog(t('friendList'), body, signal, 'rn-wide-dialog').addEventListener('close', () => closing.abort());
-    void loadInto({ into: body, signal: here, load: () => load(here), show });
+    void loadInto({ into: body, signal: here, load: () => load(here), show: (friends) => show(friends, here) });
   };
   place(
     h('div', { class: 'rn rn-pills rn-above' }, button({ label: t('friendList'), icon: 'users', size: 'small', onClick: open })),

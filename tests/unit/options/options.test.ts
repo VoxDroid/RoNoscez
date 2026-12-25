@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import en from '../../../locales/en.json' with { type: 'json' };
 import { CATALOG, FEATURE_IDS, SECTIONS } from '../../../src/catalog.ts';
 import { speak } from '../../../src/core/i18n.ts';
 import { createVault, exportVault } from '../../../src/core/vault.ts';
@@ -78,6 +79,8 @@ describe('the settings page', () => {
       'Friends who played',
       'Products sold inside',
       'Places',
+      'Live numbers',
+      'Events',
       'Badge details',
       'Peek at badges',
     ]);
@@ -184,6 +187,41 @@ describe('switches and options', () => {
     accent.value = '#ff0000';
     accent.dispatchEvent(new Event('change'));
     await vi.waitFor(() => expect(stored()['settings']).toMatchObject({ theme: { accent: '#ff0000' } }));
+  });
+
+  describe('what somebody paid for their Robux', () => {
+    const rate = () => byName<HTMLInputElement>('What 1,000 Robux cost you');
+    const write = (value: string) => {
+      rate().value = value;
+      rate().dispatchEvent(new Event('change'));
+    };
+
+    it('shows the example as it is written, with its sign and every figure', async () => {
+      await open('#marketplace', { settings: { realMoney: { on: true } } });
+      expect(rate().placeholder).toBe(en.f_realMoney_o_rate_hint);
+    });
+
+    it('is a short text, and only asked while the feature is on', async () => {
+      await open('#marketplace');
+      expect($('.options', setting('Real money')).hidden).toBe(true);
+      byName('Real money').click();
+      expect($('.options', setting('Real money')).hidden).toBe(false);
+      expect([rate().type, rate().getAttribute('maxlength'), rate().value]).toEqual(['text', '20', '']);
+    });
+
+    it('is saved without the spaces around it, and forgotten when emptied', async () => {
+      await open('#marketplace', { settings: { realMoney: { on: true } } });
+      write('  PHP 699  ');
+      await vi.waitFor(() => expect(stored()['settings']).toEqual({ realMoney: { on: true, rate: 'PHP 699' } }));
+      write('   ');
+      await vi.waitFor(() => expect(stored()['settings']).toEqual({ realMoney: { on: true } }));
+    });
+
+    it('shows what was saved, as text', async () => {
+      await open('#marketplace', { settings: { realMoney: { on: true, rate: '"><b>9</b>' } } });
+      expect(rate().value).toBe('"><b>9</b>');
+      expect($('main').querySelector('.options b')).toBeNull();
+    });
   });
 
   describe('looking for friends while Roblox is closed', () => {
@@ -356,16 +394,18 @@ describe('your data', () => {
     seen: { userId: 1, at: 5, asked: 5, people: { '1:2': { at: 5, game: 'Tower', placeId: 3 } } },
   });
 
+  const HISTORY = 'Servers you joined, items you looked at, and when you were last on the page of an experience.';
   const entries = (title: string) => $$('li > span', setting(title)).map(textOf);
   const about = (title: string) => textOf($('.line p', setting(title)));
 
   it('says that nothing is saved, and offers nothing to clear', async () => {
     await open('#privacy');
-    for (const title of ['Pinned experiences', 'Hidden experiences', 'Private notes']) {
+    for (const title of ['Pinned experiences', 'Hidden experiences', 'Private notes', 'Watched prices']) {
       expect(about(title)).toBe('Nothing saved.');
       expect(setting(title).querySelector('ul')).toBeNull();
     }
-    expect(about('Recently viewed')).toBe('Servers you joined and items you looked at. Nothing saved.');
+    expect(about('Favorite friends and labels')).toBe('Who your favorites are, and the labels you gave. Nothing saved.');
+    expect(about('Recently viewed')).toBe(`${HISTORY} Nothing saved.`);
     expect(about('Friends list')).toBe('The last list that Friend changes compared with, for each account. Nothing saved.');
     expect(about('Last online')).toBe('When your friends were last seen online, and what they were playing. Nothing saved.');
     expect($$('main button').map(textOf)).toEqual(['Load a file', 'Save a file', 'Start over', 'Delete everything']);
@@ -379,7 +419,7 @@ describe('your data', () => {
     expect(about('Pinned experiences')).toBe('2 entries');
     expect(about('Hidden experiences')).toBe('1 entry');
     expect(about('Private notes')).toBe('3 entries');
-    expect(about('Recently viewed')).toBe('Servers you joined and items you looked at. 2 entries');
+    expect(about('Recently viewed')).toBe(`${HISTORY} 2 entries`);
     expect(about('Friends list')).toBe('The last list that Friend changes compared with, for each account. 1 entry');
     expect($('main').querySelector('li img')).toBeNull();
     expect(byName(`Remove ${HOSTILE}`)).not.toBeNull();
@@ -432,6 +472,38 @@ describe('your data', () => {
     byName('Clear', setting('Spending')).click();
     await vi.waitFor(() => expect(about('Spending')).toContain('Nothing saved.'));
     expect(stored()['spent']).toBeUndefined();
+  });
+
+  const watched = (id: number, type: 'Asset' | 'Bundle', name: string) => ({ id, type, name, price: 5, at: 1 });
+
+  it('lists the watched prices, and stops watching only the one that was pressed', async () => {
+    await open('#privacy', { watched: [watched(1, 'Asset', 'Hat'), watched(1, 'Bundle', 'Head'), watched(2, 'Asset', HOSTILE)] });
+    expect(entries('Watched prices')).toEqual(['Hat', 'Head', HOSTILE]);
+    expect(about('Watched prices')).toBe('3 entries');
+    expect($('main').querySelector('li img')).toBeNull();
+    byName('Remove Head').click();
+    await vi.waitFor(() => expect(entries('Watched prices')).toEqual(['Hat', HOSTILE]));
+    expect(stored()['watched']).toEqual([watched(1, 'Asset', 'Hat'), watched(2, 'Asset', HOSTILE)]);
+    byName('Remove Hat').click();
+    await vi.waitFor(() => expect(entries('Watched prices')).toEqual([HOSTILE]));
+  });
+
+  it('counts favorites and labels together, and clears both', async () => {
+    const labels = [{ name: 'School', ids: [2], closed: false }];
+    await open('#privacy', { favorites: [2, 3], labels, pins: [experience(1, 'Pin')] });
+    expect(about('Favorite friends and labels')).toBe('Who your favorites are, and the labels you gave. 3 entries');
+    byName('Clear', setting('Favorite friends and labels')).click();
+    await vi.waitFor(() => expect(about('Favorite friends and labels')).toContain('Nothing saved.'));
+    expect([stored()['favorites'], stored()['labels']]).toEqual([undefined, undefined]);
+    expect(stored()['pins']).toHaveLength(1);
+  });
+
+  it('counts the visits to experiences with the history, and clears them with it', async () => {
+    await open('#privacy', { visits: { '200': 5, '300': 6 } });
+    expect(about('Recently viewed')).toBe(`${HISTORY} 2 entries`);
+    byName('Clear', setting('Recently viewed')).click();
+    await vi.waitFor(() => expect(about('Recently viewed')).toBe(`${HISTORY} Nothing saved.`));
+    expect(stored()['visits']).toBeUndefined();
   });
 
   it('copes with rubbish in storage', async () => {

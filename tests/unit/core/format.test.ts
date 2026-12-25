@@ -1,5 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ago, day, duration, full, moment, monthOf, percent, short, shortMonth, wholeDay } from '../../../src/core/format.ts';
+import {
+  ago,
+  day,
+  duration,
+  full,
+  moment,
+  money,
+  monthOf,
+  percent,
+  short,
+  shortMonth,
+  wholeDay,
+} from '../../../src/core/format.ts';
 
 const NOW = Date.UTC(2026, 11, 24, 12);
 const MINUTE = 60_000;
@@ -34,6 +46,23 @@ describe('numbers', () => {
   it('shortens like Roblox in every kind of English', () => {
     vi.spyOn(chrome.i18n, 'getUILanguage').mockReturnValue('en-GB');
     expect(short(12_345_678)).toBe('12.3M');
+  });
+});
+
+describe('money', () => {
+  it('has as many digits after the point as asked for, no more and no fewer', () => {
+    expect(money(2.5, 2)).toBe('2.50');
+    expect(money(1234.567, 2)).toBe('1,234.57');
+    expect(money(1234.567, 0)).toBe('1,235');
+  });
+
+  it('is written the way of the language', () => {
+    const texts = chrome.i18n.getMessage;
+    vi.spyOn(chrome.i18n, 'getUILanguage').mockReturnValue('de-DE');
+    vi.spyOn(chrome.i18n, 'getMessage').mockImplementation((key, values) =>
+      key === 'language' ? 'de' : texts(key, values as string[]),
+    );
+    expect(money(1234.5, 2)).toBe('1.234,50');
   });
 });
 
