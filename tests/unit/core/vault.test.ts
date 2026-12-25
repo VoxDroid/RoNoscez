@@ -156,6 +156,7 @@ it('keeps every kind of data under its own name, empty at first', async () => {
     view: { folded: false, communities: 'name' },
     friends: [],
     seen: { userId: null, at: 0, asked: 0, people: {} },
+    spent: { userId: null, at: 0, list: [] },
   };
   const { note, notes, ...cells } = vault;
   for (const [name, cell] of Object.entries(cells)) {
@@ -315,6 +316,7 @@ describe('backup', () => {
       folders: [],
       view: { folded: false, communities: 'name' },
       seen,
+      spent: { userId: null, at: 0, list: [] },
     });
   });
 
@@ -384,4 +386,19 @@ describe('backup', () => {
       }),
     );
   });
+});
+
+it('turns every kind of line break in a note into the one of a text box', async () => {
+  storage.values = { 'note:profile:1': 'one\rtwo\r\nthree' };
+  expect(await vault.note('profile:1').get()).toBe('one\ntwo\nthree');
+});
+
+it('shows the pages unfolded and by name when what was saved about that is odd', async () => {
+  storage.values = { view: {} };
+  expect(await vault.view.get()).toEqual({ folded: false, communities: 'name' });
+});
+
+it('still reads a backup of exactly the largest size', async () => {
+  const file = JSON.stringify({ app: 'RoNoscez', version: 1, data: {} }).padEnd(20_000_000, ' ');
+  expect(await importVault(vault, storage.area, file)).toBe(true);
 });

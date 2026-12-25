@@ -5,7 +5,7 @@
 ![An experience on Roblox, with a panel of numbers and a list of badges by RoNoscez](docs/images/experience.webp)
 
 RoNoscez is a browser extension for Chrome, Edge, Brave, Opera and Firefox. It
-adds a server browser, badge dates, price history, quick search and
+adds a better server list, badge dates, price history, quick search and
 [more](docs/features.md) to roblox.com.
 
 - **Private.** No server, no account, no tracking. It talks to Roblox and nobody
@@ -21,12 +21,12 @@ adds a server browser, badge dates, price history, quick search and
 
 ## What it adds
 
-|                                                                                                            |                                                                         |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| ![Server browser](docs/images/servers.webp)                                                                | ![Price history of a limited item](docs/images/history.webp)            |
-| **Server browser.** The closest servers first, with ping and free places. Go back to a server you were in. | **Price history.** Whether today's price is a good one, before you buy. |
-| ![Quick search](docs/images/search.webp)                                                                   | ![Collectibles of a profile](docs/images/collectibles.webp)             |
-| **Quick search.** Press <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere.                                             | **Collectibles.** What a collection is worth, item by item.             |
+|                                                                                                                |                                                                         |
+| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| ![Server list](docs/images/servers.webp)                                                                       | ![Price history of a limited item](docs/images/history.webp)            |
+| **Better server list.** The closest servers first, with ping and free places. Go back to a server you were in. | **Price history.** Whether today's price is a good one, before you buy. |
+| ![Quick search](docs/images/search.webp)                                                                       | ![Collectibles of a profile](docs/images/collectibles.webp)             |
+| **Quick search.** Press <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere.                                                 | **Collectibles.** What a collection is worth, item by item.             |
 
 Also:
 

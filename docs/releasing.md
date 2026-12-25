@@ -27,7 +27,7 @@ needed to add to its pages.
 - [ ] The menu behind the gear has a RoNoscez entry.
 - [ ] Home: rows can be moved and hidden, ads stay.
 - [ ] An experience shows won badges with dates, owned passes, and "Your week".
-- [ ] The server browser starts with close servers. Join one, then go back to it.
+- [ ] The server list takes the place of Roblox's own and starts with close servers. Join one, then go back to it.
 - [ ] Quick join starts Roblox.
 - [ ] A friend's profile shows mutual friends.
 - [ ] Last online shows a time for a friend who was just online, and "Online now"

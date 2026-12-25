@@ -1,8 +1,8 @@
-import * as fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
-import type { Purchase } from '../../../../src/api/money.ts';
-import { summarise } from '../../../../src/features/marketplace/spending.ts';
-import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
+import type { Transaction } from '../../../../src/api/money.ts';
+import { keyOf } from '../../../../src/core/spent.ts';
+import { BREAK, boughtOf, table } from '../../../../src/features/marketplace/spending.ts';
+import { $, $$, byName, choose, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 import { pause, read, saveElsewhere } from './fixtures.ts';
 
@@ -10,19 +10,6 @@ const ADDRESS = 'https://www.roblox.com/transactions';
 const PURCHASES = 'apis /transaction-records/v1/users/*/transactions';
 const PAGE =
   '<div id="transactions-web-app"><div class="user-transactions-container"><div class="container-header"></div></div></div>';
-
-const at = (date: string) => Date.parse(date);
-
-/** A purchase as the API layer hands it on. */
-function bought(amount: number, date: string, place: string | null = null, agent: string | null = null): Purchase {
-  return {
-    created: at(date),
-    currency: { amount },
-    agent: agent === null ? null : { name: agent },
-    details: { name: 'Thing', type: 'Asset', place: place === null ? null : { name: place, universeId: 1 } },
-    isPending: false,
-  };
-}
 
 /** A purchase as Roblox sends it. */
 function sent(amount: number, date: string, place: string | null = 'Tower', agent = 'Seller'): Record<string, unknown> {
@@ -38,9 +25,12 @@ const answer = (data: unknown[], nextPageCursor: string | null = null) => ({ dat
 const FIRST = answer([sent(100, '2025-06-01T12:00:00Z'), sent(300, '2024-06-01T12:00:00Z', 'Castle')], 'two');
 const SECOND = answer([sent(600, '2023-06-15T12:00:00Z', null, 'Hat maker')]);
 
-/** Answers by cursor; `''` is the first page. */
-function paged(pages: Record<string, unknown>) {
-  return { [PURCHASES]: (call: { url: URL }) => pages[call.url.searchParams.get('cursor') ?? ''] };
+/** Answers by cursor; `''` is the first page. No Robux were given away in trades. */
+function paged(pages: Record<string, unknown>, trades: unknown = answer([])) {
+  return {
+    [PURCHASES]: (call: { url: URL }) =>
+      call.url.searchParams.get('transactionType') === 'TradeRobux' ? trades : pages[call.url.searchParams.get('cursor') ?? ''],
+  };
 }
 const BOTH = paged({ '': FIRST, two: SECOND });
 
@@ -48,7 +38,7 @@ const facts = () => read('.rn-spending');
 const note = () => textOf(document.querySelector('.rn-spending [role=status]'));
 const control = () => $$('.rn-spending .rn-panel-actions button').map(textOf);
 const alerts = () => $$('.rn-spending [role=alert]').map((alert) => textOf($('p', alert)));
-const done = () => vi.waitFor(() => expect(control()).toEqual([]));
+const done = () => vi.waitFor(() => expect(control()).toContain('Bring up to date'));
 const bars = (title: string) => {
   const section = $$('.rn-spending .rn-bars').find((each) => textOf($('h3', each)) === title) as HTMLElement;
   return $$('.rn-bar', section).map((bar) => [
@@ -58,6 +48,14 @@ const bars = (title: string) => {
     bar.title,
   ]);
 };
+
+/** What the list below shows: the name, the small line, what it cost and when. */
+const things = () =>
+  $$('.rn-entry').map((entry) =>
+    [$('.rn-row-text > :first-child', entry), $('p', entry), $('.rn-row-side > span', entry), $('small', entry)].map(textOf),
+  );
+const stored = async () =>
+  (await chrome.storage.local.get('spent'))['spent'] as { userId: number; at: number; list: unknown[] } | undefined;
 
 async function start(routes: Record<string, unknown> = BOTH) {
   signIn(7);
@@ -69,59 +67,52 @@ async function start(routes: Record<string, unknown> = BOTH) {
 
 async function addUp(routes: Record<string, unknown> = BOTH) {
   const running = await start(routes);
-  byName('Add it up').click();
+  byName('Add it all up').click();
   return running;
 }
 
-describe('summarise', () => {
-  it('is empty for no purchases', () => {
-    expect(summarise([])).toEqual({ total: 0, count: 0, since: null, places: [], years: [] });
+describe('what left the account', () => {
+  const record = (extra: object = {}): Transaction => ({
+    created: 5,
+    currency: { amount: -10, type: 'Robux' },
+    agent: { name: 'Seller' },
+    details: { id: 3, name: 'Hat', type: 'Asset', place: null },
+    isPending: false,
+    ...extra,
   });
 
-  it('adds up by place, else by seller, and by year', () => {
-    const summary = summarise([
-      bought(-10, '2024-03-01T12:00:00Z', 'Tower', 'Ignored'),
-      bought(-20, '2026-03-01T12:00:00Z', 'Tower'),
-      bought(-50, '2022-03-01T12:00:00Z', null, 'Hat maker'),
-      bought(5, '2025-03-01T12:00:00Z', '', 'Hat maker'),
-      bought(-1, '2025-03-02T12:00:00Z', null, ''),
-      bought(-2, '2025-03-03T12:00:00Z'),
-    ]);
-    expect(summary).toEqual({
-      total: 88,
-      count: 6,
-      since: at('2022-03-01T12:00:00Z'),
-      places: [
-        { name: 'Hat maker', amount: 55, count: 2 },
-        { name: 'Tower', amount: 30, count: 2 },
-        { name: 'Unknown', amount: 3, count: 2 },
-      ],
-      years: [
-        { name: '2026', amount: 20, count: 1 },
-        { name: '2025', amount: 8, count: 3 },
-        { name: '2024', amount: 10, count: 1 },
-        { name: '2022', amount: 50, count: 1 },
-      ],
+  it('is a purchase, with its place and seller', () => {
+    expect(boughtOf(record(), 'Purchase')).toEqual({
+      at: 5,
+      amount: 10,
+      tickets: 0,
+      type: 'Asset',
+      id: 3,
+      name: 'Hat',
+      place: '',
+      universe: 0,
+      who: 'Seller',
     });
+    const inside = record({ agent: null, details: { id: 0, name: '', type: '', place: { name: 'Tower', universeId: 8 } } });
+    expect(boughtOf(inside, 'Purchase')).toMatchObject({ place: 'Tower', universe: 8, who: '' });
   });
 
-  it('never loses or invents a Robux', async () => {
-    const purchase = fc
-      .record({
-        amount: fc.integer({ min: -100_000, max: 100_000 }),
-        year: fc.integer({ min: 2008, max: 2026 }),
-        place: fc.option(fc.string()),
-      })
-      .map(({ amount, year, place }) => bought(amount, `${year}-06-15T12:00:00Z`, place));
-    await fc.assert(
-      fc.property(fc.array(purchase), (list) => {
-        const { total, count, places, years } = summarise(list);
-        for (const shares of [places, years]) {
-          expect(shares.reduce((sum, share) => sum + share.amount, 0)).toBe(total);
-          expect(shares.reduce((sum, share) => sum + share.count, 0)).toBe(count);
-        }
-      }),
-    );
+  it('counts Tickets apart, because they never were Robux', () => {
+    expect(boughtOf(record({ currency: { amount: -7, type: 'Tickets' } }), 'Purchase')).toMatchObject({ amount: 0, tickets: 7 });
+  });
+
+  it('is what was given in a trade, but not what was got', () => {
+    expect(boughtOf(record(), 'TradeRobux')).toMatchObject({ amount: 10, type: 'Trade' });
+    expect(boughtOf(record({ currency: { amount: 10, type: 'Robux' } }), 'TradeRobux')).toBeNull();
+  });
+
+  it('becomes a line of a table', () => {
+    const list = [boughtOf(record(), 'Purchase')].filter((thing) => thing !== null);
+    expect(table(list).split('\r\n')).toEqual([
+      '\uFEFFDate,Name,Kind,Experience,With,Robux,Tickets',
+      '1970-01-01T00:00:00.005Z,Hat,Item,,Seller,10,0',
+      '',
+    ]);
   });
 });
 
@@ -130,8 +121,8 @@ describe('spending', () => {
     const { roblox } = await start();
     expect($('.container-header').nextElementSibling).toBe($('.rn-spending'));
     expect(textOf($('.rn-spending h2'))).toBe('Your spending');
-    expect(textOf($('.rn-spending .rn-note'))).toMatch(/^Adds up everything you bought.*Nothing leaves your browser\.$/);
-    expect(control()).toEqual(['Add it up']);
+    expect(textOf($('.rn-spending p.rn-note:not([role])'))).toMatch(/^Adds up everything this account ever bought/);
+    expect(control()).toEqual(['Add it all up']);
     expect(roblox.calls).toEqual([]);
   });
 
@@ -139,7 +130,7 @@ describe('spending', () => {
     const { roblox } = await addUp(paged({ '': FIRST, two: answer([sent(1, '2023-06-15T12:00:00Z')], 'two') }));
     await vi.waitFor(() => expect(alerts()).toHaveLength(1));
     expect(control()).toEqual(['Continue']);
-    expect(roblox.calls).toHaveLength(2);
+    expect(roblox.to(PURCHASES)).toHaveLength(2);
   });
 
   it('stays away when signed out', async () => {
@@ -166,9 +157,10 @@ describe('spending', () => {
       ['Spent', 'Robux 1,000'],
       ['Purchases', '3'],
       ['Since', 'Jun 15, 2023'],
+      ['Most expensive', 'Robux 600'],
     ]);
     expect(bars('Where it went')).toEqual([
-      ['Hat maker', 'Robux 600', '60%', '1 purchase'],
+      ['Marketplace', 'Robux 600', '60%', '1 purchase'],
       ['Castle', 'Robux 300', '30%', '1 purchase'],
       ['Tower', 'Robux 100', '10%', '1 purchase'],
     ]);
@@ -178,10 +170,17 @@ describe('spending', () => {
       ['2023', 'Robux 600', '60%', '1 purchase'],
     ]);
     const meter = $('.rn-spending meter');
-    expect([meter.getAttribute('min'), meter.getAttribute('max'), meter.getAttribute('value')]).toEqual(['0', '1000', '600']);
-    expect($$('.rn-spending [role=status]')).toHaveLength(0);
+    expect([meter.getAttribute('min'), meter.getAttribute('max'), meter.getAttribute('value')]).toEqual(['0', '600', '600']);
+    expect(bars('By kind')).toEqual([['Item', 'Robux 1,000', '100%', '3 purchases']]);
+    expect(note()).toBe('');
     expect(errors).toEqual([]);
-    expect(roblox.to(PURCHASES).map((call) => call.url.searchParams.get('cursor'))).toEqual([null, 'two']);
+    expect(
+      roblox.to(PURCHASES).map(({ url }) => [url.searchParams.get('transactionType'), url.searchParams.get('cursor')]),
+    ).toEqual([
+      ['Purchase', null],
+      ['Purchase', 'two'],
+      ['TradeRobux', null],
+    ]);
     const first = roblox.calls[0]?.url as URL;
     expect(first.pathname).toBe('/transaction-records/v1/users/7/transactions');
     expect(Object.fromEntries(first.searchParams)).toEqual({
@@ -191,19 +190,17 @@ describe('spending', () => {
     });
   });
 
-  it('shows the ten places that got the most', async () => {
+  it('shows the eight places that got the most', async () => {
     const data = Array.from({ length: 12 }, (_, index) => sent(index + 1, '2025-06-01T12:00:00Z', `Place ${index + 1}`));
     await addUp(paged({ '': answer(data) }));
     await done();
-    expect(bars('Where it went').map(([name]) => name)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map((id) => `Place ${id}`));
+    expect(bars('Where it went').map(([name]) => name)).toEqual([12, 11, 10, 9, 8, 7, 6, 5].map((id) => `Place ${id}`));
+    expect(textOf($('.rn-bars'))).toMatch(/and 4 more$/);
     expect(facts()[0]).toEqual(['Spent', 'Robux 78']);
   });
 
-  it.each([
-    ['there are no purchases', []],
-    ['everything was free', [sent(0, '2025-06-01T12:00:00Z')]],
-  ])('says so when %s', async (_, data) => {
-    await addUp(paged({ '': answer(data) }));
+  it('says so when there are no purchases', async () => {
+    await addUp(paged({ '': answer([]) }));
     await done();
     expect(textOf($('.rn-spending .rn-empty'))).toBe('No purchases with Robux.');
     expect(facts()).toEqual([]);
@@ -224,19 +221,19 @@ describe('spending', () => {
     await addUp(paged({ '': answer([sent(40, '2025-06-01T12:00:00Z', name)]) }));
     await done();
     expect(bars('Where it went')[0]?.[0]).toBe(name);
-    expect($$('.rn-spending img')).toHaveLength(0);
+    expect($$('.rn-spending [onerror]')).toHaveLength(0);
   });
 
   it('shows how far it is, and can pause and go on', async () => {
     let late: (value: unknown) => void = () => undefined;
     const { roblox } = await addUp(paged({ '': FIRST, two: new Promise((resolve) => (late = resolve)) }));
-    await vi.waitFor(() => expect(note()).toBe('2 purchases read so far'));
+    await vi.waitFor(() => expect(note()).toBe('2 purchases read so far · back to Jun 1, 2024'));
     expect(control()).toEqual(['Pause']);
     expect(facts()[0]).toEqual(['Spent', 'Robux 400']);
     byName('Pause').click();
     await vi.waitFor(() => expect(control()).toEqual(['Continue']));
     expect(alerts()).toEqual([]);
-    expect(note()).toBe('2 purchases read so far');
+    expect(note()).toBe('2 purchases read so far · back to Jun 1, 2024');
     byName('Continue').click();
     expect(control()).toEqual(['Pause']);
     late(SECOND);
@@ -245,7 +242,7 @@ describe('spending', () => {
       ['Spent', 'Robux 1,000'],
       ['Purchases', '3'],
     ]);
-    expect(roblox.to(PURCHASES)).toHaveLength(2);
+    expect(roblox.to(PURCHASES)).toHaveLength(3);
   });
 
   it('can be paused before anything has arrived', async () => {
@@ -263,22 +260,201 @@ describe('spending', () => {
 
   it('counts one purchase in the singular', async () => {
     await addUp(paged({ '': answer([sent(5, '2025-06-01T12:00:00Z')], 'two'), two: new Promise(() => undefined) }));
-    await vi.waitFor(() => expect(note()).toBe('1 purchase read so far'));
+    await vi.waitFor(() => expect(note()).toBe('1 purchase read so far · back to Jun 1, 2025'));
   });
 
-  it('says that Roblox wants a break, and goes on from where it was', async () => {
-    const pages: Record<string, unknown> = { '': FIRST, two: status(429) };
-    const { roblox } = await addUp(paged(pages));
-    await vi.waitFor(() => expect(alerts()).toEqual(['Roblox asks for a short break. Try again in a moment.']));
-    expect(control()).toEqual(['Continue']);
-    expect(facts()[1]).toEqual(['Purchases', '2']);
-    expect(roblox.to(PURCHASES)).toHaveLength(4);
-    pages['two'] = SECOND;
-    byName('Continue').click();
-    await done();
-    expect(alerts()).toEqual([]);
-    expect(facts()[1]).toEqual(['Purchases', '3']);
-    expect(roblox.to(PURCHASES).at(-1)?.url.searchParams.get('cursor')).toBe('two');
+  describe('when Roblox wants a break', () => {
+    const wait = () => vi.advanceTimersByTimeAsync(BREAK);
+
+    it('says so, waits, and goes on by itself from where it was', async () => {
+      const pages: Record<string, unknown> = { '': FIRST, two: status(429) };
+      const { roblox } = await addUp(paged(pages));
+      vi.useFakeTimers();
+      await vi.waitFor(() => expect(note()).toBe('Roblox asks for a short break. This goes on by itself in a moment.'));
+      expect([control(), alerts(), facts()[1]]).toEqual([['Pause'], [], ['Purchases', '2']]);
+      pages['two'] = SECOND;
+      await wait();
+      vi.useRealTimers();
+      await done();
+      expect(facts()[1]).toEqual(['Purchases', '3']);
+      expect(roblox.to(PURCHASES).at(-2)?.url.searchParams.get('cursor')).toBe('two');
+    });
+
+    it('can be paused in the middle of it', async () => {
+      await addUp(paged({ '': status(429) }));
+      await vi.waitFor(() => expect(note()).toContain('short break'));
+      byName('Pause').click();
+      await vi.waitFor(() => expect(control()).toEqual(['Continue']));
+      expect(alerts()).toEqual([]);
+    });
+
+    it('gives up after a while', async () => {
+      vi.useFakeTimers();
+      await addUp(paged({ '': status(429) }));
+      for (let turn = 0; turn < 7; turn++) await wait();
+      await vi.waitFor(() => expect(alerts()).toEqual(['Roblox asks for a short break. Try again in a moment.']));
+      expect(control()).toEqual(['Continue']);
+    });
+  });
+
+  describe('the list of everything', () => {
+    const buy = (name: string, amount: number, created: string, extra: object = {}) => ({
+      created,
+      currency: { amount: -amount, type: 'Robux' },
+      agent: { name: 'Seller' },
+      details: { name, type: 'DeveloperProduct', id: 5, place: { name: 'Tower', universeId: 1 } },
+      ...extra,
+    });
+    const HAT = buy('Hat', 40, '2024-05-01T12:00:00Z', { details: { name: 'Hat', type: 'Asset', id: 7 } });
+    const OLD = buy('Cap', 9, '2015-05-01T12:00:00Z', {
+      currency: { amount: -9, type: 'Tickets' },
+      details: { name: 'Cap', type: 'Asset', id: 8 },
+    });
+    const ALL = paged(
+      { '': answer([buy('Coins', 10, '2025-06-03T12:00:00Z'), buy('Coins', 15, '2025-06-01T12:00:00Z'), HAT, OLD]) },
+      answer([
+        buy('', 30, '2023-01-01T12:00:00Z', { details: {}, agent: { name: 'Bob' } }),
+        buy('', -500, '2022-01-01T12:00:00Z', { details: {} }),
+      ]),
+    );
+    const COINS = ['Coins', 'In-experience product · Tower'];
+    const chosen = () => textOf($$('.rn-spending [role=status]').at(-1));
+    const bar = (name: string) =>
+      $$<HTMLButtonElement>('.rn-bar').find((each) => textOf($('span', each)) === name) as HTMLElement;
+
+    it('has every purchase, what was given in trades, and Tickets from long ago', async () => {
+      await addUp(ALL);
+      await done();
+      expect(things()).toEqual([
+        [...COINS, 'Robux 10', 'Jun 3, 2025'],
+        [...COINS, 'Robux 15', 'Jun 1, 2025'],
+        ['Hat', 'Item · Seller', 'Robux 40', 'May 1, 2024'],
+        ['Bob', 'Trade', 'Robux 30', 'Jan 1, 2023'],
+        ['Cap', 'Item · Seller', '9 Tickets', 'May 1, 2015'],
+      ]);
+      expect(facts()).toEqual([
+        ['Spent', 'Robux 95'],
+        ['Purchases', '5'],
+        ['Since', 'May 1, 2015'],
+        ['Most expensive', 'Robux 40'],
+      ]);
+      expect($$('.rn-spending .rn-fact').at(-1)?.title).toBe('Hat');
+      expect(chosen()).toBe('5 purchases · 95 Robux');
+      expect(bars('Where it went').map(([name]) => name)).toEqual(['Marketplace', 'Trade', 'Tower']);
+    });
+
+    it('can be sorted, and same things put together', async () => {
+      await addUp(ALL);
+      await done();
+      choose('Sort', 'most');
+      expect(things().map(([name]) => name)).toEqual(['Hat', 'Bob', 'Coins', 'Coins', 'Cap']);
+      choose('Sort', 'oldest');
+      expect(things()[0]?.[0]).toBe('Cap');
+      choose('View', 'together');
+      choose('Sort', 'newest');
+      expect(things()[0]).toEqual([...COINS, 'Robux 25', '2 times']);
+      expect(things()).toHaveLength(4);
+    });
+
+    it('can be searched, and narrowed down with the bars', async () => {
+      await addUp(ALL);
+      await done();
+      bar('Tower').click();
+      expect(things()).toHaveLength(2);
+      expect(bar('Tower').getAttribute('aria-pressed')).toBe('true');
+      expect(chosen()).toBe('2 purchases · 25 Robux');
+      bar('2024').click();
+      expect(things().map(([name]) => name)).toEqual(['Hat']);
+      expect(bar('Tower').getAttribute('aria-pressed')).toBe('false');
+      bar('2024').click();
+      expect(things()).toHaveLength(5);
+      const input = byName<HTMLInputElement>('Search by name, experience or seller');
+      input.value = 'coins';
+      input.dispatchEvent(new Event('input'));
+      await vi.waitFor(() => expect(things()).toHaveLength(2));
+      input.value = 'nothing like this';
+      input.dispatchEvent(new Event('input'));
+      await vi.waitFor(() => expect(textOf($('.rn-spending .rn-empty'))).toBe('Nothing matches your search.'));
+      expect(byName('Save as a table').disabled).toBe(true);
+    });
+
+    it('saves what it shows as a table', async () => {
+      let blob = new Blob();
+      const names: string[] = [];
+      vi.spyOn(URL, 'createObjectURL').mockImplementation((made) => {
+        blob = made as Blob;
+        return 'blob:made';
+      });
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+      await addUp(ALL);
+      await done();
+      bar('Tower').click();
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        names.push(this.download);
+      });
+      byName('Save as a table').click();
+      expect(names[0]).toMatch(/^robux-spent-\d{4}-\d\d-\d\d\.csv$/);
+      expect((await blob.text()).trim().split('\r\n')).toHaveLength(3);
+    });
+
+    it('shows fifty at a time, and the focus goes on at the first new one', async () => {
+      const many = Array.from({ length: 60 }, (_, index) => buy(`Coin ${index}`, 1, new Date(1e12 - index * 1e6).toISOString()));
+      await addUp(paged({ '': answer(many) }));
+      await done();
+      expect(things()).toHaveLength(50);
+      byName('Show more').click();
+      expect(things()).toHaveLength(60);
+      expect(textOf(document.activeElement)).toContain('Coin 50');
+      expect($$('.rn-spending .rn-wide')).toHaveLength(0);
+    });
+  });
+
+  describe('what was read', () => {
+    it('is kept, and only new things are asked for the next time', async () => {
+      const pages = { '': FIRST, two: SECOND };
+      const first = await addUp(paged(pages));
+      await done();
+      await vi.waitFor(async () => expect((await stored())?.list).toHaveLength(3));
+      expect((await stored())?.userId).toBe(7);
+      first.stop();
+
+      const NEW = sent(50, '2025-07-01T12:00:00Z');
+      page(PAGE);
+      const { roblox } = await run('spending', ADDRESS, paged({ ...pages, '': answer([NEW, ...FIRST.data], 'two') }));
+      await done();
+      expect(roblox.to(PURCHASES)).toEqual([]);
+      expect(facts()[1]).toEqual(['Purchases', '3']);
+      expect(textOf($('.rn-spending .rn-panel-detail'))).toMatch(/^Read /);
+      // The sum is there at once, the long list when it is asked for.
+      expect([things().length, $$('.rn-bar').length]).toEqual([0, 0]);
+      const toggle = byName('Show details');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      toggle.click();
+      expect([things().length, toggle.getAttribute('aria-expanded')]).toEqual([3, 'true']);
+      byName('Hide details').click();
+      expect([$$('.rn-bar').length, $('.rn-entry').closest<HTMLElement>('section')?.hidden]).toEqual([0, true]);
+      byName('Bring up to date').click();
+      await vi.waitFor(() => expect(facts()[1]).toEqual(['Purchases', '4']));
+      await done();
+      // The second page was all known, and it was not asked for.
+      expect(roblox.to(PURCHASES).map(({ url }) => url.searchParams.get('cursor'))).toEqual([null, null]);
+      await vi.waitFor(async () => expect((await stored())?.list).toHaveLength(4));
+    });
+
+    it('is not shown to somebody else', async () => {
+      const thing = { at: 1, amount: 5, tickets: 0, type: 'Asset', id: 1, name: 'Hat', place: '', universe: 0, who: '' };
+      await saveElsewhere({ spent: { userId: 8, at: 1, list: [thing] } });
+      await start();
+      expect(control()).toEqual(['Add it all up']);
+      expect(things()).toEqual([]);
+      expect(keyOf(thing)).toBe('1|5|0|Asset|1|Hat');
+    });
+
+    it('is not kept when it is only a part', async () => {
+      await addUp(paged({ '': FIRST, two: status(500) }));
+      await vi.waitFor(() => expect(alerts()).toHaveLength(1));
+      expect(await stored()).toBeUndefined();
+    });
   });
 
   it.each([
@@ -310,7 +486,7 @@ describe('spending', () => {
     expect($$('.rn-spending')).toHaveLength(0);
     late(FIRST);
     await pause(10);
-    expect(roblox.calls.filter((call) => call.url.pathname.includes('transaction'))).toHaveLength(1);
+    expect(roblox.to(PURCHASES)).toHaveLength(1);
     expect($$('dl', root)).toHaveLength(0);
     expect($$('button', root).map(textOf)).toEqual(['Pause']);
     expect(errors).toEqual([]);

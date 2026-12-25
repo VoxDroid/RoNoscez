@@ -92,7 +92,7 @@ test('transactions are found and saved as a table that runs no formulas', async 
   ]);
   expect(file.suggestedFilename()).toMatch(/^robux-purchase-.*\.csv$/);
   const text = await readFile(await file.path(), 'utf8');
-  expect(text).toContain(`"'=HYPERLINK(""x"")",Asset,Seller,,-5,`);
+  expect(text).toContain(`"'=HYPERLINK(""x"")",Item,Seller,,-5,`);
   expect(text).not.toContain('Shoes');
   expect(complaints).toEqual([]);
 });

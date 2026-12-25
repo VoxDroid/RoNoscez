@@ -707,7 +707,7 @@
   border-radius: 8px;
 }
 
-.rn-palette [role="option"] span {
+.rn-palette [role="option"] span:not(.rn-picture) {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -845,10 +845,41 @@
 
 .rn .rn-bar {
   display: grid;
-  grid-template-columns: 1fr auto 40px;
+  grid-template-columns: minmax(0, 1fr) auto 40px;
   align-items: center;
   gap: 0 12px;
-  padding: 6px 0;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  text-align: start;
+}
+
+.rn button.rn-bar {
+  cursor: pointer;
+}
+
+.rn .rn-bars > :is(h3, p) {
+  padding-inline: 8px;
+}
+
+.rn button.rn-bar:hover {
+  background: var(--rn-hover);
+}
+
+/* What the list below shows only. */
+.rn button.rn-bar[aria-pressed="true"] {
+  background: var(--rn-fill-strong);
+}
+
+.rn .rn-stand-in {
+  display: grid;
+  place-items: center;
+  color: var(--rn-faint);
+}
+
+.rn .rn-entry .rn-picture {
+  width: 44px;
+  height: 44px;
 }
 
 .rn .rn-bar > span:first-child {
@@ -1177,8 +1208,8 @@
 /* Where RoNoscez shows the same thing with more to it, Roblox's own steps aside. */
 .rn-replaced,
 .rn-instead ~ .game-badges-list,
-.rn-servers.rn-instead ~ #rbx-public-running-games,
-.rn-servers.rn-instead ~ * #rbx-public-running-games,
+#game-instances:has(> .rn-servers.rn-instead) :is(#rbx-public-running-games, .rn-other-servers),
+#game-instances:has(> .rn-servers.rn-instead) > .section-content-off,
 #asset-resale-data-container:has(~ .rn-instead) {
   display: none !important;
 }

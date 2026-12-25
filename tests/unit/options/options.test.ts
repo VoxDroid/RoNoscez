@@ -104,7 +104,7 @@ describe('the settings page', () => {
 
   it('follows the address and falls back to the first section', async () => {
     await open('#servers');
-    expect(titles()).toEqual(['Server browser', 'Quick join']);
+    expect(titles()).toEqual(['Better server list', 'Quick join']);
     await go('#privacy');
     expect(heading()).toBe('Your data');
     await go('#<img>');
@@ -150,7 +150,7 @@ describe('switches and options', () => {
     await open('#servers', {
       settings: { serverBrowser: { sort: 'most', remember: false }, quickJoin: { on: false } },
     });
-    const browser = setting('Server browser');
+    const browser = setting('Better server list');
     // The attribute, not `.value`: happy-dom reads the wrong one when the third option is preselected.
     expect($('option[selected]', byName('Show first', browser)).getAttribute('value')).toBe('most');
     expect(byName('Remember the servers I join', browser).getAttribute('aria-checked')).toBe('false');
@@ -160,7 +160,7 @@ describe('switches and options', () => {
 
   it('saves a chosen value, a switched option and a colour', async () => {
     await open('#servers');
-    const browser = setting('Server browser');
+    const browser = setting('Better server list');
     expect($$('select option', browser).map(textOf)).toEqual(['Best connection', 'Fewest players', 'Most players']);
     choose('Show first', 'fewest', browser);
     byName('Remember the servers I join', browser).click();
@@ -260,7 +260,7 @@ describe('search', () => {
   it('finds settings in every section by title or explanation, whatever the case', async () => {
     await open();
     await search('  SERVER ');
-    expect(titles()).toEqual(expect.arrayContaining(['Server browser', 'Quick join']));
+    expect(titles()).toEqual(expect.arrayContaining(['Better server list', 'Quick join']));
     expect(titles()).not.toContain('Badges');
     expect(current()).toEqual([]);
     expect(document.querySelector('.section-head')).toBeNull();
@@ -272,7 +272,7 @@ describe('search', () => {
   it('finds a setting by one of its options', async () => {
     await open();
     await search('remember the servers');
-    expect(titles()).toEqual(['Server browser', 'Quick join']);
+    expect(titles()).toEqual(['Better server list', 'Quick join']);
   });
 
   it('says that nothing matches, with the words as they were typed', async () => {

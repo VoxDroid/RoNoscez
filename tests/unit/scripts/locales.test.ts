@@ -79,6 +79,7 @@ const DYNAMIC: Record<string, readonly string[]> = {
   prefer: mapped('prefer'),
   join: choices('quickJoin', 'prefer'),
   joinAbout: choices('quickJoin', 'prefer'),
+  bought: [...literals(/type Order = ([^;]+);/.exec(read('src/core/spent.ts'))?.[1] ?? ''), 'each', 'together'],
   range: literals(/const RANGES = \[([^\]]*)\]/.exec(sources.get('src/features/marketplace/history.ts') ?? '')?.[1] ?? ''),
   noteOn: CATALOG.notes.pages as readonly string[],
   section: [...SECTIONS, 'privacy'],

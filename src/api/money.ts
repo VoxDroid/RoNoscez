@@ -5,12 +5,17 @@ import { MINUTE, type PageOf, pageOf, url } from './shared.ts';
 const purchase = obj({
   created: date,
   agent: or(obj({ name: str }), null),
-  details: or(obj({ name: or(str, ''), type: or(str, ''), place: or(obj({ name: str, universeId: or(num, 0) }), null) }), {
-    name: '',
-    type: '',
-    place: null,
-  }),
-  currency: obj({ amount: num }),
+  details: or(
+    obj({ id: or(num, 0), name: or(str, ''), type: or(str, ''), place: or(obj({ name: str, universeId: or(num, 0) }), null) }),
+    {
+      id: 0,
+      name: '',
+      type: '',
+      place: null,
+    },
+  ),
+  /** Robux, or Tickets a long time ago. */
+  currency: obj({ amount: num, type: or(str, 'Robux') }),
   isPending: or(bool, false),
 });
 

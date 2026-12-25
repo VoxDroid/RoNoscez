@@ -20,10 +20,15 @@ export function pingLevel(ping: number): 'good' | 'fair' | 'poor' {
 }
 
 export const serverBrowser: Run<'serverBrowser'> = async (context) => {
-  const { api, vault, options, signal, place, first } = context;
+  const { api, vault, options, signal, place, first, each } = context;
   const { placeId, placeName } = await experienceMeta(context);
   const tab = await first('#game-instances');
   const { root, body, actions, detail } = panel(t('serverBrowser'), 'servers');
+  // The newer layout has no names to go by, only its heading. In other languages both lists stay.
+  each('#game-instances .flex.flex-col.gap-large', (section) => {
+    const heading = section.querySelector('h3');
+    if (heading && /^other servers$/i.test(heading.textContent.trim())) section.classList.add('rn-other-servers');
+  });
   let sort: Prefer = options.sort;
   let needed = 1;
 
@@ -172,15 +177,20 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
         // Also runs again behind "Try again", so it starts from nothing.
         known.clear();
         rest = { cursor: null };
-        if (sort === 'ping') add(await nearest(api, placeId, signal));
-        closest = known.size > 0;
-        if (!closest) await next(rest);
+        try {
+          if (sort === 'ping') add(await nearest(api, placeId, signal));
+          closest = known.size > 0;
+          if (!closest) await next(rest);
+        } catch (error) {
+          // Better Roblox's list than none.
+          root.classList.remove('rn-instead');
+          throw error;
+        }
+        root.classList.add('rn-instead');
         await grow();
       },
       show: () => {
         detail.textContent = sort === 'ping' ? t(closest ? 'closestFirst' : 'bestPingFirst') : '';
-        // Two lists of the same servers are one too many.
-        root.classList.add('rn-instead');
         return shown > 0 || note.hasChildNodes() ? [rows, note, more] : empty(t('noServers'), 'server');
       },
     });
@@ -209,7 +219,9 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
     }),
   );
   body.append(recent, list);
-  place(root, 'prepend', tab);
+  // In the place of Roblox's own list: after the private servers and the ones with friends.
+  root.classList.add('rn-instead');
+  place(root, 'append', tab);
   await whenVisible(root, signal);
   await show();
 };

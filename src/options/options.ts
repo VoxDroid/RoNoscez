@@ -183,7 +183,7 @@ function pickFile(): Promise<File | undefined> {
 }
 
 async function data(vault: Vault, settings: Settings, redraw: () => Promise<void>): Promise<HTMLElement> {
-  const [pins, hidden, notes, servers, items, friends, seen] = await Promise.all([
+  const [pins, hidden, notes, servers, items, friends, seen, spent] = await Promise.all([
     vault.pins.get(),
     vault.hidden.get(),
     vault.notes(),
@@ -191,6 +191,7 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
     vault.items.get(),
     vault.friends.get(),
     vault.seen.get(),
+    vault.spent.get(),
   ]);
   const experiences = (cell: 'pins' | 'hidden', list: typeof pins): Entry[] =>
     list.map((entry) => ({
@@ -244,6 +245,7 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
       kept(t('data_seen'), t('data_seen_about'), Object.keys(seen.people).length, () =>
         vault.seen.update((now) => ({ ...now, people: {} })),
       ),
+      kept(t('data_spent'), t('data_spent_about'), spent.list.length, () => vault.spent.set({ userId: null, at: 0, list: [] })),
       h(
         'div',
         { class: 'setting' },

@@ -422,18 +422,29 @@ test('spending is added up only when asked', async ({ visit, complaints }) => {
       ME,
     ),
     {
-      'apis /transaction-records/v1/users/7/transactions': () => {
+      'apis /transaction-records/v1/users/7/transactions': ({ url }: { url: URL }) => {
         asked++;
+        // Nothing was given away in trades.
+        if (url.searchParams.get('transactionType') === 'TradeRobux') return { data: [] };
         return { data: [purchase(75, 'Kite Island'), purchase(25, 'Other')], nextPageCursor: null };
       },
     },
   );
-  const start = page.getByRole('button', { name: 'Add it up' });
+  const start = page.getByRole('button', { name: 'Add it all up' });
   await expect(start).toBeVisible();
   expect(asked).toBe(0);
   await start.click();
   await expect(page.locator('.rn-spending')).toContainText('Kite Island');
   await expect(page.locator('.rn-spending .rn-fact').first()).toContainText('100');
+  await expect(page.locator('.rn-entry')).toHaveCount(2);
+  await page.locator('.rn-bar', { hasText: 'Kite Island' }).click();
+  await expect(page.locator('.rn-entry')).toHaveCount(1);
+  // The next time it is simply there.
+  const before = asked;
+  await page.reload();
+  await page.getByRole('button', { name: 'Show details' }).click();
+  await expect(page.locator('.rn-entry')).toHaveCount(2);
+  expect(asked).toBe(before);
   expect(complaints).toEqual([]);
 });
 

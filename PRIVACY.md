@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed: 24 December 2026
+Last changed: 25 December 2026
 
 **RoNoscez collects nothing.** There is no server, no analytics and no account.
 The people who make it get nothing from your browser.
@@ -18,18 +18,19 @@ In your browser, in the extension's own storage. Websites cannot open it:
 | The last servers you joined through RoNoscez                             | when you join; can be turned off                                                    |
 | The last items you looked at                                             | when you open an item; can be turned off                                            |
 | When a friend was last online, and in which experience                   | while Roblox is open, or always if you choose that; _Last online_ can be turned off |
+| What you bought, and for how much                                        | only if you press _Add it all up_ in _Your spending_                                |
 | Your friends list, and who joined or left it                             | only if you turn on _Friend changes_                                                |
 
 You can see and delete all of it on the settings page under _Your data_. Removing
 the extension deletes it too. A backup file is written only when you ask for it,
 and it contains everything in this table.
 
-In a private window, RoNoscez does not add to the servers, the items, the
-friends list or the times friends were online. What you choose or write yourself is saved there too.
+In a private window, RoNoscez does not add to the servers, the items, your
+spending, the friends list or the times friends were online. What you choose or write yourself is saved there too.
 
 If several people use the same browser profile, they share this data. Only the
 friends lists and the times friends were online are kept apart for each Roblox
-account.
+account, and your spending is shown to nobody but the account it belongs to.
 
 ### What Roblox could see
 
@@ -52,8 +53,8 @@ to another address is not followed. What Roblox does with requests is described 
 [Roblox's privacy policy](https://www.roblox.com/info/privacy).
 
 It changes one thing on your account, and only when you press Save: what your
-avatar wears, in _Wear up to 10 accessories_. A table that you save from _All
-transactions_ is written to your computer and sent nowhere.
+avatar wears, in _Wear up to 10 accessories_. A table that you save from _Your
+spending_ or _All transactions_ is written to your computer and sent nowhere.
 
 What it asks for is listed in [Roblox services](docs/roblox-services.md). Nearly
 all of it is asked when you open a page or press something. One question is

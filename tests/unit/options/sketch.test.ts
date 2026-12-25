@@ -105,12 +105,12 @@ describe('the picture next to the settings', () => {
     const scrolled = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
     part('serverBrowser').dispatchEvent(new MouseEvent('click'));
     expect(lit('serverBrowser')).toBe('false');
-    expect(byName('Server browser').getAttribute('aria-checked')).toBe('false');
-    expect($('.options', row('Server browser')).hidden).toBe(true);
+    expect(byName('Better server list').getAttribute('aria-checked')).toBe('false');
+    expect($('.options', row('Better server list')).hidden).toBe(true);
     expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' });
     await vi.waitFor(() => expect(stored()['settings']).toEqual({ serverBrowser: { on: false } }));
     part('serverBrowser').dispatchEvent(new MouseEvent('click'));
-    expect(byName('Server browser').getAttribute('aria-checked')).toBe('true');
+    expect(byName('Better server list').getAttribute('aria-checked')).toBe('true');
   });
 
   it('follows the search from page to page, and also turns on what was not found', async () => {

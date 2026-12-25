@@ -1,6 +1,8 @@
 import { latest, type Seen } from './online.ts';
 import { bool, type Infer, id, map, maybe, num, obj, oneOf, or, type Parser, record, some, str } from './schema.ts';
 
+import type { Spent } from './spent.ts';
+
 export const LONGEST_NAME = 200;
 export const LONGEST_NOTE = 2000;
 /** More than the browser lets an extension save, so that every backup fits. */
@@ -138,6 +140,22 @@ const sighting = obj({ at: num, game: maybe(name), placeId: maybe(id) });
 const seen: Parser<Seen> = obj({ userId: maybe(id), at: num, asked: or(num, 0), people: map(record(sighting), latest) });
 const NOBODY: Seen = { userId: null, at: 0, asked: 0, people: {} };
 
+/** More than the longest history that we know of, and a third of what a browser lets an extension save. */
+export const MOST_BOUGHT = 20_000;
+const bought = obj({
+  at: num,
+  amount: num,
+  tickets: num,
+  type: name,
+  id: num,
+  name,
+  place: name,
+  universe: num,
+  who: name,
+});
+const spent: Parser<Spent> = obj({ userId: maybe(id), at: num, list: few(bought, MOST_BOUGHT) });
+const NOTHING: Spent = { userId: null, at: 0, list: [] };
+
 /** In the form that a text box gives it back, so that the two can be compared. */
 const note = map(str, (text) => text.replace(/\r\n?/g, '\n').slice(0, LONGEST_NOTE).trim());
 /** Notes by what they are about, without entries that cannot be ours. */
@@ -179,6 +197,8 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
     friends: new Cell(area, 'friends', few(watch, 10), [], history),
     /** When friends were last seen online. */
     seen: new Cell(area, 'seen', seen, NOBODY, history),
+    /** What an account spent, so that it does not have to be read again. */
+    spent: new Cell(area, 'spent', spent, NOTHING, history),
     /** Every note is saved on its own, so that saving one can never touch another. */
     note: (about: string) => new Cell(area, NOTE + about, note, '', chosen),
     async notes(): Promise<Record<string, string>> {

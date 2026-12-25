@@ -138,8 +138,8 @@ describe('server browser', () => {
         ],
       },
     });
-    expect(textOf($('.rn-servers h2'))).toBe('Server browser');
-    expect($('#game-instances').firstElementChild?.classList.contains('rn-servers')).toBe(true);
+    expect(textOf($('.rn-servers h2'))).toBe('Servers');
+    expect($('#game-instances').lastElementChild?.classList.contains('rn-servers')).toBe(true);
     expect($$('.rn-servers.rn-instead')).toHaveLength(1);
     expect(detail()).toBe('Lowest average ping first');
     expect(counts()).toEqual(['6', '4', '2', '3', '1']);
@@ -161,6 +161,26 @@ describe('server browser', () => {
     expect(recent()).toHaveLength(0);
     expect(roblox.to(NEAR)).toHaveLength(0);
     expect(errors).toEqual([]);
+  });
+
+  it('takes the place of the public list, also in the newer layout, and leaves the others', async () => {
+    const section = (title: string) => `<div class="flex flex-col gap-large width-full"><h3> ${title} </h3></div>`;
+    page(
+      `${META}<div id="game-instances">${section('Private Servers')}${section('Other Servers')}<div class="flex flex-col gap-large"></div></div>`,
+    );
+    await run('serverBrowser', WHERE, { [LIST]: { data: [server('a')] } });
+    await vi.waitFor(() => expect($$('.rn-other-servers')).toHaveLength(1));
+    expect(textOf($('.rn-other-servers'))).toBe('Other Servers');
+  });
+
+  it('gives the place back when it has nothing to show', async () => {
+    let broken = true;
+    await open({ [LIST]: () => (broken ? status(500) : { data: [server('a')] }) });
+    await vi.waitFor(() => expect($$('.rn-servers [role=alert]')).toHaveLength(1));
+    expect($$('.rn-instead')).toHaveLength(0);
+    broken = false;
+    byName('Try again').click();
+    await vi.waitFor(() => expect($$('.rn-instead')).toHaveLength(1));
   });
 
   it('keeps the order in which Roblox gives the nearest servers', async () => {

@@ -84,10 +84,11 @@ const catalog = {
   itemBundles: { section: 'marketplace', pages: ['item'], on: true, options: {} },
   tradeSearch: { section: 'marketplace', pages: ['trades'], on: true, options: {} },
   tradeList: { section: 'marketplace', pages: ['trades'], on: true, options: {} },
-  transactions: { section: 'marketplace', pages: ['transactions'], on: true, options: {} },
   wearMore: { section: 'marketplace', pages: ['avatar'], on: true, options: {} },
   tradeBalance: { section: 'marketplace', pages: ['trades'], on: true, options: {} },
   spending: { section: 'marketplace', pages: ['transactions'], on: true, options: {} },
+  // After spending, so that its button ends up above it.
+  transactions: { section: 'marketplace', pages: ['transactions'], on: true, options: {} },
   exactRobux: { section: 'marketplace', pages: 'all', on: true, options: {} },
   communityFacts: { section: 'communities', pages: ['community'], on: true, options: {} },
   communityList: {

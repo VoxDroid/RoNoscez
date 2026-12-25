@@ -2,18 +2,20 @@ import type { Transaction, TransactionKind } from '../../api/money.ts';
 import { currentUser } from '../../api/users.ts';
 import { csv } from '../../core/csv.ts';
 import { fill, h } from '../../core/dom.ts';
-import { full, moment } from '../../core/format.ts';
+import { day, full, moment } from '../../core/format.ts';
 import { ApiError } from '../../core/http.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { button, searchBox, select } from '../../ui/controls.ts';
 import { download } from '../../ui/download.ts';
-import { empty, failure, moreList, skeleton } from '../../ui/layout.ts';
+import { empty, failure, skeleton } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { robux } from '../../ui/robux.ts';
+import { entryRow, kindName, titleOf } from './entry.ts';
 
 /** Pages of a hundred that one press reads. Roblox limits how fast they may come. */
 const PAGES = 5;
+const STEP = 50;
 
 /** What a list knows so far. */
 interface Pile {
@@ -22,8 +24,18 @@ interface Pile {
   complete: boolean;
 }
 
-const titleOf = ({ details, agent }: Transaction) => details.name || details.place?.name || agent?.name || t('unknown');
-const linesOf = ({ details, agent }: Transaction) => [details.type, agent?.name, details.place?.name].filter(Boolean);
+const thingOf = ({ details, agent }: Transaction) => ({
+  type: details.type,
+  id: details.id,
+  name: details.name,
+  place: details.place?.name ?? '',
+  universe: details.place?.universeId ?? 0,
+  who: agent?.name ?? '',
+});
+const wordsOf = (entry: Transaction) => {
+  const thing = thingOf(entry);
+  return [titleOf(thing), kindName(thing.type), thing.who, thing.place];
+};
 
 /** The table that is saved: one line for each transaction, the newest first. */
 export function table(entries: readonly Transaction[]): string {
@@ -33,7 +45,7 @@ export function table(entries: readonly Transaction[]): string {
     ...entries.map((entry) => [
       new Date(entry.created).toISOString(),
       entry.details.name,
-      entry.details.type,
+      kindName(entry.details.type),
       entry.agent?.name ?? '',
       entry.details.place?.name ?? '',
       entry.currency.amount,
@@ -55,16 +67,15 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
     let kind: TransactionKind = 'Purchase';
     let text = '';
     let reading: AbortController | null = null;
+    let limit = STEP;
 
     const status = h('p', { class: 'rn-note', role: 'status' });
     const list = h('div');
     const kinds = h('div');
-    const more = button({ label: t('readMore'), onClick: () => void read(PAGES) });
+    const more = button({ label: t('readMore'), onClick: () => grow() });
     more.classList.add('rn-wide');
     const visible = () =>
-      (piles.get(kind)?.entries ?? []).filter((entry) =>
-        [titleOf(entry), ...linesOf(entry)].join('\n').toLowerCase().includes(text),
-      );
+      (piles.get(kind)?.entries ?? []).filter((entry) => wordsOf(entry).join('\n').toLowerCase().includes(text));
     const save = button({
       label: t('saveTable'),
       icon: 'external',
@@ -79,7 +90,7 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
       const pile = piles.get(kind);
       const entries = visible();
       save.disabled = entries.length === 0;
-      more.hidden = !pile || pile.complete;
+      more.hidden = !pile || (pile.complete && entries.length <= limit);
       if (!pile) return;
       const sum = entries.reduce((total, entry) => total + entry.currency.amount, 0);
       status.textContent = [
@@ -89,27 +100,32 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
       fill(
         list,
         entries.length > 0
-          ? moreList(
-              entries,
-              (entry) =>
-                h(
-                  'article',
-                  { class: 'rn-row' },
-                  h('div', { class: 'rn-row-text' }, h('strong', {}, titleOf(entry)), h('p', {}, linesOf(entry).join(' · '))),
+          ? h(
+              'ul',
+              { class: 'rn-rows' },
+              entries
+                .slice(0, limit)
+                .map((entry) =>
                   h(
-                    'div',
-                    { class: 'rn-row-side' },
-                    robux(entry.currency.amount),
-                    h('small', {}, moment(entry.created), entry.isPending && ` · ${t('pending')}`),
+                    'li',
+                    {},
+                    entryRow(api, thingOf(entry), [
+                      robux(entry.currency.amount),
+                      h('small', { title: moment(entry.created) }, day(entry.created), entry.isPending && ` · ${t('pending')}`),
+                    ]),
                   ),
                 ),
-              50,
-              'rn-rows',
             )
           : empty(t(text ? 'nothingMatches' : 'noTransactions')),
       );
     };
 
+    const grow = () => {
+      limit += STEP;
+      draw();
+      const pile = piles.get(kind);
+      if (!pile?.complete && visible().length < limit) void read(PAGES);
+    };
     /** Reads on from where this kind was left. Choosing another kind stops it. */
     const read = async (pages: number) => {
       reading?.abort();
@@ -154,6 +170,7 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
           kind,
           (value) => {
             kind = value;
+            limit = STEP;
             draw();
             if (!piles.has(kind)) void read(1);
           },
@@ -162,6 +179,7 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
 
     const search = searchBox(t('searchTransactions'), (value) => {
       text = value.trim().toLowerCase();
+      limit = STEP;
       draw();
     });
     const body = h('div', {}, h('div', { class: 'rn-toolbar' }, search, kinds, save), status, list, more);
