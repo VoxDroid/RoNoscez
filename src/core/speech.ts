@@ -38,6 +38,9 @@ export async function keepTexts(area: chrome.storage.StorageArea, language: Lang
   return all;
 }
 
+/** There can be new ones, also under the same version while somebody works on them. */
+export const forgetTexts = (area: chrome.storage.StorageArea): Promise<void> => area.remove(KEPT);
+
 async function textsFor(area: chrome.storage.StorageArea, language: Language): Promise<Texts> {
   const kept = (await area.get(KEPT))[KEPT] as Kept | undefined;
   if (kept?.language === language && kept.version === chrome.runtime.getManifest().version) return kept.all;

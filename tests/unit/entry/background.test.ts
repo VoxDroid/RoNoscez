@@ -66,6 +66,13 @@ describe('a page that needs the texts of another language', () => {
     expect(await answer).toEqual(GERMAN);
   });
 
+  it('gets new ones after an update', async () => {
+    const { local } = fake().storage;
+    await local.set({ texts: { language: 'de', version: '0.1.0', all: { by: 'Alt $1' } }, pins: [] });
+    fake().runtime.onInstalled.fire({ reason: 'update' });
+    await vi.waitFor(() => expect(Object.keys(local.values)).toEqual(['pins']));
+  });
+
   it('hears so when there are none', async () => {
     textFiles({});
     expect(await send({ texts: 'de' }).answer).toBeUndefined();

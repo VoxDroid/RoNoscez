@@ -5,7 +5,7 @@ import type { Texts } from './core/i18n.ts';
 import { EVERY, look } from './core/online.ts';
 import { Settings } from './core/settings.ts';
 import { OPEN_SETTINGS } from './core/settings-page.ts';
-import { keepTexts, wantsTexts } from './core/speech.ts';
+import { forgetTexts, keepTexts, wantsTexts } from './core/speech.ts';
 import { createVault } from './core/vault.ts';
 
 /**
@@ -57,6 +57,7 @@ chrome.permissions.onRemoved.addListener(() => void schedule(true));
 chrome.runtime.onStartup.addListener(() => void schedule(true));
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
+  void forgetTexts(chrome.storage.local);
   if (reason === 'install') void chrome.tabs.create({ url: chrome.runtime.getURL('options.html?welcome') });
   // An update drops the alarm.
   else void schedule(true);
