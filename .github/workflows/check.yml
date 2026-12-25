@@ -3,7 +3,7 @@ name: Check
 on:
   push:
     # The next version has a branch of its own until it is released.
-    branches: [main, '[0-9]*']
+    branches: [main, "[0-9]*"]
   pull_request:
 
 permissions:

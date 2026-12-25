@@ -14,7 +14,7 @@ In your browser, in the extension's own storage. Websites cannot open it:
 | Settings that differ from the defaults                                   | when you change them                                                                |
 | Pinned and hidden experiences, order of the rows on Home and of the menu | when you choose them                                                                |
 | Whether the menu is folded, order and folders of your communities        | when you change them                                                                |
-| The language you choose, and the one Roblox last had                      | when you choose one, and when you open Roblox                                       |
+| The language you choose, and the one Roblox last had                     | when you choose one, and when you open Roblox                                       |
 | The language in the settings of your account, and your user ID           | where Roblox shows its pages in English                                             |
 | The parts of pages that you hide                                         | when you choose them                                                                |
 | Private notes                                                            | when you write them                                                                 |
