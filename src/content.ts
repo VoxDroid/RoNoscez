@@ -22,7 +22,7 @@ async function start(): Promise<void> {
   const { signal } = life;
   const { local } = chrome.storage;
   betweenPages(signal);
-  let failed = () => {};
+  let failed: () => void;
   const vault = createVault(local, { failed: () => failed(), incognito: chrome.extension?.inIncognitoContext === true });
   const language = await forPage(vault);
   const mine = direction(await speakIn(language, fromPage(local)));
