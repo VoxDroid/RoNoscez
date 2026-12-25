@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { personAt, REST } from '../../../../src/features/profiles/peek.ts';
 import { ASK, PAUSE } from '../../../../src/ui/peek.ts';
 import { $, $$, page, run, signIn, textOf } from '../../../support/feature.ts';
+import { friendMenu, friendTile } from '../../../support/friend.ts';
 import { status } from '../../../support/roblox.ts';
 import { hover } from '../home/fixtures.ts';
 
@@ -143,10 +144,7 @@ describe('peeking at people', () => {
 
   describe('while Roblox is still answering', () => {
     const FACE = 'https://tr.rbxcdn.com/30DAY-AvatarHeadshot-AB/150/150/AvatarHeadshot/Webp/noFilter';
-    const tile = (src: string) =>
-      page(
-        `<div class="friends-carousel-tile"><a id="ann" href="/users/9/profile"><img src="${src}"></a><div class="friends-carousel-display-name"> Ann </div></div>`,
-      );
+    const tile = (src: string) => page(friendTile(9, 'Ann', src));
     const late = () => {
       const answers: Record<string, (value: unknown) => void> = {};
       const routes = Object.fromEntries(
@@ -164,7 +162,7 @@ describe('peeking at people', () => {
       tile(FACE);
       const { answers, routes } = late();
       const { roblox } = await run('personPeek', HOME, routes, {}, ['lastOnline']);
-      hover($('#ann'));
+      hover($('.avatar-card-link'));
       await vi.advanceTimersByTimeAsync(PAUSE + 5);
       expect(textOf($('.rn-peek-person'))).toBe('Ann');
       expect($('.rn-peek img').getAttribute('src')).toBe(FACE);
@@ -188,7 +186,7 @@ describe('peeking at people', () => {
     it('asks for the picture when the page has another kind', async () => {
       tile('https://tr.rbxcdn.com/30DAY-Avatar-AB/150/150/Avatar/Webp/noFilter');
       const { roblox } = await run('personPeek', HOME, ROUTES);
-      hover($('#ann'));
+      hover($('.avatar-card-link'));
       await rest();
       expect(roblox.to('thumbnails /v1/batch')).toHaveLength(1);
     });
@@ -287,14 +285,12 @@ describe('peeking at people', () => {
 
 describe('the menu that Roblox opens under a friend on Home', () => {
   const FACE = 'https://tr.rbxcdn.com/30DAY-AvatarHeadshot-AB/150/150/AvatarHeadshot/Webp/noFilter';
-  const BUTTON = '<ul><li><button class="friend-tile-dropdown-button">Chat</button></li></ul>';
-  const tile = () =>
-    page(
-      `<div class="friends-carousel-tile"><div id="trigger" aria-haspopup="dialog" aria-controls="radix-:1:"><a id="ann" href="/users/9/profile"><img src="${FACE}"></a></div><div class="friends-carousel-display-name">Ann</div></div>`,
-    );
-  /** The way the menu comes, at the end of the page. */
-  const popover = (inside = '', id = 'radix-:1:') =>
-    page(`<div role="dialog" id="${id}"><div class="friend-tile-dropdown">${inside}${BUTTON}</div></div>`);
+  const tile = (name = 'Ann') => page(friendTile(9, name, FACE));
+  /** The way the menu comes: the pointer is on the friend, and it appears at the end of the page. */
+  const popover = (inside = '') => {
+    hover($('.avatar-card-link'));
+    page(friendMenu('Ann', inside));
+  };
   const card = () => document.querySelector('.friend-tile-dropdown > .rn-peek-in');
   const facts = () => $$('.rn-peek-in .rn-fact').map((fact) => [textOf($('dt', fact)), textOf($('dd', fact))].join(': '));
   const soon = () => vi.advanceTimersByTimeAsync(5);
@@ -319,13 +315,25 @@ describe('the menu that Roblox opens under a friend on Home', () => {
     expect(errors).toEqual([]);
   });
 
-  it('opens no window of its own for such a friend', async () => {
+  it('opens no window of its own next to the menu', async () => {
     tile();
-    const { roblox } = await run('personPeek', HOME, ROUTES);
-    hover($('#ann'));
-    await rest();
+    await run('personPeek', HOME, ROUTES);
+    popover();
+    await vi.advanceTimersByTimeAsync(2000);
     expect($$('.rn-peek')).toHaveLength(0);
-    expect(roblox.calls).toHaveLength(0);
+    expect(card()).not.toBeNull();
+  });
+
+  it('is about the friend that the pointer came to last', async () => {
+    page(friendTile(8, 'Bob') + friendTile(9, 'Ann', FACE));
+    await run('personPeek', HOME, ROUTES);
+    hover($('a[href$="/8/profile"]'));
+    hover($('a[href$="/9/profile"]'));
+    page(friendMenu('Ann'));
+    // On its way into the menu, the pointer leaves the friend.
+    hover($('.friend-tile-dropdown-button'));
+    await soon();
+    expect(textOf($('.rn-peek-in strong'))).toBe('Ann');
   });
 
   it('asks nothing when the menu is gone before the pointer rested', async () => {
@@ -334,6 +342,7 @@ describe('the menu that Roblox opens under a friend on Home', () => {
     popover();
     await soon();
     const made = card();
+    hover(document.body);
     $('[role="dialog"]').remove();
     await vi.advanceTimersByTimeAsync(1000);
     expect(roblox.calls).toHaveLength(0);
@@ -382,22 +391,20 @@ describe('the menu that Roblox opens under a friend on Home', () => {
     expect(errors).toEqual([]);
   });
 
-  it.each([
-    ['nobody opened', 'other'],
-    ['is in no dialog', null],
-  ])('is left alone when it %s', async (_, id) => {
+  it('is left alone when the pointer came to nobody', async () => {
     tile();
     await run('personPeek', HOME, ROUTES);
-    if (id === null) page(`<div class="friend-tile-dropdown">${BUTTON}</div>`);
-    else popover('', id);
+    document.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    page(friendMenu('Ann'));
     await rest();
     expect(card()).toBeNull();
   });
 
   it('is left alone under a tile that leads to nobody', async () => {
-    page('<div class="friends-carousel-tile"><div aria-haspopup="dialog" aria-controls="radix-:1:">Add</div></div>');
+    page('<div class="friends-carousel-tile"><button id="add">Add</button></div>');
     await run('personPeek', HOME, ROUTES);
-    popover();
+    hover($('#add'));
+    page(friendMenu('Ann'));
     await rest();
     expect(card()).toBeNull();
   });
@@ -405,7 +412,7 @@ describe('the menu that Roblox opens under a friend on Home', () => {
   it('keeps a hostile name as text', async () => {
     tile();
     const name = '<img src=x onerror=alert(1)>';
-    $('.friends-carousel-display-name').textContent = name;
+    $('.text-truncate-end').textContent = name;
     await run('personPeek', HOME, ROUTES);
     popover();
     await soon();

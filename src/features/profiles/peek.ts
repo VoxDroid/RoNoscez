@@ -53,7 +53,7 @@ function presence(seen: Seen, me: number, id: number): HTMLElement {
 function already(inside: Element): { name: string; face: string | undefined } {
   const pictures = [...inside.querySelectorAll('img')].map(({ src }) => src);
   return {
-    name: inside.querySelector('.friends-carousel-display-name')?.textContent?.trim() ?? '',
+    name: inside.querySelector('[data-testid="friends-carousel-tile-labels"] .text-truncate-end')?.textContent?.trim() ?? '',
     face: pictures.find((src) => /^https:\/\/\w+\.rbxcdn\.com\/.*AvatarHeadshot/i.test(src)),
   };
 }
@@ -152,11 +152,19 @@ export const personPeek: Run<'personPeek'> = (context) => {
     for (const card of document.querySelectorAll('.rn-peek-in')) card.remove();
   });
   // A friend on Home already has a menu of Roblox. Two windows would be in each other's way, so this goes into it.
+  // It is somewhere else in the page and does not say whose it is, but it opens for the friend that the pointer came to.
+  let over: Element | null = null;
+  document.addEventListener(
+    'pointerover',
+    ({ target }) => {
+      over = (target instanceof Element && target.closest(TILE)) || over;
+    },
+    { signal, passive: true, capture: true },
+  );
   each(MENU, async (menu) => {
-    const dialog = menu.closest('[role="dialog"]');
-    const tile = dialog?.id && document.querySelector(`[aria-controls="${CSS.escape(dialog.id)}"]`)?.closest(TILE);
-    const found = tile && personAt(tile);
-    if (!found) return;
+    const tile = over;
+    const found = personAt(tile);
+    if (!tile || !found) return;
     const card = h('div', { class: 'rn rn-peek-in' });
     const rest = new Promise<void>((resolve, reject) => {
       setTimeout(() => (menu.isConnected && !signal.aborted ? resolve() : reject(new Error('Passed by'))), REST);
@@ -170,11 +178,11 @@ export const personPeek: Run<'personPeek'> = (context) => {
   });
   peek(
     {
-      find: (target) => {
-        const found = personAt(target);
-        return found?.tile?.querySelector('[aria-haspopup="dialog"]') ? null : found;
+      find: personAt,
+      draw: async ({ id, link, tile }, show) => {
+        if (tile && document.querySelector(MENU)) return;
+        await person(context, { id, from: tile ?? link }, show);
       },
-      draw: ({ id, link, tile }, show) => person(context, { id, from: tile ?? link }, show),
     },
     signal,
   );

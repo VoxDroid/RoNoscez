@@ -1,15 +1,13 @@
+import { friendMenu, friendTile } from '../support/friend.ts';
 import { expect, shell, test } from './support.ts';
 
 const ME = { user: 7 };
 const ISO = '2025-01-02T03:04:05Z';
 
-/** A friend on Home whose menu comes the way the one of Roblox does: made when the pointer arrives, at the end of the page. */
-const FRIENDS = `<div id="HomeContainer"><div class="friends-carousel-tile">
-  <div id="trigger" aria-haspopup="dialog" style="display:inline-block;padding:8px">
-    <a href="/users/9/profile">Ann's picture</a></div>
-  <div class="friends-carousel-display-name">Ann</div></div></div>
+/** Friends on Home. Their menu comes the way the one of Roblox does: made when the pointer arrives, at the end of the page. */
+const FRIENDS = `<div id="HomeContainer" style="padding:40px">${friendTile(9, 'Ann')}${friendTile(8, 'Bob')}</div>
+<template id="menu">${friendMenu('Ann')}</template>
 <script>
-  const trigger = document.querySelector('#trigger');
   let menu;
   let closing;
   const stay = () => clearTimeout(closing);
@@ -17,36 +15,34 @@ const FRIENDS = `<div id="HomeContainer"><div class="friends-carousel-tile">
     closing = setTimeout(() => {
       menu?.remove();
       menu = undefined;
-      trigger.removeAttribute('aria-controls');
     }, 300);
   };
-  trigger.addEventListener('mouseenter', () => {
-    stay();
-    if (menu) return;
-    const box = trigger.getBoundingClientRect();
-    menu = document.createElement('div');
-    menu.id = 'radix-:r1:';
-    menu.setAttribute('role', 'dialog');
-    menu.style.cssText = 'position:fixed;width:240px;left:' + box.left + 'px;top:' + box.bottom + 'px';
-    menu.innerHTML = '<div class="friend-tile-dropdown"><ul><li><button type="button" class="friend-tile-dropdown-button">Chat</button></li></ul></div>';
-    menu.querySelector('button').addEventListener('click', () => (document.body.dataset.chat = 'pressed'));
-    menu.addEventListener('mouseenter', stay);
-    menu.addEventListener('mouseleave', go);
-    trigger.setAttribute('aria-controls', menu.id);
-    document.body.append(menu);
-  });
-  trigger.addEventListener('mouseleave', go);
+  for (const tile of document.querySelectorAll('.friends-carousel-tile > div')) {
+    tile.addEventListener('mouseenter', () => {
+      stay();
+      menu?.remove();
+      const box = tile.getBoundingClientRect();
+      menu = document.querySelector('#menu').content.firstElementChild.cloneNode(true);
+      menu.style.cssText = 'position:fixed;left:' + (box.left + 120) + 'px;top:' + (box.top + 10) + 'px';
+      menu.querySelector('button').addEventListener('click', () => (document.body.dataset.chat = 'pressed'));
+      menu.addEventListener('mouseenter', stay);
+      menu.addEventListener('mouseleave', go);
+      document.body.append(menu);
+    });
+    tile.addEventListener('mouseleave', go);
+  }
 </script>`;
 
 test("a friend on Home has one window, with what is known and Roblox's buttons", async ({ visit, complaints }) => {
   const page = await visit('/home', shell(FRIENDS, ME), {
     'users /v1/users/9': { id: 9, name: 'ann', displayName: 'Ann', created: ISO },
+    'users /v1/users/8': { id: 8, name: 'bob', displayName: 'Bob', created: ISO },
     'friends /v1/users/9/friends/count': { count: 12 },
     'friends /v1/users/9/followers/count': { count: 3400 },
     'friends /v1/users/9/followings/count': { count: 1 },
     'apis /profile-insights-api/v1/multiProfileInsights': { userInsights: [] },
   });
-  await page.getByRole('link', { name: "Ann's picture" }).hover();
+  await page.getByRole('link', { name: 'Ann' }).hover();
   const menu = page.getByRole('dialog');
   await expect(menu).toContainText('@ann');
   await expect(menu).toContainText('3.4K');
@@ -59,6 +55,11 @@ test("a friend on Home has one window, with what is known and Roblox's buttons",
   await page.waitForTimeout(500);
   await menu.getByRole('button', { name: 'Chat' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-chat', 'pressed');
+
+  // The menu of the next friend is about that one.
+  await page.getByRole('link', { name: 'Bob' }).hover();
+  await expect(menu).toContainText('@bob');
+  await expect(menu.locator('.rn-peek-in')).toHaveCount(1);
   expect(complaints).toEqual([]);
 });
 
