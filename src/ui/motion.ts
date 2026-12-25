@@ -1,16 +1,16 @@
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Takes something away, after it had its moment to fade. */
-export function leave(node: Element): void {
+/** Takes something away, after it had its moment to fade. `remove` is for what has to be let go of in another way. */
+export function leave(node: Element, remove = () => node.remove()): void {
   node.classList.add('rn-leaving');
-  gone(node);
+  gone(node, remove);
 }
 
 /** Removes a node once nothing about it moves any more. */
-export function gone(node: Element): void {
+export function gone(node: Element, remove = () => node.remove()): void {
   const moving = node.getAnimations();
-  if (moving.length === 0) node.remove();
-  else void Promise.allSettled(moving.map((animation) => animation.finished)).then(() => node.remove());
+  if (moving.length === 0) remove();
+  else void Promise.allSettled(moving.map((animation) => animation.finished)).then(remove);
 }
 
 /** The time and the curve that the style sheet uses for the menu, so that both edges move as one. */

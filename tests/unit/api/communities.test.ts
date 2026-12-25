@@ -57,13 +57,38 @@ describe('the ranks of a community', () => {
 describe('the communities that you asked to join', () => {
   it('reads them and skips odd ones', async () => {
     const { api, asked, wait } = setup({ [PENDING]: { data: [{ id: 1, name: 'Club', memberCount: 3 }, { id: 2 }] } });
-    expect(await api.communities.pending()).toEqual([{ id: 1, name: 'Club', memberCount: 3 }]);
+    expect(await api.communities.pending()).toEqual([
+      { id: 1, name: 'Club', memberCount: 3, description: '', owner: null, publicEntryAllowed: false },
+    ]);
     wait(MINUTE - 1);
     await api.communities.pending();
     expect(asked()).toEqual(['GET https://groups.roblox.com/v1/user/groups/pending']);
     wait(1);
     await api.communities.pending();
     expect(asked()).toHaveLength(2);
+  });
+});
+
+describe('a community', () => {
+  const read = async (extra: object) => {
+    const { api } = setup({ 'groups /v1/groups/7': { id: 7, name: 'Club', memberCount: 3, ...extra } });
+    return api.communities.get(7);
+  };
+
+  it('comes with its description, its owner and whether anyone may join', async () => {
+    const owner = { userId: 5, displayName: 'Ann', username: 'ann' };
+    expect(await read({ description: 'We build.', owner, publicEntryAllowed: true })).toMatchObject({
+      description: 'We build.',
+      owner: { userId: 5, displayName: 'Ann' },
+      publicEntryAllowed: true,
+    });
+  });
+
+  it.each([
+    ['it was left behind', { description: null, owner: null, publicEntryAllowed: null }],
+    ['Roblox says odd things', { description: 1, owner: { displayName: 'Ann' }, publicEntryAllowed: 'yes' }],
+  ])('has no description, no owner and is closed when %s', async (_, extra) => {
+    expect(await read(extra)).toMatchObject({ description: '', owner: null, publicEntryAllowed: false });
   });
 });
 

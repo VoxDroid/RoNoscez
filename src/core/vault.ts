@@ -183,6 +183,8 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
     items: new Cell(area, 'items', few(item, 24), [], history),
     rows: new Cell(area, 'rows', arrangement, { order: [], hidden: [] }, chosen),
     menu: new Cell(area, 'menu', arrangement, { order: [], hidden: [] }, chosen),
+    /** The parts of pages that are left out, by the kind of page. */
+    tidy: new Cell(area, 'tidy', record(few(name, 100)), {}, chosen),
     /** Folders in the list of your communities. */
     folders: new Cell(area, 'folders', few(folder, MOST_FOLDERS), [], chosen),
     /** How the pages were left: the menu folded, the communities sorted. */

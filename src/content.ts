@@ -6,13 +6,13 @@ import { Runtime } from './core/runtime.ts';
 import { Settings } from './core/settings.ts';
 import { createVault } from './core/vault.ts';
 import { Watcher } from './core/watch.ts';
-import { standStill } from './features/appearance/marks.ts';
+import { betweenPages } from './features/appearance/marks.ts';
 import { features } from './features/index.ts';
 import { toast } from './ui/overlays.ts';
 
 async function start(): Promise<void> {
   const { signal } = new AbortController();
-  standStill(signal);
+  betweenPages(signal);
   // Looked up now, because after an update of the extension this is no longer possible.
   const notSaved = t('notSaved');
   const vault = createVault(chrome.storage.local, {

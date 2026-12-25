@@ -28,6 +28,7 @@ const catalog = {
   developerProducts: { section: 'experiences', pages: ['experience'], on: true, options: {} },
   experiencePlaces: { section: 'experiences', pages: ['experience'], on: true, options: {} },
   badgeFacts: { section: 'experiences', pages: ['badge'], on: true, options: {} },
+  badgePeek: { section: 'experiences', pages: 'all', on: true, options: {} },
   serverBrowser: {
     section: 'servers',
     pages: ['experience'],
@@ -93,6 +94,7 @@ const catalog = {
   transactions: { section: 'marketplace', pages: ['transactions'], on: true, options: {} },
   exactRobux: { section: 'marketplace', pages: 'all', on: true, options: {} },
   communityFacts: { section: 'communities', pages: ['community'], on: true, options: {} },
+  communityPeek: { section: 'communities', pages: 'all', on: true, options: {} },
   communityList: {
     section: 'communities',
     pages: ['community', 'communities'],
@@ -105,6 +107,12 @@ const catalog = {
   communityFriends: { section: 'communities', pages: ['community'], on: true, options: {} },
   sideBar: { section: 'appearance', pages: 'all', on: true, options: { peek: { type: 'toggle', default: true } } },
   menuEntries: { section: 'appearance', pages: 'all', on: true, options: {} },
+  headStart: {
+    section: 'appearance',
+    pages: 'all',
+    on: true,
+    options: { fetch: { type: 'toggle', default: true }, shapes: { type: 'toggle', default: true } },
+  },
   motion: {
     section: 'appearance',
     pages: 'all',
@@ -125,6 +133,7 @@ const catalog = {
       black: { type: 'toggle', default: false },
     },
   },
+  tidyPages: { section: 'appearance', pages: 'all', on: true, options: {} },
   declutter: {
     section: 'appearance',
     pages: 'all',

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { KEPT } from '../../../../src/features/home/charts.ts';
+import { KEPT, SETTLED } from '../../../../src/features/home/charts.ts';
 import { $, $$, byName, choose, page, run, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 import { experience, saveElsewhere } from './fixtures.ts';
@@ -529,6 +529,195 @@ describe('charts that take their time or fail', () => {
     await type('cafe');
     stop();
     await rest();
+    expect($$('.rn-finder, .rn-results')).toHaveLength(0);
+    expect(finding()).toBe(false);
+    expect(errors).toEqual([]);
+  });
+});
+
+describe('one long list, such as Continue', () => {
+  const CONTINUE = 'https://www.roblox.com/charts/v2/Continue';
+  const VOTES = 'games /v1/games/votes';
+
+  const votes = (call: { url: URL }) => ({
+    data: (call.url.searchParams.get('universeIds') ?? '').split(',').map((id) => ({ id: Number(id), upVotes: 9, downVotes: 1 })),
+  });
+  const listRoutes = (extra: Record<string, unknown> = {}) => ({ [GAMES]: answer, [VOTES]: votes, ...extra });
+
+  /** A card as Roblox draws it there. It arrives on its own, so that the watcher sees it in happy-dom too. */
+  function addCard(id: number | string, name: string, href = `/games/${Number(id) * 10}/x`, classes = ''): void {
+    const holder = document.createElement('li');
+    holder.className = 'game-card';
+    $('.game-sort-detail-grid-container ul').append(holder);
+    holder.insertAdjacentHTML(
+      'beforeend',
+      `<a class="game-card-link ${classes}" id="${id}" href="https://www.roblox.com${href}"></a>`,
+    );
+    $('a', holder).insertAdjacentHTML('beforeend', '<div class="game-card-name"></div>');
+    $('.game-card-name', holder).textContent = name;
+  }
+
+  async function openList(
+    cards: [number, string][] = [
+      [1, 'Obby Tower'],
+      [2, 'Cafe Tycoon'],
+    ],
+    over = listRoutes(),
+  ) {
+    page(
+      '<div class="game-sort-detail-container"><h1>Continue</h1><div class="game-sort-detail-grid-container"><ul></ul></div></div>',
+    );
+    for (const [id, name] of cards) addCard(id, name);
+    const running = await run('chartFinder', CONTINUE, over);
+    await rest();
+    return running;
+  }
+
+  const settle = () => vi.advanceTimersByTimeAsync(SETTLED + 100);
+
+  it('is under its heading, and leaves the list of Roblox alone until something is asked', async () => {
+    const { roblox, errors } = await openList();
+    expect($('.game-sort-detail-container > h1').nextElementSibling?.matches('.rn-finder')).toBe(true);
+    expect(box().placeholder).toBe('Find in this list');
+    expect(results().hidden).toBe(true);
+    expect(finding()).toBe(false);
+    expect($('option[value="place"]', byName('Sort by')).textContent).toBe('As Roblox has it');
+    expect(roblox.to(SORTS)).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('finds what is on the page, with what Roblox says about each', async () => {
+    await openList();
+    await type('obby');
+    expect(finding()).toBe(true);
+    expect(names()).toEqual(['Obby Tower']);
+    expect(note()).toBe('1 of 2 experiences');
+    expect($('.rn-found a').getAttribute('href')).toBe('/games/10/experience');
+    expect($$('.rn-card-lines p span').map(textOf)).toEqual(['90%', '1.2K']);
+    expect($$('.rn-card-lines small').map(textOf)).toEqual(['Adventure', 'Updated 3 hours ago']);
+    await type('');
+    await pick('Sort by', 'name');
+    expect(names()).toEqual(['Cafe Tycoon', 'Obby Tower']);
+    await pick('Sort by', 'place');
+    expect(results().hidden).toBe(true);
+  });
+
+  it('lists a card without a name too', async () => {
+    await openList([]);
+    addCard(1, 'Obby Tower');
+    $('.game-card-name').remove();
+    await settle();
+    await pick('Sort by', 'name');
+    expect(names()).toEqual(['']);
+  });
+
+  it('counts each experience once, and leaves out paid and unclear cards', async () => {
+    await openList();
+    addCard(1, 'Obby Tower');
+    addCard(3, 'Paid for', '/games/30/x', 'sponsored-card');
+    addCard('odd', 'No number', '/games/40/x');
+    addCard(5, 'No place', '/somewhere');
+    await settle();
+    await type('o');
+    expect(note()).toBe('2 of 2 experiences');
+  });
+
+  it('takes in the cards that Roblox adds, while the focus stays in the box', async () => {
+    const { roblox } = await openList();
+    box().focus();
+    await type('c');
+    expect(names()).toEqual(['Cafe Tycoon']);
+    addCard(3, 'Castle');
+    await settle();
+    expect(names()).toEqual(['Cafe Tycoon', 'Castle']);
+    expect(note()).toBe('2 of 3 experiences');
+    expect(document.activeElement).toBe(box());
+    const asked = roblox.calls.length;
+    // The same card drawn again is nothing new.
+    addCard(3, 'Castle');
+    await settle();
+    expect(roblox.calls).toHaveLength(asked);
+  });
+
+  it('keeps the later cards when an earlier answer comes late', async () => {
+    const late = later();
+    let held = true;
+    const { errors } = await openList(
+      [[1, 'Obby Tower']],
+      listRoutes({ [VOTES]: (call: { url: URL }) => (held ? late.promise : votes(call)) }),
+    );
+    held = false;
+    $('.game-sort-detail-grid-container li').remove();
+    addCard(2, 'Cafe Tycoon');
+    await settle();
+    await type('o');
+    expect(names()).toEqual(['Cafe Tycoon']);
+    expect(note()).toBe('1 of 1 experiences');
+    late.give({ data: [] });
+    await rest();
+    expect(note()).toBe('1 of 1 experiences');
+    expect(names()).toEqual(['Cafe Tycoon']);
+    expect(errors).toEqual([]);
+  });
+
+  it('waits for the first card', async () => {
+    const { roblox } = await openList([]);
+    await type('obby');
+    expect(names()).toEqual([]);
+    expect(roblox.calls).toHaveLength(0);
+    addCard(1, 'Obby Tower');
+    await settle();
+    expect(names()).toEqual(['Obby Tower']);
+  });
+
+  it('shows that it loads while Roblox is answering', async () => {
+    const late = later();
+    await openList([[1, 'Obby Tower']], listRoutes({ [VOTES]: () => late.promise }));
+    await type('obby');
+    expect($$('.rn-results .rn-skeleton')).toHaveLength(1);
+    late.give({ data: [] });
+    await rest();
+    expect(names()).toEqual(['Obby Tower']);
+  });
+
+  it('lists by name alone what Roblox says nothing about', async () => {
+    const { errors } = await openList([[1, 'Obby Tower']], listRoutes({ [GAMES]: status(500), [VOTES]: status(500) }));
+    await type('obby');
+    expect(names()).toEqual(['Obby Tower']);
+    expect($$('.rn-card-lines small').map(textOf)).toEqual(['']);
+    expect($$('.rn-card-lines p span').map(textOf)).toEqual(['0']);
+    expect(errors).toEqual([]);
+  });
+
+  it('keeps what was looked for apart from all charts', async () => {
+    sessionStorage.setItem(KEPT, JSON.stringify({ text: 'x' }));
+    await openList();
+    expect(box().value).toBe('');
+    await type('cafe');
+    expect(JSON.parse(sessionStorage.getItem(`${KEPT}:Continue`) ?? 'null')).toMatchObject({ text: 'cafe' });
+    expect(kept()).toEqual({ text: 'x' });
+    await press(byName('Clear'));
+    expect(sessionStorage.getItem(`${KEPT}:Continue`)).toBeNull();
+  });
+
+  it('keeps names that look like markup as text', async () => {
+    const name = '<img src=x onerror=alert(1)>';
+    await openList([[1, name]]);
+    await type('img');
+    expect(names()).toEqual([name]);
+    expect($$('.rn-found .game-card-name img')).toHaveLength(0);
+  });
+
+  it('is gone when turned off, also while cards are settling and Roblox is answering', async () => {
+    const late = later();
+    const { roblox, errors } = await openList([[1, 'Obby Tower']], listRoutes({ [VOTES]: () => late.promise }));
+    await type('obby');
+    addCard(2, 'Cafe Tycoon');
+    await vi.advanceTimersByTimeAsync(10);
+    await saveElsewhere({ settings: { chartFinder: { on: false } } });
+    late.give({ data: [] });
+    await settle();
+    expect(roblox.to(GAMES)).toHaveLength(1);
     expect($$('.rn-finder, .rn-results')).toHaveLength(0);
     expect(finding()).toBe(false);
     expect(errors).toEqual([]);

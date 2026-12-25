@@ -24,7 +24,14 @@ describe('communities', () => {
       'groups /v2/groups': { data: [{ created: ISO }] },
       'games /v2/groups/7/games': twoPages(work(1), { ...work(2), placeVisits: 9 }),
     });
-    expect(await api.communities.get(7)).toEqual({ id: 7, name: 'Roblox', memberCount: 5 });
+    expect(await api.communities.get(7)).toEqual({
+      id: 7,
+      name: 'Roblox',
+      memberCount: 5,
+      description: '',
+      owner: null,
+      publicEntryAllowed: false,
+    });
     expect(await api.communities.created(7)).toBe(TIME);
     const { data, complete } = await api.communities.experiences(7);
     expect(complete).toBe(true);
@@ -179,6 +186,18 @@ describe('items', () => {
         { itemType: 'Bundle', id: 2 },
       ],
     });
+  });
+
+  it('asks about a hundred at a time, and keeps the answers in order', async () => {
+    const { api, roblox } = setup({
+      'catalog /v1/catalog/items/details': (call: Call) => ({
+        data: (call.body as { items: { id: number }[] }).items.map(({ id }) => ({ ...base, id })),
+      }),
+    });
+    const wanted = Array.from({ length: 201 }, (_, index) => ({ id: index + 1, type: 'Asset' as const }));
+    const found = await api.items.many(wanted);
+    expect(found.map(({ id }) => id)).toEqual(wanted.map(({ id }) => id));
+    expect(roblox.calls.map((call) => (call.body as { items: unknown[] }).items.length)).toEqual([100, 100, 1]);
   });
 
   it('reads when it changed and sorts its history', async () => {
@@ -530,9 +549,9 @@ describe('users', () => {
     expect(await api.users.communities(5)).toEqual([{ id: 7, name: 'Club', memberCount: 0, role: 'Member', rank: 0 }]);
     expect(await api.users.owns(5, 'Bundle', 9)).toBe(true);
     expect(await api.users.shelves(5)).toEqual([
-      { id: 41, name: 'Hair' },
-      { id: 8, name: 'Accessories: Head' },
-      { id: 42, name: 'Accessories: Face' },
+      { id: 41, group: 'Hair', name: 'Hair' },
+      { id: 8, group: 'Accessories', name: 'Head' },
+      { id: 42, group: 'Accessories', name: 'Face' },
     ]);
     expect(await api.users.inventory(5, 8, 5)).toEqual({
       data: [
@@ -567,7 +586,7 @@ describe('users', () => {
         enabled: true,
         created: ISO,
         statistics: { pastDayAwardedCount: 1, awardedCount: 2, winRatePercentage: 0.5 },
-        awardingUniverse: { name: 'Tower', rootPlaceId: 4 },
+        awardingUniverse: { id: 2, name: 'Tower', rootPlaceId: 4, secret: 1 },
       },
     });
     expect(await api.experiences.products(9)).toEqual({
@@ -578,6 +597,17 @@ describe('users', () => {
       complete: true,
     });
     expect(await api.experiences.badge(3)).toMatchObject({ created: TIME, enabled: true, statistics: { awardedCount: 2 } });
+    expect((await api.experiences.badge(3)).awardingUniverse).toEqual({ id: 2, name: 'Tower', rootPlaceId: 4 });
+  });
+
+  it.each([
+    ['is not named, as in the badges of one experience', undefined],
+    ['is only half named', { name: 'Tower', rootPlaceId: 4 }],
+  ])('reads a badge whose experience %s', async (_, awardingUniverse) => {
+    const statistics = { pastDayAwardedCount: 1, awardedCount: 2, winRatePercentage: 0.5 };
+    const badge = { id: 3, displayName: 'First', enabled: true, created: ISO, statistics, awardingUniverse };
+    const { api } = setup({ 'badges /v1/badges/3': badge });
+    expect((await api.experiences.badge(3)).awardingUniverse).toBeNull();
   });
 
   it('reads the minutes of this week', async () => {

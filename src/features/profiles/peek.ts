@@ -69,15 +69,12 @@ interface Person {
   playing?: boolean;
 }
 
-/**
- * Everything about a person in one card: at once what is known here, and the
- * rest when Roblox answers. `ready` waits before anything is asked.
- */
+/** Everything about a person in one card: at once what is known here, and the rest when Roblox answers. */
 async function person(
-  { api, vault, isOn, signal }: Context<'personPeek'>,
+  { api, isOn, signal }: Context<'personPeek'>,
+  known: Promise<Seen>,
   { id, from, playing = false }: Person,
   show: Show,
-  ready: Promise<unknown> = Promise.resolve(),
 ): Promise<void> {
   const me = currentUser();
   // Undefined is on its way, and null is not coming.
@@ -85,20 +82,11 @@ async function person(
   let counts: Awaited<ReturnType<typeof api.users.counts>> | null | undefined;
   let insight: Awaited<ReturnType<typeof api.users.insight>> | undefined;
   const asked = [
-    answered(
-      ready.then(() => api.users.get(id, signal)),
-      (value) => (user = value),
-    ),
-    answered(
-      ready.then(() => api.users.counts(id, signal)),
-      (value) => (counts = value),
-    ),
-    answered(
-      ready.then(() => (me ? api.users.insight(id) : null)),
-      (value) => (insight = value),
-    ),
+    answered(api.users.get(id, signal), (value) => (user = value)),
+    answered(api.users.counts(id, signal), (value) => (counts = value)),
+    answered(me ? api.users.insight(id) : Promise.resolve(null), (value) => (insight = value)),
   ];
-  const seen = await vault.seen.get();
+  const seen = await known;
   const friend = me ? sighting(seen, me, id) : undefined;
   const { name, face } = already(from);
 
@@ -109,7 +97,7 @@ async function person(
   const more = h('div');
   const update = () => {
     fill(title, (!user && name) || value(user, ({ displayName }) => displayName));
-    fill(handle, user !== null && value(user, ({ name: known }) => `@${known}`));
+    fill(handle, user !== null && value(user, ({ name: short }) => `@${short}`));
     const isFriend = me && (insight?.friendsSince || friend);
     fill(more, [
       isFriend && !playing && isOn('lastOnline') && presence(seen, me, id),
@@ -130,7 +118,7 @@ async function person(
     h(
       'div',
       { class: 'rn-peek-person' },
-      picture(face ? Promise.resolve(face) : api.thumbnails.get('AvatarHeadShot', id), 'round'),
+      picture(face ?? api.thumbnails.get('AvatarHeadShot', id), 'round'),
       h('div', {}, title, handle),
     ),
     more,
@@ -141,12 +129,17 @@ async function person(
 
 /** The menu that Roblox opens under a friend on Home, with its buttons. */
 const MENU = '.friend-tile-dropdown';
-/** Someone who passes over a row of friends does not want to know about all of them. */
-export const REST = 80;
+/** Someone who passes over a row of friends does not want to see all of them. */
+export const REST = 70;
 
 /** A small window about a person, without opening their profile. */
 export const personPeek: Run<'personPeek'> = (context) => {
-  const { signal, each } = context;
+  const { vault, signal, each } = context;
+  // Kept at hand: reading it again for every card would make each of them late.
+  let known = vault.seen.get();
+  vault.seen.onChange((seen) => {
+    known = Promise.resolve(seen);
+  }, signal);
   // One listener for all of them: Roblox makes a new menu each time the pointer comes to a friend.
   signal.addEventListener('abort', () => {
     for (const card of document.querySelectorAll('.rn-peek-in')) card.remove();
@@ -165,14 +158,16 @@ export const personPeek: Run<'personPeek'> = (context) => {
     const tile = over;
     const found = personAt(tile);
     if (!tile || !found) return;
+    // On the way over many friends, nothing appears and nothing is worked out. It would only trail behind the pointer.
+    menu.classList.add('rn-resting');
+    await new Promise((resolve) => setTimeout(resolve, REST));
+    menu.classList.remove('rn-resting');
+    if (!menu.isConnected || signal.aborted) return;
     const card = h('div', { class: 'rn rn-peek-in' });
-    const rest = new Promise<void>((resolve, reject) => {
-      setTimeout(() => (menu.isConnected && !signal.aborted ? resolve() : reject(new Error('Passed by'))), REST);
-    });
     const playing = menu.querySelector('.friend-presence-info') !== null;
     menu.prepend(card);
     // The buttons of Roblox still work when nothing is known.
-    await person(context, { id: found.id, from: tile, playing }, (content) => content && fill(card, content), rest).catch(() =>
+    await person(context, known, { id: found.id, from: tile, playing }, (content) => content && fill(card, content)).catch(() =>
       card.remove(),
     );
   });
@@ -181,7 +176,7 @@ export const personPeek: Run<'personPeek'> = (context) => {
       find: personAt,
       draw: async ({ id, link, tile }, show) => {
         if (tile && document.querySelector(MENU)) return;
-        await person(context, { id, from: tile ?? link }, show);
+        await person(context, known, { id, from: tile ?? link }, show);
       },
     },
     signal,

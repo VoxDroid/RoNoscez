@@ -14,6 +14,7 @@ In your browser, in the extension's own storage. Websites cannot open it:
 | Settings that differ from the defaults                                   | when you change them                                                                |
 | Pinned and hidden experiences, order of the rows on Home and of the menu | when you choose them                                                                |
 | Whether the menu is folded, order and folders of your communities        | when you change them                                                                |
+| The parts of pages that you hide                                         | when you choose them                                                                |
 | Private notes                                                            | when you write them                                                                 |
 | The last servers you joined through RoNoscez                             | when you join; can be turned off                                                    |
 | The last items you looked at                                             | when you open an item; can be turned off                                            |
@@ -55,6 +56,10 @@ sign-in, just like those of the website, because some answers depend on who you
 are. Pictures come from `rbxcdn.com`, which is also Roblox. An answer that points
 to another address is not followed. What Roblox does with requests is described in
 [Roblox's privacy policy](https://www.roblox.com/info/privacy).
+
+While the pointer rests on a link to a page of Roblox, your browser may fetch that
+page ahead, with your sign-in, as if you had opened it. Its scripts do not run
+until you go there. _Faster pages_ turns this off.
 
 It sends no changes to your account. What you press in _Up to 10 accessories_ is
 passed to Roblox's own avatar editor, which saves it as always. A table that you save from _Lifetime

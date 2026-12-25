@@ -38,6 +38,8 @@ const badge = obj({
   enabled: bool,
   created: date,
   statistics: obj({ pastDayAwardedCount: num, awardedCount: num, winRatePercentage: num }),
+  /** The experience that it is from. Lists of the badges of one do not repeat it. */
+  awardingUniverse: or(obj({ id, name: str, rootPlaceId: id }), null),
 });
 
 const product = obj({ ProductId: id, DisplayName: str, PriceInRobux: maybe(num), IsForSale: bool });

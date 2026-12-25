@@ -2,7 +2,15 @@ import type { Http } from '../core/http.ts';
 import { bool, date, type Infer, id, num, obj, or, some, str } from '../core/schema.ts';
 import { allPages, HOUR, MINUTE, pageOf, url } from './shared.ts';
 
-const community = obj({ id, name: str, memberCount: num });
+const community = obj({
+  id,
+  name: str,
+  memberCount: num,
+  description: or(str, ''),
+  /** Communities that were left behind have none. */
+  owner: or(obj({ userId: id, displayName: str }), null),
+  publicEntryAllowed: or(bool, false),
+});
 const work = obj({ id, name: str, rootPlace: obj({ id }), placeVisits: or(num, 0), created: date, updated: date });
 
 const rank = obj({ name: str, rank: num, memberCount: or(num, 0), isBase: or(bool, false) });

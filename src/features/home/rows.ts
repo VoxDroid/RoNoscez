@@ -37,7 +37,20 @@ export function findRows(parent: Element): Row[] {
   for (const element of parent.children) {
     const title = titlesIn(element)[0];
     const name = title && withoutCount(title.textContent);
-    if (!name || rows.has(name)) continue;
+    if (!name) continue;
+    const before = rows.get(name);
+    if (before) {
+      // Roblox shows the first two lines of a long row, and the rest of it below everything else. It is one row, and
+      // because it has no end, the others are easier to reach above it.
+      rows.delete(name);
+      rows.set(name, {
+        ...before,
+        element: element as HTMLElement,
+        also: [...(before.also ?? []), before.element],
+        paid: before.paid || isPaid(element),
+      });
+      continue;
+    }
     const [label = name, ...rest] = piecesOf(title).map(withoutCount).filter(Boolean);
     rows.set(name, {
       name,
@@ -61,6 +74,7 @@ export const homeRows: Run<'homeRows'> = async ({ vault, signal, each, place, fi
     parentNow: () => rowsParent(document.querySelector('#HomeContainer') ?? anchor) as HTMLElement,
     findRows,
   });
+  soon();
   // Roblox adds rows while the page is scrolled.
   each(`#HomeContainer :is(${TITLES})`, soon);
   place(

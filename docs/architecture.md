@@ -12,7 +12,7 @@ flowchart LR
   subgraph content["content.js (isolated)"]
     router["router"] --> runtime["runtime"]
     settings["settings"] --> runtime
-    runtime --> features["58 features"]
+    runtime --> features["62 features"]
     features --> ui["ui kit"]
     features --> api["api"] --> http["http"]
     features --> watcher["watcher"]
@@ -120,6 +120,18 @@ rest of RoNoscez through events of the document, and check whatever arrives ther
 Styles depend on marks on `<html>`, such as `data-rn-motion`. Roblox sometimes builds
 its whole page anew and takes away what it did not put there, so
 [`root.ts`](../src/core/root.ts) puts the marks back.
+
+## From page to page
+
+Roblox loads a new page for most links. Its header comes in pieces and its menu
+after that, so for a moment a new page is empty. `content.css` asks the browser for
+a view transition and gives the header and the menu names of their own: the old
+ones stay in sight, and [`marks.ts`](../src/features/appearance/marks.ts) ends that
+as soon as the new ones are complete, or after 1.6 seconds. In this time a browser
+lets no press through to the page, so a press ends it at once, and one on a link
+is passed on. [`ahead.ts`](../src/features/appearance/ahead.ts) tells the browser
+which pages it may fetch before they are opened, and never those that do something
+when they are, such as signing out.
 
 ## Looking like Roblox
 

@@ -475,6 +475,10 @@
   animation: rn-appear 200ms var(--rn-ease);
 }
 
+.rn .rn-picture img.rn-still {
+  animation: none;
+}
+
 .rn-toast {
   position: fixed;
   z-index: 100000;

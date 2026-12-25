@@ -15,6 +15,8 @@ export interface Row {
   /** Some of the pictures in it, by which people know it. */
   pictures?: () => string[];
   element: HTMLElement;
+  /** Earlier parts of the same row. Roblox splits one up, and shows its title twice. */
+  also?: HTMLElement[];
   /** Somebody paid for it, so Roblox's rules do not let an extension hide it. */
   paid: boolean;
 }
@@ -65,26 +67,28 @@ export async function arranger({ cell, title, signal, parentNow, findRows }: Arr
   const clear = () => {
     for (const element of touched) {
       element.style.removeProperty('order');
-      element.classList.remove('rn-row-off', 'rn-home-rows');
+      element.classList.remove('rn-row-off', 'rn-home-rows', 'rn-row-again');
     }
     touched = [];
   };
   /** Only styles change. Moving the elements themselves would confuse Roblox's own code. */
   const apply = () => {
     clear();
-    if (saved.order.length + saved.hidden.length === 0) return;
     const parent = parentNow();
     if (!parent) return;
     const rows = findRows(parent);
+    const split = rows.some(({ also }) => also?.length);
+    if (saved.order.length + saved.hidden.length === 0 && !split) return;
     const byName = new Map(rows.map((row) => [row.name, row]));
     const arranged = arrangeNames(
       rows.map((row) => row.name),
       saved.order,
     );
-    const slots = new Map(rows.map((row, index) => [row.element, byName.get(arranged[index] as string)]));
+    const children = [...parent.children] as HTMLElement[];
+    const places = rows.map((row) => row.element).sort((a, b) => children.indexOf(a) - children.indexOf(b));
+    const slots = new Map(places.map((place, index) => [place, byName.get(arranged[index] as string)]));
     parent.classList.add('rn-home-rows');
     touched.push(parent);
-    const children = [...parent.children] as HTMLElement[];
     for (const [index, child] of children.entries()) {
       const row = slots.get(child);
       const element = row?.element ?? child;
@@ -92,10 +96,20 @@ export async function arranger({ cell, title, signal, parentNow, findRows }: Arr
       element.classList.toggle('rn-row-off', row !== undefined && !row.paid && saved.hidden.includes(row.name));
       touched.push(element);
     }
+    // All parts of a row are together, under one title.
+    for (const { element, also = [] } of rows) {
+      element.classList.toggle('rn-row-again', also.length > 0);
+      for (const part of also) {
+        part.style.order = element.style.order;
+        part.classList.toggle('rn-row-off', element.classList.contains('rn-row-off'));
+        touched.push(part);
+      }
+    }
     // What RoNoscez adds below a row belongs to it, and goes where it goes.
+    const parts = new Set(rows.flatMap(({ also = [] }) => also));
     let above: HTMLElement | null = null;
     for (const child of children) {
-      if (!child.matches('.rn')) above = slots.has(child) ? child : null;
+      if (!child.matches('.rn')) above = slots.has(child) || parts.has(child) ? child : null;
       else if (above) child.style.order = above.style.order;
     }
   };

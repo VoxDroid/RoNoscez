@@ -64,8 +64,12 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
         ['tiles', 4],
       ],
       badgeFacts: [
-        [72, 542, 472, 46],
-        ['facts', 4],
+        [72, 542, 300, 46],
+        ['facts', 3],
+      ],
+      badgePeek: [
+        [384, 542, 160, 46],
+        ['lines', 3],
       ],
     },
   },
@@ -267,7 +271,7 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
       [196, 40, 348, 98],
       [196, 154, 150, 12],
       [196, 176, 220, 8],
-      [196, 424, 348, 160],
+      [196, 424, 168, 160],
     ],
     parts: {
       communityList: [
@@ -291,6 +295,10 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
         ['faces', 4],
       ],
       communityMember: [[376, 338, 168, 72], ['field']],
+      communityPeek: [
+        [376, 424, 168, 160],
+        ['lines', 6],
+      ],
     },
   },
   appearance: {
@@ -298,7 +306,6 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
     roblox: [
       [166, 126, 130, 12],
       [166, 328, 120, 12],
-      [166, 352, 378, 116],
     ],
     parts: {
       sideBar: [[16, 40, 134, 28], ['button']],
@@ -317,6 +324,14 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
       motion: [
         [166, 152, 378, 160],
         ['tiles', 3],
+      ],
+      headStart: [
+        [166, 352, 183, 116],
+        ['tiles', 2],
+      ],
+      tidyPages: [
+        [361, 352, 183, 116],
+        ['lines', 5],
       ],
       theme: [
         [16, 484, 256, 100],

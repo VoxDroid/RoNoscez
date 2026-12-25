@@ -25,14 +25,18 @@ import { button, searchBox, select } from '../../ui/controls.ts';
 import { icon } from '../../ui/icons.ts';
 import { empty, failure, skeleton } from '../../ui/layout.ts';
 import { picture } from '../../ui/picture.ts';
+import { rating } from '../experiences/facts.ts';
+import { isPaid } from './card.ts';
 
 const STEP = 60;
+/** After this long without a new card, Roblox is done with the list for now. */
+export const SETTLED = 300;
 /** Where a search is kept for as long as the tab is open, so that it is still there on the way back from an experience. */
 export const KEPT = 'ronoscez:charts';
 
-function kept(): Wish {
+function kept(key: string): Wish {
   try {
-    return wish(JSON.parse(sessionStorage.getItem(KEPT) ?? ''));
+    return wish(JSON.parse(sessionStorage.getItem(key) ?? ''));
   } catch {
     return ANYTHING;
   }
@@ -41,12 +45,25 @@ function kept(): Wish {
 /** Which chart the page is about, or an empty text for all of them. */
 const chartOf = (path: string) => /\/charts\/([\w-]+)/.exec(path)?.[1] ?? '';
 
-/** Finds experiences in all charts at once, in the filters that Roblox has there. */
-export const chartFinder: Run<'chartFinder'> = async ({ api, signal, place, first }) => {
+/** The cards that are on the page. Roblox has all of them there, but not much written on them. */
+function cardsOnPage(): Pick<Found, 'universeId' | 'placeId' | 'name'>[] {
+  return [...document.querySelectorAll<HTMLAnchorElement>('.game-sort-detail-container a.game-card-link[id]')].flatMap((link) => {
+    const [universeId, placeId] = [Number(link.id), Number(/\/games\/(\d+)/.exec(link.pathname)?.[1])];
+    if (isPaid(link) || !Number.isSafeInteger(universeId) || !Number.isSafeInteger(placeId)) return [];
+    return [{ universeId, placeId, name: link.querySelector('.game-card-name')?.textContent?.trim() ?? '' }];
+  });
+}
+
+/** Finds experiences in all charts at once, in the filters that Roblox has there, or in one long list such as Continue. */
+export const chartFinder: Run<'chartFinder'> = async ({ api, page, signal, place, each, first }) => {
   // Roblox's own search looks alike and has nothing to filter.
   if (!location.pathname.includes('/charts')) return;
-  const anchor = await first('.filters-container');
-  let looking = kept();
+  /** The page behind "See All" on Home: one long list, such as Continue. */
+  const { list: single } = page as { list?: string };
+  const anchor = await first(single ? '.game-sort-detail-container > h1' : '.filters-container');
+  /** What is looked for in one list has nothing to do with another one. */
+  const key = single ? `${KEPT}:${single}` : KEPT;
+  let looking = kept(key);
   let all: Found[] = [];
   /** Which charts were asked for last, or an empty text when that failed. */
   let asked = '';
@@ -82,7 +99,6 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, signal, place, firs
   const card = (entry: Found) => {
     const { universeId, placeId, name, playing, rating, genre, maturity } = entry;
     const details = more.get(universeId);
-    const best = entry.in[0] as Found['in'][number];
     const news: Partial<Record<Wish['order'], string>> = details
       ? {
           visits: t('visitsCount', short(details.visits)),
@@ -92,8 +108,11 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, signal, place, firs
         }
       : {};
     const time = looking.time === 'today' || looking.time === 'week' ? 'updated' : 'newest';
+    const [best] = entry.in;
     const third =
-      news[looking.order] || (looking.time !== 'any' && news[time]) || (best.chart && t('placeIn', full(best.place), best.chart));
+      news[looking.order] ||
+      (looking.time !== 'any' && news[time]) ||
+      (best ? best.chart && t('placeIn', full(best.place), best.chart) : news.updated);
     return h(
       'li',
       { class: 'list-item game-card game-tile' },
@@ -208,8 +227,8 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, signal, place, firs
     looking = { ...looking, ...part };
     limit = STEP;
     try {
-      if (isAnything(looking)) sessionStorage.removeItem(KEPT);
-      else sessionStorage.setItem(KEPT, JSON.stringify(looking));
+      if (isAnything(looking)) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, JSON.stringify(looking));
     } catch {
       // Then it is not there on the way back.
     }
@@ -229,7 +248,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, signal, place, firs
     },
   });
   // Stays in the page while the rest is drawn anew, so that typing is not cut off.
-  const search = searchBox(t('findInCharts'), (text) => change({ text }));
+  const search = searchBox(t(single ? 'findInList' : 'findInCharts'), (text) => change({ text }));
   const input = search.querySelector('input') as HTMLInputElement;
   input.value = looking.text;
   controls.append(search);
@@ -281,14 +300,48 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, signal, place, firs
       choice(
         'order',
         t('sort'),
-        ORDERS.map((value) => ({ value, label: t(`order_${value}`) })),
+        ORDERS.map((value) => ({ value, label: single && value === 'place' ? t('asOnPage') : t(`order_${value}`) })),
       ),
       clear,
     ]);
   };
 
+  /** Asks about everything that is on the page, once there is something, and again when Roblox adds more. */
+  const loadList = async (): Promise<void> => {
+    // By their experiences, so that one that is there twice counts once.
+    const cards = [...new Map(cardsOnPage().map((card) => [card.universeId, card])).values()];
+    const wanted = cards.map(({ universeId }) => universeId).join();
+    if (cards.length === 0 || wanted === asked) return;
+    asked = wanted;
+    const found = await Promise.all(
+      cards.map(async ({ universeId, placeId, name }) => {
+        const [details, votes] = await Promise.all([
+          api.experiences.get(universeId).catch(() => null),
+          api.experiences.votes(universeId).catch(() => null),
+        ]);
+        if (details) more.set(universeId, details);
+        return {
+          universeId,
+          placeId,
+          name,
+          playing: details?.playing ?? 0,
+          rating: rating(votes),
+          genre: details?.genre_l1 ?? '',
+          maturity: '',
+          in: [],
+        };
+      }),
+    );
+    // Roblox can have added more while these were asked about. Then the later answer counts.
+    if (signal.aborted || wanted !== asked) return;
+    all = found;
+    ready = true;
+    await draw();
+  };
+
   /** Reads the charts for the device and the place that Roblox shows them for. */
   const load = async (): Promise<void> => {
+    if (single) return loadList();
     const query = new URLSearchParams(location.search);
     const [device, country] = [query.get('device') ?? 'computer', query.get('country') ?? 'all'];
     const chart = chartOf(location.pathname);
@@ -321,6 +374,15 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, signal, place, firs
   drawControls();
   place(finder, 'after', anchor);
   place(results, 'after', finder);
+  if (single) {
+    let timer: ReturnType<typeof setTimeout>;
+    // Roblox fills the list bit by bit.
+    each('.game-sort-detail-container a.game-card-link', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void load(), SETTLED);
+    });
+    signal.addEventListener('abort', () => clearTimeout(timer));
+  }
   onNavigate(() => void load(), signal);
   await load();
 };

@@ -1,16 +1,20 @@
 import type { Features } from '../core/runtime.ts';
+import { headStart } from './appearance/ahead.ts';
 import { settingsLink } from './appearance/link.ts';
 import { declutter, motion, streamerMode } from './appearance/marks.ts';
 import { menuEntries } from './appearance/menu.ts';
 import { sideBar } from './appearance/sidebar.ts';
 import { theme } from './appearance/theme.ts';
+import { tidyPages } from './appearance/tidy.ts';
 import { communityFacts } from './communities/facts.ts';
 import { communityFriends } from './communities/friends.ts';
 import { communityList } from './communities/list.ts';
 import { communityMember } from './communities/member.ts';
+import { communityPeek } from './communities/peek.ts';
 import { pendingCommunities } from './communities/pending.ts';
 import { communityRanks } from './communities/ranks.ts';
 import { badgeFacts } from './experiences/badge.ts';
+import { badgePeek } from './experiences/badgePeek.ts';
 import { experienceBadges } from './experiences/badges.ts';
 import { experienceFacts } from './experiences/facts.ts';
 import { friendsPlayed } from './experiences/friends.ts';
@@ -58,6 +62,7 @@ import { quickJoin } from './servers/quick.ts';
 
 /** The code behind every entry in the catalogue. The type makes sure none is missing. */
 export const features: Features = {
+  headStart,
   motion,
   wearMore,
   friendsPlaying,
@@ -77,6 +82,7 @@ export const features: Features = {
   communityRanks,
   communityList,
   sideBar,
+  tidyPages,
   tradeBalance,
   avatarSearch,
   inventorySearch,
@@ -85,6 +91,8 @@ export const features: Features = {
   sharedCommunities,
   developerProducts,
   badgeFacts,
+  badgePeek,
+  communityPeek,
   cardActions,
   cardPeek,
   communityFacts,

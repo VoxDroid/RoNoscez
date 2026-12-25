@@ -45,6 +45,9 @@ const copy = obj({ serialNumber: or(num, null), owner: or(obj({ id, type: oneOf(
 const point = obj({ value: num, date });
 const history = obj({ priceDataPoints: some(point), volumeDataPoints: some(point), recentAveragePrice: or(num, 0) });
 
+/** Roblox answers for this many at a time. */
+const MANY = 100;
+
 /** What Roblox writes for things that were never for sale, such as prizes. */
 const NEVER_SOLD = 1;
 
@@ -84,9 +87,13 @@ export function items(http: Http) {
       http.get(url('catalog', `/v1/catalog/items/${itemId}/details`, { itemType }), item, { ttl: MINUTE, signal }),
 
     async many(entries: { id: number; type: ItemType }[], signal?: AbortSignal): Promise<Item[]> {
-      if (entries.length === 0) return [];
-      const body = { items: entries.map((entry) => ({ itemType: entry.type, id: entry.id })) };
-      return (await http.post(url('catalog', '/v1/catalog/items/details'), body, obj({ data: some(item) }), { signal })).data;
+      const found: Item[] = [];
+      for (let start = 0; start < entries.length; start += MANY) {
+        const body = { items: entries.slice(start, start + MANY).map((entry) => ({ itemType: entry.type, id: entry.id })) };
+        const address = url('catalog', '/v1/catalog/items/details');
+        found.push(...(await http.post(address, body, obj({ data: some(item) }), { signal })).data);
+      }
+      return found;
     },
 
     /** The bundles that an asset is part of. */

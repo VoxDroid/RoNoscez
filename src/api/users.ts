@@ -53,6 +53,8 @@ export interface Membership {
 /** One kind of thing in an inventory. */
 export interface Shelf {
   id: number;
+  /** What it belongs to, such as "Accessories". */
+  group: string;
   name: string;
 }
 
@@ -223,7 +225,7 @@ export function users(http: Http) {
       return categories.flatMap(({ displayName, items }) =>
         items
           .filter((item) => item.type === 'AssetType' && !ELSEWHERE.has(item.id))
-          .map((item) => ({ id: item.id, name: items.length > 1 ? `${displayName}: ${item.displayName}` : displayName })),
+          .map((item) => ({ id: item.id, group: displayName, name: item.displayName })),
       );
     },
 

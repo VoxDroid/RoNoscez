@@ -152,6 +152,7 @@ it('keeps every kind of data under its own name, empty at first', async () => {
     items: [],
     rows: { order: [], hidden: [] },
     menu: { order: [], hidden: [] },
+    tidy: {},
     folders: [],
     view: { folded: false, communities: 'name' },
     friends: [],
@@ -313,6 +314,7 @@ describe('backup', () => {
       items: [],
       rows: { order: [], hidden: [] },
       menu: { order: [], hidden: [] },
+      tidy: {},
       folders: [],
       view: { folded: false, communities: 'name' },
       seen,
@@ -386,6 +388,15 @@ describe('backup', () => {
       }),
     );
   });
+});
+
+it('keeps the hidden parts of pages by the kind of page, and no more than it can use', async () => {
+  storage.values = { tidy: { experience: ['About', 5, 'a'.repeat(300)], home: Array(150).fill('x') } };
+  const tidy = await vault.tidy.get();
+  expect(tidy['experience']).toEqual(['About', 'a'.repeat(200)]);
+  expect(tidy['home']).toHaveLength(100);
+  storage.values = { tidy: 'rubbish' };
+  expect(await vault.tidy.get()).toEqual({});
 });
 
 it('turns every kind of line break in a note into the one of a text box', async () => {

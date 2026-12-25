@@ -142,9 +142,19 @@ describe('findRows', () => {
     expect(names(html)).toEqual(['Two', 'Three', 'Header']);
   });
 
-  it('keeps the first of two rows with the same title', () => {
-    const rows = findRows(element(row('a', 'Continue') + row('b', 'Continue')));
-    expect(rows.map((found) => found.element.id)).toEqual(['a']);
+  it('takes rows with the same title for one, in the place of the last', () => {
+    const rows = findRows(element(row('a', 'Picks') + row('b', 'Continue') + row('c', 'Picks') + row('d', 'Picks')));
+    expect(rows.map((found) => found.name)).toEqual(['Continue', 'Picks']);
+    expect(rows[1]?.element.id).toBe('d');
+    expect(rows[1]?.also?.map((part) => part.id)).toEqual(['a', 'c']);
+    expect(rows[0]?.also).toBeUndefined();
+  });
+
+  it.each([
+    ['first', row('a', 'Ads', '', 'class="sponsored"') + row('b', 'Ads')],
+    ['last', row('a', 'Ads') + row('b', 'Ads', '', 'class="sponsored"')],
+  ])('counts the whole row as having ads when the %s part has them', (_, html) => {
+    expect(findRows(element(html)).map((found) => found.paid)).toEqual([true]);
   });
 
   it.each([
@@ -610,5 +620,69 @@ describe('arrange Home', () => {
     await frame();
     await frame();
     expect(off()).toEqual(['continue']);
+  });
+});
+
+describe('a row that Roblox split in two', () => {
+  const FIRST = row('first', 'Recommended For You');
+  const REST = row('rest', 'Recommended For You');
+  const BELOW = '<div class="rn" id="below"></div>';
+  const SPLIT = [row('friends', 'Friends (12)'), FIRST, BELOW, row('continue', 'Continue'), REST].join('');
+  const order = (id: string) => Number($(`#${id}`).style.order);
+  const again = () => $$('.rn-row-again').map((part) => part.id);
+
+  /** What a person sees from top to bottom: by order, and then as it is in the page. */
+  const seen = () =>
+    $$('#HomeContainer > div:not(.rn-arrange)')
+      .filter((part) => !part.classList.contains('rn-row-off'))
+      .sort((a, b) => Number(a.style.order) - Number(b.style.order))
+      .map((part) => part.id);
+
+  it('is put together in the place of the rest, with one title, without anything being saved', async () => {
+    home(SPLIT);
+    await start();
+    await vi.waitFor(() => expect($$('.rn-home-rows')).toHaveLength(1));
+    expect(seen()).toEqual(['friends', 'continue', 'first', 'below', 'rest']);
+    expect(order('first')).toBe(order('rest'));
+    expect(order('below')).toBe(order('rest'));
+    // The class takes away the title, so only the first part keeps it.
+    expect(again()).toEqual(['rest']);
+    expect(off()).toEqual([]);
+  });
+
+  it('is listed once, and hidden and shown as one', async () => {
+    home(SPLIT);
+    await openDialog();
+    expect(listed()).toEqual(['Friends', 'Continue', 'Recommended For You']);
+    byName('Show Recommended For You').click();
+    expect(off().toSorted()).toEqual(['first', 'rest']);
+    byName('Show Recommended For You').click();
+    expect(off()).toEqual([]);
+  });
+
+  it('moves as one in an order that was saved before', async () => {
+    await saveRows({ order: ['Recommended For You', 'Friends', 'Continue'], hidden: [] });
+    home(SPLIT);
+    await start();
+    await vi.waitFor(() => expect(seen()).toEqual(['first', 'below', 'rest', 'friends', 'continue']));
+  });
+
+  it('is put together when the rest arrives later', async () => {
+    home(row('first', 'Recommended For You') + row('continue', 'Continue'));
+    await start();
+    expect(styled()).toHaveLength(0);
+    drawRow('rest', 'Recommended For You');
+    await vi.waitFor(() => expect(again()).toEqual(['rest']));
+    expect(seen()).toEqual(['continue', 'first', 'rest']);
+  });
+
+  it('is as Roblox drew it again when turned off', async () => {
+    home(SPLIT);
+    await start();
+    await vi.waitFor(() => expect(again()).toEqual(['rest']));
+    await saveElsewhere({ settings: { homeRows: { on: false } } });
+    expect(styled()).toHaveLength(0);
+    expect(again()).toEqual([]);
+    expect($$<HTMLElement>('#HomeContainer > div').filter((part) => part.style.order)).toEqual([]);
   });
 });

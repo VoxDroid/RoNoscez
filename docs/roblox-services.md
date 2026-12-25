@@ -30,7 +30,7 @@ wrong numbers. The code is in [`src/api`](../src/api).
 | `inventory`  | `/v1/users/{id}/items/{type}/{id}/is-owned`                                           | friends who own an item                                                                      | 10 min     |
 | `inventory`  | `/v1/users/{id}/categories`                                                           | which lists an inventory has                                                                 | 1 h        |
 | `inventory`  | `/v2/users/{id}/inventory/{type}`                                                     | inventory search                                                                             | 5 min      |
-| `badges`     | `/v1/badges/{id}`                                                                     | one badge                                                                                    | 1 min      |
+| `badges`     | `/v1/badges/{id}`                                                                     | one badge and the experience it is from                                                      | 1 min      |
 | `apis`       | `/developer-products/v2/universes/{id}/developerproducts`                             | products sold inside                                                                         | 5 min      |
 | `apis`       | `/parental-controls-api/v1/parental-controls/get-top-weekly-screentime-by-universe` ✱ | your week                                                                                    | 5 min      |
 | `catalog`    | `/v1/catalog/items/{id}/details`                                                      | one item                                                                                     | 1 min      |

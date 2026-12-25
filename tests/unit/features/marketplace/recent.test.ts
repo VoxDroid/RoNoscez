@@ -158,6 +158,19 @@ describe('recently viewed', () => {
     expect(prices()).toEqual(['']);
   });
 
+  it('puts the prices into the tiles that are there, and the focus stays', async () => {
+    await save(entry(5), entry(6, 'Bundle'));
+    let late: (value: unknown) => void = () => undefined;
+    await market({ [MANY]: () => new Promise((resolve) => (late = resolve)) });
+    const before = $$('.rn-recent-items .rn-tile');
+    before[1]?.focus();
+    late({ data: [item({ id: 6, itemType: 'Bundle', price: 60, lowestResalePrice: 0 }), item({ id: 9, price: 1 })] });
+    await priced();
+    expect(prices()).toEqual(['', 'Robux 60']);
+    expect($$('.rn-recent-items .rn-tile')).toEqual(before);
+    expect(document.activeElement).toBe(before[1]);
+  });
+
   it('shows nothing when nothing was looked at, or the list is damaged', async () => {
     await saveElsewhere({ items: 'nonsense' });
     page(MARKET_PAGE);

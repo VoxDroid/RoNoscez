@@ -50,6 +50,16 @@ describe('the content script', () => {
     });
   });
 
+  it('ends the fade on a new page once the header is there', async () => {
+    await load({});
+    page('<div id="header"><ul class="navbar-right"><li>x</li></ul></div>');
+    Object.defineProperty($('li'), 'offsetHeight', { value: 40 });
+    const skipTransition = vi.fn();
+    const finished = new Promise(() => undefined);
+    dispatchEvent(Object.assign(new Event('pagereveal'), { viewTransition: { skipTransition, finished } }));
+    await vi.waitFor(() => expect(skipTransition).toHaveBeenCalled());
+  });
+
   it('says so when something could not be saved', async () => {
     history.replaceState(null, '', '/games/1');
     await load({

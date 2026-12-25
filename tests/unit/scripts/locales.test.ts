@@ -78,6 +78,7 @@ const DYNAMIC: Record<string, readonly string[]> = {
   wear: mapped('wear'),
   worn: literals(/const GROUPS = \[([^\]]*)\]/.exec(sources.get('src/features/marketplace/wear.ts') ?? '')?.[1] ?? ''),
   transactions: literals(/\[('Purchase'[^\]]*)\]/.exec(sources.get('src/features/marketplace/transactions.ts') ?? '')?.[1] ?? ''),
+  state: mapped('state'),
   trades: mapped('trades'),
   tradeStatus: mapped('tradeStatus'),
   prefer: mapped('prefer'),

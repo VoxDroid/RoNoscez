@@ -11,6 +11,8 @@ describe('matchPage', () => {
     ['/charts', { kind: 'charts' }],
     ['/charts/top-playing-now?device=all', { kind: 'charts' }],
     ['/discover', { kind: 'charts' }],
+    ['/charts/v2/Continue?page=homePage', { kind: 'charts', list: 'Continue' }],
+    ['/de/charts/v2/Favorites', { kind: 'charts', list: 'Favorites' }],
     ['/games/920587237/Adopt-Me#!/about', { kind: 'experience', id: 920587237 }],
     ['/games/1', { kind: 'experience', id: 1 }],
     ['/de/games/1/Name', { kind: 'experience', id: 1 }],

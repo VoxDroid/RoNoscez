@@ -1,8 +1,8 @@
 import * as fc from 'fast-check';
-import { describe, expect, it, vi } from 'vitest';
-import { standStill } from '../../../../src/features/appearance/marks.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { betweenPages, FADE } from '../../../../src/features/appearance/marks.ts';
 import { readableOn, themeRule } from '../../../../src/features/appearance/theme.ts';
-import { $, $$, page, run, textOf } from '../../../support/feature.ts';
+import { $, $$, page, run, signIn, textOf } from '../../../support/feature.ts';
 
 const html = () => document.documentElement;
 
@@ -93,7 +93,7 @@ describe('going from page to page', () => {
   it('fades only while that is on', async () => {
     const stop = new AbortController();
     const skipTransition = vi.fn();
-    standStill(stop.signal);
+    betweenPages(stop.signal);
     swap({ skipTransition });
     expect(skipTransition).toHaveBeenCalledOnce();
 
@@ -112,6 +112,184 @@ describe('going from page to page', () => {
     stop.abort();
     swap({ skipTransition });
     expect(skipTransition).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('arriving on a new page', () => {
+  let stop: AbortController;
+  let skipTransition: ReturnType<typeof vi.fn<() => void>>;
+  let done: () => void;
+  let failed: () => void;
+  let under: Element | null;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'performance'] });
+    stop = new AbortController();
+    skipTransition = vi.fn<() => void>();
+    under = null;
+    document.elementFromPoint = vi.fn(() => under);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('data-shown') ? 40 : 0;
+    });
+    betweenPages(stop.signal);
+  });
+
+  afterEach(() => {
+    stop.abort();
+    Reflect.deleteProperty(document, 'elementFromPoint');
+  });
+
+  function reveal(): void {
+    const finished = new Promise<void>((resolve, reject) => {
+      done = resolve;
+      failed = () => reject(new Error('skipped'));
+    });
+    dispatchEvent(Object.assign(new Event('pagereveal'), { viewTransition: { skipTransition, finished } }));
+  }
+  const header = () => page('<div id="header"><ul class="navbar-right"><li data-shown>x</li></ul></div>');
+  const menu = () => page('<div class="left-nav"><a href="/home" data-shown>Home</a></div>');
+  const pass = (time: number) => vi.advanceTimersByTimeAsync(time);
+  function press(on: Element = html(), init: MouseEventInit = {}, trusted = true): void {
+    const event = new MouseEvent('click', { bubbles: true, clientX: 30, clientY: 40, ...init });
+    if (!trusted) Object.defineProperty(event, 'isTrusted', { value: false });
+    on.dispatchEvent(event);
+  }
+  function link(): () => number {
+    page('<a href="#there"><span id="in">there</span></a>');
+    under = $('#in');
+    const clicked = vi.fn((event: Event) => event.preventDefault());
+    $('a[href="#there"]').addEventListener('click', clicked);
+    return () => clicked.mock.calls.length;
+  }
+
+  it('shows the new page once the header is there, but not before the fade is over', async () => {
+    header();
+    reveal();
+    await pass(FADE - 10);
+    expect(skipTransition).not.toHaveBeenCalled();
+    await pass(100);
+    expect(skipTransition).toHaveBeenCalledOnce();
+    done();
+    await pass(1000);
+    expect(skipTransition).toHaveBeenCalledOnce();
+  });
+
+  it('waits for a header that is late', async () => {
+    reveal();
+    await pass(800);
+    expect(skipTransition).not.toHaveBeenCalled();
+    header();
+    await pass(100);
+    expect(skipTransition).toHaveBeenCalledOnce();
+  });
+
+  it('also waits for the menu of somebody who is signed in', async () => {
+    signIn();
+    header();
+    reveal();
+    await pass(600);
+    expect(skipTransition).not.toHaveBeenCalled();
+    menu();
+    await pass(100);
+    expect(skipTransition).toHaveBeenCalledOnce();
+  });
+
+  it.each(['done', 'failed'])('stops looking once the transition is over (%s)', async (how) => {
+    reveal();
+    if (how === 'done') done();
+    else failed();
+    await pass(100);
+    header();
+    await pass(1000);
+    expect(skipTransition).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('stops looking when it is stopped itself, and hears of no page after that', async () => {
+    header();
+    reveal();
+    stop.abort();
+    await pass(1000);
+    reveal();
+    await pass(1000);
+    expect(skipTransition).not.toHaveBeenCalled();
+  });
+
+  it('has nothing to do on a page without a transition', async () => {
+    dispatchEvent(Object.assign(new Event('pagereveal'), { viewTransition: null }));
+    await pass(1000);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('ends the transition at a press, and passes the press on to the link under the pointer', async () => {
+    const clicks = link();
+    reveal();
+    press();
+    expect(skipTransition).toHaveBeenCalledOnce();
+    await pass(50);
+    expect(clicks()).toBe(1);
+    expect(document.elementFromPoint).toHaveBeenCalledExactlyOnceWith(30, 40);
+    // Only the first one was held back.
+    press();
+    await pass(50);
+    expect(clicks()).toBe(1);
+  });
+
+  it.each([
+    ['a button', '<button id="on">Buy</button>'],
+    ['a link that leads nowhere', '<a id="on">x</a>'],
+    ['nothing', ''],
+  ])('does not pass a press on to %s', async (_, markup) => {
+    page(markup);
+    const clicked = vi.fn();
+    under = document.querySelector('#on');
+    under?.addEventListener('click', clicked);
+    reveal();
+    press();
+    await pass(50);
+    expect(skipTransition).toHaveBeenCalledOnce();
+    expect(clicked).not.toHaveBeenCalled();
+  });
+
+  it.each(['ctrlKey', 'metaKey', 'shiftKey'])('does not open in this tab what was asked for elsewhere (%s)', async (key) => {
+    const clicks = link();
+    reveal();
+    press(html(), { [key]: true });
+    await pass(50);
+    expect(skipTransition).toHaveBeenCalledOnce();
+    expect(clicks()).toBe(0);
+  });
+
+  it('leaves alone a press that reached its element, as from the keyboard', async () => {
+    const clicks = link();
+    page('<button id="other">x</button>');
+    reveal();
+    press($('#other'), { clientX: 0, clientY: 0 });
+    await pass(50);
+    expect(skipTransition).not.toHaveBeenCalled();
+    expect(clicks()).toBe(0);
+  });
+
+  it('is not misled by a press that a script made', async () => {
+    const clicks = link();
+    reveal();
+    press(html(), {}, false);
+    await pass(50);
+    expect(skipTransition).not.toHaveBeenCalled();
+    press();
+    await pass(50);
+    expect(clicks()).toBe(1);
+  });
+
+  it('leaves presses alone once the transition is over', async () => {
+    const clicks = link();
+    reveal();
+    done();
+    await pass(10);
+    press();
+    await pass(50);
+    expect(clicks()).toBe(0);
+    expect(skipTransition).not.toHaveBeenCalled();
   });
 });
 

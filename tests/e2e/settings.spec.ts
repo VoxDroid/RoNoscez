@@ -18,7 +18,7 @@ test('a switch works at once in a page that is already open, and is remembered',
 
 test('search finds a setting, and the menu leads back', async ({ settings }) => {
   await settings.getByRole('searchbox').fill('badge');
-  await expect(settings.getByRole('switch', { name: 'Badges' })).toBeVisible();
+  await expect(settings.getByRole('switch', { name: 'Badges', exact: true })).toBeVisible();
   await settings.getByRole('link', { name: 'Experiences' }).click();
   await expect(settings.getByRole('searchbox')).toHaveValue('');
   await expect(settings.getByRole('heading', { name: 'Experiences' })).toBeVisible();

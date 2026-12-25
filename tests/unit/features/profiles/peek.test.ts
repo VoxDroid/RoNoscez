@@ -273,6 +273,19 @@ describe('peeking at people', () => {
     });
   });
 
+  it('knows what was saved after the page opened', async () => {
+    signIn(7);
+    page(LINK);
+    await run('personPeek', HOME, ROUTES, {}, ['lastOnline']);
+    const at = Date.now();
+    await chrome.storage.local.set({
+      seen: { userId: 7, at, asked: at, people: { '7:9': { at: at - 3_600_000, game: null, placeId: null } } },
+    });
+    hover($('#ann'));
+    await rest();
+    expect(textOf($('.rn-peek-presence'))).toMatch(/^Last online 1 hour ago/);
+  });
+
   it('does not ask what is shared when signed out', async () => {
     page(LINK);
     const { roblox } = await run('personPeek', HOME, ROUTES);
@@ -294,17 +307,28 @@ describe('the menu that Roblox opens under a friend on Home', () => {
   const card = () => document.querySelector('.friend-tile-dropdown > .rn-peek-in');
   const facts = () => $$('.rn-peek-in .rn-fact').map((fact) => [textOf($('dt', fact)), textOf($('dd', fact))].join(': '));
   const soon = () => vi.advanceTimersByTimeAsync(5);
+  /** Until the pointer has rested on the friend for long enough. */
+  const rested = () => vi.advanceTimersByTimeAsync(REST + 5);
+  const menu = () => $('.friend-tile-dropdown');
 
-  it('gets the card at once, with what the tile shows, and asks only when the pointer rests', async () => {
+  it('is not seen until the pointer rests, and then has the card with what the tile shows', async () => {
     tile();
-    const { roblox, errors } = await run('personPeek', HOME, ROUTES);
+    let answer: (value: unknown) => void = () => undefined;
+    const { roblox, errors } = await run('personPeek', HOME, {
+      ...ROUTES,
+      'users /v1/users/9': () => new Promise((resolve) => (answer = resolve)),
+    });
     popover();
-    await soon();
+    await vi.advanceTimersByTimeAsync(REST - 5);
+    expect(menu().classList.contains('rn-resting')).toBe(true);
+    expect(card()).toBeNull();
+    expect(roblox.calls).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(menu().classList.contains('rn-resting')).toBe(false);
     expect(textOf($('.friend-tile-dropdown .rn-peek-person'))).toBe('Ann');
     expect($('.rn-peek-in img').getAttribute('src')).toBe(FACE);
-    expect(facts()).toEqual(['Joined: ', 'Friends: ', 'Followers: ']);
-    await vi.advanceTimersByTimeAsync(REST - 20);
-    expect(roblox.calls).toHaveLength(0);
+    expect(facts()[0]).toBe('Joined: ');
+    answer(ROUTES['users /v1/users/9']);
     await vi.advanceTimersByTimeAsync(500);
     expect(textOf($('.rn-peek-person'))).toBe('Ann@ann');
     expect(facts()).toEqual(['Joined: Jan 2, 2020', 'Friends: 12', 'Followers: 2.7M']);
@@ -332,22 +356,43 @@ describe('the menu that Roblox opens under a friend on Home', () => {
     page(friendMenu('Ann'));
     // On its way into the menu, the pointer leaves the friend.
     hover($('.friend-tile-dropdown-button'));
-    await soon();
+    await rested();
     expect(textOf($('.rn-peek-in strong'))).toBe('Ann');
   });
 
-  it('asks nothing when the menu is gone before the pointer rested', async () => {
+  it('makes no card and asks nothing when the menu is gone before the pointer rested', async () => {
     tile();
     const { roblox, errors } = await run('personPeek', HOME, ROUTES);
     popover();
     await soon();
-    const made = card();
+    const made = menu();
     hover(document.body);
     $('[role="dialog"]').remove();
     await vi.advanceTimersByTimeAsync(1000);
     expect(roblox.calls).toHaveLength(0);
-    expect(made?.isConnected).toBe(false);
+    expect(made.querySelector('.rn-peek-in')).toBeNull();
     expect(errors).toEqual([]);
+  });
+
+  it('gets one card after a fast way over many friends, about the last one', async () => {
+    page(friendTile(8, 'Bob') + friendTile(9, 'Ann', FACE));
+    const { roblox } = await run('personPeek', HOME, ROUTES);
+    for (const [id, name] of [
+      [9, 'Ann'],
+      [8, 'Bob'],
+      [9, 'Ann'],
+    ] as const) {
+      document.querySelector('[data-radix-popper-content-wrapper]')?.remove();
+      hover($(`a[href$="/${id}/profile"]`));
+      page(friendMenu(name));
+      await vi.advanceTimersByTimeAsync(REST - 20);
+    }
+    expect($$('.rn-peek-in')).toHaveLength(0);
+    expect(roblox.calls).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(500);
+    expect($$('.rn-peek-in')).toHaveLength(1);
+    expect(textOf($('.rn-peek-in strong'))).toBe('Ann');
+    expect(roblox.to('users /v1/users/8')).toHaveLength(0);
   });
 
   it.each([
@@ -377,17 +422,28 @@ describe('the menu that Roblox opens under a friend on Home', () => {
     expect(errors).toEqual([]);
   });
 
-  it('goes when the feature is turned off, and asks nothing when that happens before', async () => {
+  it('goes when the feature is turned off', async () => {
+    tile();
+    const { errors, stop } = await run('personPeek', HOME, ROUTES);
+    popover();
+    await rested();
+    expect(card()).not.toBeNull();
+    stop();
+    expect(card()).toBeNull();
+    expect(textOf($('.friend-tile-dropdown'))).toBe('Chat');
+    expect(errors).toEqual([]);
+  });
+
+  it('makes no card when turned off while the pointer rests, and shows the menu again', async () => {
     tile();
     const { roblox, errors, stop } = await run('personPeek', HOME, ROUTES);
     popover();
     await soon();
-    expect(card()).not.toBeNull();
     stop();
-    expect(card()).toBeNull();
     await vi.advanceTimersByTimeAsync(1000);
+    expect(card()).toBeNull();
+    expect(menu().classList.contains('rn-resting')).toBe(false);
     expect(roblox.calls).toHaveLength(0);
-    expect(textOf($('.friend-tile-dropdown'))).toBe('Chat');
     expect(errors).toEqual([]);
   });
 
@@ -413,9 +469,10 @@ describe('the menu that Roblox opens under a friend on Home', () => {
     tile();
     const name = '<img src=x onerror=alert(1)>';
     $('.text-truncate-end').textContent = name;
-    await run('personPeek', HOME, ROUTES);
+    // What the page says stays until Roblox says otherwise.
+    await run('personPeek', HOME, { ...ROUTES, 'users /v1/users/9': () => new Promise(() => undefined) });
     popover();
-    await soon();
+    await rested();
     expect(textOf($('.rn-peek-in strong'))).toBe(name);
     expect($$('.rn-peek-in strong img')).toHaveLength(0);
   });

@@ -1,4 +1,4 @@
-import { type Item, priceOf } from '../../api/items.ts';
+import { priceOf } from '../../api/items.ts';
 import { fill, h } from '../../core/dom.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
@@ -28,10 +28,11 @@ export const recentItems: Run<'recentItems'> = async ({ api, vault, page, signal
   if (others.length === 0) return;
 
   const { root, body, actions } = panel(t('recentItems'), 'recent-items');
-  const prices = new Map<string, Item>();
+  /** Where the price of each goes. The rest stays as it is, so that nothing blinks when they come. */
+  const prices = new Map<string, HTMLElement>();
   const tile = (entry: Entry) => {
-    const item = prices.get(`${entry.type}:${entry.id}`);
-    const price = item && priceOf(item);
+    const numbers = h('span', { class: 'rn-tile-numbers' });
+    prices.set(`${entry.type}:${entry.id}`, numbers);
     return h(
       'li',
       {},
@@ -40,11 +41,11 @@ export const recentItems: Run<'recentItems'> = async ({ api, vault, page, signal
         { class: 'rn-tile', href: `/${entry.type === 'Asset' ? 'catalog' : 'bundles'}/${entry.id}/item`, title: entry.name },
         picture(api.thumbnails.get(entry.type === 'Asset' ? 'Asset' : 'BundleThumbnail', entry.id)),
         h('span', { class: 'rn-tile-name' }, entry.name),
-        h('span', { class: 'rn-tile-numbers' }, item && (price ? robux(price) : t(price === 0 ? 'free' : 'offSale'))),
+        numbers,
       ),
     );
   };
-  const draw = () => fill(body, h('ul', { class: 'rn-tiles' }, others.map(tile)));
+  fill(body, h('ul', { class: 'rn-tiles' }, others.map(tile)));
   actions.append(
     button({
       label: t('clear'),
@@ -56,10 +57,11 @@ export const recentItems: Run<'recentItems'> = async ({ api, vault, page, signal
       },
     }),
   );
-  draw();
   const remove = place(root, 'after', await first(visiting ? '#item-list-container-recommendations' : '.catalog-header'));
   // Names and pictures are enough to be useful, so prices may arrive or fail later.
   const items = await api.items.many(others, signal).catch(() => []);
-  for (const item of items) prices.set(`${item.itemType}:${item.id}`, item);
-  draw();
+  for (const item of items) {
+    const price = priceOf(item);
+    prices.get(`${item.itemType}:${item.id}`)?.replaceChildren(price ? robux(price) : t(price === 0 ? 'free' : 'offSale'));
+  }
 };

@@ -7,6 +7,8 @@ export interface CardListener<C> {
   moved: () => void;
   /** Whether this belongs to what was added for the card. */
   inside: (node: Node | null) => boolean;
+  /** How long the pointer may be on its way from the card to what was added, in milliseconds. */
+  linger?: number;
 }
 
 /**
@@ -14,11 +16,17 @@ export interface CardListener<C> {
  * listeners on the document, however many cards there are.
  */
 export function onCard<C extends { link: HTMLAnchorElement }>(
-  { find, enter, leave, moved, inside }: CardListener<C>,
+  { find, enter, leave, moved, inside, linger = 0 }: CardListener<C>,
   signal: AbortSignal,
 ): void {
   let current: HTMLAnchorElement | null = null;
+  let way: ReturnType<typeof setTimeout> | undefined;
+  const stay = () => {
+    clearTimeout(way);
+    way = undefined;
+  };
   const end = () => {
+    stay();
     if (current) leave();
     current = null;
   };
@@ -26,14 +34,18 @@ export function onCard<C extends { link: HTMLAnchorElement }>(
   const held = () => current !== null && (current.matches(':focus-visible') || inside(document.activeElement));
   const move = (event: Event) => {
     if (!event.isTrusted) return;
-    if (event.target instanceof Node && inside(event.target)) return;
+    if (event.target instanceof Node && inside(event.target)) return stay();
     if (event.type === 'pointerover' && held()) {
       // A page that scrolls under a resting mouse looks like a mouse that moves. Wait for a real one.
       document.addEventListener('pointermove', move, { signal, passive: true, once: true });
       return;
     }
     const card = find(event.target);
-    if ((card?.link ?? null) === current) return;
+    if ((card?.link ?? null) === current) return stay();
+    if (!card && linger > 0 && event.type === 'pointerover') {
+      way ??= setTimeout(end, linger);
+      return;
+    }
     end();
     if (!card) return;
     current = card.link;

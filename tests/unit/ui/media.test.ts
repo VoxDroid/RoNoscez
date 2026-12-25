@@ -34,6 +34,16 @@ describe('picture', () => {
     expect($('img', frame).getAttribute('loading')).toBe('lazy');
   });
 
+  it('simply has the image when the page shows it already', () => {
+    const frame = picture('https://tr.rbxcdn.com/a.png', 'round');
+    const image = $('img', frame);
+    expect(image.getAttribute('src')).toBe('https://tr.rbxcdn.com/a.png');
+    expect(image.className).toBe('rn-still');
+    expect(image.getAttribute('alt')).toBe('');
+    expect(image.hasAttribute('loading')).toBe(false);
+    expect($('img', picture('javascript:alert(1)')).getAttribute('src')).toBe('#');
+  });
+
   it('stays empty when there is no image', async () => {
     const address = Promise.resolve(null);
     const frame = picture(address);

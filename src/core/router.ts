@@ -1,6 +1,7 @@
 export type Page =
   | { kind: 'home' }
-  | { kind: 'charts' }
+  /** With `list` it is one long list, such as Continue. It looks different, so it is another place. */
+  | { kind: 'charts'; list?: string }
   | { kind: 'experience'; id: number }
   | { kind: 'profile'; id: number }
   /** Without an id it is the list of whoever is signed in. */
@@ -23,6 +24,10 @@ type Route = [pattern: RegExp, build: (id: number) => Page];
 // Roblox puts a language in front of public pages, as in /de/games/1/Name. In /my/avatar it is none.
 const LOCALE = /^\/(?!my\/avatar)[a-z]{2}(?:-[a-z]{2,4})?(?=\/)/i;
 
+/** The path of a page without its language. */
+export const pathOf = (url: string | URL): string => new URL(url).pathname.replace(LOCALE, '');
+
+const LIST = /^\/charts\/v2\/([\w-]+)/i;
 const ROUTES: Route[] = [
   [/^\/home\/?$/i, () => ({ kind: 'home' })],
   [/^\/(?:charts|discover)(?:\/|$)/i, () => ({ kind: 'charts' })],
@@ -43,7 +48,9 @@ const ROUTES: Route[] = [
 ];
 
 export function matchPage(url: string | URL): Page {
-  const path = new URL(url).pathname.replace(LOCALE, '');
+  const path = pathOf(url);
+  const list = LIST.exec(path)?.[1];
+  if (list) return { kind: 'charts', list };
   for (const [pattern, build] of ROUTES) {
     const match = pattern.exec(path);
     if (!match) continue;

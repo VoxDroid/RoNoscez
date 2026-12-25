@@ -29,6 +29,24 @@ describe('leaving', () => {
   });
 });
 
+describe('taking away in another way', () => {
+  it.each([leave, gone])('leaves the node to the one who knows how (%o)', async (away) => {
+    const remove = vi.fn();
+    away(part, remove);
+    expect(remove).toHaveBeenCalledOnce();
+    let finish: () => void = () => undefined;
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    part.getAnimations = () => [{ finished } as unknown as Animation];
+    away(part, remove);
+    expect(remove).toHaveBeenCalledOnce();
+    finish();
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(2));
+    expect(part.isConnected).toBe(true);
+  });
+});
+
 describe('sliding', () => {
   let left = 0;
   let top = 0;

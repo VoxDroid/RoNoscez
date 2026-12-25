@@ -75,6 +75,7 @@ describe('the settings page', () => {
       'Products sold inside',
       'Places',
       'Badge details',
+      'Peek at badges',
     ]);
     expect(textOf($('.colophon'))).toBe('RoNoscez 1.0.0 is free and open source. It is not made by or connected to Roblox.');
   });
@@ -305,6 +306,7 @@ describe('search', () => {
     expect(byName<HTMLInputElement>('Search settings').value).toBe('');
     expect(titles()).toEqual([
       'Community details',
+      'Peek at communities',
       'Your communities',
       'Requests waiting',
       'Find a member',

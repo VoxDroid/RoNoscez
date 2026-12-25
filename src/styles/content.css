@@ -900,6 +900,35 @@
   animation: rn-rise 140ms var(--rn-ease);
 }
 
+.rn-peek.rn-still {
+  animation: none;
+}
+
+/* With buttons in it, so the pointer can go there. */
+.rn-peek.rn-reach {
+  overflow: visible;
+  pointer-events: auto;
+}
+
+/* The gap on the way belongs to the window. */
+.rn-peek.rn-reach::before {
+  position: absolute;
+  inset: -10px 0;
+  z-index: -1;
+  content: "";
+}
+
+.rn .rn-peek-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.rn .rn-peek-actions > .rn-button {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .rn-peek > strong {
   font-size: 16px;
 }
@@ -939,6 +968,16 @@
 /* When that menu was slow to come, the window that stood in for it goes. */
 body:has(.rn-peek-in) > .rn-peek {
   display: none;
+}
+
+/* The pointer is still on its way. */
+[data-radix-popper-content-wrapper]:has(.friend-tile-dropdown) {
+  transition: opacity 120ms;
+}
+
+[data-radix-popper-content-wrapper]:has(.rn-resting) {
+  opacity: 0;
+  transition: none;
 }
 
 /* Roblox's menu under a friend on Home, with what we know about them in it. */
@@ -1296,10 +1335,6 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   padding: 12px 0 0;
 }
 
-.rn-inventory-search {
-  margin-bottom: 12px;
-}
-
 /* On a line of its own, with the cards of Roblox below it. */
 .rn.rn-request-filter {
   display: flex;
@@ -1590,21 +1625,44 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     navigation: auto;
   }
 
-  /* From page to page: the header and the menu stay where they are, and the rest changes softly. */
-  [data-rn-motion~="pages"] #header {
+  /*
+   * From page to page the header and the menu are the same, but a new page does
+   * not have them yet when it first appears. So the old ones stay in sight, and
+   * marks.ts ends this as soon as the new ones are there. These rules hold for
+   * every page: what depends on the settings comes too late for the first
+   * picture of a new one.
+   */
+  #header {
     view-transition-name: rn-header;
   }
 
-  [data-rn-motion~="pages"] .left-nav {
+  .left-nav {
     view-transition-name: rn-menu;
   }
 
-  [data-rn-motion~="pages"]::view-transition-old(root) {
-    animation: rn-vanish 110ms ease-in forwards;
+  ::view-transition-group(rn-header),
+  ::view-transition-group(rn-menu) {
+    z-index: 1;
+    animation: none;
   }
 
-  [data-rn-motion~="pages"]::view-transition-new(root) {
-    animation: rn-come 220ms cubic-bezier(0.2, 0, 0, 1) 50ms backwards;
+  ::view-transition-old(rn-header),
+  ::view-transition-old(rn-menu) {
+    animation: rn-hold 1600ms forwards;
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-new(rn-header),
+  ::view-transition-new(rn-menu) {
+    display: none;
+  }
+
+  ::view-transition-old(root) {
+    animation: rn-vanish 120ms ease-out forwards;
+  }
+
+  ::view-transition-new(root) {
+    animation: rn-appear 200ms ease-out backwards;
   }
 
   [data-rn-motion~="pages"] :is(.tab-pane.active, #content > *, #content-wrapper > *) {
@@ -1613,6 +1671,33 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
   [data-rn-motion~="pages"] .thumbnail-2d-container > img {
     animation: rn-appear 240ms;
+  }
+
+  /* What Roblox puts in place all at once: lists in tabs and categories, messages, offers, and rows that come while scrolling. */
+  [data-rn-motion~="pages"]
+    :is(
+      #assetsItems,
+      .item-cards-stackable,
+      .avatar-cards,
+      .messages-list,
+      .trade-row-list,
+      .badge-list,
+      .store-cards,
+      .stack-list,
+      .game-grid,
+      .horizontally-scrollable > ul
+    )
+    > * {
+    animation: rn-come 240ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  [data-rn-motion~="pages"]
+    :is(.game-sort-carousel-wrapper, .container-list, .section-content, [class*="collectionCarouselContainer"]) {
+    animation: rn-appear 220ms;
+  }
+
+  [data-rn-motion~="popups"] :is(.menu-secondary-container, .rbx-tab-content > .tab-pane.active) {
+    animation: rn-appear 160ms;
   }
 
   [data-rn-motion~="popups"] [data-radix-popper-content-wrapper] > *,
@@ -1702,6 +1787,14 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
   [data-rn-motion~="cards"] :is(button, a):is([class*="btn-"], .foundation-web-button):active:not(:disabled) {
     scale: 0.97;
+  }
+}
+
+/* Nothing changes for as long as this takes. */
+@keyframes rn-hold {
+  from,
+  to {
+    opacity: 1;
   }
 }
 
@@ -1890,6 +1983,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   pointer-events: none;
 }
 
+/* What Roblox adds without a title, such as the dots while it reads on, belongs at the end. */
+.rn-home-rows > * {
+  order: 999;
+}
+
 .rn-home-rows {
   display: flex !important;
   flex-direction: column;
@@ -2062,7 +2160,10 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 /* Somebody paid for a place in a row, so a row like that stays. */
-[data-rn-finding] .games-list-container:not(:has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i])) {
+[data-rn-finding]
+  :is(.games-list-container, .game-sort-detail-grid-container):not(
+    :has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i])
+  ) {
   display: none;
 }
 
@@ -2481,4 +2582,155 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 .rn-month .rn-row {
   min-height: 64px;
+}
+
+/* The shape of a page while Roblox is still getting it ready */
+
+.rn.rn-shapes {
+  display: grid;
+  gap: 16px;
+  max-width: 1300px;
+  margin: 0 auto;
+  padding: 28px 24px;
+  pointer-events: none;
+  animation: rn-appear 200ms;
+}
+
+.rn.rn-shapes.rn-leaving {
+  animation: rn-vanish 160ms ease-out forwards;
+}
+
+.rn-shapes > span {
+  height: 20px;
+  border-radius: 8px;
+  background: linear-gradient(100deg, var(--rn-fill) 30%, var(--rn-fill-strong) 50%, var(--rn-fill) 70%) 0 / 300% 100%;
+  animation: rn-shimmer 1.6s linear infinite;
+}
+
+.rn-shapes > span:first-child {
+  grid-column: 1 / -1;
+  width: 220px;
+  height: 36px;
+  margin-bottom: 8px;
+}
+
+/* The title is there already. */
+#content:has(h1) > .rn-shapes > span:first-child {
+  display: none;
+}
+
+.rn-shapes-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.rn-shapes-tiles > span:not(:first-child) {
+  height: auto;
+  aspect-ratio: 0.8;
+}
+
+.rn-shapes-detail {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+
+.rn-shapes-detail > span:nth-child(2) {
+  grid-row: span 6;
+  height: 340px;
+}
+
+.rn-shapes-rows > span:not(:first-child) {
+  height: 56px;
+}
+
+@keyframes rn-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* While it is there, the dots of Roblox say the same thing twice. */
+#content:has(> .rn-shapes) :is(.spinner, .loading-animated) {
+  visibility: hidden;
+}
+
+/* The experience that a badge is from */
+
+.rn .rn-peek-from {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 8px;
+  border-radius: 12px 0;
+  background: var(--rn-fill);
+
+  > .rn-picture {
+    width: 40px;
+    height: 40px;
+  }
+
+  > div {
+    min-width: 0;
+  }
+
+  strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  p {
+    color: var(--rn-faint);
+    font-size: 12px;
+  }
+}
+
+.rn .rn-peek-actions > .rn-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The rest of a row that Roblox split up. Its title is above the first part. */
+.rn-row-again :is(.home-sort-header-container, .container-header):not(.rn *) {
+  display: none;
+}
+
+.rn-row-again {
+  margin-top: -8px;
+}
+
+/* Parts of a page that somebody does not want to see */
+
+.rn-tidied,
+[data-rn-no-footer] :is(#footer-container, footer.container-footer) {
+  display: none !important;
+}
+
+/* Everything in an inventory, in the place of one kind at a time */
+
+[data-rn-inventory] #inventory-container .assets-explorer-main-content {
+  display: none;
+}
+
+.rn.rn-inventory-bar {
+  clear: both;
+  margin: 12px 0 16px;
+}
+
+.rn.rn-inventory {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.rn-inventory .rn-tile > small {
+  display: block;
+}
+
+.rn .rn-chips-more {
+  margin-top: -6px;
 }

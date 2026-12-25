@@ -22,7 +22,7 @@ interface Tools {
 /** A browser with nothing in it but the extension, new for every test. */
 export const test = base.extend<Tools>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the names from this pattern.
-  context: async ({}, use) => {
+  context: async ({}, use, { project }) => {
     const profile = await mkdtemp(join(tmpdir(), 'ronoscez-'));
     const context = await chromium.launchPersistentContext(profile, {
       // Set RN_CHROMIUM to use a Chromium that is already on this computer.
@@ -34,6 +34,8 @@ export const test = base.extend<Tools>({
         ...(process.env['RN_CHROMIUM'] ? ['--headless=new'] : []),
         `--disable-extensions-except=${EXTENSION}`,
         `--load-extension=${EXTENSION}`,
+        // Made-up pages get made-up answers only. What the browser fetches ahead goes past those, and must not get to Roblox.
+        ...(project.name === 'live' ? [] : ['--host-resolver-rules=MAP * ~NOTFOUND']),
       ],
     });
     // Installing opens the settings once. Close them, so that every test starts from nothing.
