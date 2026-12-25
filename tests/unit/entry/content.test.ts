@@ -41,6 +41,15 @@ describe('the content script', () => {
     await vi.waitFor(() => expect(seen).toHaveBeenCalledExactlyOnceWith({ kind: 'experience', id: 123 }));
   });
 
+  it('keeps the pages from fading into each other unless that is on', async () => {
+    await load({});
+    const skipTransition = vi.fn();
+    await vi.waitFor(() => {
+      dispatchEvent(Object.assign(new Event('pageswap'), { viewTransition: { skipTransition } }));
+      expect(skipTransition).toHaveBeenCalled();
+    });
+  });
+
   it('says so when something could not be saved', async () => {
     history.replaceState(null, '', '/games/1');
     await load({

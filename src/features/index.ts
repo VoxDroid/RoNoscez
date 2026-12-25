@@ -18,6 +18,7 @@ import { experiencePasses } from './experiences/passes.ts';
 import { experiencePlaces } from './experiences/places.ts';
 import { developerProducts } from './experiences/products.ts';
 import { cardActions } from './home/actions.ts';
+import { chartFinder } from './home/charts.ts';
 import { hiddenExperiences } from './home/hidden.ts';
 import { palette } from './home/palette.ts';
 import { cardPeek } from './home/peek.ts';
@@ -32,6 +33,7 @@ import { itemFacts } from './marketplace/facts.ts';
 import { itemHistory } from './marketplace/history.ts';
 import { inventorySearch } from './marketplace/inventory.ts';
 import { friendsOwn } from './marketplace/owners.ts';
+import { itemPeek } from './marketplace/peek.ts';
 import { recentItems } from './marketplace/recent.ts';
 import { spending } from './marketplace/spending.ts';
 import { tradeList } from './marketplace/tradeList.ts';
@@ -98,6 +100,8 @@ export const features: Features = {
   homeRows,
   itemFacts,
   itemHistory,
+  itemPeek,
+  chartFinder,
   lastOnline,
   mutualFriends,
   notes,

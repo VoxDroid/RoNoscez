@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { personAt } from '../../../../src/features/profiles/peek.ts';
+import { personAt, REST } from '../../../../src/features/profiles/peek.ts';
 import { ASK, PAUSE } from '../../../../src/ui/peek.ts';
 import { $, $$, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
@@ -282,5 +282,134 @@ describe('peeking at people', () => {
     await rest();
     expect(read()).toHaveLength(3);
     expect(roblox.to(INSIGHTS)).toHaveLength(0);
+  });
+});
+
+describe('the menu that Roblox opens under a friend on Home', () => {
+  const FACE = 'https://tr.rbxcdn.com/30DAY-AvatarHeadshot-AB/150/150/AvatarHeadshot/Webp/noFilter';
+  const BUTTON = '<ul><li><button class="friend-tile-dropdown-button">Chat</button></li></ul>';
+  const tile = () =>
+    page(
+      `<div class="friends-carousel-tile"><div id="trigger" aria-haspopup="dialog" aria-controls="radix-:1:"><a id="ann" href="/users/9/profile"><img src="${FACE}"></a></div><div class="friends-carousel-display-name">Ann</div></div>`,
+    );
+  /** The way the menu comes, at the end of the page. */
+  const popover = (inside = '', id = 'radix-:1:') =>
+    page(`<div role="dialog" id="${id}"><div class="friend-tile-dropdown">${inside}${BUTTON}</div></div>`);
+  const card = () => document.querySelector('.friend-tile-dropdown > .rn-peek-in');
+  const facts = () => $$('.rn-peek-in .rn-fact').map((fact) => [textOf($('dt', fact)), textOf($('dd', fact))].join(': '));
+  const soon = () => vi.advanceTimersByTimeAsync(5);
+
+  it('gets the card at once, with what the tile shows, and asks only when the pointer rests', async () => {
+    tile();
+    const { roblox, errors } = await run('personPeek', HOME, ROUTES);
+    popover();
+    await soon();
+    expect(textOf($('.friend-tile-dropdown .rn-peek-person'))).toBe('Ann');
+    expect($('.rn-peek-in img').getAttribute('src')).toBe(FACE);
+    expect(facts()).toEqual(['Joined: ', 'Friends: ', 'Followers: ']);
+    await vi.advanceTimersByTimeAsync(REST - 20);
+    expect(roblox.calls).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(textOf($('.rn-peek-person'))).toBe('Ann@ann');
+    expect(facts()).toEqual(['Joined: Jan 2, 2020', 'Friends: 12', 'Followers: 2.7M']);
+    // One window: ours is in the one of Roblox, before its buttons.
+    expect($$('.rn-peek')).toHaveLength(0);
+    expect(card()?.nextElementSibling).toBe($('.friend-tile-dropdown > ul'));
+    expect(textOf($('.friend-tile-dropdown-button'))).toBe('Chat');
+    expect(errors).toEqual([]);
+  });
+
+  it('opens no window of its own for such a friend', async () => {
+    tile();
+    const { roblox } = await run('personPeek', HOME, ROUTES);
+    hover($('#ann'));
+    await rest();
+    expect($$('.rn-peek')).toHaveLength(0);
+    expect(roblox.calls).toHaveLength(0);
+  });
+
+  it('asks nothing when the menu is gone before the pointer rested', async () => {
+    tile();
+    const { roblox, errors } = await run('personPeek', HOME, ROUTES);
+    popover();
+    await soon();
+    const made = card();
+    $('[role="dialog"]').remove();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(roblox.calls).toHaveLength(0);
+    expect(made?.isConnected).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ['says how long a friend was away', '', 1],
+    ['leaves that out for a friend who plays right now, which Roblox says itself', '<div class="friend-presence-info"></div>', 0],
+  ])('%s', async (_, inside, lines) => {
+    const at = Date.now();
+    await chrome.storage.local.set({
+      seen: { userId: 7, at, asked: at, people: { '7:9': { at: at - 3_600_000, game: null, placeId: null } } },
+    });
+    signIn(7);
+    tile();
+    await run('personPeek', HOME, ROUTES, {}, ['lastOnline']);
+    popover(inside);
+    await rest();
+    expect(card()).not.toBeNull();
+    expect($$('.rn-peek-in .rn-peek-presence')).toHaveLength(lines);
+  });
+
+  it('goes again when nothing is known, and leaves the menu of Roblox', async () => {
+    tile();
+    const { errors } = await run('personPeek', HOME, {});
+    popover();
+    await rest();
+    expect(card()).toBeNull();
+    expect(textOf($('.friend-tile-dropdown'))).toBe('Chat');
+    expect(errors).toEqual([]);
+  });
+
+  it('goes when the feature is turned off, and asks nothing when that happens before', async () => {
+    tile();
+    const { roblox, errors, stop } = await run('personPeek', HOME, ROUTES);
+    popover();
+    await soon();
+    expect(card()).not.toBeNull();
+    stop();
+    expect(card()).toBeNull();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(roblox.calls).toHaveLength(0);
+    expect(textOf($('.friend-tile-dropdown'))).toBe('Chat');
+    expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ['nobody opened', 'other'],
+    ['is in no dialog', null],
+  ])('is left alone when it %s', async (_, id) => {
+    tile();
+    await run('personPeek', HOME, ROUTES);
+    if (id === null) page(`<div class="friend-tile-dropdown">${BUTTON}</div>`);
+    else popover('', id);
+    await rest();
+    expect(card()).toBeNull();
+  });
+
+  it('is left alone under a tile that leads to nobody', async () => {
+    page('<div class="friends-carousel-tile"><div aria-haspopup="dialog" aria-controls="radix-:1:">Add</div></div>');
+    await run('personPeek', HOME, ROUTES);
+    popover();
+    await rest();
+    expect(card()).toBeNull();
+  });
+
+  it('keeps a hostile name as text', async () => {
+    tile();
+    const name = '<img src=x onerror=alert(1)>';
+    $('.friends-carousel-display-name').textContent = name;
+    await run('personPeek', HOME, ROUTES);
+    popover();
+    await soon();
+    expect(textOf($('.rn-peek-in strong'))).toBe(name);
+    expect($$('.rn-peek-in strong img')).toHaveLength(0);
   });
 });

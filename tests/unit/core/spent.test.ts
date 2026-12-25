@@ -24,9 +24,22 @@ describe('shares', () => {
       thing({ name: 'c', amount: 9 }),
     ];
     expect(shares(list, ({ name }) => name)).toEqual([
-      { name: 'c', amount: 9, count: 1 },
-      { name: 'b', amount: 1, count: 2 },
-      { name: 'a', amount: 1, count: 1 },
+      { name: 'c', amount: 9, count: 1, universe: 0 },
+      { name: 'b', amount: 1, count: 2, universe: 0 },
+      { name: 'a', amount: 1, count: 1, universe: 0 },
+    ]);
+  });
+
+  it('says which experience a part is about, when any of it was bought in one', () => {
+    const list = [
+      thing({ name: 'a' }),
+      thing({ name: 'a', universe: 7 }),
+      thing({ name: 'a', universe: 9 }),
+      thing({ name: 'b' }),
+    ];
+    expect(shares(list, ({ name }) => name).map(({ name, universe }) => [name, universe])).toEqual([
+      ['a', 7],
+      ['b', 0],
     ]);
   });
 });

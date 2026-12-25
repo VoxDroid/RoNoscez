@@ -35,6 +35,16 @@ export function day(time: number): string {
   return new Date(time).toLocaleDateString(language(), { dateStyle: 'medium' });
 }
 
+/** "December 2026". */
+export function monthOf(time: number): string {
+  return new Date(time).toLocaleDateString(language(), { month: 'long', year: 'numeric' });
+}
+
+/** "Dec". */
+export function shortMonth(time: number): string {
+  return new Date(time).toLocaleDateString(language(), { month: 'short' });
+}
+
 /** For a whole day, which Roblox writes as midnight in UTC. Elsewhere that can be another date. */
 export function wholeDay(time: number): string {
   return new Date(time).toLocaleDateString(language(), { dateStyle: 'medium', timeZone: 'UTC' });

@@ -2,8 +2,8 @@ import type { Transaction } from '../../api/money.ts';
 import type { PageOf } from '../../api/shared.ts';
 import { currentUser } from '../../api/users.ts';
 import { csv } from '../../core/csv.ts';
-import { fill, h } from '../../core/dom.ts';
-import { ago, day, full, percent } from '../../core/format.ts';
+import { type Child, fill, h } from '../../core/dom.ts';
+import { ago, day, full, percent, short, shortMonth } from '../../core/format.ts';
 import { ApiError } from '../../core/http.ts';
 import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
@@ -23,9 +23,12 @@ import {
 import { MOST_BOUGHT } from '../../core/vault.ts';
 import { button, searchBox, select } from '../../ui/controls.ts';
 import { download } from '../../ui/download.ts';
-import { empty, facts, failure, panel } from '../../ui/layout.ts';
+import { icon } from '../../ui/icons.ts';
+import { empty, facts, failure, panel, skeleton } from '../../ui/layout.ts';
+import { picture } from '../../ui/picture.ts';
 import { robux } from '../../ui/robux.ts';
 import { entryRow, kindName, titleOf } from './entry.ts';
+import { byMonth, moneyTab } from './money.ts';
 
 /** How long to leave Roblox alone when it asks for a break, and how often in a row. */
 export const BREAK = 20_000;
@@ -33,6 +36,7 @@ const BREAKS = 6;
 const STEP = 50;
 /** What fits in one list of bars. */
 const LONGEST = 8;
+const BIGGEST = 5;
 
 /** What left the account, or null for Robux that came in. */
 export function boughtOf(record: Transaction, source: 'Purchase' | 'TradeRobux'): Bought | null {
@@ -58,6 +62,8 @@ export const NAMING: Naming = {
   where: ({ place, type }) => place || (type === 'Trade' ? kindName(type) : t('page_marketplace')),
   kind: ({ type }) => kindName(type),
   year: ({ at }) => String(new Date(at).getFullYear()),
+  /** Such as "2026-03", which sorts by itself. */
+  month: ({ at }) => `${new Date(at).getFullYear()}-${String(new Date(at).getMonth() + 1).padStart(2, '0')}`,
 };
 
 /** The table that is saved: one line for each thing. */
@@ -95,8 +101,7 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
   const me = currentUser();
   if (!me) return;
   const { root, body, actions, detail } = panel(t('spending'), 'spending');
-  // Before anything is waited for, so that the button for all transactions ends up above it.
-  place(root, 'after', anchor);
+  moneyTab(place, anchor, signal, { tab: 'spending', label: t('spending'), opened: () => undefined }).append(root);
   const kept = await vault.spent.get();
   let old: Bought[] = kept.userId === me ? kept.list : [];
 
@@ -114,34 +119,37 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
   };
   let sources = begin();
 
-  let filter: { part: Part; name: string } | null = null;
+  let filter: { part: 'where' | 'kind'; name: string } | null = null;
+  /** A year or a month, as in "2026" or "2026-03", or an empty text for all the time. */
+  let span = '';
   let text = '';
   let order: Order = 'newest';
   let grouped = false;
   let limit = STEP;
-  /** Later visits begin with the sum only: Roblox's own page is below this. */
-  let open = false;
   let bars: { button: HTMLElement; part: Part; name: string }[] = [];
+  /** The lists that are shown to their end. */
+  const whole = new Set<Part>();
+  const everything = () => [...fresh, ...old];
+  const inSpan = () => everything().filter((thing) => NAMING.month(thing).startsWith(span));
 
-  const summary = h('div');
+  const summary = h('div', { class: 'rn-blocks' });
   const chosen = h('p', { class: 'rn-note', role: 'status' });
   const rows = h('div');
-  const visible = () => {
-    const list = [...fresh, ...old];
-    return list.filter(
+  const visible = () =>
+    inSpan().filter(
       (thing) =>
         (!filter || NAMING[filter.part](thing) === filter.name) &&
         [titleOf(thing), kindName(thing.type), thing.place, thing.who].join('\n').toLowerCase().includes(text),
     );
-  };
   const cost = ({ amount, tickets }: Pick<Bundle, 'amount' | 'tickets'>) =>
     tickets > 0 ? h('span', {}, plural('ticketsAmount', tickets)) : robux(amount);
 
   const drawList = () => {
     const list = visible();
     const lines = inOrder(grouped ? together(list) : list.map((thing) => ({ ...thing, thing, count: 1 })), order);
-    for (const bar of bars)
-      bar.button.setAttribute('aria-pressed', String(filter?.part === bar.part && filter.name === bar.name));
+    const row = (line: Bundle) =>
+      entryRow(api, line.thing, [cost(line), h('small', {}, line.count > 1 ? plural('times', line.count) : day(line.thing.at))]);
+    mark();
     chosen.textContent = [plural('purchases', list.length), t('robuxAmount', full(total(list)))].join(' · ');
     save.disabled = list.length === 0;
     const more = button({
@@ -159,24 +167,22 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
     more.classList.add('rn-wide');
     fill(
       rows,
-      lines.length > 0
-        ? h(
-            'ul',
-            { class: 'rn-rows' },
-            lines
-              .slice(0, limit)
-              .map((line) =>
-                h(
-                  'li',
-                  {},
-                  entryRow(api, line.thing, [
-                    cost(line),
-                    h('small', {}, line.count > 1 ? plural('times', line.count) : day(line.thing.at)),
-                  ]),
-                ),
-              ),
-          )
-        : empty(t('nothingMatches')),
+      lines.length === 0
+        ? empty(t('nothingMatches'))
+        : // Things put together have no month of their own: their sum is of all the times.
+          grouped || order === 'most'
+          ? h(
+              'ul',
+              { class: 'rn-rows' },
+              lines.slice(0, limit).map((line) => h('li', {}, row(line))),
+            )
+          : byMonth(
+              lines,
+              limit,
+              ({ thing }) => thing.at,
+              (part) => robux(part.reduce((sum, { amount }) => sum + amount, 0)),
+              row,
+            ),
       lines.length > limit && more,
     );
   };
@@ -194,7 +200,7 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
   });
   const complete = h(
     'section',
-    {},
+    { class: 'rn-block' },
     h('h3', {}, t('everythingBought')),
     h(
       'div',
@@ -218,39 +224,186 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
     rows,
   );
 
-  const group = (title: string, part: Part, all: readonly Share[], sum: number) => {
+  /** Chooses one bar, or lets go of it. */
+  const pick = (part: Part, name: string) =>
+    change(() => {
+      if (part === 'where' || part === 'kind') {
+        filter = filter?.part === part && filter.name === name ? null : { part, name };
+        return;
+      }
+      // A month belongs to its year, so letting go of it goes back there.
+      span = span === name ? name.slice(0, 4) : name;
+      keepingFocus(() => {
+        drawTime();
+        drawShares();
+      });
+    });
+  /** Bars are drawn anew. The keyboard stays on the one that it was on. */
+  const keepingFocus = (redraw: () => void) => {
+    const held = bars.find(({ button }) => button === document.activeElement);
+    redraw();
+    if (!held) return;
+    const again = bars.find(({ part, name }) => part === held.part && name === held.name);
+    // A year gives way to its months, and the way back comes first.
+    (again?.button ?? (time.querySelector('button') as HTMLElement)).focus({ preventScroll: true });
+  };
+  const bar = (part: Part, share: Share, props: { class: string; title?: string }, ...inside: Child[]) => {
+    const element = h('button', { type: 'button', ...props, onClick: () => pick(part, share.name) }, ...inside);
+    bars.push({ button: element, part, name: share.name });
+    return element;
+  };
+
+  /** Where the Robux went, as bars from the largest on. */
+  const group = (title: string, part: 'where' | 'kind', all: readonly Share[], sum: number) => {
     const largest = Math.max(1, ...all.map(({ amount }) => amount));
-    return h(
-      'section',
-      { class: 'rn-bars' },
-      h('h3', {}, title),
-      // Years are few, and none of them should be missing.
-      (part === 'year' ? all : all.slice(0, LONGEST)).map((share) => {
-        const bar = h(
-          'button',
-          {
-            type: 'button',
-            class: 'rn-bar',
-            title: plural('purchases', share.count),
-            onClick: () =>
-              change(() => {
-                filter = filter?.part === part && filter.name === share.name ? null : { part, name: share.name };
-              }),
-          },
-          h('span', {}, share.name),
-          robux(share.amount),
-          h('small', {}, percent(share.amount / Math.max(1, sum))),
-          h('meter', { min: 0, max: largest, value: share.amount, 'aria-hidden': 'true' }),
-        );
-        bars.push({ button: bar, part, name: share.name });
-        return bar;
-      }),
-      part !== 'year' && all.length > LONGEST && h('p', { class: 'rn-note' }, t('andMore', full(all.length - LONGEST))),
+    const body = h('div', { class: 'rn-shares' });
+    const draw = () => {
+      bars = bars.filter((entry) => entry.part !== part);
+      fill(
+        body,
+        // What was chosen stays in sight, or there would be no way to let go of it.
+        all
+          .filter(({ name }, index) => whole.has(part) || index < LONGEST || (filter?.part === part && filter.name === name))
+          .map((share) =>
+            bar(
+              part,
+              share,
+              { class: 'rn-share', title: plural('purchases', share.count) },
+              part === 'where' &&
+                (share.universe > 0
+                  ? picture(api.thumbnails.get('GameIcon', share.universe))
+                  : h('span', { class: 'rn-picture rn-stand-in' }, icon('bag', 18))),
+              h(
+                'span',
+                { class: 'rn-share-text' },
+                h('strong', {}, share.name),
+                robux(share.amount),
+                h('meter', { min: 0, max: largest, value: share.amount, 'aria-hidden': 'true' }),
+                h('small', {}, percent(share.amount / Math.max(1, sum))),
+              ),
+            ),
+          ),
+        all.length > LONGEST &&
+          button({
+            label: whole.has(part) ? t('showLess') : t('showAllOf', full(all.length)),
+            kind: 'quiet',
+            size: 'small',
+            onClick: () => {
+              if (!whole.delete(part)) whole.add(part);
+              draw();
+              mark();
+              body.querySelector<HTMLElement>(':scope > .rn-button')?.focus({ preventScroll: true });
+            },
+          }),
+      );
+    };
+    draw();
+    return h('section', { class: 'rn-block' }, h('h3', {}, title), body);
+  };
+
+  const time = h('section', { class: 'rn-block rn-time' });
+  /** A column for each year, or for each month of the year that was chosen. */
+  const drawTime = () => {
+    const list = everything();
+    const year = span.slice(0, 4);
+    const known = new Map(
+      shares(year ? list.filter((thing) => NAMING.year(thing) === year) : list, year ? NAMING.month : NAMING.year).map(
+        (share) => [share.name, share],
+      ),
     );
+    const names = [...known.keys()].map(Number);
+    // Without the empty ones it would look as if no time had passed.
+    const every = year
+      ? Array.from({ length: 12 }, (_, month) => `${year}-${String(month + 1).padStart(2, '0')}`)
+      : Array.from({ length: Math.max(...names) - Math.min(...names) + 1 }, (_, index) => String(Math.min(...names) + index));
+    const part = year ? 'month' : 'year';
+    const largest = Math.max(1, ...[...known.values()].map(({ amount }) => amount));
+    bars = bars.filter((entry) => entry.part !== 'year' && entry.part !== 'month');
+    fill(
+      time,
+      h(
+        'header',
+        {},
+        h('h3', {}, year || t('byYear')),
+        year &&
+          button({
+            label: t('allYears'),
+            icon: 'up',
+            kind: 'quiet',
+            size: 'small',
+            onClick: () => {
+              change(() => {
+                span = '';
+                drawTime();
+                drawShares();
+              });
+              (time.querySelector('button') as HTMLElement).focus({ preventScroll: true });
+            },
+          }),
+      ),
+      h(
+        'div',
+        { class: 'rn-time-bars' },
+        every.map((name) => {
+          const share = known.get(name) ?? { name, amount: 0, count: 0, universe: 0 };
+          const label = year ? shortMonth(new Date(Number(year), Number(name.slice(5)) - 1, 15).getTime()) : name;
+          const column = bar(
+            part,
+            share,
+            { class: 'rn-year', title: `${label}: ${t('robuxAmount', full(share.amount))}` },
+            h('small', {}, share.amount > 0 && short(share.amount)),
+            h('span', { class: 'rn-year-bar' }),
+            h('span', {}, label),
+          );
+          column.style.setProperty('--rn-share', String(share.amount / largest));
+          column.disabled = share.count === 0;
+          return column;
+        }),
+      ),
+    );
+    mark();
+  };
+  const mark = () => {
+    for (const { button: element, part, name } of bars)
+      element.setAttribute('aria-pressed', String(span === name || (filter?.part === part && filter.name === name)));
+  };
+
+  const split = h('div', { class: 'rn-blocks' });
+  /** What the Robux of the chosen time went to. */
+  const drawShares = () => {
+    const list = inSpan();
+    const sum = total(list);
+    const parts = { where: shares(list, NAMING.where), kind: shares(list, NAMING.kind) };
+    if (filter && !parts[filter.part].some(({ name }) => name === filter?.name)) filter = null;
+    bars = bars.filter(({ part }) => part === 'year' || part === 'month');
+    const biggest = inOrder(
+      list.map((thing) => ({ ...thing, thing, count: 1 })),
+      'most',
+    ).slice(0, BIGGEST);
+    fill(
+      split,
+      group(t('whereItWent'), 'where', parts.where, sum),
+      h(
+        'div',
+        { class: 'rn-stack' },
+        group(t('byKind'), 'kind', parts.kind, sum),
+        h(
+          'section',
+          { class: 'rn-block' },
+          h('h3', {}, t('biggest')),
+          h(
+            'ul',
+            { class: 'rn-rows' },
+            biggest.map((line) => h('li', {}, entryRow(api, line.thing, [cost(line), h('small', {}, day(line.thing.at))]))),
+          ),
+        ),
+      ),
+    );
+    mark();
   };
 
   const draw = () => {
-    const list = [...fresh, ...old];
+    const list = everything();
     const [one] = list;
     if (!one) {
       fill(body, status, empty(t('noPurchases'), 'coin'));
@@ -259,29 +412,33 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
     const sum = total(list);
     const since = list.reduce((least, { at }) => Math.min(least, at), one.at);
     const top = list.reduce((most, thing) => (thing.amount > most.amount ? thing : most), one);
-    const years = shares(list, NAMING.year).sort((a, b) => Number(b.name) - Number(a.name));
-    bars = [];
-    fill(
-      summary,
-      facts(
-        { label: t('spent'), value: robux(sum) },
-        { label: t('purchasesLabel'), value: full(list.length) },
-        { label: t('since'), value: day(since) },
-        { label: t('dearest'), value: robux(top.amount), hint: titleOf(top) },
-      ),
-      open &&
+    const months = Math.max(1, (Date.now() - since) / (30.44 * 86_400_000));
+    // Also the columns of the years: putting them back in would take the keyboard off them.
+    // What was paid in Tickets has no price in Robux.
+    const inRobux = list.filter(({ tickets }) => tickets === 0).length;
+    keepingFocus(() => {
+      drawTime();
+      fill(
+        summary,
         h(
-          'div',
-          { class: 'rn-columns' },
-          group(t('whereItWent'), 'where', shares(list, NAMING.where), sum),
-          group(t('byKind'), 'kind', shares(list, NAMING.kind), sum),
-          group(t('byYear'), 'year', years, sum),
+          'section',
+          { class: 'rn-block rn-sum' },
+          h('p', {}, t('spentInAll')),
+          h('strong', { class: 'rn-sum-total' }, robux(sum)),
+          h('p', { class: 'rn-note' }, `${plural('purchases', list.length)} · ${t('sinceDay', day(since))}`),
+          facts(
+            { label: t('eachMonth'), value: robux(Math.round(sum / months)) },
+            { label: t('eachPurchase'), value: robux(Math.round(sum / Math.max(1, inRobux))) },
+            { label: t('dearest'), value: robux(top.amount), hint: titleOf(top) },
+          ),
         ),
-    );
+        time,
+      );
+      drawShares();
+    });
     // What stays in its place keeps its focus, and what was typed.
-    if (!summary.isConnected) fill(body, status, summary, complete);
-    complete.hidden = !open;
-    if (open) drawList();
+    if (!summary.isConnected) fill(body, status, summary, split, complete);
+    drawList();
   };
 
   const status = h('p', { class: 'rn-note', role: 'status' });
@@ -299,11 +456,11 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
   };
 
   const read = async () => {
-    open = true;
     const mine = new AbortController();
     const scope = AbortSignal.any([signal, mine.signal]);
     control(t('pause'), () => mine.abort());
     body.querySelector(':scope > [role=alert]')?.remove();
+    if (everything().length === 0) fill(body, status, skeleton(4));
     const known = new Set(old.map(keyOf));
     try {
       for (const from of sources) {
@@ -349,25 +506,20 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
       api.forget('https://apis.roblox.com/transaction-records/');
       void read();
     });
-    if (old.length === 0) return;
-    const toggle = button({
-      label: t(open ? 'hideDetails' : 'showDetails'),
-      kind: 'quiet',
-      size: 'small',
-      onClick: () => {
-        open = !open;
-        toggle.textContent = t(open ? 'hideDetails' : 'showDetails');
-        toggle.setAttribute('aria-expanded', String(open));
-        draw();
-      },
-    });
-    toggle.setAttribute('aria-expanded', String(open));
-    actions.prepend(toggle);
   };
 
   if (old.length > 0) settled(kept.at);
   else {
-    fill(body, status, h('p', { class: 'rn-note' }, t('spendingAbout')));
-    control(t('addUp'), () => void read());
+    fill(
+      body,
+      status,
+      h(
+        'section',
+        { class: 'rn-block rn-begin' },
+        icon('coin', 40),
+        h('p', {}, t('spendingAbout')),
+        button({ label: t('addUp'), kind: 'primary', onClick: () => void read() }),
+      ),
+    );
   }
 };

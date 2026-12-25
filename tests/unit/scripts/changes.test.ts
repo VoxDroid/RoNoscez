@@ -23,6 +23,7 @@ const posts = files
 describe('what can change an account', () => {
   it('is nothing. These posts are questions that Roblox wants asked this way', () => {
     expect(posts).toEqual([
+      'api/items.ts /marketplace-items/v1/items/details',
       'api/items.ts /v1/catalog/items/details',
       'api/search.ts /v1/usernames/users',
       'api/thumbnails.ts /v1/batch',

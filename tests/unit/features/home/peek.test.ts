@@ -56,7 +56,7 @@ describe('peek', () => {
 
   it('shows the numbers of the experience', async () => {
     const link = addCard(20, 'One');
-    await run('cardPeek', HOME, routes());
+    await run('cardPeek', HOME, routes({}, { favoritedCount: 45_600 }));
     hover(link);
     await rest();
     const peek = $('.rn-peek');
@@ -71,6 +71,7 @@ describe('peek', () => {
       ['Server size', '20'],
       ['Updated', '3 days ago'],
       ['Created', '6 years ago'],
+      ['Favorites', '45.6K'],
     ]);
   });
 
@@ -80,7 +81,7 @@ describe('peek', () => {
     hover(link);
     await rest();
     expect(textOf($('.rn-peek p'))).toBe('By Builder');
-    expect(read().map(([label]) => label)).toEqual(['Playing', 'Visits', 'Server size', 'Updated', 'Created']);
+    expect(read().map(([label]) => label)).toEqual(['Playing', 'Visits', 'Server size', 'Updated', 'Created', 'Favorites']);
   });
 
   it('opens under the card', async () => {

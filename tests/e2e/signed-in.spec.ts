@@ -430,20 +430,23 @@ test('spending is added up only when asked', async ({ visit, complaints }) => {
       },
     },
   );
+  await page.getByRole('tab', { name: 'Lifetime spending' }).click();
   const start = page.getByRole('button', { name: 'Add it all up' });
   await expect(start).toBeVisible();
   expect(asked).toBe(0);
   await start.click();
   await expect(page.locator('.rn-spending')).toContainText('Kite Island');
-  await expect(page.locator('.rn-spending .rn-fact').first()).toContainText('100');
-  await expect(page.locator('.rn-entry')).toHaveCount(2);
-  await page.locator('.rn-bar', { hasText: 'Kite Island' }).click();
-  await expect(page.locator('.rn-entry')).toHaveCount(1);
+  await expect(page.locator('.rn-sum-total')).toContainText('100');
+  // Next to the ones among the biggest purchases.
+  const lines = page.locator('.rn-month .rn-entry');
+  await expect(lines).toHaveCount(2);
+  await page.locator('.rn-share', { hasText: 'Kite Island' }).click();
+  await expect(lines).toHaveCount(1);
   // The next time it is simply there.
   const before = asked;
   await page.reload();
-  await page.getByRole('button', { name: 'Show details' }).click();
-  await expect(page.locator('.rn-entry')).toHaveCount(2);
+  await page.getByRole('tab', { name: 'Lifetime spending' }).click();
+  await expect(lines).toHaveCount(2);
   expect(asked).toBe(before);
   expect(complaints).toEqual([]);
 });

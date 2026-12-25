@@ -20,19 +20,37 @@ const item = obj({
   unitsAvailableForConsumption: or(num, 0),
   collectibleItemId: maybe(str),
   itemRestrictions: or(arr(str), []),
+  description: or(str, ''),
+  taxonomy: or(some(obj({ taxonomyName: str })), []),
+  productId: or(id, null),
+  offSaleDeadline: or(date, null),
+  /** Where it may be sold, as in "ShopAndAllExperiences". */
+  saleLocationType: or(str, ''),
+  isRecolorable: or(bool, false),
+  bundledItems: or(some(obj({ id, type: str })), []),
+});
+
+/** What Roblox only tells about things that can be sold on. */
+const market = obj({
+  collectibleItemId: str,
+  /** Zero as well when Roblox does not count it, which is for everything without a limited number of copies. */
+  sales: or(num, 0),
+  quantityLimitPerUser: or(num, 0),
+  universeIds: or(some(id), []),
 });
 
 /** One copy of a limited item. The owner is null when that person keeps their inventory private. */
 const copy = obj({ serialNumber: or(num, null), owner: or(obj({ id, type: oneOf('User') }), null), updated: date });
 
 const point = obj({ value: num, date });
-const history = obj({ priceDataPoints: some(point), volumeDataPoints: some(point) });
+const history = obj({ priceDataPoints: some(point), volumeDataPoints: some(point), recentAveragePrice: or(num, 0) });
 
 /** What Roblox writes for things that were never for sale, such as prizes. */
 const NEVER_SOLD = 1;
 
 export type ItemType = Infer<typeof type>;
 export type Item = Infer<typeof item>;
+export type Market = Infer<typeof market>;
 export interface Copy {
   serial: number | null;
   owner: number | null;
@@ -98,12 +116,29 @@ export function items(http: Http) {
       return (await http.get(address, obj({ Updated: date }), { ttl: HOUR, signal })).Updated;
     },
 
-    /** Daily average price and number of sales, oldest first. */
-    async history(collectibleItemId: string, signal?: AbortSignal): Promise<{ prices: Point[]; sales: Point[] }> {
+    /** How many were sold and to whom they may be, or null when Roblox says nothing. */
+    async market(collectibleItemId: string, signal?: AbortSignal): Promise<Market | null> {
+      const address = url('apis', '/marketplace-items/v1/items/details');
+      const found = await http.post(address, { itemIds: [collectibleItemId] }, some(market), { signal });
+      return found.find((entry) => entry.collectibleItemId === collectibleItemId) ?? null;
+    },
+
+    /** Daily average price and number of sales, oldest first, and the average of late. */
+    async history(
+      collectibleItemId: string,
+      signal?: AbortSignal,
+    ): Promise<{ prices: Point[]; sales: Point[]; average: number }> {
       const address = url('apis', `/marketplace-sales/v1/item/${encodeURIComponent(collectibleItemId)}/resale-data`);
-      const { priceDataPoints, volumeDataPoints } = await http.get(address, history, { ttl: 10 * MINUTE, signal });
+      const { priceDataPoints, volumeDataPoints, recentAveragePrice } = await http.get(address, history, {
+        ttl: 10 * MINUTE,
+        signal,
+      });
       const oldestFirst = (a: Point, b: Point) => a.date - b.date;
-      return { prices: priceDataPoints.sort(oldestFirst), sales: volumeDataPoints.sort(oldestFirst) };
+      return {
+        prices: priceDataPoints.sort(oldestFirst),
+        sales: volumeDataPoints.sort(oldestFirst),
+        average: recentAveragePrice,
+      };
     },
   };
 }

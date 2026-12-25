@@ -6,6 +6,9 @@ import { DETAILS, item, pause, read, saveElsewhere } from './fixtures.ts';
 const ASSET = 'https://www.roblox.com/catalog/100/Fine-Hat';
 const BUNDLE = 'https://www.roblox.com/bundles/100/Fine-Bundle';
 const UPDATED = 'economy /v2/assets/*/details';
+const MARKET = 'apis /marketplace-items/v1/items/details';
+const HISTORY = 'apis /marketplace-sales/v1/item/*/resale-data';
+const history = (average: number) => ({ priceDataPoints: [], volumeDataPoints: [], recentAveragePrice: average });
 const PAGE = '<div id="asset-resale-data-container"></div><div id="item-list-container-recommendations"></div>';
 
 const routes = (extra: Record<string, unknown> = {}, entry: Record<string, unknown> = {}) => ({
@@ -45,15 +48,15 @@ describe('item details', () => {
     await loaded();
     expect(facts()).toEqual([
       ['Original price', 'Robux 1,000'],
+      ['Copies', '2,000'],
+      ['Still available', '15'],
       ['Created', 'Jan 5, 2020'],
       ['Updated', '3 days ago'],
-      ['Copies', '2,000'],
       ['Favorites', '12,345'],
       ['Item ID', '100'],
     ]);
     expect(hint('Created')).toMatch(/January 5, 2020.*\(6 years ago\)$/);
     expect(hint('Updated')).toMatch(/January 7, 2026/);
-    expect(hint('Copies')).toBe('15 left');
     expect(roblox.to(DETAILS)[0]?.url.href).toBe('https://catalog.roblox.com/v1/catalog/items/100/details?itemType=Asset');
     expect(roblox.to(UPDATED)[0]?.url.pathname).toBe('/v2/assets/100/details');
   });
@@ -62,7 +65,7 @@ describe('item details', () => {
     page(PAGE);
     const { roblox } = await run('itemFacts', BUNDLE, routes({}, { itemType: 'Bundle' }));
     await loaded();
-    expect(labels()).toEqual(['Original price', 'Created', 'Copies', 'Favorites', 'Item ID']);
+    expect(labels()).toEqual(['Original price', 'Copies', 'Still available', 'Created', 'Favorites', 'Item ID']);
     expect(roblox.to(UPDATED)).toEqual([]);
     expect(roblox.to(DETAILS)[0]?.url.searchParams.get('itemType')).toBe('Bundle');
   });
@@ -91,7 +94,78 @@ describe('item details', () => {
     page(PAGE);
     await run('itemFacts', ASSET, routes({ [UPDATED]: status(500) }));
     await loaded();
-    expect(labels()).toEqual(['Original price', 'Created', 'Copies', 'Favorites', 'Item ID']);
+    expect(labels()).toEqual(['Original price', 'Copies', 'Still available', 'Created', 'Favorites', 'Item ID']);
+  });
+
+  it('adds what Roblox knows about the sale', async () => {
+    page(PAGE);
+    const entry = {
+      offSaleDeadline: '2026-01-20T12:00:00Z',
+      isRecolorable: true,
+      productId: 777,
+      bundledItems: [
+        { id: 1, type: 'Asset' },
+        { id: 2, type: 'Asset' },
+        { id: 3, type: 'UserOutfit' },
+      ],
+    };
+    const market = [{ collectibleItemId: 'abc-123', sales: 500, quantityLimitPerUser: 2, universeIds: [4, 5] }];
+    const { roblox } = await run('itemFacts', ASSET, routes({ [MARKET]: market, [HISTORY]: history(4000.4) }, entry));
+    await loaded();
+    expect(facts()).toEqual([
+      ['Original price', 'Robux 1,000'],
+      ['Average sale', 'Robux 4,000'],
+      ['Copies', '2,000'],
+      ['Sold', '500'],
+      ['Still available', '15'],
+      ['Limit per person', '2'],
+      ['For sale', 'In 2 experiences'],
+      ['Goes off sale', 'in 10 days'],
+      ['Created', 'Jan 5, 2020'],
+      ['Updated', '3 days ago'],
+      ['Favorites', '12,345'],
+      ['Pieces', '2'],
+      ['Can be recolored', 'Yes'],
+      ['Item ID', '100'],
+      ['Product ID', '777'],
+    ]);
+    expect(hint('Average sale')).toBe('25% above average');
+    expect(hint('Sold')).toBe('25%');
+    expect(hint('Goes off sale')).toBe('Jan 20, 2026');
+    expect(hint('Favorites')).toBe('6 a day on average');
+    expect(roblox.to(MARKET)[0]?.body).toEqual({ itemIds: ['abc-123'] });
+  });
+
+  it('has no daily number for something that is less than a day old', async () => {
+    page(PAGE);
+    await run('itemFacts', ASSET, routes({}, { itemCreatedUtc: '2026-01-10T06:00:00Z' }));
+    await loaded();
+    expect(hint('Favorites')).toBeNull();
+  });
+
+  it('asks for no sales of something that cannot be sold on', async () => {
+    page(PAGE);
+    const { roblox } = await run('itemFacts', ASSET, routes({}, { collectibleItemId: null }));
+    await loaded();
+    expect(roblox.to(MARKET)).toEqual([]);
+    expect(roblox.to(HISTORY)).toEqual([]);
+  });
+
+  it('asks for no average of something that is not limited', async () => {
+    page(PAGE);
+    const { roblox } = await run('itemFacts', ASSET, routes({}, { itemRestrictions: [] }));
+    await loaded();
+    expect(roblox.to(MARKET)).toHaveLength(1);
+    expect(roblox.to(HISTORY)).toEqual([]);
+  });
+
+  it('does without the sales when those cannot be had', async () => {
+    page(PAGE);
+    const { errors } = await run('itemFacts', ASSET, routes({ [MARKET]: status(500), [HISTORY]: status(500) }));
+    await loaded();
+    expect(labels()).toContain('Favorites');
+    expect(labels()).not.toContain('Average sale');
+    expect(errors).toEqual([]);
   });
 
   it('copies the item ID', async () => {

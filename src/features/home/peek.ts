@@ -28,6 +28,7 @@ export const cardPeek: Run<'cardPeek'> = ({ api, signal }) =>
             { label: t('serverSize'), value: full(details.maxPlayers) },
             { label: t('updated'), value: ago(details.updated) },
             { label: t('created'), value: ago(details.created) },
+            { label: t('favorites'), value: short(details.favoritedCount) },
           ),
         ]);
       },

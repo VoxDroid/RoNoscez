@@ -106,12 +106,16 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
       palette: [[112, 40, 300, 104], ['field']],
       homeRows: [[430, 158, 114, 26], ['button']],
       pins: [
-        [112, 196, 432, 92],
+        [112, 196, 432, 76],
         ['tiles', 6],
       ],
       friendsPlaying: [
-        [112, 300, 432, 92],
+        [112, 284, 432, 76],
         ['tiles', 5],
+      ],
+      chartFinder: [
+        [112, 372, 432, 40],
+        ['keys', 7],
       ],
       cardActions: [
         [112, 548, 96, 36],
@@ -201,10 +205,6 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
       [16, 40, 104, 100],
       [132, 40, 120, 12],
       [356, 40, 76, 98],
-      [444, 78, 44, 44],
-      [498, 78, 44, 44],
-      [444, 130, 44, 44],
-      [498, 130, 44, 44],
       [356, 280, 36, 30],
       [402, 280, 36, 30],
       [448, 280, 36, 30],
@@ -219,6 +219,10 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
       itemFacts: [
         [132, 62, 178, 42],
         ['facts', 3],
+      ],
+      itemPeek: [
+        [444, 78, 98, 96],
+        ['lines', 5],
       ],
       friendsOwn: [[132, 114, 84, 26], ['button']],
       itemBundles: [

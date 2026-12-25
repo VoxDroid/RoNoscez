@@ -99,6 +99,8 @@ test('a community and the marketplace', async ({ context, complaints }) => {
 
 test('charts: numbers on hover, and hiding an experience', async ({ context, complaints, stored }) => {
   const page = await open(context, '/charts');
+  // All charts at once, in the filters of Roblox.
+  await expect(page.locator('.rn-chip').first()).toBeVisible();
   const card = page.locator('a.game-card-link').nth(2);
   const address = (await card.getAttribute('href'))?.match(/\/games\/\d+\//)?.[0] ?? '';
   await card.hover();

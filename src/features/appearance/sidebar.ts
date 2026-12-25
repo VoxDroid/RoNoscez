@@ -1,6 +1,7 @@
 import { currentUser } from '../../api/users.ts';
 import { h } from '../../core/dom.ts';
 import { t } from '../../core/i18n.ts';
+import { markRoot } from '../../core/root.ts';
 import type { Run } from '../../core/runtime.ts';
 import { button } from '../../ui/controls.ts';
 import { slide } from '../../ui/motion.ts';
@@ -33,12 +34,12 @@ function parts(): Element[] {
  * again, it is only shown up to a line.
  */
 export const sideBar: Run<'sideBar'> = async ({ vault, options, signal, each, place, first }) => {
-  const root = document.documentElement;
   let folded = false;
+  const markFolded = markRoot(FOLDED, () => (folded ? '' : null), signal);
   const toggle = button({ label: t('foldMenu'), icon: 'sidebar', kind: 'quiet', iconOnly: true, onClick: () => press() });
 
   const show = () => {
-    root.toggleAttribute(FOLDED, folded);
+    markFolded();
     for (const menu of document.querySelectorAll('.left-nav'))
       menu.setAttribute(MENU, folded ? (options.peek ? 'peek' : 'folded') : 'open');
     toggle.setAttribute('aria-expanded', String(!folded));
@@ -58,7 +59,6 @@ export const sideBar: Run<'sideBar'> = async ({ vault, options, signal, each, pl
 
   vault.view.onChange((view) => change(view.folded), signal);
   signal.addEventListener('abort', () => {
-    root.removeAttribute(FOLDED);
     for (const menu of document.querySelectorAll('.left-nav')) menu.removeAttribute(MENU);
   });
   folded = (await vault.view.get()).folded;

@@ -1,5 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
+import { standStill } from '../../../../src/features/appearance/marks.ts';
 import { readableOn, themeRule } from '../../../../src/features/appearance/theme.ts';
 import { $, $$, page, run, textOf } from '../../../support/feature.ts';
 
@@ -81,6 +82,36 @@ describe('declutter and streamer mode', () => {
     await run('streamerMode', '/home', {}, { balance: 'no"><img>' as unknown as boolean, names: false });
     // Rubbish falls back to the default, which is "on".
     expect(html().getAttribute('data-rn-streamer')).toBe('balance alerts');
+  });
+});
+
+describe('going from page to page', () => {
+  function swap(viewTransition: { skipTransition: () => void } | null): void {
+    dispatchEvent(Object.assign(new Event('pageswap'), { viewTransition }));
+  }
+
+  it('fades only while that is on', async () => {
+    const stop = new AbortController();
+    const skipTransition = vi.fn();
+    standStill(stop.signal);
+    swap({ skipTransition });
+    expect(skipTransition).toHaveBeenCalledOnce();
+
+    const running = await run('motion', '/home');
+    swap({ skipTransition });
+    expect(skipTransition).toHaveBeenCalledOnce();
+    running.stop();
+
+    const without = await run('motion', '/home', {}, { pages: false });
+    swap({ skipTransition });
+    expect(skipTransition).toHaveBeenCalledTimes(2);
+    without.stop();
+
+    // A page that has no fade to begin with.
+    swap(null);
+    stop.abort();
+    swap({ skipTransition });
+    expect(skipTransition).toHaveBeenCalledTimes(2);
   });
 });
 

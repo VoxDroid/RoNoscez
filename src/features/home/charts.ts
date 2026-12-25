@@ -1,0 +1,326 @@
+import type { Experience } from '../../api/experiences.ts';
+import {
+  ANYTHING,
+  type Found,
+  fitting,
+  gather,
+  inTime,
+  isAnything,
+  needsMore,
+  ORDERS,
+  PLAYERS,
+  RATINGS,
+  sorted,
+  TIMES,
+  type Wish,
+  wish,
+} from '../../core/charted.ts';
+import { append, fill, h } from '../../core/dom.ts';
+import { ago, full, percent, short } from '../../core/format.ts';
+import { plural, t } from '../../core/i18n.ts';
+import { markRoot } from '../../core/root.ts';
+import { onNavigate } from '../../core/router.ts';
+import type { Run } from '../../core/runtime.ts';
+import { button, searchBox, select } from '../../ui/controls.ts';
+import { icon } from '../../ui/icons.ts';
+import { empty, failure, skeleton } from '../../ui/layout.ts';
+import { picture } from '../../ui/picture.ts';
+
+const STEP = 60;
+/** Where a search is kept for as long as the tab is open, so that it is still there on the way back from an experience. */
+export const KEPT = 'ronoscez:charts';
+
+function kept(): Wish {
+  try {
+    return wish(JSON.parse(sessionStorage.getItem(KEPT) ?? ''));
+  } catch {
+    return ANYTHING;
+  }
+}
+
+/** Which chart the page is about, or an empty text for all of them. */
+const chartOf = (path: string) => /\/charts\/([\w-]+)/.exec(path)?.[1] ?? '';
+
+/** Finds experiences in all charts at once, in the filters that Roblox has there. */
+export const chartFinder: Run<'chartFinder'> = async ({ api, signal, place, first }) => {
+  // Roblox's own search looks alike and has nothing to filter.
+  if (!location.pathname.includes('/charts')) return;
+  const anchor = await first('.filters-container');
+  let looking = kept();
+  let all: Found[] = [];
+  /** Which charts were asked for last, or an empty text when that failed. */
+  let asked = '';
+  /** Whether what was asked for is there. */
+  let ready = false;
+  let limit = STEP;
+  let turn = 0;
+  const more = new Map<number, Experience>();
+
+  const markFinding = markRoot('data-rn-finding', () => (isAnything(looking) ? null : ''), signal);
+  const status = h('p', { class: 'rn-note', role: 'status' });
+  const chips = h('div', { class: 'rn-chips', role: 'group', 'aria-label': t('genre') });
+  const controls = h('div', { class: 'rn-finder-row' });
+  const finder = h('div', { class: 'rn rn-finder' }, controls, chips);
+  const list = h('ul', { class: 'hlist games game-cards game-tile-list rn-found' });
+  const message = h('div', { class: 'rn' });
+  const next = h(
+    'div',
+    { class: 'rn', hidden: true },
+    button({
+      label: t('showMore'),
+      onClick: () => {
+        const from = limit;
+        limit += STEP;
+        void draw();
+        list.querySelectorAll<HTMLElement>('a')[from]?.focus();
+      },
+    }),
+  );
+  const results = h('div', { class: 'rn-results', hidden: true }, h('div', { class: 'rn' }, status), list, message, next);
+
+  /** A card like those of Roblox, so that everything that works on theirs works here. */
+  const card = (entry: Found) => {
+    const { universeId, placeId, name, playing, rating, genre, maturity } = entry;
+    const details = more.get(universeId);
+    const best = entry.in[0] as Found['in'][number];
+    const news: Partial<Record<Wish['order'], string>> = details
+      ? {
+          visits: t('visitsCount', short(details.visits)),
+          favorites: t('favoritesCount', short(details.favoritedCount)),
+          newest: t('createdAgo', ago(details.created)),
+          updated: t('updatedAgo', ago(details.updated)),
+        }
+      : {};
+    const time = looking.time === 'today' || looking.time === 'week' ? 'updated' : 'newest';
+    const third =
+      news[looking.order] || (looking.time !== 'any' && news[time]) || (best.chart && t('placeIn', full(best.place), best.chart));
+    return h(
+      'li',
+      { class: 'list-item game-card game-tile' },
+      h(
+        'div',
+        { class: 'game-card-container' },
+        h(
+          'a',
+          { class: 'game-card-link', href: `/games/${placeId}/experience` },
+          h('div', { class: 'game-card-thumb-container' }, picture(api.thumbnails.get('GameIcon', universeId))),
+          h('div', { class: 'game-card-name game-name-title', title: name }, name),
+          h(
+            'div',
+            { class: 'rn rn-card-lines' },
+            h(
+              'p',
+              {},
+              rating !== null && h('span', { title: t('rating') }, icon('like', 14), percent(rating)),
+              h('span', { title: t('playing') }, icon('users', 14), short(playing)),
+            ),
+            h('small', {}, [genre, maturity.replace(/^.*?: /, '')].filter(Boolean).join(' · ')),
+            third &&
+              h('small', { title: entry.in.map((where) => t('placeIn', full(where.place), where.chart)).join('\n') }, third),
+          ),
+        ),
+      ),
+    );
+  };
+
+  const drawChips = () => {
+    const counts = new Map<string, number>();
+    // A genre that was kept from another chart needs its chip too, to be let go.
+    for (const genre of looking.genres) counts.set(genre, 0);
+    for (const { genre } of all) if (genre) counts.set(genre, 0);
+    for (const { genre } of fitting(all, looking, false)) if (genre) counts.set(genre, (counts.get(genre) as number) + 1);
+    const known = new Map([...chips.children].map((chip) => [(chip as HTMLElement).dataset['genre'], chip as HTMLElement]));
+    const names = [...counts.keys()].sort((a, b) => a.localeCompare(b));
+    const wanted = names.map((genre) => {
+      const chip =
+        known.get(genre) ??
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'rn-chip',
+            'data-genre': genre,
+            onClick: () => {
+              const { genres } = looking;
+              change({ genres: genres.includes(genre) ? genres.filter((other) => other !== genre) : [...genres, genre] });
+            },
+          },
+          genre,
+          h('small'),
+        );
+      chip.setAttribute('aria-pressed', String(looking.genres.includes(genre)));
+      chip.toggleAttribute('data-none', counts.get(genre) === 0);
+      (chip.lastChild as HTMLElement).textContent = full(counts.get(genre) as number);
+      return chip;
+    });
+    // What stays keeps its focus.
+    if (wanted.length !== chips.childElementCount || wanted.some((chip, index) => chips.children[index] !== chip))
+      chips.replaceChildren(...wanted);
+  };
+
+  /** Shows what fits, or the rows of Roblox when nothing is asked for. */
+  const draw = async (): Promise<void> => {
+    const mine = ++turn;
+    drawChips();
+    clear.hidden = isAnything(looking);
+    markFinding();
+    results.hidden = isAnything(looking);
+    if (results.hidden) return;
+    if (!ready) {
+      // After a failure, what went wrong stays, with its way to try again.
+      if (asked) {
+        status.textContent = '';
+        fill(list);
+        fill(message, skeleton(6, 'tile'));
+        next.hidden = true;
+      }
+      return;
+    }
+    let found = fitting(all, looking);
+    if (needsMore(looking)) {
+      const missing = found.filter(({ universeId }) => !more.has(universeId));
+      if (missing.length > 0) {
+        status.textContent = t('lookingUp', full(missing.length));
+        if (list.childElementCount === 0) fill(message, skeleton(6, 'tile'));
+        await Promise.all(
+          missing.map(async ({ universeId }) => {
+            // One that Roblox does not answer for comes last, or is left out when its age matters.
+            const details = await api.experiences.get(universeId).catch(() => null);
+            if (details) more.set(universeId, details);
+          }),
+        );
+        if (mine !== turn || signal.aborted) return;
+      }
+      const now = Date.now();
+      found = found.filter(({ universeId }) => {
+        const details = more.get(universeId);
+        return looking.time === 'any' || (details !== undefined && inTime(details, looking.time, now));
+      });
+    }
+    found = sorted(found, looking.order, more);
+    status.textContent = plural('experiencesFound', found.length, full(all.length));
+    fill(list, found.slice(0, limit).map(card));
+    fill(message, found.length === 0 && empty(t('nothingMatches')));
+    next.hidden = found.length <= limit;
+  };
+
+  const change = (part: Partial<Wish>) => {
+    looking = { ...looking, ...part };
+    limit = STEP;
+    try {
+      if (isAnything(looking)) sessionStorage.removeItem(KEPT);
+      else sessionStorage.setItem(KEPT, JSON.stringify(looking));
+    } catch {
+      // Then it is not there on the way back.
+    }
+    void draw();
+  };
+
+  const clear = button({
+    label: t('clear'),
+    icon: 'close',
+    kind: 'quiet',
+    size: 'small',
+    onClick: () => {
+      change(ANYTHING);
+      input.value = '';
+      drawControls();
+      input.focus();
+    },
+  });
+  // Stays in the page while the rest is drawn anew, so that typing is not cut off.
+  const search = searchBox(t('findInCharts'), (text) => change({ text }));
+  const input = search.querySelector('input') as HTMLInputElement;
+  input.value = looking.text;
+  controls.append(search);
+  const drawControls = () => {
+    const maturities = [...new Set([looking.maturity, ...all.map(({ maturity }) => maturity)].filter(Boolean))].sort();
+    const choice = <K extends 'players' | 'rating' | 'time' | 'order'>(
+      name: K,
+      label: string,
+      choices: { value: Wish[K]; label: string }[],
+    ) => {
+      const control = select(label, choices, looking[name], (value) => {
+        control.toggleAttribute('data-on', value !== ANYTHING[name]);
+        change({ [name]: value });
+      });
+      control.toggleAttribute('data-on', looking[name] !== ANYTHING[name]);
+      return control;
+    };
+    const maturity = select(
+      t('maturity'),
+      [{ value: '', label: t('anyMaturity') }, ...maturities.map((value) => ({ value, label: value }))],
+      looking.maturity,
+      (value) => {
+        maturity.toggleAttribute('data-on', value !== '');
+        change({ maturity: value });
+      },
+    );
+    maturity.toggleAttribute('data-on', looking.maturity !== '');
+    while (search.nextSibling) search.nextSibling.remove();
+    append(controls, [
+      choice(
+        'players',
+        t('playing'),
+        PLAYERS.map((value) => ({ value, label: t(`players_${value}`) })),
+      ),
+      choice(
+        'rating',
+        t('rating'),
+        RATINGS.map((value) => ({
+          value,
+          label: value === 'any' ? t('anyRating') : t('ratedAtLeast', percent(Number(value) / 100)),
+        })),
+      ),
+      choice(
+        'time',
+        t('age'),
+        TIMES.map((value) => ({ value, label: t(`time_${value}`) })),
+      ),
+      (maturities.length > 1 || looking.maturity !== '') && maturity,
+      choice(
+        'order',
+        t('sort'),
+        ORDERS.map((value) => ({ value, label: t(`order_${value}`) })),
+      ),
+      clear,
+    ]);
+  };
+
+  /** Reads the charts for the device and the place that Roblox shows them for. */
+  const load = async (): Promise<void> => {
+    const query = new URLSearchParams(location.search);
+    const [device, country] = [query.get('device') ?? 'computer', query.get('country') ?? 'all'];
+    const chart = chartOf(location.pathname);
+    const wanted = [device, country, chart].join('|');
+    if (wanted === asked) return;
+    asked = wanted;
+    ready = false;
+    void draw();
+    try {
+      const charts = await api.charts.all(device, country, signal);
+      // The address can have moved on while Roblox was answering.
+      if (wanted !== asked) return;
+      const one = charts.filter(({ sortId }) => sortId === chart);
+      all = gather(one.length > 0 ? one : charts);
+      ready = true;
+      drawControls();
+      await draw();
+    } catch (error) {
+      if (signal.aborted || wanted !== asked) return;
+      asked = '';
+      status.textContent = '';
+      fill(list);
+      fill(
+        message,
+        failure(error, () => void load()),
+      );
+    }
+  };
+
+  drawControls();
+  place(finder, 'after', anchor);
+  place(results, 'after', finder);
+  onNavigate(() => void load(), signal);
+  await load();
+};

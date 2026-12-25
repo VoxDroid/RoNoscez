@@ -140,20 +140,33 @@ test('transactions are found and saved as a table that runs no formulas', async 
   });
   const page = await visit(
     '/transactions',
-    shell('<div class="user-transactions-container"><div class="container-header">Roblox</div></div>', ME),
+    shell('<div class="user-transactions-container"><div class="container-header">Roblox</div><p>Their own list</p></div>', ME),
     {
       'apis /transaction-records/v1/users/7/transaction-types': { HasPurchase: true, HasSale: true },
       'apis /transaction-records/v1/users/7/transactions': { data: [entry('=HYPERLINK("x")', -5), entry('Shoes', -10)] },
     },
   );
-  await page.getByRole('button', { name: 'All transactions' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('2 of 2')).toBeVisible();
-  await dialog.getByRole('searchbox').fill('hyper');
-  await expect(dialog.getByText('1 of 2')).toBeVisible();
+  const theirs = page.getByText('Their own list');
+  await expect(theirs).toBeVisible();
+  await page.getByRole('tab', { name: 'All transactions' }).click();
+  await expect(theirs).toBeHidden();
+  const view = page.getByRole('tabpanel', { name: 'All transactions' });
+  await expect(view.getByText('2 of 2')).toBeVisible();
+
+  // The arrow keys move between the tabs, and Roblox's part is back with the first one.
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('tab', { name: 'Overview' })).toBeFocused();
+  await expect(theirs).toBeVisible();
+  await expect(view).toBeHidden();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'All transactions' })).toBeFocused();
+  await expect(theirs).toBeHidden();
+
+  await view.getByRole('searchbox').fill('hyper');
+  await expect(view.getByText('1 of 2')).toBeVisible();
   const [file] = await Promise.all([
     page.waitForEvent('download'),
-    dialog.getByRole('button', { name: 'Save as a table' }).click(),
+    view.getByRole('button', { name: 'Save as a table' }).click(),
   ]);
   expect(file.suggestedFilename()).toMatch(/^robux-purchase-.*\.csv$/);
   const text = await readFile(await file.path(), 'utf8');

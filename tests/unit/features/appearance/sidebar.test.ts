@@ -73,6 +73,14 @@ describe('the menu on the left', () => {
     expect(menu()).toBe('peek');
   });
 
+  it('stays folded when Roblox builds the page anew and wipes the mark', async () => {
+    await chrome.storage.local.set({ view: { folded: true } });
+    await open();
+    await vi.waitFor(() => expect(html.hasAttribute('data-rn-folded')).toBe(true));
+    html.removeAttribute('data-rn-folded');
+    await vi.waitFor(() => expect(html.hasAttribute('data-rn-folded')).toBe(true));
+  });
+
   it('lets the page and the footer slide', async () => {
     const animate = measured();
     await open();

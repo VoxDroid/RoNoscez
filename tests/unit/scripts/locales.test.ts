@@ -64,6 +64,9 @@ function choices(id: 'serverBrowser' | 'quickJoin', option: string): readonly st
 }
 
 /** What can follow each prefix that the code puts together while it runs. */
+/** What somebody can choose from in the charts. */
+const charted = (name: string) => literals(new RegExp(`${name} = \\[([^\\]]*)\\]`).exec(read('src/core/charted.ts'))?.[1] ?? '');
+
 const DYNAMIC: Record<string, readonly string[]> = {
   error: httpKinds,
   sort: mapped('sort'),
@@ -74,7 +77,7 @@ const DYNAMIC: Record<string, readonly string[]> = {
   requests: mapped('requests'),
   wear: mapped('wear'),
   worn: literals(/const GROUPS = \[([^\]]*)\]/.exec(sources.get('src/features/marketplace/wear.ts') ?? '')?.[1] ?? ''),
-  transactions: mapped('transactions'),
+  transactions: literals(/\[('Purchase'[^\]]*)\]/.exec(sources.get('src/features/marketplace/transactions.ts') ?? '')?.[1] ?? ''),
   trades: mapped('trades'),
   tradeStatus: mapped('tradeStatus'),
   prefer: mapped('prefer'),
@@ -82,6 +85,9 @@ const DYNAMIC: Record<string, readonly string[]> = {
   joinAbout: choices('quickJoin', 'prefer'),
   bought: [...literals(/type Order = ([^;]+);/.exec(read('src/core/spent.ts'))?.[1] ?? ''), 'each', 'together'],
   range: literals(/const RANGES = \[([^\]]*)\]/.exec(sources.get('src/features/marketplace/history.ts') ?? '')?.[1] ?? ''),
+  players: charted('PLAYERS'),
+  time: charted('TIMES'),
+  order: charted('ORDERS'),
   noteOn: CATALOG.notes.pages as readonly string[],
   section: [...SECTIONS, 'privacy'],
 };

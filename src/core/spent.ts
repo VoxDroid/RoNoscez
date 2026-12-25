@@ -31,9 +31,11 @@ export interface Share {
   name: string;
   amount: number;
   count: number;
+  /** The experience that it is about, or 0. */
+  universe: number;
 }
 
-export type Part = 'where' | 'kind' | 'year';
+export type Part = 'where' | 'kind' | 'year' | 'month';
 
 /** How the parts of a purchase are called when they are added up. */
 export type Naming = Record<Part, (thing: Bought) => string>;
@@ -43,9 +45,10 @@ export function shares(list: readonly Bought[], nameOf: (thing: Bought) => strin
   const found = new Map<string, Share>();
   for (const thing of list) {
     const name = nameOf(thing);
-    const share = found.get(name) ?? { name, amount: 0, count: 0 };
+    const share = found.get(name) ?? { name, amount: 0, count: 0, universe: 0 };
     share.amount += thing.amount;
     share.count++;
+    share.universe ||= thing.universe;
     found.set(name, share);
   }
   return [...found.values()].sort((a, b) => b.amount - a.amount || b.count - a.count);

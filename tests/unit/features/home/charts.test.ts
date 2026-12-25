@@ -1,0 +1,536 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { KEPT } from '../../../../src/features/home/charts.ts';
+import { $, $$, byName, choose, page, run, textOf } from '../../../support/feature.ts';
+import { status } from '../../../support/roblox.ts';
+import { experience, saveElsewhere } from './fixtures.ts';
+
+const CHARTS = 'https://www.roblox.com/charts';
+const SORTS = 'apis /explore-api/v1/get-sorts';
+const GAMES = 'games /v1/games';
+
+const game = (universeId: number, name: string, extra: Record<string, unknown> = {}) => ({
+  universeId,
+  rootPlaceId: universeId * 10,
+  name,
+  playerCount: universeId * 100,
+  ...extra,
+});
+
+/** Three experiences in two charts. One is in both. */
+const SOME = [
+  {
+    sortId: 'top-trending',
+    sortDisplayName: 'Top Trending',
+    games: [
+      game(9, 'Paid for', { isSponsored: true }),
+      game(1, 'Obby Tower', {
+        genreL1: 'Obby',
+        ageRecommendationDisplayName: 'Maturity: Mild',
+        totalUpVotes: 9,
+        totalDownVotes: 1,
+      }),
+      game(2, 'Cafe Tycoon', { genreL1: 'Tycoon', ageRecommendationDisplayName: 'Maturity: Minimal' }),
+    ],
+  },
+  { sortId: 'up-and-coming', sortDisplayName: 'Up-and-Coming', games: [game(3, 'Sword Fight'), game(1, 'Obby Tower')] },
+];
+
+/** When each was made and changed, and how often it was visited and liked. */
+const DETAILS: Record<number, Record<string, unknown>> = {
+  1: { visits: 5_000, favoritedCount: 10, created: '2019-01-01T00:00:00Z', updated: '2026-01-10T09:00:00Z' },
+  2: { visits: 9_000_000, favoritedCount: 30, created: '2026-01-01T00:00:00Z', updated: '2026-01-05T13:00:00Z' },
+  3: { visits: 700, favoritedCount: 20, created: '2025-06-01T00:00:00Z', updated: '2025-07-01T00:00:00Z' },
+};
+
+const answer = (call: { url: URL }) => ({
+  data: (call.url.searchParams.get('universeIds') ?? '')
+    .split(',')
+    .map(Number)
+    .map((id) => experience(id, DETAILS[id])),
+});
+
+const routes = (extra: Record<string, unknown> = {}, charts: unknown = SOME) => ({
+  [SORTS]: { sorts: charts },
+  [GAMES]: answer,
+  ...extra,
+});
+
+/** A promise that is answered when the test says so. */
+function later() {
+  let give: (value: unknown) => void = () => undefined;
+  const promise = new Promise((resolve) => (give = resolve));
+  return { promise, give };
+}
+
+const rest = () => vi.advanceTimersByTimeAsync(200);
+
+async function open(where = CHARTS, over: Record<string, unknown> = routes()) {
+  page('<div class="filters-container"></div><div class="games-list-container">Roblox</div>');
+  const running = await run('chartFinder', where, over);
+  await rest();
+  return running;
+}
+
+const names = () => $$('.rn-found .game-card-name').map(textOf);
+const results = () => $('.rn-results');
+const note = () => textOf($('.rn-results .rn-note'));
+const chips = () => $$('.rn-chip').map((chip) => [textOf(chip), chip.getAttribute('aria-pressed')]);
+const chip = (genre: string) => $(`.rn-chip[data-genre="${genre}"]`);
+const box = () => $<HTMLInputElement>('.rn-finder input');
+const more = () => $('.rn-results > .rn:last-child');
+const finding = () => document.documentElement.hasAttribute('data-rn-finding');
+const kept = () => JSON.parse(sessionStorage.getItem(KEPT) ?? 'null');
+const line = (name: string) => $$('.rn-found li').find((card) => textOf($('.game-card-name', card)) === name) as HTMLElement;
+
+async function type(text: string) {
+  box().value = text;
+  box().dispatchEvent(new Event('input'));
+  await rest();
+}
+
+async function pick(name: string, value: string) {
+  choose(name, value);
+  await rest();
+}
+
+async function press(element: HTMLElement) {
+  element.click();
+  await rest();
+}
+
+async function go(path: string) {
+  history.pushState(null, '', path);
+  dispatchEvent(new PopStateEvent('popstate'));
+  await rest();
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-01-10T12:00:00Z'));
+  sessionStorage.clear();
+  vi.stubGlobal('navigation', undefined);
+});
+
+describe('the search in all charts', () => {
+  it('is under the filters of Roblox, and leaves its rows alone until something is asked', async () => {
+    const { errors } = await open();
+    expect($('.filters-container').nextElementSibling?.matches('.rn-finder')).toBe(true);
+    expect($('.rn-finder').nextElementSibling).toBe(results());
+    expect(results().hidden).toBe(true);
+    expect(finding()).toBe(false);
+    expect(byName('Clear').hidden).toBe(true);
+    expect(chips()).toEqual([
+      ['Obby1', 'false'],
+      ['Tycoon1', 'false'],
+    ]);
+    expect(errors).toEqual([]);
+  });
+
+  it('does nothing on the search of Roblox, which looks alike', async () => {
+    const { roblox } = await open('https://www.roblox.com/discover');
+    expect(roblox.calls).toHaveLength(0);
+    expect($$('.rn-finder, .rn-results')).toHaveLength(0);
+  });
+
+  it.each([
+    ['', 'computer', 'all'],
+    ['?device=phone&country=de', 'phone', 'de'],
+  ])('asks for the charts of the device and country in the address "%s"', async (query, device, country) => {
+    const { roblox } = await open(`${CHARTS}${query}`);
+    const { searchParams } = (roblox.to(SORTS)[0] as { url: URL }).url;
+    expect([searchParams.get('device'), searchParams.get('country')]).toEqual([device, country]);
+  });
+
+  it.each([
+    ['/charts/up-and-coming', ['Sword Fight', 'Obby Tower']],
+    ['/charts/unknown', ['Obby Tower', 'Sword Fight', 'Cafe Tycoon']],
+    ['/charts', ['Obby Tower', 'Sword Fight', 'Cafe Tycoon']],
+  ])('looks in what %s is about', async (path, expected) => {
+    await open(`https://www.roblox.com${path}`);
+    await pick('Sort by', 'players');
+    await pick('Sort by', 'place');
+    await type(' ');
+    await pick('Playing', 'few');
+    expect(names()).toEqual(expected);
+  });
+
+  it('finds by name, with cards that link to the experiences', async () => {
+    await open();
+    await type('tycoon');
+    expect(results().hidden).toBe(false);
+    expect(finding()).toBe(true);
+    expect(note()).toBe('1 of 3 experiences');
+    expect(names()).toEqual(['Cafe Tycoon']);
+    expect($('.rn-found a').getAttribute('href')).toBe('/games/20/experience');
+    expect(more().hidden).toBe(true);
+    expect(kept()).toMatchObject({ text: 'tycoon' });
+  });
+
+  it('writes on a card what the charts know', async () => {
+    await open();
+    await pick('Sort by', 'name');
+    const card = line('Obby Tower');
+    expect($$('.rn-card-lines p span', card).map((part) => [part.title, textOf(part)])).toEqual([
+      ['Rating', '90%'],
+      ['Playing', '100'],
+    ]);
+    expect($$('.rn-card-lines small', card).map(textOf)).toEqual(['Obby · Mild', '#1 in Top Trending']);
+    expect($$('.rn-card-lines small', card)[1]?.title).toBe('#1 in Top Trending\n#2 in Up-and-Coming');
+    expect($$('.rn-card-lines small', line('Sword Fight')).map(textOf)).toEqual(['', '#1 in Up-and-Coming']);
+    expect($$('.rn-card-lines p span', line('Sword Fight'))).toHaveLength(1);
+  });
+
+  it('leaves out the line about a chart without a name', async () => {
+    await open(CHARTS, routes({}, [{ sortId: 'x', games: [game(1, 'One')] }]));
+    await type('one');
+    expect($$('.rn-card-lines small')).toHaveLength(1);
+  });
+
+  it('says when nothing matches', async () => {
+    await open();
+    await type('nothing like it');
+    expect(names()).toEqual([]);
+    expect(note()).toBe('0 of 3 experiences');
+    expect(textOf($('.rn-results .rn-empty'))).toBe('Nothing matches your search.');
+  });
+
+  it('filters by genre, and lets it go again, with the focus staying on the chip', async () => {
+    await open();
+    const obby = chip('Obby');
+    obby.focus();
+    await press(obby);
+    expect(names()).toEqual(['Obby Tower']);
+    expect(chip('Obby')).toBe(obby);
+    expect(document.activeElement).toBe(obby);
+    expect(obby.getAttribute('aria-pressed')).toBe('true');
+    await press(chip('Tycoon'));
+    expect(names()).toEqual(['Obby Tower', 'Cafe Tycoon']);
+    await press(obby);
+    await press(chip('Tycoon'));
+    expect(results().hidden).toBe(true);
+    expect(finding()).toBe(false);
+    expect(sessionStorage.getItem(KEPT)).toBeNull();
+  });
+
+  it('counts in each genre what fits the rest of the wish', async () => {
+    await open();
+    await type('cafe');
+    expect(chips().map(([text]) => text)).toEqual(['Obby0', 'Tycoon1']);
+  });
+
+  it.each([
+    ['Playing', 'few', ['Obby Tower', 'Sword Fight', 'Cafe Tycoon']],
+    ['Rating', '80', ['Obby Tower']],
+    ['Maturity', 'Maturity: Minimal', ['Cafe Tycoon']],
+  ])('filters by %s, and marks what is set', async (name, value, expected) => {
+    await open();
+    await pick(name, value);
+    expect(names()).toEqual(expected);
+    const set = () => byName(name).closest('label')?.hasAttribute('data-on');
+    expect(set()).toBe(true);
+    await pick(name, name === 'Maturity' ? '' : 'any');
+    expect(set()).toBe(false);
+  });
+
+  it('has no choice of maturity when there is only one', async () => {
+    await open(CHARTS, routes({}, [SOME[1]]));
+    expect($$('.rn-finder select')).toHaveLength(4);
+  });
+
+  it('shows everything again with Clear, and goes to the empty search box', async () => {
+    await open();
+    await type('cafe');
+    await pick('Sort by', 'name');
+    await press(byName('Clear'));
+    expect(box().value).toBe('');
+    expect(document.activeElement).toBe(box());
+    expect(results().hidden).toBe(true);
+    expect(byName('Clear').hidden).toBe(true);
+    expect(byName<HTMLSelectElement>('Sort by').value).toBe('place');
+    expect(finding()).toBe(false);
+    expect(kept()).toBeNull();
+  });
+
+  it('keeps names that look like markup as text', async () => {
+    const name = '<img src=x onerror=alert(1)>';
+    await open(CHARTS, routes({}, [{ sortId: 'x', sortDisplayName: name, games: [game(1, name, { genreL1: name })] }]));
+    await type('img');
+    expect(names()).toEqual([name]);
+    expect($$('.rn-found img, .rn-chips img')).toHaveLength(0);
+    expect($$('.rn-card-lines small').map(textOf)).toEqual([name, `#1 in ${name}`]);
+  });
+});
+
+describe('what needs every experience to be asked about', () => {
+  it.each([
+    ['visits', ['Cafe Tycoon', 'Obby Tower', 'Sword Fight'], '9M visits'],
+    ['favorites', ['Cafe Tycoon', 'Sword Fight', 'Obby Tower'], '30 favorites'],
+    ['newest', ['Cafe Tycoon', 'Sword Fight', 'Obby Tower'], 'Made 10 days ago'],
+    ['updated', ['Obby Tower', 'Cafe Tycoon', 'Sword Fight'], 'Updated 5 days ago'],
+  ])('sorts by %s, and says it on the card', async (order, expected, said) => {
+    await open();
+    await pick('Sort by', order);
+    expect(names()).toEqual(expected);
+    expect(textOf($$('.rn-card-lines small', line('Cafe Tycoon'))[1])).toBe(said);
+  });
+
+  it.each([
+    ['today', ['Obby Tower'], 'Updated 3 hours ago'],
+    ['week', ['Obby Tower', 'Cafe Tycoon'], 'Updated 3 hours ago'],
+    ['new', ['Cafe Tycoon'], 'Made 10 days ago'],
+    ['year', ['Sword Fight', 'Cafe Tycoon'], 'Made 7 months ago'],
+    ['old', ['Obby Tower'], 'Made 7 years ago'],
+  ])('filters by age: %s', async (time, expected, said) => {
+    await open();
+    await pick('Age', time);
+    expect(names()).toEqual(expected);
+    expect(textOf($$('.rn-card-lines small')[1])).toBe(said);
+  });
+
+  it('says that it is looking, and asks only once', async () => {
+    const late = later();
+    const { roblox } = await open(CHARTS, routes({ [GAMES]: () => late.promise }));
+    await pick('Sort by', 'visits');
+    expect(note()).toBe('Looking up 3 experiences…');
+    expect($$('.rn-results .rn-skeleton')).toHaveLength(1);
+    expect(more().hidden).toBe(true);
+    late.give({ data: [1, 2, 3].map((id) => experience(id, DETAILS[id])) });
+    await rest();
+    expect(names()).toHaveLength(3);
+    await pick('Sort by', 'favorites');
+    expect(roblox.to(GAMES)).toHaveLength(1);
+  });
+
+  it('keeps the cards in place while it looks up', async () => {
+    await open(CHARTS, routes({ [GAMES]: () => later().promise }));
+    await type('w');
+    await pick('Sort by', 'visits');
+    expect(names()).toEqual(['Obby Tower', 'Sword Fight']);
+    expect($$('.rn-results .rn-skeleton')).toHaveLength(0);
+  });
+
+  it('puts last what Roblox does not answer for, and leaves it out when its age matters', async () => {
+    const { errors } = await open(
+      CHARTS,
+      routes({
+        [GAMES]: () => ({ data: [experience(2, DETAILS[2])] }),
+      }),
+    );
+    await pick('Sort by', 'visits');
+    expect(names()).toEqual(['Cafe Tycoon', 'Obby Tower', 'Sword Fight']);
+    await pick('Age', 'new');
+    expect(names()).toEqual(['Cafe Tycoon']);
+    expect(errors).toEqual([]);
+  });
+
+  it('goes on when Roblox fails', async () => {
+    const { errors } = await open(CHARTS, routes({ [GAMES]: status(500) }));
+    await pick('Sort by', 'visits');
+    expect(names()).toHaveLength(3);
+    expect(errors).toEqual([]);
+  });
+
+  it('shows the newer wish when an older one is answered after it', async () => {
+    const late = later();
+    await open(CHARTS, routes({ [GAMES]: () => late.promise }));
+    await pick('Sort by', 'visits');
+    await pick('Sort by', 'name');
+    late.give({ data: [1, 2, 3].map((id) => experience(id, DETAILS[id])) });
+    await rest();
+    expect(names()).toEqual(['Cafe Tycoon', 'Obby Tower', 'Sword Fight']);
+  });
+
+  it('shows nothing when turned off while Roblox is answering', async () => {
+    const late = later();
+    const { errors } = await open(CHARTS, routes({ [GAMES]: () => late.promise }));
+    await pick('Sort by', 'visits');
+    await saveElsewhere({ settings: { chartFinder: { on: false } } });
+    late.give({ data: [experience(1, DETAILS[1])] });
+    await rest();
+    expect($$('.rn-finder, .rn-results')).toHaveLength(0);
+    expect(finding()).toBe(false);
+    expect(errors).toEqual([]);
+  });
+});
+
+describe('a long list', () => {
+  const many = [{ sortId: 'x', games: Array.from({ length: 130 }, (_, index) => game(index + 1, `Game ${index + 1}`)) }];
+
+  it('grows by sixty, with the focus on the first new card', async () => {
+    await open(CHARTS, routes({}, many));
+    await type('game');
+    expect(names()).toHaveLength(60);
+    expect(more().hidden).toBe(false);
+    await press(byName('Show more'));
+    expect(names()).toHaveLength(120);
+    expect(document.activeElement).toBe($$('.rn-found a')[60]);
+    await press(byName('Show more'));
+    expect(names()).toHaveLength(130);
+    expect(more().hidden).toBe(true);
+  });
+
+  it('starts short again after a new wish', async () => {
+    await open(CHARTS, routes({}, many));
+    await type('game');
+    await press(byName('Show more'));
+    await pick('Sort by', 'players');
+    expect(names()).toHaveLength(60);
+  });
+
+  it('has no card to go to while more is still being looked up', async () => {
+    const { errors } = await open(CHARTS, routes({ [GAMES]: () => later().promise }, many));
+    await type('game');
+    await pick('Sort by', 'visits');
+    box().focus();
+    await press(byName('Show more'));
+    expect(names()).toHaveLength(60);
+    expect(document.activeElement).toBe(box());
+    expect(errors).toEqual([]);
+  });
+});
+
+describe('the wish that is kept', () => {
+  it('is there again on the way back', async () => {
+    sessionStorage.setItem(
+      KEPT,
+      JSON.stringify({
+        text: 'o',
+        genres: ['Obby'],
+        maturity: 'Maturity: Mild',
+        players: 'few',
+        rating: '80',
+        time: 'any',
+        order: 'name',
+      }),
+    );
+    await open();
+    expect(box().value).toBe('o');
+    expect(names()).toEqual(['Obby Tower']);
+    expect(chips()[0]).toEqual(['Obby1', 'true']);
+    expect(byName<HTMLSelectElement>('Maturity').value).toBe('Maturity: Mild');
+    // The made-up browser shows the wrong one, so what is marked is read.
+    expect($('option[selected]', byName('Sort by')).getAttribute('value')).toBe('name');
+    for (const name of ['Playing', 'Rating', 'Maturity', 'Sort by']) {
+      expect(byName(name).closest('label')?.hasAttribute('data-on')).toBe(true);
+    }
+    expect(byName('Age').closest('label')?.hasAttribute('data-on')).toBe(false);
+  });
+
+  it('can be let go even where its genre and maturity are not', async () => {
+    sessionStorage.setItem(
+      KEPT,
+      JSON.stringify({
+        text: '',
+        genres: ['Horror'],
+        maturity: 'Maturity: Restricted',
+        players: 'any',
+        rating: 'any',
+        time: 'any',
+        order: 'place',
+      }),
+    );
+    await open(CHARTS, routes({}, [SOME[1]]));
+    expect(chips()).toContainEqual(['Horror0', 'true']);
+    expect(byName<HTMLSelectElement>('Maturity').value).toBe('Maturity: Restricted');
+    await press(chip('Horror'));
+    await pick('Maturity', '');
+    expect(chips().map(([text]) => text)).not.toContain('Horror0');
+    expect(results().hidden).toBe(true);
+  });
+
+  it.each(['not json', 'null', '7', '{"text":"x"}', '{"players":"lots"}'])('is forgotten when it is %s', async (odd) => {
+    sessionStorage.setItem(KEPT, odd);
+    const { errors } = await open();
+    expect(results().hidden).toBe(true);
+    expect(box().value).toBe('');
+    expect(errors).toEqual([]);
+  });
+
+  it('is done without when the browser keeps nothing', async () => {
+    const no = () => {
+      throw new Error('No room');
+    };
+    vi.stubGlobal('sessionStorage', { getItem: no, setItem: no, removeItem: no });
+    const { errors } = await open();
+    await type('cafe');
+    expect(names()).toEqual(['Cafe Tycoon']);
+    await press(byName('Clear'));
+    expect(results().hidden).toBe(true);
+    expect(errors).toEqual([]);
+  });
+});
+
+describe('charts that take their time or fail', () => {
+  it('shows that it loads, without cutting off what is being typed', async () => {
+    const late = later();
+    await open(CHARTS, routes({ [SORTS]: () => late.promise }));
+    box().focus();
+    const before = box();
+    await type('cafe');
+    expect($$('.rn-results .rn-skeleton')).toHaveLength(1);
+    expect(more().hidden).toBe(true);
+    late.give({ sorts: SOME });
+    await rest();
+    expect(box()).toBe(before);
+    expect(document.activeElement).toBe(before);
+    expect(names()).toEqual(['Cafe Tycoon']);
+  });
+
+  it('says what went wrong, keeps saying it, and tries again', async () => {
+    let broken = true;
+    const { errors } = await open(CHARTS, routes({ [SORTS]: () => (broken ? status(500) : { sorts: SOME }) }));
+    await type('cafe');
+    expect(textOf($('.rn-results [role="alert"] p'))).toBe('Something went wrong. Try again in a moment.');
+    await type('obby');
+    expect($$('.rn-results [role="alert"]')).toHaveLength(1);
+    expect($$('.rn-results .rn-skeleton')).toHaveLength(0);
+    expect(note()).toBe('');
+    broken = false;
+    await press(byName('Try again'));
+    expect(names()).toEqual(['Obby Tower']);
+    expect($$('.rn-results [role="alert"]')).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('loads again when the address asks for other charts', async () => {
+    const { roblox } = await open();
+    await type('o');
+    await go('/charts/up-and-coming');
+    expect(names()).toEqual(['Sword Fight', 'Obby Tower']);
+    expect(chips()).toEqual([]);
+    await go('/charts/up-and-coming#top');
+    expect(roblox.to(SORTS)).toHaveLength(1);
+    await go('/charts?device=phone');
+    expect(roblox.to(SORTS)).toHaveLength(2);
+    expect(names()).toEqual(['Obby Tower', 'Sword Fight', 'Cafe Tycoon']);
+  });
+
+  it.each([
+    ['answers', { sorts: [] }],
+    ['fails', status(500)],
+  ])('does not let older charts that come late replace newer ones, when it %s', async (_, old) => {
+    const late = later();
+    await open(
+      CHARTS,
+      routes({
+        [SORTS]: (call: { url: URL }) => (call.url.searchParams.get('device') === 'phone' ? { sorts: SOME } : late.promise),
+      }),
+    );
+    await type('cafe');
+    await go('/charts?device=phone');
+    late.give(old);
+    await rest();
+    expect(names()).toEqual(['Cafe Tycoon']);
+    expect(note()).toBe('1 of 3 experiences');
+  });
+
+  it('is quiet when turned off while the charts are on their way', async () => {
+    const { errors, stop } = await open(CHARTS, routes({ [SORTS]: () => later().promise }));
+    await type('cafe');
+    stop();
+    await rest();
+    expect($$('.rn-finder, .rn-results')).toHaveLength(0);
+    expect(finding()).toBe(false);
+    expect(errors).toEqual([]);
+  });
+});

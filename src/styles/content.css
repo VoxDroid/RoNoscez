@@ -910,6 +910,15 @@
   font-size: 12px;
 }
 
+.rn-peek > .rn-peek-about {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: -4px;
+  color: var(--rn-soft);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .rn-peek .rn-facts {
   grid-template-columns: repeat(3, 1fr);
   gap: 10px 8px;
@@ -923,6 +932,99 @@
 }
 
 .rn-peek .rn-fact dd {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Roblox's menu under a friend on Home, with what we know about them in it. */
+div:has(> .friend-tile-dropdown > .rn-peek-in) {
+  width: 300px !important;
+}
+
+.friend-tile-dropdown:has(> .rn-peek-in) {
+  overflow: hidden;
+  padding: 14px;
+  border: 1px solid var(--color-stroke-default, light-dark(rgb(27 37 75 / 12%), rgb(208 217 251 / 12%)));
+  border-radius: 12px !important;
+  background: var(--color-surface-200, light-dark(#fff, #212227)) !important;
+  box-shadow:
+    0 8px 28px rgb(0 0 0 / 24%),
+    0 1px 3px rgb(0 0 0 / 16%);
+
+  > ul {
+    display: flex;
+    gap: 8px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  > ul > li {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .friend-tile-dropdown-button {
+    height: 36px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--color-shift-300, light-dark(rgb(27 37 75 / 12%), rgb(208 217 251 / 12%)));
+    color: var(--color-content-emphasis, light-dark(#202227, #f7f7f8));
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 36px;
+    text-align: center;
+    transition:
+      opacity 120ms,
+      scale 160ms;
+  }
+
+  .friend-tile-dropdown-button:hover {
+    opacity: 0.85;
+  }
+
+  .friend-tile-dropdown-button:active {
+    scale: 0.96;
+  }
+
+  /* The words say it already, and there is room for a longer name without them. */
+  .friend-tile-dropdown-button > span {
+    display: none;
+  }
+
+  > .in-game-friend-card--iarc {
+    margin-top: 14px;
+    padding: 14px 0 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .in-game-friend-card-actions {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .in-game-friend-card-actions > a {
+    align-self: center;
+    padding: 0 6px;
+  }
+}
+
+.rn-peek-in .rn-facts {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 8px;
+  margin: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.rn-peek-in .rn-fact {
+  padding: 0;
+}
+
+.rn-peek-in .rn-fact dd {
   font-size: 13px;
   line-height: 20px;
 }
@@ -1139,12 +1241,6 @@
   color: var(--rn-bad);
 }
 
-.rn .rn-columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 8px 32px;
-}
-
 .rn .rn-bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 48px;
@@ -1156,22 +1252,7 @@
   text-align: start;
 }
 
-.rn button.rn-bar {
-  cursor: pointer;
-}
-
-.rn .rn-bars > :is(h3, p) {
-  padding-inline: 8px;
-}
-
-.rn button.rn-bar:hover {
-  background: var(--rn-hover);
-}
-
 /* What the list below shows only. */
-.rn button.rn-bar[aria-pressed="true"] {
-  background: var(--rn-fill-strong);
-}
 
 .rn .rn-stand-in {
   display: grid;
@@ -1478,7 +1559,11 @@
   }
 }
 
-/* Smooth motion on Roblox's own pages */
+/*
+ * Smooth motion on Roblox's own pages. Its newer dialogs move by themselves, so
+ * they are not in here. Only opacity, translate and scale change, which the
+ * browser can do without working out the page again.
+ */
 
 @keyframes rn-drop {
   from {
@@ -1487,13 +1572,108 @@
   }
 }
 
+@keyframes rn-come {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  [data-rn-motion~="popups"] [data-radix-popper-content-wrapper] > * {
+  /* This cannot depend on anything, so marks.ts calls it off when it is not wanted. */
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* From page to page: the header and the menu stay where they are, and the rest changes softly. */
+  [data-rn-motion~="pages"] #header {
+    view-transition-name: rn-header;
+  }
+
+  [data-rn-motion~="pages"] .left-nav {
+    view-transition-name: rn-menu;
+  }
+
+  [data-rn-motion~="pages"]::view-transition-old(root) {
+    animation: rn-vanish 110ms ease-in forwards;
+  }
+
+  [data-rn-motion~="pages"]::view-transition-new(root) {
+    animation: rn-come 220ms cubic-bezier(0.2, 0, 0, 1) 50ms backwards;
+  }
+
+  [data-rn-motion~="pages"] :is(.tab-pane.active, #content > *, #content-wrapper > *) {
+    animation: rn-appear 200ms;
+  }
+
+  [data-rn-motion~="pages"] .thumbnail-2d-container > img {
+    animation: rn-appear 240ms;
+  }
+
+  [data-rn-motion~="popups"] [data-radix-popper-content-wrapper] > *,
+  [data-rn-motion~="popups"] :is(.dropdown-menu, .popover) {
     animation: rn-drop 160ms cubic-bezier(0.2, 0, 0, 1);
   }
 
-  [data-rn-motion~="popups"] .search-landing-container {
+  [data-rn-motion~="popups"] :is(.search-landing-container, .modal-backdrop) {
     animation: rn-appear 140ms;
+  }
+
+  [data-rn-motion~="popups"] .modal:not(.fade) .modal-dialog {
+    animation: rn-come 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* The window of the chat is always in the page. So it can also be seen leaving. */
+  [data-rn-motion~="chat"] .react-chat-window {
+    transform-origin: 100% 100%;
+    transition:
+      opacity 180ms,
+      translate 240ms cubic-bezier(0.2, 0, 0, 1),
+      scale 240ms cubic-bezier(0.2, 0, 0, 1),
+      width 260ms cubic-bezier(0.2, 0, 0, 1),
+      height 260ms cubic-bezier(0.2, 0, 0, 1),
+      display 240ms allow-discrete;
+
+    @starting-style {
+      opacity: 0;
+      scale: 0.96;
+      translate: 0 32px;
+    }
+  }
+
+  /* Meanwhile the closed chat takes its place. */
+  [data-rn-motion~="chat"] .react-chat-window[hidden] {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 32px;
+    pointer-events: none;
+  }
+
+  [data-rn-motion~="chat"] .react-chat-root section.react-chat-top-radius:not(.react-chat-window) {
+    transition:
+      height 260ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 180ms,
+      translate 240ms cubic-bezier(0.2, 0, 0, 1);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 24px;
+    }
+  }
+
+  [data-rn-motion~="chat"] .react-chat-window .react-chat-dialog-shell {
+    animation: rn-chat 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  [data-rn-motion~="chat"] :is(.react-chat-message-group, .react-chat-minimized-list) {
+    animation: rn-come 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  [data-rn-motion~="chat"] .react-chat-window-list-pane :is(button, [role="button"]) {
+    transition: background-color 140ms;
   }
 
   [data-rn-motion~="cards"] :is(.game-card-thumb-container, .item-card-thumb-container) {
@@ -1504,6 +1684,32 @@
     :is(.game-card-link, .item-card-link, .item-card-container):hover
     :is(.game-card-thumb-container, .item-card-thumb-container) {
     translate: 0 -3px;
+  }
+
+  [data-rn-motion~="cards"] :is([class*="btn-"], .foundation-web-button, .filter-select, .rbx-menu-item) {
+    transition:
+      background-color 140ms,
+      border-color 140ms,
+      color 140ms,
+      opacity 140ms,
+      scale 160ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  [data-rn-motion~="cards"] :is(button, a):is([class*="btn-"], .foundation-web-button):active:not(:disabled) {
+    scale: 0.97;
+  }
+}
+
+@keyframes rn-vanish {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes rn-chat {
+  from {
+    opacity: 0;
+    translate: 12px 0;
   }
 }
 
@@ -1756,4 +1962,506 @@
 /* The search gets as narrow as its place, not as wide as its field likes to be. */
 .rn.rn-trades-bar > .rn-trade-search {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* Finding something in the charts */
+
+.rn.rn-finder {
+  display: grid;
+  gap: 12px;
+  margin: 12px 10px 20px;
+}
+
+.rn .rn-finder-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rn-finder .rn-search {
+  flex: 1 1 220px;
+  max-width: 320px;
+  height: 32px;
+  border-radius: 16px;
+}
+
+.rn-finder .rn-select select {
+  max-width: 190px;
+  border-radius: 16px;
+}
+
+/* Like the filters of Roblox next to it, one that does something is dark. */
+.rn-finder .rn-select[data-on] :is(select, .rn-icon),
+.rn .rn-chip[aria-pressed="true"] {
+  color: var(--rn-page);
+}
+
+.rn-finder .rn-select[data-on] select,
+.rn .rn-chip[aria-pressed="true"] {
+  background: var(--rn-text);
+}
+
+.rn .rn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rn .rn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: var(--rn-fill);
+  color: var(--rn-text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--rn-ease),
+    color 160ms var(--rn-ease),
+    scale 160ms var(--rn-ease);
+}
+
+.rn .rn-chip:hover {
+  background-image: linear-gradient(var(--rn-hover), var(--rn-hover));
+}
+
+.rn .rn-chip[data-none]:not([aria-pressed="true"]) {
+  opacity: 0.5;
+}
+
+.rn .rn-chip:active {
+  scale: 0.96;
+}
+
+.rn .rn-chip small {
+  color: inherit;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+/* Somebody paid for a place in a row, so a row like that stays. */
+[data-rn-finding] .games-list-container:not(:has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i])) {
+  display: none;
+}
+
+/* Roblox goes on reading rows that nobody sees now. */
+[data-rn-finding] .games-page-container .spinner {
+  display: none;
+}
+
+.rn-results {
+  margin: 0 10px 32px;
+}
+
+/* Roblox ends its lists with these, and in a grid they would take a place. */
+.rn-found.hlist::before,
+.rn-found.hlist::after {
+  display: none;
+}
+
+.rn-results > .rn > .rn-button {
+  width: 100%;
+  margin-top: 20px;
+}
+
+.rn-found.hlist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 20px 14px;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.rn-found.hlist > li.list-item {
+  float: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  transition:
+    opacity 240ms var(--ease-standard-out, ease-out),
+    translate 240ms var(--ease-standard-out, ease-out);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+.rn-found :is(.game-card-container, .game-card-link, .game-card-thumb-container) {
+  width: 100%;
+  height: auto;
+}
+
+.rn-found .game-card-thumb-container .rn-picture {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: var(--color-shift-200, light-dark(rgb(27 37 75 / 8%), rgb(208 217 251 / 8%)));
+
+  > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.rn.rn-card-lines {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: 12px;
+
+  > p {
+    display: flex;
+    gap: 10px;
+    color: var(--rn-soft);
+    font-weight: 600;
+  }
+
+  > p > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  > small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* An id has many digits. */
+.rn-item-facts .rn-facts {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+}
+
+/* Your transactions: one view at a time, with the whole page for each */
+
+.user-transactions-container:has(> .rn-money) {
+  padding: 0 24px 48px;
+}
+
+.rn-money:not([data-view="overview"]) ~ * {
+  display: none !important;
+}
+
+.rn.rn-money {
+  margin: 8px 0 20px;
+}
+
+.rn .rn-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--rn-line);
+}
+
+.rn .rn-tab {
+  position: relative;
+  height: 44px;
+  padding: 0 16px;
+  color: var(--rn-soft);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 120ms;
+}
+
+.rn .rn-tab:hover,
+.rn .rn-tab[aria-selected="true"] {
+  color: var(--rn-text);
+}
+
+.rn .rn-tab::after {
+  position: absolute;
+  inset: auto 12px -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--rn-accent);
+  content: "";
+  scale: 0 1;
+  transition: scale 200ms var(--rn-ease);
+}
+
+.rn .rn-tab[aria-selected="true"]::after {
+  scale: 1;
+}
+
+.rn .rn-view {
+  display: grid;
+  gap: 16px;
+  padding-top: 20px;
+  animation: rn-rise 200ms var(--rn-ease);
+}
+
+.rn-view .rn-panel {
+  margin: 0;
+}
+
+/* The tab says it already. */
+.rn .rn-view > .rn-panel > header h2 {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.rn .rn-stack {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.rn .rn-blocks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 1100px) {
+  .rn .rn-blocks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rn .rn-block {
+  min-width: 0;
+  padding: 20px 24px;
+  border-radius: 24px 0;
+  background: var(--rn-fill);
+}
+
+.rn .rn-block h3 {
+  margin: 0 0 14px;
+  color: var(--rn-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.rn .rn-sum-total {
+  display: block;
+  margin: 2px 0 4px;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.rn .rn-sum-total .rn-icon {
+  width: 34px;
+  height: 34px;
+}
+
+.rn .rn-sum .rn-facts {
+  grid-template-columns: repeat(3, 1fr);
+  margin: 20px 0 0;
+  border-radius: 0;
+  background: none;
+}
+
+.rn .rn-sum .rn-fact {
+  padding: 0;
+}
+
+.rn .rn-begin {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.rn .rn-begin > p {
+  max-width: 460px;
+}
+
+.rn-time > header,
+.rn-month > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rn .rn-time > header > h3 {
+  margin: 0;
+  line-height: 32px;
+}
+
+.rn .rn-time-bars {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  height: 176px;
+  margin-top: 8px;
+}
+
+.rn .rn-year {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  gap: 4px;
+  min-width: 0;
+  max-width: 72px;
+  height: 100%;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rn .rn-year:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.rn .rn-year-bar {
+  flex: none;
+  width: 100%;
+  height: calc(max(var(--rn-share) * 120px, 3px));
+  border-radius: 6px 0 0;
+  background: var(--rn-accent);
+  opacity: 0.75;
+  transition:
+    height 260ms var(--rn-ease),
+    opacity 120ms;
+
+  @starting-style {
+    height: 3px;
+  }
+}
+
+.rn .rn-year:is(:hover:not(:disabled), [aria-pressed="true"]) .rn-year-bar {
+  opacity: 1;
+}
+
+.rn .rn-year[aria-pressed="true"] {
+  color: var(--rn-text);
+  font-weight: 700;
+}
+
+.rn .rn-shares {
+  display: grid;
+  gap: 4px;
+}
+
+.rn .rn-share {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+
+.rn .rn-share:is(:hover, [aria-pressed="true"]) {
+  background: var(--rn-hover);
+}
+
+.rn .rn-share[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--rn-accent);
+}
+
+.rn .rn-share .rn-picture {
+  width: 36px;
+  height: 36px;
+}
+
+.rn .rn-share-text {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+}
+
+.rn .rn-share-text > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rn .rn-share-text > small {
+  text-align: end;
+}
+
+.rn .rn-share meter {
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--rn-fill-strong);
+  appearance: none;
+}
+
+.rn .rn-share meter::-webkit-meter-inner-element,
+.rn .rn-share meter::-webkit-meter-bar {
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--rn-fill-strong);
+}
+
+.rn .rn-share meter::-webkit-meter-optimum-value {
+  border-radius: 3px;
+  background: var(--rn-accent);
+}
+
+.rn .rn-share meter::-moz-meter-bar {
+  border-radius: 3px;
+  background: var(--rn-accent);
+}
+
+.rn .rn-sums {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin: 12px 0 4px;
+}
+
+.rn .rn-sums > div {
+  display: flex;
+  gap: 20px;
+  font-weight: 600;
+}
+
+.rn .rn-month > header {
+  position: sticky;
+  top: 40px;
+  z-index: 1;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 8px;
+  border-bottom: 1px solid var(--rn-line);
+}
+
+.rn .rn-month > header > h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.rn .rn-month > header > :last-child {
+  margin-left: auto;
+  color: var(--rn-text);
+  font-weight: 600;
+}
+
+.rn .rn-month > .rn-rows {
+  padding-top: 4px;
+}
+
+.rn-month .rn-row {
+  min-height: 64px;
 }

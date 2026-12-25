@@ -3,16 +3,17 @@ import { fill, h } from '../../core/dom.ts';
 import { ago, day, full, moment, short } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import { isOnline, type Seen, sighting } from '../../core/online.ts';
-import type { Run } from '../../core/runtime.ts';
+import type { Context, Run } from '../../core/runtime.ts';
 import { eye } from '../../ui/eye.ts';
 import { facts } from '../../ui/layout.ts';
-import { peek } from '../../ui/peek.ts';
+import { peek, type Show } from '../../ui/peek.ts';
 import { picture } from '../../ui/picture.ts';
 import { openness } from './online.ts';
 
 /** Roblox's menu and header lead to yourself. */
 const LINK = 'a[href*="/users/"]';
 const OWN = '.left-nav, #header, #navigation-container';
+const TILE = '.friends-carousel-tile';
 
 export interface PersonLink {
   link: HTMLAnchorElement;
@@ -24,7 +25,7 @@ export interface PersonLink {
 export function personAt(target: EventTarget | null): PersonLink | null {
   if (!(target instanceof Element)) return null;
   // A friend on Home has a link on the picture and one on the name. They are one thing to look at.
-  const tile = target.closest('.friends-carousel-tile') ?? undefined;
+  const tile = target.closest(TILE) ?? undefined;
   const link = tile ? tile.querySelector<HTMLAnchorElement>(LINK) : target.closest<HTMLAnchorElement>(LINK);
   const id = Number(/\/users\/(\d+)\/profile\/?$/.exec(link?.pathname ?? '')?.[1]);
   return link && Number.isSafeInteger(id) && id > 0 && !link.closest(OWN) ? { link, id, tile } : null;
@@ -49,8 +50,7 @@ function presence(seen: Seen, me: number, id: number): HTMLElement {
 }
 
 /** What the page itself already shows of somebody, which is there before Roblox answers. */
-function already({ link, tile }: PersonLink): { name: string; face: string | undefined } {
-  const inside = tile ?? link;
+function already(inside: Element): { name: string; face: string | undefined } {
   const pictures = [...inside.querySelectorAll('img')].map(({ src }) => src);
   return {
     name: inside.querySelector('.friends-carousel-display-name')?.textContent?.trim() ?? '',
@@ -61,63 +61,121 @@ function already({ link, tile }: PersonLink): { name: string; face: string | und
 /** Runs when the answer is there, with null when there is none. */
 const answered = <T>(answer: Promise<T>, then: (value: T | null) => void): Promise<void> => answer.catch(() => null).then(then);
 
+interface Person {
+  id: number;
+  /** The part of the page that is about them. */
+  from: Element;
+  /** Whether Roblox itself says that they play right now, right next to this. */
+  playing?: boolean;
+}
+
+/**
+ * Everything about a person in one card: at once what is known here, and the
+ * rest when Roblox answers. `ready` waits before anything is asked.
+ */
+async function person(
+  { api, vault, isOn, signal }: Context<'personPeek'>,
+  { id, from, playing = false }: Person,
+  show: Show,
+  ready: Promise<unknown> = Promise.resolve(),
+): Promise<void> {
+  const me = currentUser();
+  // Undefined is on its way, and null is not coming.
+  let user: Awaited<ReturnType<typeof api.users.get>> | null | undefined;
+  let counts: Awaited<ReturnType<typeof api.users.counts>> | null | undefined;
+  let insight: Awaited<ReturnType<typeof api.users.insight>> | undefined;
+  const asked = [
+    answered(
+      ready.then(() => api.users.get(id, signal)),
+      (value) => (user = value),
+    ),
+    answered(
+      ready.then(() => api.users.counts(id, signal)),
+      (value) => (counts = value),
+    ),
+    answered(
+      ready.then(() => (me ? api.users.insight(id) : null)),
+      (value) => (insight = value),
+    ),
+  ];
+  const seen = await vault.seen.get();
+  const friend = me ? sighting(seen, me, id) : undefined;
+  const { name, face } = already(from);
+
+  const value = <T>(source: T | null | undefined, read: (source: T) => string) =>
+    source ? read(source) : source === null ? '–' : h('span', { class: 'rn-wait' });
+  const title = h('strong');
+  const handle = h('p');
+  const more = h('div');
+  const update = () => {
+    fill(title, (!user && name) || value(user, ({ displayName }) => displayName));
+    fill(handle, user !== null && value(user, ({ name: known }) => `@${known}`));
+    const isFriend = me && (insight?.friendsSince || friend);
+    fill(more, [
+      isFriend && !playing && isOn('lastOnline') && presence(seen, me, id),
+      facts(
+        { label: t('joined'), value: value(user, ({ created }) => day(created)) },
+        { label: t('friends'), value: value(counts, ({ friends }) => full(friends)) },
+        { label: t('followers'), value: value(counts, ({ followers }) => short(followers)) },
+        insight?.friendsSince || (friend && insight === undefined)
+          ? { label: t('friendsSinceLabel'), value: value(insight, ({ friendsSince }) => day(friendsSince as number)) }
+          : null,
+        insight?.mutual.length ? { label: t('mutualFriends'), value: full(insight.mutual.length) } : null,
+      ),
+    ]);
+    show();
+  };
+  update();
+  show([
+    h(
+      'div',
+      { class: 'rn-peek-person' },
+      picture(face ? Promise.resolve(face) : api.thumbnails.get('AvatarHeadShot', id), 'round'),
+      h('div', {}, title, handle),
+    ),
+    more,
+  ]);
+  await Promise.all(asked.map((answer) => answer.then(update)));
+  if (!user && !counts && !friend) throw new Error('Nothing is known about them');
+}
+
+/** The menu that Roblox opens under a friend on Home, with its buttons. */
+const MENU = '.friend-tile-dropdown';
+/** Someone who passes over a row of friends does not want to know about all of them. */
+export const REST = 80;
+
 /** A small window about a person, without opening their profile. */
-export const personPeek: Run<'personPeek'> = ({ api, vault, isOn, signal }) =>
+export const personPeek: Run<'personPeek'> = (context) => {
+  const { signal, each } = context;
+  // One listener for all of them: Roblox makes a new menu each time the pointer comes to a friend.
+  signal.addEventListener('abort', () => {
+    for (const card of document.querySelectorAll('.rn-peek-in')) card.remove();
+  });
+  // A friend on Home already has a menu of Roblox. Two windows would be in each other's way, so this goes into it.
+  each(MENU, async (menu) => {
+    const dialog = menu.closest('[role="dialog"]');
+    const tile = dialog?.id && document.querySelector(`[aria-controls="${CSS.escape(dialog.id)}"]`)?.closest(TILE);
+    const found = tile && personAt(tile);
+    if (!found) return;
+    const card = h('div', { class: 'rn rn-peek-in' });
+    const rest = new Promise<void>((resolve, reject) => {
+      setTimeout(() => (menu.isConnected && !signal.aborted ? resolve() : reject(new Error('Passed by'))), REST);
+    });
+    const playing = menu.querySelector('.friend-presence-info') !== null;
+    menu.prepend(card);
+    // The buttons of Roblox still work when nothing is known.
+    await person(context, { id: found.id, from: tile, playing }, (content) => content && fill(card, content), rest).catch(() =>
+      card.remove(),
+    );
+  });
   peek(
     {
-      find: personAt,
-      draw: async (card, show) => {
-        const { id } = card;
-        const me = currentUser();
-        // Undefined is on its way, and null is not coming.
-        let user: Awaited<ReturnType<typeof api.users.get>> | null | undefined;
-        let counts: Awaited<ReturnType<typeof api.users.counts>> | null | undefined;
-        let insight: Awaited<ReturnType<typeof api.users.insight>> | undefined;
-        const asked = [
-          answered(api.users.get(id, signal), (value) => (user = value)),
-          answered(api.users.counts(id, signal), (value) => (counts = value)),
-          answered(me ? api.users.insight(id) : Promise.resolve(null), (value) => (insight = value)),
-        ];
-        const seen = await vault.seen.get();
-        const friend = me ? sighting(seen, me, id) : undefined;
-        const { name, face } = already(card);
-
-        const value = <T>(from: T | null | undefined, read: (from: T) => string) =>
-          from ? read(from) : from === null ? '–' : h('span', { class: 'rn-wait' });
-        const title = h('strong');
-        const handle = h('p');
-        const more = h('div');
-        const update = () => {
-          fill(title, (!user && name) || value(user, ({ displayName }) => displayName));
-          fill(handle, user !== null && value(user, ({ name: known }) => `@${known}`));
-          const isFriend = me && (insight?.friendsSince || friend);
-          fill(more, [
-            isFriend && isOn('lastOnline') && presence(seen, me, id),
-            facts(
-              { label: t('joined'), value: value(user, ({ created }) => day(created)) },
-              { label: t('friends'), value: value(counts, ({ friends }) => full(friends)) },
-              { label: t('followers'), value: value(counts, ({ followers }) => short(followers)) },
-              insight?.friendsSince || (friend && insight === undefined)
-                ? { label: t('friendsSinceLabel'), value: value(insight, ({ friendsSince }) => day(friendsSince as number)) }
-                : null,
-              insight?.mutual.length ? { label: t('mutualFriends'), value: full(insight.mutual.length) } : null,
-            ),
-          ]);
-          show();
-        };
-        update();
-        show([
-          h(
-            'div',
-            { class: 'rn-peek-person' },
-            picture(face ? Promise.resolve(face) : api.thumbnails.get('AvatarHeadShot', id), 'round'),
-            h('div', {}, title, handle),
-          ),
-          more,
-        ]);
-        await Promise.all(asked.map((answer) => answer.then(update)));
-        if (!user && !counts && !friend) throw new Error('Nothing is known about them');
+      find: (target) => {
+        const found = personAt(target);
+        return found?.tile?.querySelector('[aria-haspopup="dialog"]') ? null : found;
       },
+      draw: ({ id, link, tile }, show) => person(context, { id, from: tile ?? link }, show),
     },
     signal,
   );
+};

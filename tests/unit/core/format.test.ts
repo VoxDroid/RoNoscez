@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ago, day, duration, full, moment, percent, short, wholeDay } from '../../../src/core/format.ts';
+import { ago, day, duration, full, moment, monthOf, percent, short, shortMonth, wholeDay } from '../../../src/core/format.ts';
 
 const NOW = Date.UTC(2026, 11, 24, 12);
 const MINUTE = 60_000;
@@ -54,6 +54,11 @@ describe('time', () => {
   it('writes days and moments', () => {
     expect(day(NOW)).toBe('Dec 24, 2026');
     expect(moment(NOW)).toMatch(/^Thursday, December 24, 2026 at \d/);
+  });
+
+  it('writes months, in full with their year and short on their own', () => {
+    expect(monthOf(NOW)).toBe('December 2026');
+    expect(shortMonth(NOW)).toBe('Dec');
   });
 
   it.each([

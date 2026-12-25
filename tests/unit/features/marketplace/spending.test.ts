@@ -38,21 +38,47 @@ const BOTH = paged({ '': FIRST, two: SECOND });
 const facts = () => read('.rn-spending');
 const note = () => textOf(document.querySelector('.rn-spending [role=status]'));
 const control = () => $$('.rn-spending .rn-panel-actions button').map(textOf);
+const begin = () => $$('.rn-spending .rn-begin button').map(textOf);
 const alerts = () => $$('.rn-spending [role=alert]').map((alert) => textOf($('p', alert)));
 const done = () => vi.waitFor(() => expect(control()).toContain('Bring up to date'));
-const bars = (title: string) => {
-  const section = $$('.rn-spending .rn-bars').find((each) => textOf($('h3', each)) === title) as HTMLElement;
-  return $$('.rn-bar', section).map((bar) => [
-    textOf($(':scope > span', bar)),
+/** The sum of everything, and the line under it. */
+const inAll = () => [textOf($('.rn-sum-total')), textOf($('.rn-sum .rn-note'))];
+const block = (title: string) =>
+  $$('.rn-spending .rn-block').find(
+    (each) => textOf(each.querySelector(':scope > h3, :scope > header > h3')) === title,
+  ) as HTMLElement;
+/** The bars of a list: what, how much, which share of the whole, and the hint. */
+const bars = (title: string) =>
+  $$('.rn-share', block(title)).map((bar) => [
+    textOf($('strong', bar)),
     textOf($('.rn-robux', bar)),
     textOf($('small', bar)),
     bar.title,
   ]);
+const names = (title: string) => bars(title).map(([name]) => name);
+const share = (title: string, name: string) =>
+  $$('.rn-share', block(title)).find((each) => textOf($('strong', each)) === name) as HTMLButtonElement;
+const columns = () => $$<HTMLButtonElement>('.rn-year');
+const labels = () => columns().map((column) => textOf(column.lastElementChild));
+const column = (label: string) => columns().find((each) => textOf(each.lastElementChild) === label) as HTMLButtonElement;
+const pressed = () =>
+  $$('.rn-spending [aria-pressed=true]').map((each) => textOf(each.querySelector('strong') ?? each.lastElementChild));
+/** A press of a person, who has the keyboard there. */
+const press = (button: HTMLElement) => {
+  button.focus();
+  button.click();
 };
+const months = () =>
+  $$('.rn-spending .rn-month > header').map((header) => [
+    textOf($('h3', header)),
+    textOf($(':scope > small', header)),
+    textOf($(':scope > .rn-robux', header)),
+  ]);
+const biggest = () => $$('.rn-entry', block('Biggest purchases')).map((entry) => textOf($('.rn-row-side > span', entry)));
 
 /** What the list below shows: the name, the small line, what it cost and when. */
 const things = () =>
-  $$('.rn-entry').map((entry) =>
+  $$('.rn-entry', block('Everything you bought')).map((entry) =>
     [$('.rn-row-text > :first-child', entry), $('p', entry), $('.rn-row-side > span', entry), $('small', entry)].map(textOf),
   );
 const stored = async () =>
@@ -62,7 +88,9 @@ async function start(routes: Record<string, unknown> = BOTH) {
   signIn(7);
   page(PAGE);
   const running = await run('spending', ADDRESS, routes);
-  await vi.waitFor(() => expect($$('.rn-spending')).toHaveLength(1));
+  // What was kept from last time is there, or the button to begin.
+  await vi.waitFor(() => expect($('.rn-spending .rn-panel-body').childElementCount).toBeGreaterThan(0));
+  byName('Lifetime spending').click();
   return running;
 }
 
@@ -120,10 +148,11 @@ describe('what left the account', () => {
 describe('spending', () => {
   it('asks Roblox nothing until it is told to', async () => {
     const { roblox } = await start();
-    expect($('.container-header').nextElementSibling).toBe($('.rn-spending'));
-    expect(textOf($('.rn-spending h2'))).toBe('Your spending');
-    expect(textOf($('.rn-spending p.rn-note:not([role])'))).toMatch(/^Adds up everything this account ever bought/);
-    expect(control()).toEqual(['Add it all up']);
+    expect($('.container-header').nextElementSibling).toBe($('.rn-money'));
+    expect($('.rn-view[data-tab=spending]').firstElementChild).toBe($('.rn-spending'));
+    expect(textOf($('.rn-spending h2'))).toBe('Lifetime spending');
+    expect(textOf($('.rn-spending .rn-begin p'))).toMatch(/^See everything this account ever bought/);
+    expect([control(), begin()]).toEqual([[], ['Add it all up']]);
     expect(roblox.calls).toEqual([]);
   });
 
@@ -152,12 +181,15 @@ describe('spending', () => {
   });
 
   it('reads every page and adds it all up', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2025-06-15T12:00:00Z'));
     const { roblox, errors } = await addUp();
     await done();
+    expect(inAll()).toEqual(['Robux 1,000', '3 purchases · since Jun 15, 2023']);
+    // Twenty-four months since the first one.
     expect(facts()).toEqual([
-      ['Spent', 'Robux 1,000'],
-      ['Purchases', '3'],
-      ['Since', 'Jun 15, 2023'],
+      ['Per month', 'Robux 42'],
+      ['Per purchase', 'Robux 333'],
       ['Most expensive', 'Robux 600'],
     ]);
     expect(bars('Where it went')).toEqual([
@@ -165,14 +197,19 @@ describe('spending', () => {
       ['Castle', 'Robux 300', '30%', '1 purchase'],
       ['Tower', 'Robux 100', '10%', '1 purchase'],
     ]);
-    expect(bars('By year')).toEqual([
-      ['2025', 'Robux 100', '10%', '1 purchase'],
-      ['2024', 'Robux 300', '30%', '1 purchase'],
-      ['2023', 'Robux 600', '60%', '1 purchase'],
+    expect(labels()).toEqual(['2023', '2024', '2025']);
+    expect(columns().map((each) => [each.title, each.style.getPropertyValue('--rn-share'), each.disabled])).toEqual([
+      ['2023: 600 Robux', '1', false],
+      ['2024: 300 Robux', '0.5', false],
+      ['2025: 100 Robux', String(100 / 600), false],
     ]);
     const meter = $('.rn-spending meter');
     expect([meter.getAttribute('min'), meter.getAttribute('max'), meter.getAttribute('value')]).toEqual(['0', '600', '600']);
     expect(bars('By kind')).toEqual([['Item', 'Robux 1,000', '100%', '3 purchases']]);
+    expect(biggest()).toEqual(['Robux 600', 'Robux 300', 'Robux 100']);
+    // An experience has its icon, what was bought elsewhere a sign.
+    expect($$('.rn-share .rn-stand-in', block('Where it went'))).toHaveLength(1);
+    expect($$('.rn-share .rn-picture:not(.rn-stand-in)', block('Where it went'))).toHaveLength(2);
     expect(note()).toBe('');
     expect(errors).toEqual([]);
     expect(
@@ -191,13 +228,46 @@ describe('spending', () => {
     });
   });
 
-  it('shows the eight places that got the most', async () => {
+  it('shows the eight places that got the most, and all of them on request', async () => {
     const data = Array.from({ length: 12 }, (_, index) => sent(index + 1, '2025-06-01T12:00:00Z', `Place ${index + 1}`));
     await addUp(paged({ '': answer(data) }));
     await done();
-    expect(bars('Where it went').map(([name]) => name)).toEqual([12, 11, 10, 9, 8, 7, 6, 5].map((id) => `Place ${id}`));
-    expect(textOf($('.rn-bars'))).toMatch(/and 4 more$/);
-    expect(facts()[0]).toEqual(['Spent', 'Robux 78']);
+    const most = [12, 11, 10, 9, 8, 7, 6, 5].map((id) => `Place ${id}`);
+    expect(names('Where it went')).toEqual(most);
+    press(byName('Show all 12'));
+    expect(names('Where it went')).toHaveLength(12);
+    expect(document.activeElement).toBe(byName('Show less'));
+    press(byName('Show less'));
+    expect(names('Where it went')).toEqual(most);
+    expect(document.activeElement).toBe(byName('Show all 12'));
+    expect(inAll()[0]).toBe('Robux 78');
+    expect(biggest()).toEqual([12, 11, 10, 9, 8].map((amount) => `Robux ${amount}`));
+  });
+
+  it('keeps what was chosen in sight when the list gets short again', async () => {
+    const data = Array.from({ length: 12 }, (_, index) => sent(index + 1, '2025-06-01T12:00:00Z', `Place ${index + 1}`));
+    await addUp(paged({ '': answer(data) }));
+    await done();
+    byName('Show all 12').click();
+    share('Where it went', 'Place 1').click();
+    byName('Show less').click();
+    expect(names('Where it went')).toHaveLength(9);
+    expect(pressed()).toEqual(['Place 1']);
+    share('Where it went', 'Place 1').click();
+    expect(pressed()).toEqual([]);
+    expect(things()).toHaveLength(12);
+  });
+
+  it('draws a column for every year in between, and none to press for an empty one', async () => {
+    await addUp(paged({ '': answer([sent(5, '2025-06-01T12:00:00Z'), sent(10, '2022-06-01T12:00:00Z')]) }));
+    await done();
+    expect(labels()).toEqual(['2022', '2023', '2024', '2025']);
+    expect(columns().map((each) => [each.disabled, textOf($('small', each))])).toEqual([
+      [false, '10'],
+      [true, ''],
+      [true, ''],
+      [false, '5'],
+    ]);
   });
 
   it('says so when there are no purchases', async () => {
@@ -205,23 +275,21 @@ describe('spending', () => {
     await done();
     expect(textOf($('.rn-spending .rn-empty'))).toBe('No purchases with Robux.');
     expect(facts()).toEqual([]);
+    expect($$('.rn-spending .rn-block')).toHaveLength(0);
   });
 
   it('skips a broken purchase', async () => {
     const data = [{ created: 'yesterday', currency: { amount: -5 } }, sent(40, '2025-06-01T12:00:00Z'), { currency: {} }];
     await addUp(paged({ '': answer(data) }));
     await done();
-    expect(facts().slice(0, 2)).toEqual([
-      ['Spent', 'Robux 40'],
-      ['Purchases', '1'],
-    ]);
+    expect(inAll()).toEqual(['Robux 40', '1 purchase · since Jun 1, 2025']);
   });
 
   it('keeps hostile names as text', async () => {
     const name = '<img src=x onerror=alert(1)>';
     await addUp(paged({ '': answer([sent(40, '2025-06-01T12:00:00Z', name)]) }));
     await done();
-    expect(bars('Where it went')[0]?.[0]).toBe(name);
+    expect(names('Where it went')).toEqual([name]);
     expect($$('.rn-spending [onerror]')).toHaveLength(0);
   });
 
@@ -230,7 +298,7 @@ describe('spending', () => {
     const { roblox } = await addUp(paged({ '': FIRST, two: new Promise((resolve) => (late = resolve)) }));
     await vi.waitFor(() => expect(note()).toBe('2 purchases read so far · back to Jun 1, 2024'));
     expect(control()).toEqual(['Pause']);
-    expect(facts()[0]).toEqual(['Spent', 'Robux 400']);
+    expect(inAll()[0]).toBe('Robux 400');
     byName('Pause').click();
     await vi.waitFor(() => expect(control()).toEqual(['Continue']));
     expect(alerts()).toEqual([]);
@@ -239,11 +307,19 @@ describe('spending', () => {
     expect(control()).toEqual(['Pause']);
     late(SECOND);
     await done();
-    expect(facts().slice(0, 2)).toEqual([
-      ['Spent', 'Robux 1,000'],
-      ['Purchases', '3'],
-    ]);
+    expect(inAll()).toEqual(['Robux 1,000', '3 purchases · since Jun 15, 2023']);
     expect(roblox.to(PURCHASES)).toHaveLength(3);
+  });
+
+  it('keeps the keyboard on its column while more arrives', async () => {
+    let late: (value: unknown) => void = () => undefined;
+    await addUp(paged({ '': FIRST, two: new Promise((resolve) => (late = resolve)) }));
+    await vi.waitFor(() => expect(labels()).toEqual(['2024', '2025']));
+    column('2024').focus();
+    late(SECOND);
+    await done();
+    expect(labels()).toEqual(['2023', '2024', '2025']);
+    expect(document.activeElement).toBe(column('2024'));
   });
 
   it('can be paused before anything has arrived', async () => {
@@ -256,7 +332,7 @@ describe('spending', () => {
     expect(facts()).toEqual([]);
     byName('Continue').click();
     await done();
-    expect(facts()[1]).toEqual(['Purchases', '1']);
+    expect(inAll()[1]).toContain('1 purchase');
   });
 
   it('counts one purchase in the singular', async () => {
@@ -272,12 +348,12 @@ describe('spending', () => {
       const { roblox } = await addUp(paged(pages));
       vi.useFakeTimers();
       await vi.waitFor(() => expect(note()).toBe('Roblox asks for a short break. This goes on by itself in a moment.'));
-      expect([control(), alerts(), facts()[1]]).toEqual([['Pause'], [], ['Purchases', '2']]);
+      expect([control(), alerts(), inAll()[0]]).toEqual([['Pause'], [], 'Robux 400']);
       pages['two'] = SECOND;
       await wait();
       vi.useRealTimers();
       await done();
-      expect(facts()[1]).toEqual(['Purchases', '3']);
+      expect(inAll()[0]).toBe('Robux 1,000');
       expect(roblox.to(PURCHASES).at(-2)?.url.searchParams.get('cursor')).toBe('two');
     });
 
@@ -320,8 +396,11 @@ describe('spending', () => {
     );
     const COINS = ['Coins', 'In-experience product · Tower'];
     const chosen = () => textOf($$('.rn-spending [role=status]').at(-1));
-    const bar = (name: string) =>
-      $$<HTMLButtonElement>('.rn-bar').find((each) => textOf($('span', each)) === name) as HTMLElement;
+    const search = (text: string) => {
+      const input = byName<HTMLInputElement>('Search by name, experience or seller');
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+    };
 
     it('has every purchase, what was given in trades, and Tickets from long ago', async () => {
       await addUp(ALL);
@@ -333,15 +412,16 @@ describe('spending', () => {
         ['Bob', 'Trade', 'Robux 30', 'Jan 1, 2023'],
         ['Cap', 'Item · Seller', '9 Tickets', 'May 1, 2015'],
       ]);
-      expect(facts()).toEqual([
-        ['Spent', 'Robux 95'],
-        ['Purchases', '5'],
-        ['Since', 'May 1, 2015'],
-        ['Most expensive', 'Robux 40'],
-      ]);
+      expect(inAll()).toEqual(['Robux 95', '5 purchases · since May 1, 2015']);
       expect($$('.rn-spending .rn-fact').at(-1)?.title).toBe('Hat');
       expect(chosen()).toBe('5 purchases · 95 Robux');
-      expect(bars('Where it went').map(([name]) => name)).toEqual(['Marketplace', 'Trade', 'Tower']);
+      expect(names('Where it went')).toEqual(['Marketplace', 'Trade', 'Tower']);
+      expect(months()).toEqual([
+        ['June 2025', '2', 'Robux 25'],
+        ['May 2024', '1', 'Robux 40'],
+        ['January 2023', '1', 'Robux 30'],
+        ['May 2015', '1', 'Robux 0'],
+      ]);
     });
 
     it('can be sorted, and same things put together', async () => {
@@ -349,34 +429,77 @@ describe('spending', () => {
       await done();
       choose('Sort', 'most');
       expect(things().map(([name]) => name)).toEqual(['Hat', 'Bob', 'Coins', 'Coins', 'Cap']);
+      expect(months()).toEqual([]);
       choose('Sort', 'oldest');
       expect(things()[0]?.[0]).toBe('Cap');
+      expect(months()[0]).toEqual(['May 2015', '1', 'Robux 0']);
       choose('View', 'together');
       choose('Sort', 'newest');
       expect(things()[0]).toEqual([...COINS, 'Robux 25', '2 times']);
       expect(things()).toHaveLength(4);
+      // What was bought in several months would make the sum of one of them wrong.
+      expect(months()).toEqual([]);
     });
 
     it('can be searched, and narrowed down with the bars', async () => {
       await addUp(ALL);
       await done();
-      bar('Tower').click();
+      share('Where it went', 'Tower').click();
       expect(things()).toHaveLength(2);
-      expect(bar('Tower').getAttribute('aria-pressed')).toBe('true');
+      expect(pressed()).toEqual(['Tower']);
       expect(chosen()).toBe('2 purchases · 25 Robux');
-      bar('2024').click();
-      expect(things().map(([name]) => name)).toEqual(['Hat']);
-      expect(bar('Tower').getAttribute('aria-pressed')).toBe('false');
-      bar('2024').click();
-      expect(things()).toHaveLength(5);
-      const input = byName<HTMLInputElement>('Search by name, experience or seller');
-      input.value = 'coins';
-      input.dispatchEvent(new Event('input'));
+      share('By kind', 'Item').click();
+      expect(pressed()).toEqual(['Item']);
+      expect(things().map(([name]) => name)).toEqual(['Hat', 'Cap']);
+      share('By kind', 'Item').click();
+      expect([pressed(), things().length]).toEqual([[], 5]);
+      search('coins');
       await vi.waitFor(() => expect(things()).toHaveLength(2));
-      input.value = 'nothing like this';
-      input.dispatchEvent(new Event('input'));
+      search('nothing like this');
       await vi.waitFor(() => expect(textOf($('.rn-spending .rn-empty'))).toBe('Nothing matches your search.'));
       expect(byName('Save as a table').disabled).toBe(true);
+    });
+
+    it('narrows everything down to a year, and then to a month of it', async () => {
+      await addUp(ALL);
+      await done();
+      press(column('2025'));
+      expect(labels()).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+      expect(textOf($('.rn-time h3'))).toBe('2025');
+      // The years are gone, so the keyboard goes to the way back.
+      expect(document.activeElement).toBe(byName('All years'));
+      expect(columns().filter((each) => !each.disabled)).toEqual([column('Jun')]);
+      expect([chosen(), things().length]).toEqual(['2 purchases · 25 Robux', 2]);
+      expect([names('Where it went'), biggest()]).toEqual([['Tower'], ['Robux 15', 'Robux 10']]);
+      // The sum on top stays the one of all times.
+      expect(inAll()[0]).toBe('Robux 95');
+
+      press(column('Jun'));
+      expect(pressed()).toEqual(['Jun']);
+      expect(document.activeElement).toBe(column('Jun'));
+      expect(things()).toHaveLength(2);
+      press(column('Jun'));
+      expect([pressed(), labels().length]).toEqual([[], 12]);
+      expect(document.activeElement).toBe(column('Jun'));
+
+      press(byName('All years'));
+      expect(labels()[0]).toBe('2015');
+      expect(document.activeElement).toBe(column('2015'));
+      expect([chosen(), things().length]).toEqual(['5 purchases · 95 Robux', 5]);
+    });
+
+    it('lets go of a place that got nothing in the chosen time', async () => {
+      await addUp(ALL);
+      await done();
+      share('Where it went', 'Tower').click();
+      column('2025').click();
+      expect(pressed()).toEqual(['Tower']);
+      column('Jun').click();
+      expect(pressed()).toEqual(['Jun', 'Tower']);
+      byName('All years').click();
+      column('2023').click();
+      expect(pressed()).toEqual([]);
+      expect(things().map(([name]) => name)).toEqual(['Bob']);
     });
 
     it('saves what it shows as a table', async () => {
@@ -389,7 +512,7 @@ describe('spending', () => {
       vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
       await addUp(ALL);
       await done();
-      bar('Tower').click();
+      share('Where it went', 'Tower').click();
       vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
         names.push(this.download);
       });
@@ -407,6 +530,7 @@ describe('spending', () => {
       expect(things()).toHaveLength(60);
       expect(textOf(document.activeElement)).toContain('Coin 50');
       expect($$('.rn-spending .rn-wide')).toHaveLength(0);
+      expect(months()[0]?.slice(1)).toEqual(['60', 'Robux 60']);
     });
   });
 
@@ -423,19 +547,14 @@ describe('spending', () => {
       page(PAGE);
       const { roblox } = await run('spending', ADDRESS, paged({ ...pages, '': answer([NEW, ...FIRST.data], 'two') }));
       await done();
+      byName('Lifetime spending').click();
       expect(roblox.to(PURCHASES)).toEqual([]);
-      expect(facts()[1]).toEqual(['Purchases', '3']);
+      expect(inAll()[0]).toBe('Robux 1,000');
       expect(textOf($('.rn-spending .rn-panel-detail'))).toMatch(/^Read /);
-      // The sum is there at once, the long list when it is asked for.
-      expect([things().length, $$('.rn-bar').length]).toEqual([0, 0]);
-      const toggle = byName('Show details');
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      toggle.click();
-      expect([things().length, toggle.getAttribute('aria-expanded')]).toEqual([3, 'true']);
-      byName('Hide details').click();
-      expect([$$('.rn-bar').length, $('.rn-entry').closest<HTMLElement>('section')?.hidden]).toEqual([0, true]);
+      // Everything is there at once.
+      expect([things().length, columns().length]).toEqual([3, 3]);
       byName('Bring up to date').click();
-      await vi.waitFor(() => expect(facts()[1]).toEqual(['Purchases', '4']));
+      await vi.waitFor(() => expect(inAll()[0]).toBe('Robux 1,050'));
       await done();
       // The second page was all known, and it was not asked for.
       expect(roblox.to(PURCHASES).map(({ url }) => url.searchParams.get('cursor'))).toEqual([null, null]);
@@ -460,13 +579,14 @@ describe('spending', () => {
       await done();
       await pause();
       expect(await stored()).toBeUndefined();
-    });
+      // Thousands of purchases take a while in the made-up browser.
+    }, 20_000);
 
     it('is not shown to somebody else', async () => {
       const thing = { at: 1, amount: 5, tickets: 0, type: 'Asset', id: 1, name: 'Hat', place: '', universe: 0, who: '' };
       await saveElsewhere({ spent: { userId: 8, at: 1, list: [thing] } });
       await start();
-      expect(control()).toEqual(['Add it all up']);
+      expect([control(), begin()]).toEqual([[], ['Add it all up']]);
       expect(things()).toEqual([]);
       expect(keyOf(thing)).toBe('1|5|0|Asset|1|Hat');
     });
@@ -496,6 +616,14 @@ describe('spending', () => {
     await vi.waitFor(() => expect(roblox.calls).toHaveLength(6));
     await vi.waitFor(() => expect(control()).toEqual(['Continue']));
     expect(alerts()).toHaveLength(1);
+  });
+
+  it('leaves its tab when turned off while it is open', async () => {
+    await addUp();
+    await done();
+    await saveElsewhere({ settings: { spending: { on: false } } });
+    expect($$('.rn-spending')).toHaveLength(0);
+    expect($$('.rn-tab[data-tab=spending]')).toHaveLength(0);
   });
 
   it('stops reading when turned off', async () => {

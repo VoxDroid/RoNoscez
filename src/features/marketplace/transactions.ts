@@ -4,14 +4,14 @@ import { csv } from '../../core/csv.ts';
 import { fill, h } from '../../core/dom.ts';
 import { day, full, moment } from '../../core/format.ts';
 import { ApiError } from '../../core/http.ts';
-import { t } from '../../core/i18n.ts';
+import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
-import { button, searchBox, select } from '../../ui/controls.ts';
+import { button, searchBox } from '../../ui/controls.ts';
 import { download } from '../../ui/download.ts';
 import { empty, failure, skeleton } from '../../ui/layout.ts';
-import { openDialog } from '../../ui/overlays.ts';
 import { robux } from '../../ui/robux.ts';
 import { entryRow, kindName, titleOf } from './entry.ts';
+import { byMonth, moneyTab } from './money.ts';
 
 /** Pages of a hundred that one press reads. Roblox limits how fast they may come. */
 const PAGES = 5;
@@ -32,6 +32,8 @@ const thingOf = ({ details, agent }: Transaction) => ({
   universe: details.place?.universeId ?? 0,
   who: agent?.name ?? '',
 });
+/** Until 2016 some things cost Tickets. They are not Robux, so they are in no sum. */
+const robuxOf = ({ currency }: Transaction) => (currency.type === 'Tickets' ? 0 : currency.amount);
 const wordsOf = (entry: Transaction) => {
   const thing = thingOf(entry);
   return [titleOf(thing), kindName(thing.type), thing.who, thing.place];
@@ -39,7 +41,7 @@ const wordsOf = (entry: Transaction) => {
 
 /** The table that is saved: one line for each transaction, the newest first. */
 export function table(entries: readonly Transaction[]): string {
-  const head = [t('date'), t('itemName'), t('kind'), t('otherSide'), t('experience'), 'Robux', t('pending')];
+  const head = [t('date'), t('itemName'), t('kind'), t('otherSide'), t('experience'), 'Robux', t('tickets'), t('pending')];
   return csv([
     head,
     ...entries.map((entry) => [
@@ -48,7 +50,8 @@ export function table(entries: readonly Transaction[]): string {
       kindName(entry.details.type),
       entry.agent?.name ?? '',
       entry.details.place?.name ?? '',
-      entry.currency.amount,
+      entry.currency.type === 'Tickets' ? '' : entry.currency.amount,
+      entry.currency.type === 'Tickets' ? entry.currency.amount : '',
       entry.isPending ? t('yes') : '',
     ]),
   ]);
@@ -61,8 +64,7 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
   if (!me) return;
 
   const open = () => {
-    const closing = new AbortController();
-    const here = AbortSignal.any([signal, closing.signal]);
+    const here = signal;
     const piles = new Map<TransactionKind, Pile>();
     let kind: TransactionKind = 'Purchase';
     let text = '';
@@ -71,7 +73,8 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
 
     const status = h('p', { class: 'rn-note', role: 'status' });
     const list = h('div');
-    const kinds = h('div');
+    const sums = h('div');
+    const kinds = h('div', { class: 'rn-chips', role: 'group', 'aria-label': t('kind') });
     const more = button({ label: t('readMore'), onClick: () => grow() });
     more.classList.add('rn-wide');
     const visible = () =>
@@ -92,29 +95,31 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
       save.disabled = entries.length === 0;
       more.hidden = !pile || (pile.complete && entries.length <= limit);
       if (!pile) return;
-      const sum = entries.reduce((total, entry) => total + entry.currency.amount, 0);
-      status.textContent = [
-        t('foundOf', full(entries.length), `${full(pile.entries.length)}${pile.complete ? '' : '+'}`),
-        t('robuxAmount', full(sum)),
-      ].join(' · ');
+      const add = (list: readonly Transaction[], wanted: (amount: number) => boolean) =>
+        list.reduce((total, entry) => total + (wanted(robuxOf(entry)) ? robuxOf(entry) : 0), 0);
+      const [came, went] = [add(entries, (amount) => amount > 0), add(entries, (amount) => amount < 0)];
+      status.textContent = t('foundOf', full(entries.length), `${full(pile.entries.length)}${pile.complete ? '' : '+'}`);
+      fill(
+        sums,
+        came !== 0 && h('span', { class: 'rn-good' }, t('cameIn'), robux(came)),
+        went !== 0 && h('span', {}, t('wentOut'), robux(Math.abs(went))),
+      );
       fill(
         list,
         entries.length > 0
-          ? h(
-              'ul',
-              { class: 'rn-rows' },
-              entries
-                .slice(0, limit)
-                .map((entry) =>
-                  h(
-                    'li',
-                    {},
-                    entryRow(api, thingOf(entry), [
-                      robux(entry.currency.amount),
-                      h('small', { title: moment(entry.created) }, day(entry.created), entry.isPending && ` · ${t('pending')}`),
-                    ]),
-                  ),
-                ),
+          ? byMonth(
+              entries,
+              limit,
+              ({ created }) => created,
+              (part) => robux(add(part, () => true)),
+              (entry) =>
+                entryRow(api, thingOf(entry), [
+                  entry.currency.type === 'Tickets'
+                    ? h('span', {}, plural('ticketsAmount', Math.abs(entry.currency.amount)))
+                    : h('span', { class: entry.currency.amount > 0 && 'rn-good' }, robux(entry.currency.amount)),
+                  h('small', { title: moment(entry.created) }, day(entry.created), entry.isPending && ` · ${t('pending')}`),
+                ]),
+              !pile.complete,
             )
           : empty(t(text ? 'nothingMatches' : 'noTransactions')),
       );
@@ -136,6 +141,7 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
       const pile = piles.get(wanted) ?? { entries: [], cursor: null, complete: false };
       if (!piles.has(wanted)) {
         status.textContent = '';
+        fill(sums);
         fill(list, skeleton(4));
       }
       more.disabled = true;
@@ -159,22 +165,34 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
       }
     };
 
+    /** The kinds that there are any of, side by side. */
     const offer = (known: readonly TransactionKind[]) =>
       fill(
         kinds,
-        select(
-          t('kind'),
-          (['Purchase', 'Sale', 'AffiliateSale', 'GroupPayout', 'CurrencyPurchase', 'TradeRobux', 'PremiumStipend'] as const)
-            .map((value) => ({ value, label: t(`transactions_${value}`) }))
-            .filter(({ value }) => value === kind || known.includes(value)),
-          kind,
-          (value) => {
-            kind = value;
-            limit = STEP;
-            draw();
-            if (!piles.has(kind)) void read(1);
-          },
-        ),
+        (['Purchase', 'Sale', 'AffiliateSale', 'GroupPayout', 'CurrencyPurchase', 'TradeRobux', 'PremiumStipend'] as const)
+          .filter((value) => value === kind || known.includes(value))
+          .map((value) => {
+            const chip = h(
+              'button',
+              {
+                type: 'button',
+                class: 'rn-chip',
+                'aria-pressed': String(value === kind),
+                onClick: () => {
+                  if (value === kind) return;
+                  // What was still being read for the other kind has no place here.
+                  reading?.abort();
+                  kind = value;
+                  limit = STEP;
+                  for (const other of kinds.children) other.setAttribute('aria-pressed', String(other === chip));
+                  draw();
+                  if (!piles.has(kind)) void read(1);
+                },
+              },
+              t(`transactions_${value}`),
+            );
+            return chip;
+          }),
       );
 
     const search = searchBox(t('searchTransactions'), (value) => {
@@ -182,21 +200,23 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
       limit = STEP;
       draw();
     });
-    const body = h('div', {}, h('div', { class: 'rn-toolbar' }, search, kinds, save), status, list, more);
-    openDialog(t('transactions'), body, signal, 'rn-wide-dialog').addEventListener('close', () => closing.abort());
+    fill(
+      view,
+      kinds,
+      h(
+        'section',
+        { class: 'rn-block' },
+        h('div', { class: 'rn-toolbar' }, search, save),
+        h('div', { class: 'rn-sums' }, status, sums),
+        list,
+        more,
+      ),
+    );
     offer([]);
     draw();
     void read(1);
     // Without an answer, purchases are still there.
     void api.money.kinds(me, here).then(offer, () => undefined);
   };
-  place(
-    h(
-      'div',
-      { class: 'rn rn-pills rn-above' },
-      button({ label: t('transactions'), icon: 'search', size: 'small', onClick: open }),
-    ),
-    'after',
-    anchor,
-  );
+  const view = moneyTab(place, anchor, signal, { tab: 'transactions', label: t('transactions'), opened: open });
 };

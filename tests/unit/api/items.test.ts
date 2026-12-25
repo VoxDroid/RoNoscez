@@ -108,3 +108,111 @@ describe('the copies of a limited item', () => {
     expect(asked()).toEqual([]);
   });
 });
+
+describe('an item', () => {
+  const route = 'catalog /v1/catalog/items/1/details';
+
+  it('keeps what is behind it', async () => {
+    const { api } = setup({
+      [route]: {
+        id: 1,
+        itemType: 'Bundle',
+        name: 'B',
+        description: 'Shiny',
+        taxonomy: [{ taxonomyName: 'Accessories' }, { other: 1 }],
+        productId: 55,
+        offSaleDeadline: ISO,
+        saleLocationType: 'ShopOnly',
+        isRecolorable: true,
+        bundledItems: [{ id: 2, type: 'Asset', name: 'Part' }, { type: 'Asset' }],
+      },
+    });
+    expect(await api.items.get(1, 'Bundle')).toMatchObject({
+      description: 'Shiny',
+      taxonomy: [{ taxonomyName: 'Accessories' }],
+      productId: 55,
+      offSaleDeadline: TIME,
+      saleLocationType: 'ShopOnly',
+      isRecolorable: true,
+      bundledItems: [{ id: 2, type: 'Asset' }],
+    });
+  });
+
+  it('has something for what Roblox leaves out', async () => {
+    const { api } = setup({ [route]: { id: 1, itemType: 'Asset', name: 'B' } });
+    expect(await api.items.get(1, 'Asset')).toMatchObject({
+      description: '',
+      taxonomy: [],
+      productId: null,
+      offSaleDeadline: null,
+      saleLocationType: '',
+      isRecolorable: false,
+      bundledItems: [],
+    });
+  });
+});
+
+describe('the sale of an item', () => {
+  const route = 'apis /marketplace-items/v1/items/details';
+
+  it('is what Roblox says about exactly that one', async () => {
+    const { api, asked, roblox } = setup({
+      [route]: [
+        { collectibleItemId: 'other', sales: 1 },
+        { collectibleItemId: 'abc', sales: 7, quantityLimitPerUser: 2, universeIds: [3, 'x'] },
+      ],
+    });
+    expect(await api.items.market('abc')).toEqual({
+      collectibleItemId: 'abc',
+      sales: 7,
+      quantityLimitPerUser: 2,
+      universeIds: [3],
+    });
+    expect(asked()).toEqual(['POST https://apis.roblox.com/marketplace-items/v1/items/details']);
+    expect(roblox.calls[0]?.body).toEqual({ itemIds: ['abc'] });
+  });
+
+  it('counts nothing where Roblox says nothing', async () => {
+    const { api } = setup({ [route]: [{ collectibleItemId: 'abc' }] });
+    expect(await api.items.market('abc')).toEqual({
+      collectibleItemId: 'abc',
+      sales: 0,
+      quantityLimitPerUser: 0,
+      universeIds: [],
+    });
+  });
+
+  it('is null when Roblox does not know it', async () => {
+    const { api } = setup({ [route]: [] });
+    expect(await api.items.market('abc')).toBeNull();
+  });
+
+  it('asks nothing for somebody who has left', async () => {
+    const { api, asked } = setup({ [route]: [] });
+    await expect(api.items.market('abc', gone())).rejects.toMatchObject({ name: 'AbortError' });
+    expect(asked()).toEqual([]);
+  });
+});
+
+describe('the price history', () => {
+  const route = 'apis /marketplace-sales/v1/item/abc/resale-data';
+
+  it('has the oldest first, and the average of late', async () => {
+    const later = '2026-02-02T03:04:05Z';
+    const points = [
+      { value: 2, date: later },
+      { value: 1, date: ISO },
+    ];
+    const { api } = setup({ [route]: { priceDataPoints: points, volumeDataPoints: points, recentAveragePrice: 123 } });
+    const oldestFirst = [
+      { value: 1, date: TIME },
+      { value: 2, date: Date.parse(later) },
+    ];
+    expect(await api.items.history('abc')).toEqual({ prices: oldestFirst, sales: oldestFirst, average: 123 });
+  });
+
+  it('has an average of zero when Roblox gives none', async () => {
+    const { api } = setup({ [route]: { priceDataPoints: [], volumeDataPoints: [] } });
+    expect((await api.items.history('abc')).average).toBe(0);
+  });
+});

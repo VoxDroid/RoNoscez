@@ -152,6 +152,13 @@ describe('items', () => {
       unitsAvailableForConsumption: 0,
       collectibleItemId: null,
       itemRestrictions: [],
+      description: '',
+      taxonomy: [],
+      productId: null,
+      offSaleDeadline: null,
+      saleLocationType: '',
+      isRecolorable: false,
+      bundledItems: [],
     });
     expect(query(roblox.calls[0])).toEqual({ itemType: 'Asset' });
   });

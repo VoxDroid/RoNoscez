@@ -1,4 +1,5 @@
-import { isLimited, lastPrice } from '../../api/items.ts';
+import { isLimited, lastPrice, type Market } from '../../api/items.ts';
+import { fill, h } from '../../core/dom.ts';
 import { ago, day, full, moment } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Page } from '../../core/router.ts';
@@ -7,6 +8,7 @@ import { facts, loadInto, panel } from '../../ui/layout.ts';
 import { robux } from '../../ui/robux.ts';
 import { copyable } from '../experiences/facts.ts';
 import { itemPanel } from './panels.ts';
+import { averageFact, saleFacts } from './peek.ts';
 
 export type ItemPage = Extract<Page, { kind: 'item' }>;
 
@@ -21,28 +23,53 @@ export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, fi
   await loadInto({
     into: body,
     signal,
-    load: () =>
-      Promise.all([api.items.get(id, type, signal), type === 'Asset' ? api.items.updated(id, signal).catch(() => null) : null]),
-    show: ([item, updated]) => {
-      const left = item.unitsAvailableForConsumption;
+    load: () => api.items.get(id, type, signal),
+    show: (item) => {
+      const all = h('div');
+      const { collectibleItemId: code } = item;
+      let updated: number | null = null;
+      let market: Market | null = null;
+      let average = 0;
+      const made = item.itemCreatedUtc;
+      const days = made === null ? 0 : (Date.now() - made) / 86_400_000;
       const before = lastPrice(item);
-      return facts(
-        isLimited(item) && item.price ? { label: t('originalPrice'), value: robux(item.price) } : null,
-        before === null ? null : { label: t('lastPrice'), value: before === 0 ? t('free') : robux(before) },
-        item.itemCreatedUtc === null
-          ? null
-          : {
-              label: t('created'),
-              value: day(item.itemCreatedUtc),
-              hint: `${moment(item.itemCreatedUtc)} (${ago(item.itemCreatedUtc)})`,
+      const draw = () =>
+        fill(
+          all,
+          facts(
+            isLimited(item) && item.price ? { label: t('originalPrice'), value: robux(item.price) } : null,
+            before === null ? null : { label: t('lastPrice'), value: before === 0 ? t('free') : robux(before) },
+            averageFact(item, average),
+            ...saleFacts(item, market),
+            made === null ? null : { label: t('created'), value: day(made), hint: `${moment(made)} (${ago(made)})` },
+            updated === null ? null : { label: t('updated'), value: ago(updated), hint: moment(updated) },
+            {
+              label: t('favorites'),
+              value: full(item.favoriteCount),
+              hint: days >= 1 ? t('eachDay', full(Math.round(item.favoriteCount / days))) : undefined,
             },
-        updated === null ? null : { label: t('updated'), value: ago(updated), hint: moment(updated) },
-        item.totalQuantity > 0
-          ? { label: t('copies'), value: full(item.totalQuantity), hint: left > 0 ? t('copiesLeft', full(left)) : undefined }
-          : null,
-        { label: t('favorites'), value: full(item.favoriteCount) },
-        { label: t('itemId'), value: copyable(id) },
-      );
+            item.bundledItems.length > 0
+              ? { label: t('pieces'), value: full(item.bundledItems.filter((part) => part.type === 'Asset').length) }
+              : null,
+            item.isRecolorable ? { label: t('recolorable'), value: t('yes') } : null,
+            { label: t('itemId'), value: copyable(id) },
+            item.productId === null ? null : { label: t('productId'), value: copyable(item.productId) },
+          ),
+        );
+      /** The rest is worth less than waiting for it, or failing over it. */
+      const add = <T>(asked: Promise<T>, take: (value: T) => void) =>
+        void asked.then(
+          (value) => {
+            take(value);
+            draw();
+          },
+          () => undefined,
+        );
+      draw();
+      if (type === 'Asset') add(api.items.updated(id, signal), (value) => (updated = value));
+      if (code) add(api.items.market(code, signal), (value) => (market = value));
+      if (code && isLimited(item)) add(api.items.history(code, signal), (value) => (average = value.average));
+      return all;
     },
   });
 };
