@@ -948,6 +948,12 @@
   -webkit-line-clamp: 2;
 }
 
+/* They are drawn again with every answer, and would flicker. The window itself comes in softly. */
+.rn-peek .rn-facts,
+.rn-peek-in .rn-facts {
+  animation: none;
+}
+
 .rn-peek .rn-facts {
   grid-template-columns: repeat(3, 1fr);
   gap: 10px 8px;

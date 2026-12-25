@@ -133,8 +133,8 @@ test('a badge, the products of an experience, and a search through an inventory'
   await expect(store.locator('.rn-products .rn-fact')).toHaveCount(2);
   await store.locator('.rn-products').getByRole('button', { name: 'See all' }).click();
   await expect(store.getByRole('dialog').locator('article').first()).toBeVisible();
-  await inventory.getByRole('button', { name: 'Search this inventory' }).click();
-  await expect(inventory.getByRole('dialog').locator('.rn-tile').first()).toBeVisible();
+  await inventory.getByRole('button', { name: 'Show everything' }).click();
+  await expect(inventory.locator('.rn-inventory .rn-tile').first()).toBeVisible();
   await accessible(inventory);
   expect(complaints).toEqual([]);
 });
