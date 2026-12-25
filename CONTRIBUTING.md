@@ -59,20 +59,32 @@ copying into this project, or no license at all.
    Pass `signal` to everything that takes one. That is all the cleanup there is.
 3. Add it to `src/features/index.ts`.
 4. Add its texts to `locales/en.json`: `f_example`, `f_example_about`, and
-   `f_example_o_<option>` for every option.
+   `f_example_o_<option>` for every option. Then add them to every other file there, or
+   the tests complain.
 5. Test it in `tests/unit/features/`, with slow answers, empty answers, errors, and
    turning it off halfway.
 6. Add it to `docs/features.md` and `CHANGELOG.md`.
 
 The compiler and the tests complain when a step is missing, except for the last.
 
-## Adding a language
+## Languages
 
-Copy `locales/en.json` to a file with the
-[code of the language](https://developer.chrome.com/docs/extensions/reference/api/i18n#locales),
-for example `de.json`, and translate the values. Keep `$1`. Texts that end in `_one` and
-`_other` are singular and plural; add `_few` or `_many` if your language needs
-them. A test checks that nothing is missing.
+Every language is one file in `locales`, by its
+[code](https://developer.chrome.com/docs/extensions/reference/api/i18n#locales), such as
+`de.json` or `pt_BR.json`. The texts were not all read by people who grew up with the language, so
+corrections are welcome: change the text in that file and open a pull request.
+
+- Keep `$1`, `$2`: they become numbers, names and dates, and they can move.
+- Use the words that Roblox uses on its own pages for the same thing.
+- Buttons and choices have little room.
+- Texts that end in `_one` and `_other` are for "1 friend" and "2 friends". Languages have
+  more or fewer of these forms.
+
+`node scripts/languages.ts de` says what is missing or wrong in `de.json`.
+
+To add a language, make its file, put its code in `src/core/language.ts` and its own name in
+`src/options/languages.ts`. If accounts can be set to it but Roblox shows no pages in it, it also
+belongs in `PAGES_STAY_ENGLISH`.
 
 ## Commit messages
 

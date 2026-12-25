@@ -66,7 +66,6 @@ The most useful of what is missing:
 - **Profiles:** what somebody wears by category.
 - **Home:** a row with every experience you know that was updated, not only the
   pinned ones.
-- **Other languages.** RoNoscez speaks English only.
 
 If those matter to you, RoValra and ReBTRoblox are free, have public code and do
 many of them.

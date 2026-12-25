@@ -48,7 +48,8 @@ be true for the code. When something changes, change it here first.
 
 **Category:** Tools (Chrome), Games & Entertainment (Firefox), Entertainment (Edge)
 
-**Language:** English
+**Language:** English, with 30 more in the package: the stores read them from it. The short
+description is translated with the rest (`extensionAbout`), the long one is not yet.
 
 **Search terms** (Edge, at most seven): server list, badges, price history,
 inventory, quick search, last online, experiences

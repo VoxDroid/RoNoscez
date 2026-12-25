@@ -14,6 +14,8 @@ In your browser, in the extension's own storage. Websites cannot open it:
 | Settings that differ from the defaults                                   | when you change them                                                                |
 | Pinned and hidden experiences, order of the rows on Home and of the menu | when you choose them                                                                |
 | Whether the menu is folded, order and folders of your communities        | when you change them                                                                |
+| The language you choose, and the one Roblox last had                      | when you choose one, and when you open Roblox                                       |
+| The language in the settings of your account, and your user ID           | where Roblox shows its pages in English                                             |
 | The parts of pages that you hide                                         | when you choose them                                                                |
 | Private notes                                                            | when you write them                                                                 |
 | The last servers you joined through RoNoscez                             | when you join; can be turned off                                                    |
@@ -70,7 +72,8 @@ spending_ or _All transactions_ is written to your computer and sent nowhere.
 What it asks for is listed in [Roblox services](docs/roblox-services.md). Nearly
 all of it is asked when you open a page or press something. One question is
 repeated: which of your friends are online, every two minutes while Roblox is
-open. If you turn on _Also look while Roblox is closed_, it is asked for as long as
+open. Where the pages are in English, it also asks once a day which language your
+account is set to. If you turn on _Also look while Roblox is closed_, it is asked for as long as
 your browser runs, and Roblox may then show you as online. That
 choice counts for the whole browser profile: it looks for the friends of whoever
 used Roblox there last, until that person signs out.

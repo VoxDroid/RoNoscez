@@ -18,6 +18,7 @@ adds a better server list, badge dates, price history, quick search and
 - **Fast.** About 240 kB on a page and no framework. The only thing it repeats
   is one small question every two minutes: which friends are online.
 - **Native.** It uses Roblox's own colors, sizes and wording, in light and dark.
+- **In your language.** It speaks the one your Roblox account is set to, out of 31.
 - **Free.** All of it, with public code.
 
 ## What it adds

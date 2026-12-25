@@ -46,8 +46,8 @@ flowchart LR
 
 ## How a page starts
 
-1. `content.js` runs before Roblox has drawn anything. It loads the settings and
-   works out from the address which kind of page this is.
+1. `content.js` runs before Roblox has drawn anything. It finds out which
+   [language](#languages) to speak, loads the settings and works out from the address which kind of page this is.
 2. The [runtime](../src/core/runtime.ts) starts every feature that is on and
    belongs to this page. Each gets a _context_: the services, its options, and an
    `AbortSignal`.
@@ -104,6 +104,25 @@ every two minutes, the same function that open pages use. Whoever looks first
 writes the time down, and the others skip their turn. The timer exists only while
 the feature, its option and the permission are all there; the script checks that
 whenever one of them changes.
+
+## Languages
+
+The browser hands an extension its texts in the language of the browser only. Roblox has a
+language of its own, so [`speech.ts`](../src/core/speech.ts) decides, in this order:
+
+1. what somebody chose at the bottom of the settings page;
+2. the language of the page, from `<html lang>`;
+3. on an English page, the language in the settings of the account, if it is one that Roblox
+   has no pages in. Roblox is asked once a day, and always on the page where people change it.
+
+If that is the language of the browser, its texts are there already. Otherwise the background
+script reads them from the extension, because a page cannot, and leaves them in the storage for
+the next page. When the language changes, the content script ends its signal and starts over.
+
+Texts that run from right to left put `data-rn-dir` on `<html>`. Styles name the start and the
+end of a line instead of left and right, and `--rn-side` turns around what moves sideways.
+What has to be recognised by its title is matched in every language of Roblox's pages, in
+[`words.ts`](../src/core/words.ts).
 
 ## The bridge
 

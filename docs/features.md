@@ -159,5 +159,6 @@ you choose a file.
   itself while a search is on, so wait a moment for rare things.
 - **Your week** depends on a Roblox service meant for its own screen time page.
   When Roblox does not answer, the value is left out.
-- The texts are in English. [Adding a language](../CONTRIBUTING.md#adding-a-language)
-  needs one file.
+- **Languages:** RoNoscez speaks [31 languages](../CONTRIBUTING.md#languages). The rows of Home and
+  the parts of pages are remembered by their title, so after changing the language of
+  Roblox, what you hid or moved there has to be chosen again.
