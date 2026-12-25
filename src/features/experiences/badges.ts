@@ -51,7 +51,14 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
         'div',
         { class: 'rn-row-side' },
         wonAt === undefined
-          ? h('strong', { title: t('winRateHint') }, winRate(winRatePercentage))
+          ? winRatePercentage < 0.001 && pastDayAwardedCount > 0
+            ? // Roblox rounds the share to 0 where many people play, so all of them would look the same.
+              h(
+                'strong',
+                { title: `${t('winRate')}: ${winRate(winRatePercentage)}` },
+                t('wonYesterday', full(pastDayAwardedCount)),
+              )
+            : h('strong', { title: t('winRateHint') }, winRate(winRatePercentage))
           : h('strong', { class: 'rn-good', title: moment(wonAt) }, t('wonAgo', ago(wonAt))),
         h('small', { title: t('wonYesterday', full(pastDayAwardedCount)) }, plural('wonBy', awardedCount)),
       ),

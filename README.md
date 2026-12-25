@@ -14,7 +14,7 @@ adds a better server list, badge dates, price history, quick search and
 - **Safe for your account.** It reads, with one exception: it saves what your
   avatar wears, when you press it in _Up to 10 accessories_. It cannot buy,
   trade, send or unfriend.
-- **Fast.** One script of about 132 kB and no framework. The only thing it repeats
+- **Fast.** One script of about 146 kB and no framework. The only thing it repeats
   is one small question every two minutes: which friends are online.
 - **Native.** It uses Roblox's own colors, sizes and wording, in light and dark.
 - **Free.** All of it, with public code.

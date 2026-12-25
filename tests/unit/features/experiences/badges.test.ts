@@ -118,6 +118,15 @@ describe('experience badges', () => {
     );
   });
 
+  it('says how many won it yesterday where the share is next to nothing', async () => {
+    const few = (pastDayAwardedCount: number) => ({
+      statistics: { pastDayAwardedCount, awardedCount: 9, winRatePercentage: 0 },
+    });
+    await open({ [LIST]: { data: [badge(1, 'A', 9, few(1250)), badge(2, 'B', 9, few(0))] } });
+    await vi.waitFor(() => expect($$('.rn-badges strong').map(textOf)).toEqual(['1,250 won yesterday', '<0.1%']));
+    expect($('.rn-badges strong').title).toBe('Win rate: <0.1%');
+  });
+
   it('asks Roblox for the picture of each badge', async () => {
     const { roblox } = await open({
       [LIST]: { data: [badge(1, 'A', 1)] },
