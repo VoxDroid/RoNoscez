@@ -1,7 +1,6 @@
 # Roblox services
 
-Everything that RoNoscez asks Roblox for. All of it only reads, except the
-last line of the table. The addresses are the ones the website itself uses; most are not documented, so every answer
+Everything that RoNoscez asks Roblox for. All of it only reads. The addresses are the ones the website itself uses; most are not documented, so every answer
 is checked before use and a change by Roblox leads to a clear message instead of
 wrong numbers. The code is in [`src/api`](../src/api).
 
@@ -39,6 +38,8 @@ wrong numbers. The code is in [`src/api`](../src/api).
 | `economy`    | `/v2/assets/{id}/details`                                                             | when an item was updated                                                                     | 1 h        |
 | `economy`    | `/v1/users/{id}/currency` ✱                                                           | your balance                                                                                 | 1 min      |
 | `apis`       | `/marketplace-sales/v1/item/{id}/resale-data`                                         | price history                                                                                | 10 min     |
+| `apis`       | `/marketplace-items/v1/items/details` (POST)                                          | how many of a limited item were sold, and to whom it may be                                  | –          |
+| `apis`       | `/explore-api/v1/get-sorts`                                                           | every chart with what is in it, about five requests                                          | 5 min      |
 | `apis`       | `/transaction-records/v1/users/{id}/transactions` ✱                                   | your purchases, and the other kinds                                                          | 5 min      |
 | `apis`       | `/search-api/omni-search`                                                             | search                                                                                       | 1 min      |
 | `groups`     | `/v1/groups/{id}`, `/v2/groups`                                                       | community and its date                                                                       | 5 min, 1 h |

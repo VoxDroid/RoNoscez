@@ -18,8 +18,12 @@ In your browser, in the extension's own storage. Websites cannot open it:
 | The last servers you joined through RoNoscez                             | when you join; can be turned off                                                    |
 | The last items you looked at                                             | when you open an item; can be turned off                                            |
 | When a friend was last online, and in which experience                   | while Roblox is open, or always if you choose that; _Last online_ can be turned off |
-| What you bought, and for how much                                        | only if you press _Add it all up_ in _Your spending_                                |
+| What you bought, and for how much                                        | only if you press _Add it all up_ in _Lifetime spending_                            |
 | Your friends list, and who joined or left it                             | only if you turn on _Friend changes_                                                |
+
+One thing is kept elsewhere: what you are looking for in _Find in Charts_ stays in the
+tab, so that it is still there when you come back from an experience. Pages of
+Roblox can read it, and it is gone when you close the tab.
 
 You can see and delete all of it on the settings page under _Your data_. Removing
 the extension deletes it too. A backup file is written only when you ask for it,
@@ -53,7 +57,7 @@ to another address is not followed. What Roblox does with requests is described 
 [Roblox's privacy policy](https://www.roblox.com/info/privacy).
 
 It sends no changes to your account. What you press in _Up to 10 accessories_ is
-passed to Roblox's own avatar editor, which saves it as always. A table that you save from _Your
+passed to Roblox's own avatar editor, which saves it as always. A table that you save from _Lifetime
 spending_ or _All transactions_ is written to your computer and sent nowhere.
 
 What it asks for is listed in [Roblox services](docs/roblox-services.md). Nearly

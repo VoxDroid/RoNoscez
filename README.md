@@ -36,7 +36,9 @@ Also:
 - **Avatar and items:** up to ten accessories at once, saved outfits and what they
   cost, a search for inventories and the avatar editor, owners of limited items.
 - **Trades and Robux:** all your trades and who got more, every transaction in one
-  list that you can save, and what you spent.
+  list that you can save, and everything you ever spent, by year and by experience.
+- **Charts:** search and filter over 900 experiences at once, by genre, players,
+  rating and age.
 - **Experiences:** badges by rarity with the date you won them, what all passes
   cost, and places that the page does not show.
 - **The site itself:** arrange Home and the menu, fold the menu away, folders for

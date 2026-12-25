@@ -12,7 +12,7 @@ flowchart LR
   subgraph content["content.js (isolated)"]
     router["router"] --> runtime["runtime"]
     settings["settings"] --> runtime
-    runtime --> features["56 features"]
+    runtime --> features["58 features"]
     features --> ui["ui kit"]
     features --> api["api"] --> http["http"]
     features --> watcher["watcher"]
@@ -116,6 +116,10 @@ which lets Roblox's editor keep up to ten accessories and passes on what you
 press in the panel beside it. [Why that is worth an
 exception](decisions.md#5-not-replacing-functions-of-the-page). Both talk to the
 rest of RoNoscez through events of the document, and check whatever arrives there.
+
+Styles depend on marks on `<html>`, such as `data-rn-motion`. Roblox sometimes builds
+its whole page anew and takes away what it did not put there, so
+[`root.ts`](../src/core/root.ts) puts the marks back.
 
 ## Looking like Roblox
 
