@@ -141,6 +141,37 @@ describe('the search in all charts', () => {
     expect([searchParams.get('device'), searchParams.get('country')]).toEqual([device, country]);
   });
 
+  it('neither shows nor counts what is hidden, also when that changes', async () => {
+    const hidden = (placeId: number) => ({ universeId: placeId / 10, placeId, name: 'Hidden' });
+    await chrome.storage.local.set({ hidden: [hidden(10)] });
+    page('<div class="filters-container"></div><div class="games-list-container">Roblox</div>');
+    const { vault } = await run('chartFinder', CHARTS, routes(), {}, ['hiddenExperiences']);
+    await rest();
+    await type('o');
+    expect(names().sort()).toEqual(['Cafe Tycoon', 'Sword Fight']);
+    expect(note()).toBe('2 of 2 experiences');
+    expect(chips()).toEqual([['Tycoon1', 'false']]);
+    await vault.hidden.set([hidden(20)]);
+    await rest();
+    expect(names().sort()).toEqual(['Obby Tower', 'Sword Fight']);
+  });
+
+  it('adds nothing when it is turned off while it reads what is hidden', async () => {
+    page('<div class="filters-container"></div>');
+    const get = chrome.storage.local.get.bind(chrome.storage.local);
+    const { promise, give } = later();
+    vi.spyOn(chrome.storage.local, 'get').mockImplementation((async (key: string) => {
+      if (key === 'hidden') await promise;
+      return get(key);
+    }) as never);
+    const { stop } = await run('chartFinder', CHARTS, routes(), {}, ['hiddenExperiences']);
+    await rest();
+    stop();
+    give(null);
+    await rest();
+    expect($$('.rn-finder')).toHaveLength(0);
+  });
+
   it('finds by name, with cards that link to the experiences', async () => {
     await open();
     await type('tycoon');

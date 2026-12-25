@@ -64,17 +64,17 @@ describe('the table that is saved', () => {
   it('has the place and the other side, or nothing', () => {
     const entry = { created: 0, currency: { amount: 5, type: 'Robux' }, isPending: false };
     const lines = table([
-      { ...entry, agent: null, details: { id: 1, name: 'A', type: 'Asset', place: null } },
+      { ...entry, agent: null, details: { id: 1, name: 'A', type: 'Asset', place: null, counterPartyName: '' } },
       {
         ...entry,
         agent: { name: 'Bob' },
-        details: { id: 0, name: '', type: 'NewKind', place: { name: 'Tower', universeId: 1 } },
+        details: { id: 0, name: '', type: 'NewKind', place: { name: 'Tower', universeId: 1 }, counterPartyName: '' },
       },
       {
         ...entry,
         agent: null,
         currency: { amount: -9, type: 'Tickets' },
-        details: { id: 1, name: 'Cap', type: 'Asset', place: null },
+        details: { id: 1, name: 'Cap', type: 'Asset', place: null, counterPartyName: '' },
       },
     ]).split('\r\n');
     expect(lines[0]).toBe('\uFEFFDate,Name,Kind,With,Experience,Robux,Tickets,Pending');

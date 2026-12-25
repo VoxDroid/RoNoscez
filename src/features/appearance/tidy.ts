@@ -3,6 +3,7 @@ import { t } from '../../core/i18n.ts';
 import { markRoot } from '../../core/root.ts';
 import { matchPage, onNavigate, pathOf } from '../../core/router.ts';
 import type { Run } from '../../core/runtime.ts';
+import { CONTENT } from '../../core/skeleton.ts';
 import { LONGEST_NAME } from '../../core/vault.ts';
 import { toggle } from '../../ui/controls.ts';
 import { openDialog } from '../../ui/overlays.ts';
@@ -15,7 +16,7 @@ const EVERYWHERE = 'everywhere';
 /** What there is on many pages. The style sheet knows where, so it is out of sight before anybody sees it. */
 const ALWAYS = ['footer', 'recommended'] as const;
 /** What the second one is about. On a page it is not offered once more. */
-const RECOMMENDED = '#item-list-container-recommendations, #item-recommendations-container';
+const RECOMMENDED = '#item-list-container-recommendations, #item-recommendations-container, .recommendations-container';
 
 /** What the parts of a page are saved under: they are the same on every page of a kind. */
 export function placeName(address: string): string {
@@ -23,30 +24,59 @@ export function placeName(address: string): string {
   return kind === 'other' ? `other:${String(pathOf(address).split('/')[1])}` : kind;
 }
 
-const own = (title: Element) => !title.closest('.rn, li, a, dialog, [role=dialog]');
+/** What pages are built around. Without its tabs, or with its message that something is missing, there is no page left. */
+const FRAME = '.rbx-tabs-horizontal, [role=tablist], .request-error-page-content';
+
+const own = (title: Element) => !title.closest('.rn, li, a, dialog, [role=dialog], .request-error-page-content');
+
+/** Whether something is only the line with the title, maybe with a button or link next to it. */
+const isHead = (element: Element, title: Element): boolean =>
+  element === title ||
+  /header|heading|title/i.test(String(element.getAttribute('class'))) ||
+  [...element.children].every(
+    (child) => child.matches('a, button, span, svg') || (child.contains(title) && isHead(child, title)),
+  );
 
 /**
- * The parts of a page that have a title, by that title: as much around it as has
- * no other title in it. The title of the page itself, and what somebody paid
- * for, are not among them.
+ * The parts of a page that have a title, by that title. Roblox either puts a
+ * title and what belongs to it into one element, or lets it follow, up to the
+ * next line that looks like this one. The title of the page itself, and what
+ * somebody paid for, are not among them.
  */
-export function partsOf(content: Element): Map<string, HTMLElement> {
-  const parts = new Map<string, HTMLElement>();
+export function partsOf(content: Element): Map<string, HTMLElement[]> {
+  const parts = new Map<string, HTMLElement[]>();
   const titles = [...content.querySelectorAll<HTMLElement>(TITLES)].filter(own);
   // The first big title is the one of the page. Roblox has more of them, for parts such as "Recommendations".
   const main = titles.find((title) => title.localName === 'h1');
+  const taken: Element[] = [];
   for (const title of titles) {
-    if (title === main || title.closest(RECOMMENDED)) continue;
+    if (title === main || title.closest(RECOMMENDED) || taken.some((part) => part.contains(title))) continue;
     const name = String(title.textContent)
       .trim()
       .replace(/\s*\([\d.,+]+\)$/, '')
       .slice(0, LONGEST_NAME);
-    let part: HTMLElement = title;
-    const alone = (around: Element) => titles.filter((other) => around.contains(other)).length === 1;
-    while (part.parentElement && part.parentElement !== content && alone(part.parentElement)) part = part.parentElement;
-    // Next to other things without anything around it, it is only a line of text.
-    if (!name || part === title || parts.has(name) || isPaid(part) || /sponsored/i.test(name)) continue;
+    let first: HTMLElement = title;
+    // No further than needed: a page that is still loading may have only one title so far.
+    while (isHead(first, title)) {
+      const around = first.parentElement as HTMLElement;
+      if (around === content || titles.some((other) => other !== title && around.contains(other))) break;
+      first = around;
+    }
+    const part = [first];
+    if (isHead(first, title) && first.parentElement !== content) {
+      // What looks like this one starts the next part, and so does anything with a line of its own.
+      const ends = (other: Element) =>
+        (other.localName === first.localName && other.className === first.className) ||
+        other.contains(main ?? null) ||
+        other.querySelector(`[class*="header" i] :is(${TITLES})`) !== null;
+      for (let next = first.nextElementSibling; next && !ends(next); next = next.nextElementSibling)
+        if (!next.matches('.rn')) part.push(next as HTMLElement);
+    }
+    const alone = part.length === 1 && isHead(first, title);
+    if (!name || alone || parts.has(name) || /sponsored/i.test(name)) continue;
+    if (part.some((element) => isPaid(element) || element.matches(FRAME) || element.querySelector(FRAME))) continue;
     parts.set(name, part);
+    taken.push(...part);
   }
   return parts;
 }
@@ -64,12 +94,12 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
     touched = [];
     markAlways();
     const names = hidden(placeName(location.href));
-    const content = document.querySelector('#content');
+    const content = document.querySelector(CONTENT);
     if (names.length === 0 || !content) return;
     for (const [name, part] of partsOf(content)) {
       if (!names.includes(name)) continue;
-      part.classList.add('rn-tidied');
-      touched.push(part);
+      for (const element of part) element.classList.add('rn-tidied');
+      touched.push(...part);
     }
   };
   let waiting = false;
@@ -84,11 +114,10 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
 
   const open = () => {
     const where = placeName(location.href);
-    const content = document.querySelector('#content');
+    const content = document.querySelector(CONTENT);
     // Home has more to it: its rows also have an order.
-    const seen = ([, part]: [string, HTMLElement]) =>
-      part.classList.contains('rn-tidied') ||
-      [...part.querySelectorAll(TITLES)].some((title) => title.getClientRects().length > 0);
+    const seen = ([, part]: [string, HTMLElement[]]) =>
+      part.some((element) => element.matches('.rn-tidied') || element.getClientRects().length > 0);
     const names = where === 'home' || !content ? [] : [...partsOf(content)].filter(seen).map(([name]) => name);
     const change = (at: string, name: string, on: boolean) => {
       const others = hidden(at).filter((other) => other !== name);
@@ -140,9 +169,9 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
   };
 
   gearEntry(context, t('tidyPage'), open);
-  each(`#content :is(${TITLES})`, soon);
+  each(`${CONTENT} :is(${TITLES})`, soon);
   // What is paid for can arrive in a part that is already left out. Then that part has to come back.
-  each(`#content :is(${PAID})`, soon);
+  each(`${CONTENT} :is(${PAID})`, soon);
   onNavigate(soon, signal);
   vault.tidy.onChange((next) => {
     saved = next;

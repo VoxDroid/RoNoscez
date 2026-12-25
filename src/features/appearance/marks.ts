@@ -5,7 +5,7 @@ import type { Context, Run } from '../../core/runtime.ts';
 
 /**
  * Turns the switched-on options into a word list on <html>, such as
- * data-rn-declutter="download footer". The style sheet does the rest.
+ * data-rn-declutter="download counts". The style sheet does the rest.
  */
 function mark<I extends FeatureId>(attribute: string): (context: Context<I>) => void {
   return ({ options, signal }) => {

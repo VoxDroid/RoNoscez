@@ -36,54 +36,97 @@ describe('the name that the parts of a page are saved under', () => {
 });
 
 describe('the parts of a page', () => {
-  it('are as much around a title as has no other title in it', () => {
-    content(
-      `<div class="column"><div id="a"><div><h2>About</h2></div><p>text</p></div><div id="b"><h3>Passes (1,234+)</h3></div></div>`,
+  const ids = (html: string) => {
+    names(html);
+    return Object.fromEntries(
+      [...partsOf($('#content'))].map(([name, part]) => [name, part.map((element) => element.id || element.localName)]),
     );
-    const parts = partsOf($('#content'));
-    expect([...parts]).toEqual([
-      ['About', $('#a')],
-      ['Passes', $('#b')],
-    ]);
+  };
+
+  it('are the title and what belongs to it, however deep the title is', () => {
+    expect(
+      ids(
+        `<div class="column"><div id="a"><div class="container-header"><h2>About</h2><a href="/x">See All</a></div><p>text</p></div>
+        <div id="b"><div><div><h3>Passes (1,234+)</h3><span></span></div></div><p>text</p></div></div>`,
+      ),
+    ).toEqual({ About: ['a'], Passes: ['b'] });
+  });
+
+  it('are no more than that, also when the page has no other title yet', () => {
+    expect(ids('<div id="page"><div id="list">list</div><div id="news"><h2>News</h2><p>text</p></div></div>')).toEqual({
+      News: ['news'],
+    });
+  });
+
+  it('are what follows a title, up to the next line of the same kind, without what RoNoscez puts there', () => {
+    const line = (id: string, title: string) => `<div class="settings-header" id="${id}"><h2>${title}</h2></div>`;
+    expect(
+      ids(
+        `<h1>Settings</h1><div>${line('a', 'Account')}<div id="a1">name</div><div class="rn">ours</div><div id="a2">mail</div>
+        ${line('b', 'Personal')}<div id="b1">day</div></div>`,
+      ),
+    ).toEqual({ Account: ['a', 'a1', 'a2'], Personal: ['b', 'b1'] });
+  });
+
+  it('are not everything below a title, when that has parts of its own', () => {
+    const inside = (id: string, title: string) =>
+      `<div class="setting"><div class="container-header" id="${id}"><h3>${title}</h3></div><div id="${id}1"><p>x</p><h3>Hint</h3></div></div>`;
+    expect(
+      ids(
+        `<h1>Settings</h1><div><div class="settings-header"><h2>Account info</h2></div>${inside('a', 'Login')}${inside('b', 'Personal')}</div>`,
+      ),
+    ).toEqual({ Login: ['a', 'a1'], Personal: ['b', 'b1'] });
+  });
+
+  it('keep what is listed in them, whatever titles that has', () => {
+    const post = (title: string) => `<div class="post"><h2>${title}</h2><p>text</p></div>`;
+    expect(
+      ids(
+        `<div class="column"><div id="top" class="posts-header"><h2>Posts</h2></div><div id="posts">${post('One')}${post('Two')}</div></div>`,
+      ),
+    ).toEqual({ Posts: ['top', 'posts'] });
   });
 
   it('never take the title of the page along', () => {
-    content('<div class="column"><h1>Page</h1><div id="a"><h2>About</h2></div></div>');
-    expect(partsOf($('#content')).get('About')).toBe($('#a'));
+    expect(ids('<div class="column"><h1>Page</h1><div id="a"><h2>About</h2><p>text</p></div></div>')).toEqual({ About: ['a'] });
+    expect(ids('<div><div class="header"><h2>Above</h2></div><div><h1>Page</h1><p>text</p></div></div>')).toEqual({});
   });
 
   it.each([
     ['a title with nothing around it', '<h2>Line</h2>'],
     ['a title without words', '<div><h2> </h2></div>'],
+    ['a title that is all there is', '<div><div><h2>Line</h2></div></div>'],
+    ['what the page is built around', '<div><h2>All</h2><div class="rbx-tabs-horizontal"></div></div>'],
+    ['what Roblox says when there is no such page', '<div class="request-error-page-content"><h3>Sorry</h3><p>404</p></div>'],
     ['a title in a card of a list', '<ul><li><div><h2>Card</h2></div></li></ul>'],
     ['a title in a link', '<div><a href="/x"><h3>Card</h3></a></div>'],
     ['a title of ours', '<div class="rn"><div><h2>Ours</h2></div></div>'],
     ['a title in a window', '<div role="dialog"><div><h2>Window</h2></div></div>'],
     ['what is paid for', '<div class="sponsored-row"><h2>For you</h2></div>'],
-    ['what has paid places in it', '<div><h2>For you</h2><div data-testid="sponsored-tile"></div></div>'],
-    ['what says that it is paid for', '<div><h2>Sponsored experiences</h2></div>'],
+    ['what has paid places in it', '<div><h2>For you</h2><p>x</p><div data-testid="sponsored-tile"></div></div>'],
+    ['what says that it is paid for', '<div><h2>Sponsored experiences</h2><p>x</p></div>'],
   ])('do not include %s', (_, html) => {
     expect(names(html)).toEqual([]);
   });
 
   it('can have a big title too, when it is not the first one', () => {
-    expect(names('<div><h1>Red Hat</h1></div><div><h1>Reviews</h1></div>')).toEqual(['Reviews']);
+    expect(names('<div><h1>Red Hat</h1></div><div><h1>Reviews</h1><p>x</p></div>')).toEqual(['Reviews']);
   });
 
   it.each(['item-list-container-recommendations', 'item-recommendations-container'])(
     'do not offer #%s, which has a switch for every page',
     (id) => {
-      expect(names(`<div id="${id}"><h2>Recommended</h2></div><div><h2>About</h2></div>`)).toEqual(['About']);
+      expect(names(`<div id="${id}"><h2>Recommended</h2><p>x</p></div><div><h2>About</h2><p>x</p></div>`)).toEqual(['About']);
     },
   );
 
   it('are listed once for one title', () => {
-    expect(names('<div id="a"><h2>Twice</h2></div><div id="b"><h2>Twice</h2></div>')).toEqual(['Twice']);
+    expect(names('<div id="a"><h2>Twice</h2><p>x</p></div><div id="b"><h2>Twice</h2><p>x</p></div>')).toEqual(['Twice']);
   });
 
   it('keep a hostile title as text, and a very long one short', () => {
-    expect(names('<div><h2>&lt;img src=x onerror=alert(1)&gt;</h2></div>')).toEqual(['<img src=x onerror=alert(1)>']);
-    expect(names(`<div><h2>${'a'.repeat(300)}</h2></div>`)).toEqual(['a'.repeat(200)]);
+    expect(names('<div><h2>&lt;img src=x onerror=alert(1)&gt;</h2><p>x</p></div>')).toEqual(['<img src=x onerror=alert(1)>']);
+    expect(names(`<div><h2>${'a'.repeat(300)}</h2><p>x</p></div>`)).toEqual(['a'.repeat(200)]);
   });
 });
 

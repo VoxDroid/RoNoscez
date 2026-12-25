@@ -3,7 +3,16 @@ import { gone, ISO, MINUTE, setup, TIME } from './harness.ts';
 
 const TYPES = 'apis /transaction-records/v1/users/5/transaction-types';
 const LIST = 'apis /transaction-records/v1/users/5/transactions';
-const KINDS = ['Purchase', 'Sale', 'AffiliateSale', 'GroupPayout', 'CurrencyPurchase', 'TradeRobux', 'PremiumStipend'] as const;
+const KINDS = [
+  'Purchase',
+  'Sale',
+  'AffiliateSale',
+  'GroupPayout',
+  'CurrencyPurchase',
+  'TradeRobux',
+  'PremiumStipend',
+  'Transfer',
+] as const;
 
 describe('which kinds of transactions there are', () => {
   it.each(KINDS)('knows %s', async (kind) => {
@@ -31,6 +40,20 @@ describe('which kinds of transactions there are', () => {
 
 describe('one kind of transactions', () => {
   const address = 'GET https://apis.roblox.com/transaction-records/v1/users/5/transactions';
+
+  it('has transfers under their other name, with who is on the other side', async () => {
+    const transfer = (counterPartyName: string) => ({
+      created: ISO,
+      agent: { id: 1, name: 'Roblox' },
+      details: { transferRole: 'Sender', counterPartyName },
+      currency: { amount: -309, type: 'Robux' },
+    });
+    const { api, asked } = setup({ [LIST]: { data: [transfer('Ann')], nextPageCursor: 'c' } });
+    const { data, next } = await api.money.transactions(5, 'Transfer', null);
+    expect(asked()).toEqual([`${address}?transactionType=CurrencyTransfer&limit=100`]);
+    expect(next).toBe('c');
+    expect(data).toMatchObject([{ agent: { name: 'Ann' }, details: { type: 'Transfer', name: '' }, currency: { amount: -309 } }]);
+  });
 
   it('asks a hundred at a time and goes on where it was', async () => {
     const { api, asked } = setup({ [LIST]: { data: [] } });

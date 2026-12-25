@@ -75,10 +75,12 @@ export function lastPrice(entry: Item): number | null {
 
 /** What an item costs today, or null when nobody can buy it. */
 export function priceOf(entry: Item): number | null {
-  if (entry.lowestResalePrice > 0) return entry.lowestResalePrice;
-  // Sold out, and no owner is selling. The price is then what it once was, or zero.
-  if (isLimited(entry) && entry.unitsAvailableForConsumption <= 0) return null;
-  return entry.isOffSale ? null : entry.price;
+  const used = entry.lowestResalePrice > 0 ? entry.lowestResalePrice : null;
+  // When all copies are sold, the price is what it once was, or zero.
+  const soldOut = isLimited(entry) && entry.unitsAvailableForConsumption <= 0;
+  const fresh = entry.isOffSale || soldOut ? null : entry.price;
+  // While new copies are left, owners sell theirs next to them, mostly for more.
+  return used === null || fresh === null ? (used ?? fresh) : Math.min(used, fresh);
 }
 
 export function items(http: Http) {

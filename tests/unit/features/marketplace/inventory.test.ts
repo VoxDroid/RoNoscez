@@ -441,13 +441,57 @@ describe('an inventory that cannot be shown', () => {
   });
 });
 
+describe('heads and bodies', () => {
+  it('are bundles, with a list, a page and a picture of their own, and no date', async () => {
+    const bundles = { displayName: 'Bundles', items: [{ id: 8, displayName: 'Body Parts', type: 'Bundle' }] };
+    const { errors } = await open({
+      [CATEGORIES]: { categories: [category('Accessories', [8, 'Head']), bundles] },
+      [list(8)]: { data: [thing(1, 'Red Hat', 1)] },
+      'catalog /v1/users/42/bundles/8': { data: [{ id: 1, name: 'Knight' }] },
+      [MANY]: (call: Asked) => ({
+        data: (call.body as { items: { id: number; itemType: string }[] }).items.map(({ id, itemType }) =>
+          item({ id, itemType, price: itemType === 'Bundle' ? 300 : 5, lowestResalePrice: 0, itemRestrictions: [] }),
+        ),
+      }),
+    });
+    expect(names()).toEqual(['Red Hat', 'Knight']);
+    expect(said()).toEqual(['Robux 5', 'Robux 300']);
+    expect(tiles().map((tile) => tile.getAttribute('href'))).toEqual(['/catalog/1/item', '/bundles/1/item']);
+    expect($$('small', tiles()[1])).toHaveLength(0);
+    expect(chipTexts()).toEqual([
+      ['Accessories1', 'false'],
+      ['Bundles1', 'false'],
+    ]);
+    expect(errors).toEqual([]);
+  });
+
+  it('are all that somebody has, and nothing says since when', async () => {
+    await open({
+      [CATEGORIES]: { categories: [{ displayName: 'Bundles', items: [{ id: 1, displayName: 'Body Parts', type: 'Bundle' }] }] },
+      'catalog /v1/users/42/bundles/1': { data: [{ id: 1, name: 'Knight' }] },
+    });
+    expect(textOf($('.rn-inventory .rn-facts'))).not.toContain('First item');
+  });
+});
+
 describe('sortThings', () => {
-  const owned = (assetName: string, created: number) => ({ assetId: created, assetName, created });
+  const owned = (assetName: string, created: number | null) => ({
+    assetId: created ?? 0,
+    assetName,
+    created,
+    type: 'Asset' as const,
+  });
   const three = [owned('B', 1), owned('A', 2), owned('C', 3)];
 
   it('leaves the list it was given as it was', () => {
     expect(sortThings(three, 'name').map((entry) => entry.assetName)).toEqual(['A', 'B', 'C']);
     expect(three.map((entry) => entry.assetName)).toEqual(['B', 'A', 'C']);
+  });
+
+  it('puts what has no date last, whichever way they are sorted', () => {
+    const all = [owned('None', null), ...three, owned('Neither', null)];
+    expect(sortThings(all, 'newest').map((entry) => entry.assetName)).toEqual(['C', 'A', 'B', 'None', 'Neither']);
+    expect(sortThings(all, 'oldest').map((entry) => entry.assetName)).toEqual(['B', 'A', 'C', 'None', 'Neither']);
   });
 
   it('takes the newer one first where nothing has a price', () => {

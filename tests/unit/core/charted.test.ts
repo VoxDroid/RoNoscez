@@ -148,6 +148,12 @@ describe('what somebody is looking for', () => {
     expect(fitting([found(1, { name: 'Cafe Tycoon' })], { ...ANYTHING, text: 'cafe obby' })).toEqual([]);
   });
 
+  it('finds a sign that is no letter, too', () => {
+    const list = [found(1, { name: 'Cafe 🎄' }), found(2, { name: 'Cafe' })];
+    expect(ids(fitting(list, { ...ANYTHING, text: ' 🎄 ' }))).toEqual([1]);
+    expect(ids(fitting(list, { ...ANYTHING, text: '  ' }))).toEqual([1, 2]);
+  });
+
   it.each<[Wish['players'], number[]]>([
     ['any', [999, 1000, 10_000, 50_000]],
     ['few', [999]],

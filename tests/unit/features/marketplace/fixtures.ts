@@ -15,7 +15,7 @@ export function item(extra: Record<string, unknown> = {}): Record<string, unknow
     favoriteCount: 12345,
     isOffSale: false,
     totalQuantity: 2000,
-    unitsAvailableForConsumption: 15,
+    unitsAvailableForConsumption: 0,
     collectibleItemId: 'abc-123',
     itemRestrictions: ['Collectible'],
     ...extra,

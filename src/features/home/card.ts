@@ -20,7 +20,8 @@ export function cardAt(target: EventTarget | null): Card | null {
   const link = target.closest<HTMLAnchorElement>('a[href*="/games/"]');
   const placeId = Number(link?.pathname.match(/\/games\/(\d+)(?:\/|$)/)?.[1]);
   const thumb = link?.querySelector('.game-card-thumb-container, .thumbnail-2d-container, img');
-  if (!link || !thumb || !Number.isSafeInteger(placeId) || placeId <= 0) return null;
+  // In the menu on the left, a picture of something that is going on leads to one too.
+  if (!link || link.closest('.left-nav') || !thumb || !Number.isSafeInteger(placeId) || placeId <= 0) return null;
   const name = (link.querySelector('.game-card-name, .game-name-title')?.textContent ?? link.title).trim().slice(0, LONGEST_NAME);
   return { link, placeId, name, thumb };
 }

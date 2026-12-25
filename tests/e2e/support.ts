@@ -124,3 +124,20 @@ export function shell(content: string, { user = 0, theme = 'dark' } = {}): strin
     <div id="container-main"><div class="content">${content}</div></div>
     <footer class="container-footer" id="footer-container">Footer</footer></body></html>`;
 }
+
+/**
+ * The newer way in which Roblox builds a page, as of December 2026: the avatar editor, messages and gift cards. It has no
+ * #content, and nothing in its names says which part is the one with the links at the bottom.
+ */
+export function newShell(content: string, { user = 7, menu = '' } = {}): string {
+  return `<!doctype html><html lang="en"><head><title>Roblox</title>
+    ${user ? `<meta name="user-data" data-userid="${user}" data-name="tester">` : ''}
+    <meta name="csrf-token" data-token="made-up">
+    <style>body{margin:0;font:16px sans-serif;background:#111216;color:#f7f7f8} .left-nav-offset{margin-left:289px}
+      .min-height{min-height:100vh}</style>
+    </head><body class="relative dark-theme logged-in left-nav-new-width">
+    <main class="grid min-height"><div id="header"><ul id="settings-popover-menu"><li><a class="rbx-menu-item" href="/my/account">Settings</a></li></ul></div>
+      ${menu}<div id="container-main" class="left-nav-offset relative flex flex-col"><div class="width-full">${content}</div></div></main>
+    <div class="left-nav-offset"><div class="padding-medium"><footer class="margin-x-auto"><nav><ul><li><a href="/info/about-us">About Us</a></li></ul></nav><p>Roblox Corporation</p></footer></div></div>
+    </body></html>`;
+}

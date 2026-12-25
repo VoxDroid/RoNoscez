@@ -79,7 +79,7 @@ export const itemHistory: Run<'itemHistory'> = async ({ api, page, signal, place
           area,
           facts(
             dealFact(deal(priceOf(item), average)),
-            { label: t('averagePrice'), value: robux(Math.round(average)) },
+            { label: t('averageThen'), value: robux(Math.round(average)) },
             { label: t('lowestAverage'), value: robux(lowest) },
             {
               label: t('sales'),

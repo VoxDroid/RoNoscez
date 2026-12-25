@@ -141,7 +141,6 @@ const catalog = {
     options: {
       download: { type: 'toggle', default: true },
       robux: { type: 'toggle', default: true },
-      footer: { type: 'toggle', default: false },
       counts: { type: 'toggle', default: false },
     },
   },

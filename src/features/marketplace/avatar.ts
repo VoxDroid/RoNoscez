@@ -3,6 +3,7 @@ import { full } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { searchBox } from '../../ui/controls.ts';
+import { empty } from '../../ui/layout.ts';
 
 const OUT = 'data-rn-out';
 
@@ -15,6 +16,7 @@ export const avatarSearch: Run<'avatarSearch'> = async ({ signal, each, place, f
   const editor = await first('.tab-content.rbx-tab-content');
   const cards = new Set<HTMLElement>();
   const count = h('span', { class: 'rn-panel-detail', role: 'status' });
+  const nothing = h('div', { class: 'rn rn-avatar-none', hidden: true }, empty(t('nothingMatches'), 'search'));
   let text = '';
 
   const sift = (card: HTMLElement) => {
@@ -26,6 +28,7 @@ export const avatarSearch: Run<'avatarSearch'> = async ({ signal, each, place, f
     // The other tabs keep their cards while they are closed.
     const here = [...cards].filter((card) => !card.closest('.tab-pane:not(.active)'));
     const found = here.filter((card) => !card.hasAttribute(OUT));
+    nothing.hidden = !text || here.length === 0 || found.length > 0;
     count.textContent = text && t('foundOf', full(found.length), full(here.length));
   };
   const search = searchBox(t('searchAvatar'), (value) => {
@@ -33,7 +36,9 @@ export const avatarSearch: Run<'avatarSearch'> = async ({ signal, each, place, f
     for (const card of cards) sift(card);
     tally();
   });
-  place(h('div', { class: 'rn rn-toolbar rn-avatar-search' }, search, count), 'prepend', editor);
+  const bar = h('div', { class: 'rn rn-toolbar rn-avatar-search' }, search, count);
+  place(bar, 'prepend', editor);
+  place(nothing, 'after', bar);
   each('#avatar-items-container .item-card', (card) => {
     cards.add(card);
     sift(card);

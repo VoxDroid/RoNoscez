@@ -90,6 +90,14 @@ describe('the menu on the left', () => {
     expect(animate.mock.calls[0]?.[0]).toEqual([{ translate: '209px 0px' }, { translate: '0px 0px' }]);
   });
 
+  it('lets the links slide too on the newer pages, where they have no name', async () => {
+    const animate = measured();
+    await open({}, HTML.replace(/<footer.*$/s, '<div><div><footer class="x"><nav></nav></footer></div></div>'));
+    await vi.waitFor(() => toggle());
+    toggle().click();
+    expect(animate.mock.contexts).toEqual([$('#container-main'), $('footer.x')]);
+  });
+
   it('moves the list of communities on its own, so that it stays in place', async () => {
     const animate = measured();
     await open(

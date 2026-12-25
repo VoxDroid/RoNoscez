@@ -1,4 +1,4 @@
-import { expect, shell, test } from './support.ts';
+import { expect, newShell, shell, test } from './support.ts';
 
 /**
  * Three made-up pages in one. The header and the menu of the second one come
@@ -167,6 +167,20 @@ test('what Roblox recommends is hidden on every page with one switch, but never 
   );
   await expect(item.getByRole('heading', { name: 'Hat' })).toBeVisible();
   await expect(item.getByRole('heading', { name: 'Recommendations' })).toBeHidden();
+  const editor = await visit(
+    '/my/avatar',
+    newShell(
+      '<h1>Avatar Editor</h1><div id="clothing"><div class="recommendations-container"><h2>Recommended</h2><p>Shop</p></div></div>',
+    ),
+  );
+  await expect(editor.getByRole('heading', { name: 'Avatar Editor' })).toBeVisible();
+  await expect(editor.getByText('Shop')).toBeHidden();
+  const experience = await visit(
+    '/games/1/x',
+    shell('<div id="about"><h2>Description</h2><div class="container-list games-detail"><h3>People Also Join</h3></div></div>'),
+  );
+  await expect(experience.getByRole('heading', { name: 'Description' })).toBeVisible();
+  await expect(experience.getByRole('heading', { name: 'People Also Join' })).toBeHidden();
   expect(complaints).toEqual([]);
 });
 
@@ -198,4 +212,31 @@ test('a window keeps its shape while it fades away', async ({ visit }) => {
   expect(seen.length).toBeGreaterThan(2);
   expect([...new Set(seen)]).toHaveLength(1);
   expect(seen[0]).toContain('true');
+});
+
+test('the newer pages of Roblox can be tidied too, though their parts have other names', async ({
+  visit,
+  stored,
+  complaints,
+}) => {
+  const part = (title: string) => `<div><h2>${title}</h2><p>About ${title}</p></div>`;
+  const page = await visit('/my/avatar', newShell(`<h1>Avatar Editor</h1>${part('Body')}${part('Clothes')}`));
+  const footer = page.getByRole('link', { name: 'About Us' });
+  await expect(footer).toBeVisible();
+  await page.getByRole('button', { name: 'Tidy this page' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('switch', { name: 'Show Links at the bottom of the page' }).click();
+  await dialog.getByRole('switch', { name: 'Show Clothes' }).click();
+  await page.keyboard.press('Escape');
+  await expect(footer).toBeHidden();
+  await expect(page.getByText('About Clothes')).toBeHidden();
+  await expect(page.getByText('About Body')).toBeVisible();
+  // Not even the space around the links stays.
+  expect(await page.evaluate(() => (document.querySelector('body > .left-nav-offset') as HTMLElement).offsetHeight)).toBe(0);
+  await expect.poll(() => stored('tidy')).toEqual({ everywhere: ['footer'], avatar: ['Clothes'] });
+  await page.reload();
+  await expect(page.getByText('About Body')).toBeVisible();
+  await expect(footer).toBeHidden();
+  await expect(page.getByText('About Clothes')).toBeHidden();
+  expect(complaints).toEqual([]);
 });

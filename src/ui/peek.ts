@@ -1,4 +1,5 @@
 import { type Child, fill, h } from '../core/dom.ts';
+import { CONTENT } from '../core/skeleton.ts';
 import { onCard } from './hover.ts';
 import { leave } from './motion.ts';
 import { putNear } from './overlays.ts';
@@ -31,7 +32,7 @@ interface PeekOptions<C> {
 export const linkTo =
   (path: RegExp) =>
   (target: EventTarget | null): { link: HTMLAnchorElement; id: number } | null => {
-    const link = target instanceof Element ? target.closest<HTMLAnchorElement>('#content a[href], .rn a[href]') : null;
+    const link = target instanceof Element ? target.closest<HTMLAnchorElement>(`${CONTENT} a[href], .rn a[href]`) : null;
     const id = Number((link && path.exec(link.pathname))?.[1]);
     return link && Number.isSafeInteger(id) && id > 0 && !link.closest('.rn-peek') ? { link, id } : null;
   };

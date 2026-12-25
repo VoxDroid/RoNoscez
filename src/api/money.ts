@@ -6,12 +6,20 @@ const purchase = obj({
   created: date,
   agent: or(obj({ name: str }), null),
   details: or(
-    obj({ id: or(num, 0), name: or(str, ''), type: or(str, ''), place: or(obj({ name: str, universeId: or(num, 0) }), null) }),
+    obj({
+      id: or(num, 0),
+      name: or(str, ''),
+      type: or(str, ''),
+      place: or(obj({ name: str, universeId: or(num, 0) }), null),
+      /** Who is on the other side of a transfer. The agent of those is always Roblox. */
+      counterPartyName: or(str, ''),
+    }),
     {
       id: 0,
       name: '',
       type: '',
       place: null,
+      counterPartyName: '',
     },
   ),
   /** Robux, or Tickets a long time ago. */
@@ -28,12 +36,22 @@ const kinds = obj({
   HasCurrencyPurchase: has,
   HasTradeRobux: has,
   HasPremiumStipend: has,
+  HasTransfer: has,
 });
 
 type KindFlag = keyof Infer<typeof kinds>;
 export type TransactionKind = KindFlag extends `Has${infer Kind}` ? Kind : never;
 export type Purchase = Infer<typeof purchase>;
 export type Transaction = Purchase;
+
+/** The other side of a transfer, where that of everything else is. */
+const plain = (page: PageOf<Purchase>): PageOf<Transaction> => ({
+  ...page,
+  data: page.data.map((entry) => {
+    const { counterPartyName: name } = entry.details;
+    return name ? { ...entry, agent: { name }, details: { ...entry.details, type: 'Transfer' } } : entry;
+  }),
+});
 
 export function money(http: Http) {
   return {
@@ -50,18 +68,19 @@ export function money(http: Http) {
     },
 
     /** One kind of transactions, newest first. */
-    transactions(
+    async transactions(
       userId: number,
       transactionType: TransactionKind,
       cursor: string | null,
       signal?: AbortSignal,
     ): Promise<PageOf<Transaction>> {
       const address = url('apis', `/transaction-records/v1/users/${userId}/transactions`, {
-        transactionType,
+        // It has two names at Roblox.
+        transactionType: transactionType === 'Transfer' ? 'CurrencyTransfer' : transactionType,
         limit: 100,
         cursor,
       });
-      return http.get(address, pageOf(purchase), { ttl: MINUTE, signal });
+      return plain(await http.get(address, pageOf(purchase), { ttl: MINUTE, signal }));
     },
 
     /** Purchases, newest first. Amounts are negative because Robux left the account. */

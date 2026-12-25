@@ -33,13 +33,15 @@ describe('hidingRule', () => {
       <div class="hover-game-tile" id="d">${link(30)}</div>
       <div data-testid="wide-game-tile" id="e">${link(20)}</div>
       <div data-testid="game-tile" id="f">${link(20)}</div>
+      <div class="game-card" id="g"><a href="https://www.roblox.com/games/20">x</a></div>
+      <div class="game-card" id="h"><a href="https://www.roblox.com/games/20?from=community">x</a></div>
       <div class="game-card" id="other">${link(40)}</div>
       <div class="game-card" id="longer">${link(200)}</div>
       <div class="game-card" id="shorter">${link(2)}</div>
       <div class="rn-tile" id="ours">${link(20)}</div>
       <div id="row">${link(20)}</div>
     `);
-    expect(hiddenBy(hidingRule([20, 30]))).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+    expect(hiddenBy(hidingRule([20, 30]))).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
   });
 
   it.each([

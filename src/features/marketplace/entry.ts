@@ -13,6 +13,7 @@ const NAMES = {
   DeveloperProduct: () => t('bought_DeveloperProduct'),
   PrivateServer: () => t('bought_PrivateServer'),
   Trade: () => t('bought_Trade'),
+  Transfer: () => t('bought_Transfer'),
 };
 
 /** What Roblox calls "DeveloperProduct", in words. A kind that is new here is at least taken apart. */
@@ -44,7 +45,13 @@ export function entryRow(api: Api, thing: Thing, side: Child): HTMLElement {
   return h(
     'article',
     { class: 'rn-row rn-entry' },
-    image ? picture(image) : h('span', { class: 'rn-picture rn-stand-in' }, icon(thing.type === 'Trade' ? 'refresh' : 'bag')),
+    image
+      ? picture(image)
+      : h(
+          'span',
+          { class: 'rn-picture rn-stand-in' },
+          icon(thing.type === 'Trade' ? 'refresh' : thing.type === 'Transfer' ? 'person' : 'bag'),
+        ),
     h(
       'div',
       { class: 'rn-row-text' },

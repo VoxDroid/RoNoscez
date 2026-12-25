@@ -28,9 +28,9 @@ afterEach(async () => {
 describe('the content script', () => {
   it('runs the features that the saved settings ask for', async () => {
     page('<ul id="settings-popover-menu"></ul>');
-    await load(undefined, { declutter: { on: true, footer: true } });
+    await load(undefined, { declutter: { on: true, counts: true } });
     await vi.waitFor(() => expect($('#settings-popover-menu .rn-menu-entry')).not.toBeNull());
-    expect(document.documentElement.getAttribute('data-rn-declutter')).toBe('download robux footer');
+    expect(document.documentElement.getAttribute('data-rn-declutter')).toBe('download robux counts');
     expect(document.documentElement.hasAttribute('data-rn-streamer')).toBe(false);
   });
 

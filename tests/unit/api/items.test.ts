@@ -22,6 +22,13 @@ describe('what something cost before it went off sale', () => {
     expect(priceOf(entry({ ...soldOut, lowestResalePrice: 1 }))).toBe(1);
     expect(priceOf(entry({ ...soldOut, unitsAvailableForConsumption: 1 }))).toBe(10);
   });
+
+  it('one with new copies left costs what those do, unless an owner asks for less', () => {
+    const both = { itemRestrictions: ['Collectible'], unitsAvailableForConsumption: 2907, isOffSale: false };
+    expect(priceOf(entry({ ...both, lowestResalePrice: 497 }))).toBe(10);
+    expect(priceOf(entry({ ...both, lowestResalePrice: 7 }))).toBe(7);
+    expect(priceOf(entry({ ...both, lowestResalePrice: 497, isOffSale: true }))).toBe(497);
+  });
 });
 
 it('keeps who made an item, and refuses an unknown kind of item or creator', async () => {

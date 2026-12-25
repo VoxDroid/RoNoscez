@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, shell, test } from './support.ts';
+import { expect, newShell, shell, test } from './support.ts';
 
 const ME = { user: 7 };
 const ISO = '2025-01-02T03:04:05Z';
@@ -425,7 +425,7 @@ test('spending is added up only when asked', async ({ visit, complaints }) => {
       'apis /transaction-records/v1/users/7/transactions': ({ url }: { url: URL }) => {
         asked++;
         // Nothing was given away in trades.
-        if (url.searchParams.get('transactionType') === 'TradeRobux') return { data: [] };
+        if (url.searchParams.get('transactionType') !== 'Purchase') return { data: [] };
         return { data: [purchase(75, 'Kite Island'), purchase(25, 'Other')], nextPageCursor: null };
       },
     },
@@ -537,6 +537,22 @@ test('the menu folds to its icons, opens under the pointer, and stays folded on 
   await page.setViewportSize({ width: 1000, height: 800 });
   await expect(toggle).toBeHidden();
   await expect.poll(edge).toBe(289);
+  expect(complaints).toEqual([]);
+});
+
+test('a newer page of Roblox, and the links at its bottom, move with the menu as well', async ({ visit, complaints }) => {
+  const html = newShell('<p>text</p>', { menu: NAV }).replace('<div id="header">', `<div id="header">${MENU}`);
+  const page = await visit('/my/messages', html);
+  const left = () =>
+    page.evaluate(() =>
+      ['#container-main', '.left-nav-offset:has(footer)'].map(
+        (name) => document.querySelector(name)?.getBoundingClientRect().left,
+      ),
+    );
+  await expect.poll(left).toEqual([289, 289]);
+  await page.getByRole('button', { name: 'Menu on the left' }).click();
+  await expect.poll(left).toEqual([80, 80]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(complaints).toEqual([]);
 });
 

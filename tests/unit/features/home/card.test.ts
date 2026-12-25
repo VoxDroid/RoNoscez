@@ -38,6 +38,11 @@ describe('cardAt', () => {
     expect(cardAt($('a'))).toBeNull();
   });
 
+  it('refuses the picture in the menu on the left', () => {
+    page('<div class="left-nav"><ul><li><a href="/games/20/event"><img></a></li></ul></div>');
+    expect(cardAt($('.left-nav img'))).toBeNull();
+  });
+
   it('refuses a text link without a picture', () => {
     page('<a href="/games/20/Name"><span class="game-card-name">Name</span></a>');
     expect(cardAt($('a'))).toBeNull();

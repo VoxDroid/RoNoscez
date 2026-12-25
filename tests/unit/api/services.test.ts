@@ -264,14 +264,14 @@ describe('money', () => {
       {
         created: TIME,
         agent: { name: 'Seller' },
-        details: { id: 0, name: 'Hat', type: 'Asset', place: { name: 'Game', universeId: 0 } },
+        details: { id: 0, name: 'Hat', type: 'Asset', place: { name: 'Game', universeId: 0 }, counterPartyName: '' },
         currency: { amount: -5, type: 'Robux' },
         isPending: false,
       },
       {
         created: TIME,
         agent: null,
-        details: { id: 0, name: '', type: '', place: null },
+        details: { id: 0, name: '', type: '', place: null, counterPartyName: '' },
         currency: { amount: -1, type: 'Robux' },
         isPending: false,
       },
@@ -383,6 +383,15 @@ describe('users', () => {
   ])('data-userid "%s" is %s', (value, id) => {
     document.head.append(h('meta', { name: 'user-data', 'data-userid': value }));
     expect(currentUser()).toBe(id);
+  });
+
+  it.each([
+    ['156', 156],
+    ['', null],
+  ])('on a page that Roblox has rebuilt, the page itself says it: "%s"', (value, id) => {
+    document.documentElement.dataset['user'] = value;
+    expect(currentUser()).toBe(id);
+    document.documentElement.removeAttribute('data-user');
   });
 
   it('nobody is signed in without the tag and the header', () => {
@@ -545,23 +554,29 @@ describe('users', () => {
         { assetId: 1, assetName: 'Hat', created: ISO },
         { assetId: 2, assetName: 'Cap', created: ISO },
       ),
+      'catalog /v1/users/5/bundles/1': { data: [{ id: 9, name: 'Knight', bundleType: 'BodyParts' }], nextPageCursor: null },
     });
     expect(await api.users.communities(5)).toEqual([{ id: 7, name: 'Club', memberCount: 0, role: 'Member', rank: 0 }]);
     expect(await api.users.owns(5, 'Bundle', 9)).toBe(true);
     expect(await api.users.shelves(5)).toEqual([
-      { id: 41, group: 'Hair', name: 'Hair' },
-      { id: 8, group: 'Accessories', name: 'Head' },
-      { id: 42, group: 'Accessories', name: 'Face' },
+      { id: 41, group: 'Hair', name: 'Hair', type: 'Asset' },
+      { id: 8, group: 'Accessories', name: 'Head', type: 'Asset' },
+      { id: 42, group: 'Accessories', name: 'Face', type: 'Asset' },
+      { id: 1, group: 'Bundles', name: 'Body Parts', type: 'Bundle' },
     ]);
-    expect(await api.users.inventory(5, 8, 5)).toEqual({
+    expect(await api.users.inventory(5, { id: 8, type: 'Asset' }, 5)).toEqual({
       data: [
-        { assetId: 1, assetName: 'Hat', created: TIME },
-        { assetId: 2, assetName: 'Cap', created: TIME },
+        { assetId: 1, assetName: 'Hat', created: TIME, type: 'Asset' },
+        { assetId: 2, assetName: 'Cap', created: TIME, type: 'Asset' },
       ],
       complete: true,
     });
-    expect((await api.users.inventory(5, 8, 1)).complete).toBe(false);
+    expect((await api.users.inventory(5, { id: 8, type: 'Asset' }, 1)).complete).toBe(false);
     expect(roblox.to('inventory /v2/users/5/inventory/8')).toHaveLength(2);
+    expect(await api.users.inventory(5, { id: 1, type: 'Bundle' }, 5)).toEqual({
+      data: [{ assetId: 9, assetName: 'Knight', created: null, type: 'Bundle' }],
+      complete: true,
+    });
   });
 
   it('reads only products that are for sale, and one badge', async () => {

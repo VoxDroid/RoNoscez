@@ -287,6 +287,20 @@
   margin: 0 0 24px;
 }
 
+@media (max-width: 767px) {
+  .rn-item-panels {
+    margin-inline: 8px;
+  }
+}
+
+/* Some of these numbers are long, and all of one has to be there to be copied by eye. */
+.rn .rn-fact .rn-button {
+  height: auto;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .rn-item-panels > .rn-panel:last-child {
   margin-bottom: 0;
 }
@@ -430,7 +444,9 @@
 
 .rn .rn-tile {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
+  width: 100%;
   min-width: 0;
 }
 
@@ -1473,6 +1489,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 .rn-in-folder {
+  width: calc(100% - 12px) !important;
   margin-inline-start: 12px !important;
 }
 
@@ -1500,7 +1517,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
    * Roblox has a variable for this width, but changing it at the top would make
    * the browser look at every element again. Only these use it.
    */
-  [data-rn-folded] .logged-in .container-main {
+  [data-rn-folded] .logged-in :is(.container-main, .left-nav-offset) {
     margin-left: 80px !important;
   }
 
@@ -1510,7 +1527,8 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
   /* What slides in from the side must not make the page scroll to the side. */
   #wrap,
-  #footer-container {
+  #footer-container,
+  body.left-nav-new-width > :is(main, .left-nav-offset) {
     overflow-x: clip;
   }
 
@@ -1675,7 +1693,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     animation: rn-appear 200ms ease-out backwards;
   }
 
-  [data-rn-motion~="pages"] :is(.tab-pane.active, #content > *, #content-wrapper > *) {
+  [data-rn-motion~="pages"] :is(.tab-pane.active, #content > *, #content-wrapper > *, #container-main:not(.container-main) > *) {
     animation: rn-appear 200ms;
   }
 
@@ -2011,66 +2029,53 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 [data-rn-declutter~="download"] :is(.download-app-nav-item, #download-the-app-container, .app-download-banner),
 [data-rn-declutter~="robux"] :is(#nav-robux-buy, .robux-menu-btn, a.buy-robux, #buy-robux-popover),
-[data-rn-declutter~="footer"] :is(#footer-container, footer.container-footer),
 [data-rn-declutter~="counts"] .left-nav nav .foundation-web-status-indicator {
   display: none !important;
 }
 
-/* Streamer mode */
+/* Where Roblox lets nobody play, there is nothing to join. */
+#game-details-play-button-container:has(button:disabled) + .rn-split {
+  display: none;
+}
 
-[data-rn-streamer~="balance"] :is(#nav-robux-amount, .rn-balance, .rn-spending, #nav-robux-balance),
+/* While Roblox is still loading more, it is too early to say that nothing matches. */
+.rn-avatar-none {
+  animation: rn-appear 200ms 900ms backwards;
+}
+
+/* Streamer mode. What the pointer is on can be read, at once, and is covered again slowly. */
+
+[data-rn-streamer~="balance"] :is(#nav-robux-amount, .rn-balance, .rn-spending, #nav-robux-balance, .balance-label):not(:hover),
 [data-rn-streamer~="names"]
   :is(
     .age-bracket-label,
     #nav-profile .dynamic-ellipsis-item,
-    .left-nav nav li:first-child > a[href*="/profile"] > div,
+    .left-nav nav li:first-child > a[href*="/profile"],
+    #profile-header-title-container-name,
+    .stylistic-alts-username,
+    .transactions-title-with-input > a,
     [data-testid="friends-carousel-tile-labels"],
     .friend-presence-info,
-    .avatar-name-container,
+    .avatar-card-caption,
+    #settings-container .setting-section > div:not(.container-header),
     .rn-peek-person,
     .rn-notes,
     .rn-friends-playing .rn-faces > span:last-child,
     .rn-friend-changes .rn-row-text,
     .rn-person .rn-row-text
-  ),
+  ):not(:hover),
 [data-rn-streamer~="alerts"]
   :is(
     .notification-blue,
     #navbar-stream :is(.notification-red, .foundation-web-status-indicator),
     .message-summary,
+    .private-message-row,
     .notification-content-list,
     #chat-container,
     .react-chat-root
-  ) {
+  ):not(:hover) {
   filter: blur(9px) !important;
   transition: filter 160ms;
-}
-
-[data-rn-streamer]
-  :is(
-    #nav-robux-amount,
-    .rn-balance,
-    .rn-spending,
-    #nav-robux-balance,
-    .age-bracket-label,
-    #nav-profile .dynamic-ellipsis-item,
-    .left-nav nav li:first-child > a[href*="/profile"] > div,
-    [data-testid="friends-carousel-tile-labels"],
-    .friend-presence-info,
-    .avatar-name-container,
-    .rn-peek-person,
-    .rn-notes,
-    .rn-friends-playing .rn-faces > span:last-child,
-    .rn-friend-changes .rn-row-text,
-    .rn-person .rn-row-text,
-    .notification-blue,
-    #navbar-stream :is(.notification-red, .foundation-web-status-indicator),
-    .message-summary,
-    .notification-content-list,
-    #chat-container,
-    .react-chat-root
-  ):hover {
-  filter: none !important;
 }
 
 /* A long name of a folder gets shorter in its list, instead of making the window wider. */
@@ -2716,14 +2721,20 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 /* Parts of a page that somebody does not want to see */
 
 .rn-tidied,
-[data-rn-tidy~="footer"] :is(#footer-container, footer.container-footer),
+[data-rn-tidy~="footer"] :is(#footer-container, footer.container-footer, body > div div:has(> footer > nav)),
 [data-rn-tidy~="recommended"]
   :is(
     #item-list-container-recommendations,
-    #item-recommendations-container .recommendations-container:not(.sponsored-layer),
+    .recommendations-container:not(.sponsored-layer),
+    #about .games-detail.container-list,
     [data-testid="home-page-game-grid"]
   ):not(:has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i])) {
   display: none !important;
+}
+
+/* Roblox keeps this room free for the links. */
+[data-rn-tidy~="footer"] body {
+  margin-bottom: 0 !important;
 }
 
 /* Everything in an inventory, in the place of one kind at a time */

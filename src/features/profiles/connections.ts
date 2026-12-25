@@ -19,7 +19,7 @@ export const connections: Run<'connections'> = async ({ api, page, signal, each,
     each<HTMLAnchorElement>('.user-profile-header a', (link) => {
       const label = link.querySelector<HTMLElement>('span:not(.rn)');
       if (!label) return;
-      const exact = h('span', { class: `rn ${label.className}` });
+      const exact = h('span', { class: `rn rn-same ${label.className}` });
       let placed = false;
       // Roblox draws the button first, and adds the number and the link later. One of the two labels is on the screen.
       const write = () => {

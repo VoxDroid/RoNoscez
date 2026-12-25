@@ -25,7 +25,7 @@ export function themeRule({ accent, black }: { accent: string; black: boolean })
     `--color-action-emphasis-foreground:${readableOn(accent)}`,
     `--color-system-emphasis:${accent}`,
   ];
-  const rules = [`body.rbx-body{${colors.map((entry) => `${entry}!important`).join(';')}}`];
+  const rules = [`body{${colors.map((entry) => `${entry}!important`).join(';')}}`];
   if (black) {
     const surfaces = [
       '--color-surface-0:#000',
@@ -34,7 +34,7 @@ export function themeRule({ accent, black }: { accent: string; black: boolean })
       '--color-surface-300:#1b1b1f',
       '--color-common-navigation-bar:#000',
     ];
-    rules.push(`body.rbx-body.dark-theme{background:#000!important;${surfaces.map((entry) => `${entry}!important`).join(';')}}`);
+    rules.push(`body.dark-theme{background:#000!important;${surfaces.map((entry) => `${entry}!important`).join(';')}}`);
   }
   return rules.join('');
 }

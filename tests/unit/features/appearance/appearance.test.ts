@@ -70,8 +70,8 @@ describe('declutter and streamer mode', () => {
   });
 
   it('follows its options while running', async () => {
-    const { vault } = await run('declutter', '/home', {}, { download: false, robux: false, footer: true });
-    expect(html().getAttribute('data-rn-declutter')).toBe('footer');
+    const { vault } = await run('declutter', '/home', {}, { download: false, robux: false, counts: true });
+    expect(html().getAttribute('data-rn-declutter')).toBe('counts');
     await vault.settings.set({ declutter: { on: true, download: false, robux: false } });
     expect(html().getAttribute('data-rn-declutter')).toBe('');
     await vault.settings.set({ declutter: { on: false } });
@@ -299,7 +299,7 @@ describe('theme', () => {
   it('changes the accent tokens of Roblox, and nothing about the background', async () => {
     const { stop, errors } = await run('theme', '/home');
     expect(style()).toBe(
-      'body.rbx-body{--color-action-emphasis-background:#335fff!important;' +
+      'body{--color-action-emphasis-background:#335fff!important;' +
         '--color-action-emphasis-foreground:#ffffff!important;--color-system-emphasis:#335fff!important}',
     );
     stop();
@@ -311,7 +311,7 @@ describe('theme', () => {
     await run('theme', '/home', {}, { accent: '#ffee00', black: true });
     expect(style()).toContain('--color-action-emphasis-foreground:#111216!important');
     expect(style()).toContain(
-      'body.rbx-body.dark-theme{background:#000!important;--color-surface-0:#000!important;' +
+      'body.dark-theme{background:#000!important;--color-surface-0:#000!important;' +
         '--color-surface-100:#0b0b0d!important;--color-surface-200:#131316!important;' +
         '--color-surface-300:#1b1b1f!important;--color-common-navigation-bar:#000!important}',
     );

@@ -49,13 +49,10 @@ describe('item details', () => {
     expect(facts()).toEqual([
       ['Original price', 'Robux 1,000'],
       ['Copies', '2,000'],
-      ['Still available', '15'],
-      ['Created', 'Jan 5, 2020'],
       ['Updated', '3 days ago'],
       ['Favorites', '12,345'],
       ['Item ID', '100'],
     ]);
-    expect(hint('Created')).toMatch(/January 5, 2020.*\(6 years ago\)$/);
     expect(hint('Updated')).toMatch(/January 7, 2026/);
     expect(roblox.to(DETAILS)[0]?.url.href).toBe('https://catalog.roblox.com/v1/catalog/items/100/details?itemType=Asset');
     expect(roblox.to(UPDATED)[0]?.url.pathname).toBe('/v2/assets/100/details');
@@ -65,7 +62,7 @@ describe('item details', () => {
     page(PAGE);
     const { roblox } = await run('itemFacts', BUNDLE, routes({}, { itemType: 'Bundle' }));
     await loaded();
-    expect(labels()).toEqual(['Original price', 'Copies', 'Still available', 'Created', 'Favorites', 'Item ID']);
+    expect(labels()).toEqual(['Original price', 'Copies', 'Favorites', 'Item ID']);
     expect(roblox.to(UPDATED)).toEqual([]);
     expect(roblox.to(DETAILS)[0]?.url.searchParams.get('itemType')).toBe('Bundle');
   });
@@ -73,7 +70,6 @@ describe('item details', () => {
   it.each([
     ['an item that is not limited has no original price', { itemRestrictions: [] }, 'Original price'],
     ['a limited item without a price has none either', { price: null }, 'Original price'],
-    ['an item without a creation date', { itemCreatedUtc: null }, 'Created'],
     ['an item that is made without end', { totalQuantity: 0 }, 'Copies'],
   ])('leaves out what does not apply: %s', async (_, entry, label) => {
     page(PAGE);
@@ -83,18 +79,25 @@ describe('item details', () => {
     expect(labels()).toContain('Favorites');
   });
 
-  it('says nothing about copies left when none are', async () => {
+  it('does not count favorites by the day when nobody knows how old it is', async () => {
     page(PAGE);
-    await run('itemFacts', ASSET, routes({}, { unitsAvailableForConsumption: 0 }));
+    await run('itemFacts', ASSET, routes({}, { itemCreatedUtc: null }));
     await loaded();
-    expect(hint('Copies')).toBeNull();
+    expect(hint('Favorites')).toBeNull();
+  });
+
+  it('leaves out what the page of Roblox says itself while new copies are left', async () => {
+    page(PAGE);
+    await run('itemFacts', ASSET, routes({}, { unitsAvailableForConsumption: 15 }));
+    await loaded();
+    expect(labels()).toEqual(['Updated', 'Favorites', 'Item ID']);
   });
 
   it('does without the change date when that cannot be had', async () => {
     page(PAGE);
     await run('itemFacts', ASSET, routes({ [UPDATED]: status(500) }));
     await loaded();
-    expect(labels()).toEqual(['Original price', 'Copies', 'Still available', 'Created', 'Favorites', 'Item ID']);
+    expect(labels()).toEqual(['Original price', 'Copies', 'Favorites', 'Item ID']);
   });
 
   it('adds what Roblox knows about the sale', async () => {
@@ -117,11 +120,9 @@ describe('item details', () => {
       ['Average sale', 'Robux 4,000'],
       ['Copies', '2,000'],
       ['Sold', '500'],
-      ['Still available', '15'],
       ['Limit per person', '2'],
       ['For sale', 'In 2 experiences'],
       ['Goes off sale', 'in 10 days'],
-      ['Created', 'Jan 5, 2020'],
       ['Updated', '3 days ago'],
       ['Favorites', '12,345'],
       ['Pieces', '2'],

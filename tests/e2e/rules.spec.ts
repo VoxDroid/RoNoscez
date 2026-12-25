@@ -1,5 +1,5 @@
 import { hidingRule } from '../../src/features/home/hidden.ts';
-import { expect, shell, test } from './support.ts';
+import { expect, newShell, shell, test } from './support.ts';
 
 const link = '<a href="https://www.roblox.com/games/20/x">x</a>';
 const hidden = { hidden: [{ universeId: 2, placeId: 20, name: 'x' }] };
@@ -22,16 +22,14 @@ test('hides cards of hidden experiences but never a paid one', async ({ visit, s
 });
 
 test('tidies up only what was chosen, and undoes it at once', async ({ visit, store }) => {
-  await store({ settings: { declutter: { on: true, robux: false, footer: true } } });
+  await store({ settings: { declutter: { on: true, robux: false } } });
   const page = await visit(
     '/catalog',
     shell('<div class="catalog-header"></div><a class="buy-robux">Buy</a><div class="app-download-banner">Get the app</div>'),
   );
-  await expect(page.locator('#footer-container')).toBeHidden();
   await expect(page.locator('.app-download-banner')).toBeHidden();
   await expect(page.locator('.buy-robux')).toBeVisible();
   await store({ settings: {} });
-  await expect(page.locator('#footer-container')).toBeVisible();
   await expect(page.locator('.app-download-banner')).toBeVisible();
 });
 
@@ -42,6 +40,32 @@ test('streamer mode blurs private things until the pointer is on them', async ({
   await expect(balance).toHaveCSS('filter', 'blur(9px)');
   await balance.hover();
   await expect(balance).toHaveCSS('filter', 'none');
+});
+
+test('streamer mode covers names, balance and messages in the middle of a page too', async ({ visit, store }) => {
+  await store({ settings: { streamerMode: { on: true } } });
+  const covered = 'blur(9px)';
+  const profile = await visit(
+    '/users/7/profile',
+    shell(
+      '<span id="profile-header-title-container-name">Tester</span><div><span class="stylistic-alts-username">@tester</span></div><p id="about">About</p>',
+      { user: 7 },
+    ),
+  );
+  await expect(profile.locator('#profile-header-title-container-name')).toHaveCSS('filter', covered);
+  await expect(profile.locator('.stylistic-alts-username')).toHaveCSS('filter', covered);
+  await expect(profile.locator('#about')).toHaveCSS('filter', 'none');
+  const money = await visit(
+    '/transactions',
+    shell(
+      '<h2 class="transactions-title-with-input"><a href="/users/7/profile">tester</a><div class="balance-label">My Balance: 5</div></h2>',
+      { user: 7 },
+    ),
+  );
+  await expect(money.locator('h2 > a')).toHaveCSS('filter', covered);
+  await expect(money.locator('.balance-label')).toHaveCSS('filter', covered);
+  const messages = await visit('/my/messages', newShell('<h1>Messages</h1><div class="private-message-row">A secret</div>'));
+  await expect(messages.locator('.private-message-row')).toHaveCSS('filter', covered);
 });
 
 test('colours change what Roblox itself uses, and only while the feature is on', async ({ visit, store }) => {

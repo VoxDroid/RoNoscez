@@ -151,7 +151,7 @@ describe('price history', () => {
     ]);
     expect(facts()).toEqual([
       ['Price today', '23.1% below average'],
-      ['Average sale', 'Robux 6,500'],
+      ['Average in this period', 'Robux 6,500'],
       ['Cheapest day', 'Robux 6,000'],
       ['Sales', '4'],
     ]);
@@ -175,7 +175,7 @@ describe('price history', () => {
     choose('Period', '365');
     expect(facts()).toEqual([
       ['Price today', '2.2% below average'],
-      ['Average sale', 'Robux 5,111'],
+      ['Average in this period', 'Robux 5,111'],
       ['Cheapest day', 'Robux 4,000'],
       ['Sales', '9'],
     ]);
@@ -183,7 +183,7 @@ describe('price history', () => {
     choose('Period', 'all');
     expect(facts()).toEqual([
       ['Price today', '6.4% above average'],
-      ['Average sale', 'Robux 4,700'],
+      ['Average in this period', 'Robux 4,700'],
       ['Cheapest day', 'Robux 1,000'],
       ['Sales', '9'],
     ]);
@@ -213,7 +213,7 @@ describe('price history', () => {
 
   it('says nothing about the price today when nobody can buy the item', async () => {
     await show({ lowestResalePrice: 0, isOffSale: true });
-    expect(facts().map(([label]) => label)).toEqual(['Average sale', 'Cheapest day', 'Sales']);
+    expect(facts().map(([label]) => label)).toEqual(['Average in this period', 'Cheapest day', 'Sales']);
   });
 
   it('says so when a period has no sales', async () => {
@@ -221,7 +221,7 @@ describe('price history', () => {
     expect(textOf($('.rn-item-history .rn-empty'))).toBe('No sales in this period.');
     expect(facts()).toEqual([]);
     choose('Period', 'all');
-    expect(facts().map(([label]) => label)).toContain('Average sale');
+    expect(facts().map(([label]) => label)).toContain('Average in this period');
     choose('Period', '30');
     expect(textOf($('.rn-item-history .rn-empty'))).toBe('No sales in this period.');
   });
@@ -233,7 +233,7 @@ describe('price history', () => {
     };
     await show({}, history);
     expect(facts().slice(1)).toEqual([
-      ['Average sale', 'Robux 300'],
+      ['Average in this period', 'Robux 300'],
       ['Cheapest day', 'Robux 300'],
       ['Sales', '0'],
     ]);

@@ -140,16 +140,21 @@ describe('peeking at items', () => {
       'Pieces: 1',
       'Copies: 2,000',
       'Sold: 500',
-      'Still available: 15',
     ]);
     expect(errors).toEqual([]);
+  });
+
+  it('says how many new copies are left', async () => {
+    await look({ unitsAvailableForConsumption: 15 });
+    expect(read()).toContain('Still available: 15');
+    expect(read()).toContain('Price: Robux 1,000');
   });
 
   it('asks nothing more about something made without end', async () => {
     const { roblox } = await look({ itemRestrictions: [], totalQuantity: 0, lowestResalePrice: 0, itemCreatedUtc: null });
     expect(textOf($('.rn-peek > p'))).toBe('By Roblox');
     expect($$('.rn-peek-about')).toHaveLength(0);
-    expect(read()).toEqual(['Price: Robux 1,000', 'Favorites: 12.3K', 'Still available: 15']);
+    expect(read()).toEqual(['Price: Robux 1,000', 'Favorites: 12.3K']);
     expect(roblox.to(MARKET)).toEqual([]);
     expect(roblox.to(HISTORY)).toEqual([]);
   });

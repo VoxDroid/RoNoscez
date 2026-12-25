@@ -3,7 +3,7 @@ import { currentUser } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
 import { day, full, moment } from '../../core/format.ts';
 import { ApiError } from '../../core/http.ts';
-import { t } from '../../core/i18n.ts';
+import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { button, searchBox, select } from '../../ui/controls.ts';
 import { icon } from '../../ui/icons.ts';
@@ -68,13 +68,13 @@ export const tradeList: Run<'tradeList'> = async ({ api, signal, place, first })
       if (net.hidden) return;
       const gain = done.reduce((total, swap) => total + swap.received - swap.given, 0);
       net.className = `rn-note rn-net${gain > 0 ? ' rn-good' : gain < 0 ? ' rn-bad' : ''}`;
-      const [amount, trades] = [full(Math.abs(gain)), full(done.length)];
+      const [amount, trades] = [full(Math.abs(gain)), done.length];
       net.textContent =
         gain > 0
-          ? t('tradeNetMore', amount, trades)
+          ? plural('tradeNetMore', trades, amount)
           : gain < 0
-            ? t('tradeNetLess', amount, trades)
-            : t('tradeNetEven', amount, trades);
+            ? plural('tradeNetLess', trades, amount)
+            : plural('tradeNetEven', trades);
     };
     const problem = h('div');
     const list = h('div');

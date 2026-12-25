@@ -120,7 +120,7 @@ describe('all trades', () => {
     ['even', 'both sides are worth the same', 3],
   ])('says when the trades together came out %s', async (_, words, id) => {
     await open({ 'trades /v1/trades/Completed': { data: [trade(id, 'Zed')], nextPageCursor: null } });
-    await vi.waitFor(() => expect(textOf($('dialog .rn-net'))).toBe(`Over 1 trades looked into, ${words}`));
+    await vi.waitFor(() => expect(textOf($('dialog .rn-net'))).toBe(`Over 1 trade looked into, ${words}`));
   });
 
   it('adds up only completed trades, because the others did not happen', async () => {

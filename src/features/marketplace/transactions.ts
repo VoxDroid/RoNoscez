@@ -169,7 +169,18 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
     const offer = (known: readonly TransactionKind[]) =>
       fill(
         kinds,
-        (['Purchase', 'Sale', 'AffiliateSale', 'GroupPayout', 'CurrencyPurchase', 'TradeRobux', 'PremiumStipend'] as const)
+        (
+          [
+            'Purchase',
+            'Sale',
+            'AffiliateSale',
+            'GroupPayout',
+            'CurrencyPurchase',
+            'TradeRobux',
+            'Transfer',
+            'PremiumStipend',
+          ] as const
+        )
           .filter((value) => value === kind || known.includes(value))
           .map((value) => {
             const chip = h(

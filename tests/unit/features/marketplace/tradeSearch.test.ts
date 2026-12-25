@@ -45,5 +45,8 @@ describe('trade search', () => {
     await vi.waitFor(() => expect($('.rn-trade-search').hidden).toBe(false));
     await type('dan');
     await vi.waitFor(() => expect(textOf($('.rn-trade-search [role=status]'))).toBe('1 of 1'));
+    // Another tab, with nothing in it.
+    $('.trade-row').remove();
+    await vi.waitFor(() => expect($('.rn-trade-search').hidden).toBe(true));
   });
 });

@@ -52,7 +52,7 @@ function cardsOnPage(): Pick<Found, 'universeId' | 'placeId' | 'name'>[] {
 }
 
 /** Finds experiences in all charts at once, in the filters that Roblox has there, or in one long list such as Continue. */
-export const chartFinder: Run<'chartFinder'> = async ({ api, page, signal, place, each, first }) => {
+export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, signal, place, each, first }) => {
   // Roblox's own search looks alike and has nothing to filter.
   if (!location.pathname.includes('/charts')) return;
   /** The page behind "See All": one chart, or one long list such as Continue. */
@@ -61,7 +61,10 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, page, signal, place
   /** What is looked for in one list has nothing to do with another one. */
   const key = single ? `${KEPT}:${single}` : KEPT;
   let looking = kept(key);
+  /** Everything that was found, and of that what is not hidden. */
+  let known: Found[] = [];
   let all: Found[] = [];
+  let gone = new Set<number>();
   /** Which charts were asked for last, or an empty text when that failed. */
   let asked = '';
   /** Whether what was asked for is there. */
@@ -70,6 +73,9 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, page, signal, place
   let turn = 0;
   const more = new Map<number, Experience>();
 
+  const sift = () => {
+    all = known.filter(({ placeId }) => !gone.has(placeId));
+  };
   const markFinding = markRoot('data-rn-finding', () => (isAnything(looking) ? null : ''), signal);
   const status = h('p', { class: 'rn-note', role: 'status' });
   const chips = h('div', { class: 'rn-chips', role: 'group', 'aria-label': t('genre') });
@@ -184,7 +190,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, page, signal, place
     if (results.hidden) return;
     if (!ready) {
       // After a failure, what went wrong stays, with its way to try again.
-      if (asked) {
+      if (asked || single) {
         status.textContent = '';
         fill(list);
         fill(message, skeleton(6, 'tile'));
@@ -331,7 +337,8 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, page, signal, place
     );
     // Roblox can have added more while these were asked about. Then the later answer counts.
     if (signal.aborted || wanted !== asked) return;
-    all = found;
+    known = found;
+    sift();
     ready = true;
     await draw();
   };
@@ -350,7 +357,8 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, page, signal, place
       const charts = await api.charts.all(device, country, signal);
       // The address can have moved on while Roblox was answering.
       if (wanted !== asked) return;
-      all = gather(charts);
+      known = gather(charts);
+      sift();
       ready = true;
       drawControls();
       await draw();
@@ -366,6 +374,18 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, page, signal, place
     }
   };
 
+  if (isOn('hiddenExperiences')) {
+    const hide = (hidden: readonly { placeId: number }[]) => {
+      gone = new Set(hidden.map(({ placeId }) => placeId));
+      sift();
+    };
+    vault.hidden.onChange((hidden) => {
+      hide(hidden);
+      void draw();
+    }, signal);
+    hide(await vault.hidden.get());
+    if (signal.aborted) return;
+  }
   drawControls();
   place(finder, 'after', anchor);
   place(results, 'after', finder);

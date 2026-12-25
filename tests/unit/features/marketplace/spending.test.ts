@@ -27,10 +27,13 @@ const FIRST = answer([sent(100, '2025-06-01T12:00:00Z'), sent(300, '2024-06-01T1
 const SECOND = answer([sent(600, '2023-06-15T12:00:00Z', null, 'Hat maker')]);
 
 /** Answers by cursor; `''` is the first page. No Robux were given away in trades. */
-function paged(pages: Record<string, unknown>, trades: unknown = answer([])) {
+function paged(pages: Record<string, unknown>, trades: unknown = answer([]), transfers: unknown = answer([])) {
   return {
-    [PURCHASES]: (call: { url: URL }) =>
-      call.url.searchParams.get('transactionType') === 'TradeRobux' ? trades : pages[call.url.searchParams.get('cursor') ?? ''],
+    [PURCHASES]: ({ url: { searchParams } }: { url: URL }) => {
+      const type = searchParams.get('transactionType');
+      if (type === 'CurrencyTransfer') return transfers;
+      return type === 'TradeRobux' ? trades : pages[searchParams.get('cursor') ?? ''];
+    },
   };
 }
 const BOTH = paged({ '': FIRST, two: SECOND });
@@ -105,7 +108,7 @@ describe('what left the account', () => {
     created: 5,
     currency: { amount: -10, type: 'Robux' },
     agent: { name: 'Seller' },
-    details: { id: 3, name: 'Hat', type: 'Asset', place: null },
+    details: { id: 3, name: 'Hat', type: 'Asset', place: null, counterPartyName: '' },
     isPending: false,
     ...extra,
   });
@@ -122,8 +125,17 @@ describe('what left the account', () => {
       universe: 0,
       who: 'Seller',
     });
-    const inside = record({ agent: null, details: { id: 0, name: '', type: '', place: { name: 'Tower', universeId: 8 } } });
+    const inside = record({
+      agent: null,
+      details: { id: 0, name: '', type: '', place: { name: 'Tower', universeId: 8 }, counterPartyName: '' },
+    });
     expect(boughtOf(inside, 'Purchase')).toMatchObject({ place: 'Tower', universe: 8, who: '' });
+  });
+
+  it('is what was sent to somebody, but not what was received', () => {
+    const transfer = record({ details: { id: 0, name: '', type: 'Transfer', place: null, counterPartyName: 'Ann' } });
+    expect(boughtOf(transfer, 'Transfer')).toMatchObject({ amount: 10, type: 'Transfer', who: 'Seller' });
+    expect(boughtOf({ ...transfer, currency: { amount: 10, type: 'Robux' } }, 'Transfer')).toBeNull();
   });
 
   it('counts Tickets apart, because they never were Robux', () => {
@@ -218,6 +230,7 @@ describe('spending', () => {
       ['Purchase', null],
       ['Purchase', 'two'],
       ['TradeRobux', null],
+      ['CurrencyTransfer', null],
     ]);
     const first = roblox.calls[0]?.url as URL;
     expect(first.pathname).toBe('/transaction-records/v1/users/7/transactions');
@@ -226,6 +239,26 @@ describe('spending', () => {
       itemPricingType: 'PaidAndLimited',
       limit: '100',
     });
+  });
+
+  it('has what was sent to others in the sum, and says how much that is', async () => {
+    const transfer = {
+      created: '2025-06-02T12:00:00Z',
+      currency: { amount: -50 },
+      agent: { name: 'Roblox' },
+      details: { counterPartyName: 'Ann' },
+    };
+    signIn();
+    page(PAGE);
+    await run('spending', ADDRESS, paged({ '': answer([sent(100, '2025-06-01T12:00:00Z')]) }, answer([]), answer([transfer])));
+    await vi.waitFor(() => byName('Lifetime spending'));
+    byName('Lifetime spending').click();
+    await vi.waitFor(() => byName('Add it all up'));
+    byName('Add it all up').click();
+    await done();
+    expect(inAll()[0]).toBe('Robux 150');
+    expect(facts()).toContainEqual(['Sent to others', 'Robux 50']);
+    expect(bars('Where it went').map(([name]) => name)).toEqual(['Tower', 'Transfer']);
   });
 
   it('shows the eight places that got the most, and all of them on request', async () => {
@@ -308,7 +341,7 @@ describe('spending', () => {
     late(SECOND);
     await done();
     expect(inAll()).toEqual(['Robux 1,000', '3 purchases · since Jun 15, 2023']);
-    expect(roblox.to(PURCHASES)).toHaveLength(3);
+    expect(roblox.to(PURCHASES)).toHaveLength(4);
   });
 
   it('keeps the keyboard on its column while more arrives', async () => {
@@ -354,7 +387,7 @@ describe('spending', () => {
       vi.useRealTimers();
       await done();
       expect(inAll()[0]).toBe('Robux 1,000');
-      expect(roblox.to(PURCHASES).at(-2)?.url.searchParams.get('cursor')).toBe('two');
+      expect(roblox.to(PURCHASES).at(-3)?.url.searchParams.get('cursor')).toBe('two');
     });
 
     it('can be paused in the middle of it', async () => {
@@ -557,7 +590,7 @@ describe('spending', () => {
       await vi.waitFor(() => expect(inAll()[0]).toBe('Robux 1,050'));
       await done();
       // The second page was all known, and it was not asked for.
-      expect(roblox.to(PURCHASES).map(({ url }) => url.searchParams.get('cursor'))).toEqual([null, null]);
+      expect(roblox.to(PURCHASES).map(({ url }) => url.searchParams.get('cursor'))).toEqual([null, null, null]);
       await vi.waitFor(async () => expect((await stored())?.list).toHaveLength(4));
     });
 

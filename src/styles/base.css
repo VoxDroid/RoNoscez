@@ -35,6 +35,12 @@
   line-height: 1.4;
 }
 
+/* In the place of a text of Roblox, it looks like what is around it. */
+.rn.rn-same {
+  color: inherit;
+  font: inherit;
+}
+
 /* Roblox sets its theme with a class and not with color-scheme. */
 .light-theme .rn {
   color-scheme: light;
@@ -564,7 +570,8 @@
   }
 }
 
-.rn .rn-facts {
+/* Not the numbers themselves: they are drawn again whenever more is known, and would blink each time. */
+.rn .rn-panel-body > * {
   animation: rn-appear 240ms var(--rn-ease);
 }
 

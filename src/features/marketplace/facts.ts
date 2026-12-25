@@ -1,6 +1,6 @@
 import { isLimited, lastPrice, type Market } from '../../api/items.ts';
 import { fill, h } from '../../core/dom.ts';
-import { ago, day, full, moment } from '../../core/format.ts';
+import { ago, full, moment } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Page } from '../../core/router.ts';
 import type { Run } from '../../core/runtime.ts';
@@ -37,11 +37,13 @@ export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, fi
         fill(
           all,
           facts(
-            isLimited(item) && item.price ? { label: t('originalPrice'), value: robux(item.price) } : null,
+            // As long as new copies are left, Roblox says this itself.
+            isLimited(item) && item.price && item.unitsAvailableForConsumption <= 0
+              ? { label: t('originalPrice'), value: robux(item.price) }
+              : null,
             before === null ? null : { label: t('lastPrice'), value: before === 0 ? t('free') : robux(before) },
             averageFact(item, average),
-            ...saleFacts(item, market),
-            made === null ? null : { label: t('created'), value: day(made), hint: `${moment(made)} (${ago(made)})` },
+            ...saleFacts(item, market, true),
             updated === null ? null : { label: t('updated'), value: ago(updated), hint: moment(updated) },
             {
               label: t('favorites'),

@@ -17,7 +17,7 @@ const routes = (extra: Record<string, unknown> = {}) => ({
   [DETAILS]: item(),
   [MANY]: (call: { body: unknown }) => ({
     data: (call.body as { items: { id: number; itemType: string }[] }).items.map((wanted) =>
-      item({ ...wanted, lowestResalePrice: 0, price: wanted.id * 10 }),
+      item({ ...wanted, lowestResalePrice: 0, itemRestrictions: [], price: wanted.id * 10 }),
     ),
   }),
   [THUMBNAILS]: (call: { body: unknown }) => ({
@@ -135,8 +135,8 @@ describe('recently viewed', () => {
     await market({
       [MANY]: {
         data: [
-          item({ id: 1, price: 0, lowestResalePrice: 0 }),
-          item({ id: 2, price: 75, lowestResalePrice: 0, isOffSale: true }),
+          item({ id: 1, price: 0, lowestResalePrice: 0, itemRestrictions: [] }),
+          item({ id: 2, price: 75, lowestResalePrice: 0, itemRestrictions: [], isOffSale: true }),
           item({ id: 3, price: 75, lowestResalePrice: 1500, isOffSale: true }),
           { id: 4, name: 'broken' },
         ],
@@ -164,7 +164,12 @@ describe('recently viewed', () => {
     await market({ [MANY]: () => new Promise((resolve) => (late = resolve)) });
     const before = $$('.rn-recent-items .rn-tile');
     before[1]?.focus();
-    late({ data: [item({ id: 6, itemType: 'Bundle', price: 60, lowestResalePrice: 0 }), item({ id: 9, price: 1 })] });
+    late({
+      data: [
+        item({ id: 6, itemType: 'Bundle', price: 60, lowestResalePrice: 0, itemRestrictions: [] }),
+        item({ id: 9, price: 1 }),
+      ],
+    });
     await priced();
     expect(prices()).toEqual(['', 'Robux 60']);
     expect($$('.rn-recent-items .rn-tile')).toEqual(before);

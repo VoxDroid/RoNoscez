@@ -39,10 +39,10 @@ const LONGEST = 8;
 const BIGGEST = 5;
 
 /** What left the account, or null for Robux that came in. */
-export function boughtOf(record: Transaction, source: 'Purchase' | 'TradeRobux'): Bought | null {
+export function boughtOf(record: Transaction, source: 'Purchase' | 'TradeRobux' | 'Transfer'): Bought | null {
   const { created, currency, details, agent } = record;
   const trade = source === 'TradeRobux';
-  if (trade && currency.amount >= 0) return null;
+  if (source !== 'Purchase' && currency.amount >= 0) return null;
   const amount = Math.abs(currency.amount);
   const tickets = currency.type === 'Tickets';
   return {
@@ -59,7 +59,7 @@ export function boughtOf(record: Transaction, source: 'Purchase' | 'TradeRobux')
 }
 
 export const NAMING: Naming = {
-  where: ({ place, type }) => place || (type === 'Trade' ? kindName(type) : t('page_marketplace')),
+  where: ({ place, type }) => place || (type === 'Trade' || type === 'Transfer' ? kindName(type) : t('page_marketplace')),
   kind: ({ type }) => kindName(type),
   year: ({ at }) => String(new Date(at).getFullYear()),
   /** Such as "2026-03", which sorts by itself. */
@@ -109,7 +109,7 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
   let fresh: Bought[] = [];
   const begin = () => {
     fresh = [];
-    return (['Purchase', 'TradeRobux'] as const).map((source) => ({
+    return (['Purchase', 'TradeRobux', 'Transfer'] as const).map((source) => ({
       source,
       cursor: null as string | null,
       done: false,
@@ -411,6 +411,7 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
     }
     const sum = total(list);
     const since = list.reduce((least, { at }) => Math.min(least, at), one.at);
+    const sent = total(list.filter(({ type }) => type === 'Transfer'));
     const top = list.reduce((most, thing) => (thing.amount > most.amount ? thing : most), one);
     const months = Math.max(1, (Date.now() - since) / (30.44 * 86_400_000));
     // Also the columns of the years: putting them back in would take the keyboard off them.
@@ -430,6 +431,7 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
             { label: t('eachMonth'), value: robux(Math.round(sum / months)) },
             { label: t('eachPurchase'), value: robux(Math.round(sum / Math.max(1, inRobux))) },
             { label: t('dearest'), value: robux(top.amount), hint: titleOf(top) },
+            sent > 0 ? { label: t('sentToOthers'), value: robux(sent) } : null,
           ),
         ),
         time,

@@ -39,19 +39,20 @@ export function placesOf({ saleLocationType }: Item, market: Market | null): str
   return /^Experience/.test(saleLocationType) ? t('soldExperiences') : null;
 }
 
-/** What Roblox knows about the sale of something, and does not show. */
-export function saleFacts(item: Item, market: Market | null): (Fact | null)[] {
+/** What Roblox knows about the sale of something. On its page, Roblox itself says how many copies are left of how many. */
+export function saleFacts(item: Item, market: Market | null, onPage = false): (Fact | null)[] {
   const { totalQuantity, unitsAvailableForConsumption: left, offSaleDeadline } = item;
   const sales = market?.sales ?? 0;
   const places = placesOf(item, market);
   const past = offSaleDeadline !== null && offSaleDeadline < Date.now();
+  const said = onPage && left > 0;
   return [
-    totalQuantity > 0 ? { label: t('copies'), value: full(totalQuantity) } : null,
+    totalQuantity > 0 && !said ? { label: t('copies'), value: full(totalQuantity) } : null,
     // When all of them are sold, that says nothing new.
     sales > 0 && sales !== totalQuantity
       ? { label: t('sold'), value: full(sales), hint: totalQuantity > 0 ? percent(sales / totalQuantity) : undefined }
       : null,
-    left > 0 ? { label: t('stillThere'), value: full(left) } : null,
+    left > 0 && !said ? { label: t('stillThere'), value: full(left) } : null,
     market?.quantityLimitPerUser ? { label: t('limitEach'), value: full(market.quantityLimitPerUser) } : null,
     places === null ? null : { label: t('soldWhere'), value: places },
     // Roblox writes the first day of all for "never".

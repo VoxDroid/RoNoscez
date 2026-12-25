@@ -33,9 +33,11 @@ export function sortThings<T extends Owned>(
   sort: Sort,
   costs: (thing: T) => number | null = () => null,
 ): T[] {
+  // What has no date comes last either way.
+  const since = ({ created }: T, none: number) => created ?? none;
   const by: Record<Sort, (a: T, b: T) => number> = {
-    newest: (a, b) => b.created - a.created,
-    oldest: (a, b) => a.created - b.created,
+    newest: (a, b) => since(b, 0) - since(a, 0),
+    oldest: (a, b) => since(a, Number.MAX_VALUE) - since(b, Number.MAX_VALUE),
     name: (a, b) => a.assetName.localeCompare(b.assetName),
     dearest: (a, b) => (costs(b) ?? -1) - (costs(a) ?? -1),
   };
@@ -65,7 +67,9 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
   if (id === null) return;
   let things: Thing[] = [];
   let complete = true;
-  const items = new Map<number, Item>();
+  /** By kind and number, because an item and a bundle can have the same number. */
+  const items = new Map<string, Item>();
+  const itemOf = ({ type, assetId }: Thing) => items.get(`${type} ${assetId}`);
   /** Whether Roblox has been asked what everything costs, with or without an answer. */
   let priced = false;
   let open = false;
@@ -81,16 +85,16 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
   let failed = false;
 
   const markOpen = markRoot('data-rn-inventory', () => (open ? '' : null), signal);
-  const costs = ({ assetId }: Thing) => {
-    const item = items.get(assetId);
+  const costs = (thing: Thing) => {
+    const item = itemOf(thing);
     return item ? priceOf(item) : null;
   };
   const fits: Record<State, (thing: Thing) => boolean> = {
     any: () => true,
     sale: (thing) => costs(thing) !== null,
-    off: (thing) => items.has(thing.assetId) && costs(thing) === null,
-    limited: ({ assetId }) => {
-      const item = items.get(assetId);
+    off: (thing) => itemOf(thing) !== undefined && costs(thing) === null,
+    limited: (thing) => {
+      const item = itemOf(thing);
       return item !== undefined && isLimited(item);
     },
   };
@@ -114,17 +118,17 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
         h(
           'a',
           { class: 'rn-tile', href: thing.href, title: thing.assetName },
-          picture(api.thumbnails.get('Asset', thing.assetId)),
+          picture(api.thumbnails.get(thing.type === 'Bundle' ? 'BundleThumbnail' : 'Asset', thing.assetId)),
           h('span', { class: 'rn-tile-name' }, thing.assetName),
           numbers,
-          h('small', { title: moment(thing.created) }, t('ownedSince', day(thing.created))),
+          thing.created !== null && h('small', { title: moment(thing.created) }, t('ownedSince', day(thing.created))),
         ),
       );
       made = { entry, numbers };
       tiles.set(thing, made);
     }
     // The price comes later than the rest, and is put into the tile that is there.
-    if (items.has(thing.assetId) && !made.numbers.firstChild) {
+    if (itemOf(thing) && !made.numbers.firstChild) {
       const price = costs(thing);
       made.numbers.append(price === null ? t('offSale') : price === 0 ? t('free') : robux(price));
     }
@@ -177,6 +181,7 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
     if (!open) return;
     if (things.length === 0) return;
     const found = things.filter((thing) => fits[state](thing) && thing.assetName.toLowerCase().includes(text));
+    const earliest = Math.min(...things.map(({ created }) => created ?? Number.POSITIVE_INFINITY));
     const buyable = things.map(costs).filter((price) => price !== null);
     fill(
       numbers,
@@ -185,10 +190,7 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
         priceFact(t('outfitTotal'), () => robux(buyable.reduce((sum, price) => sum + price, 0))),
         priceFact(t('canBeBought'), () => full(buyable.length)),
         priceFact(t('limitedItems'), () => full(things.filter(fits.limited).length)),
-        {
-          label: t('firstItem'),
-          value: day(things.reduce((least, { created }) => Math.min(least, created), Number.POSITIVE_INFINITY)),
-        },
+        Number.isFinite(earliest) ? { label: t('firstItem'), value: day(earliest) } : null,
       ),
     );
     const fitting = new Set(found);
@@ -233,18 +235,20 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
       try {
         const all = await api.users.shelves(id, signal);
         // Roblox can name one kind in two places. Reading it twice would count everything in it twice.
-        const shelves = [...new Map(all.map((shelf) => [shelf.id, shelf])).values()].filter(
-          (shelf) => !FOR_CREATORS.has(shelf.id),
+        const shelves = [...new Map(all.map((shelf) => [`${shelf.type} ${shelf.id}`, shelf])).values()].filter(
+          (shelf) => shelf.type === 'Bundle' || !FOR_CREATORS.has(shelf.id),
         );
         // When one kind fails, the others are not asked for further.
         await together(signal, (here) =>
           Promise.all(
-            shelves.map(async ({ id: shelf, group, name }) => {
+            shelves.map(async (shelf) => {
+              const { group, name } = shelf;
+              const folder = shelf.type === 'Bundle' ? 'bundles' : 'catalog';
               const { data, complete: whole } = await api.users.inventory(id, shelf, PAGES, here);
               complete &&= whole;
               things = [
                 ...things,
-                ...data.map((entry) => ({ ...entry, href: `/catalog/${entry.assetId}/item`, group, kind: name })),
+                ...data.map((entry) => ({ ...entry, href: `/${folder}/${entry.assetId}/item`, group, kind: name })),
               ];
               draw();
             }),
@@ -255,14 +259,9 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
           return;
         }
         // Prices make it better, but are not worth failing for.
-        const wanted = [...new Set(things.map(({ assetId }) => assetId))];
-        const found = await api.items
-          .many(
-            wanted.map((assetId) => ({ id: assetId, type: 'Asset' as const })),
-            signal,
-          )
-          .catch(() => []);
-        for (const item of found) items.set(item.id, item);
+        const wanted = [...new Map(things.map(({ assetId, type }) => [`${type} ${assetId}`, { id: assetId, type }])).values()];
+        const found = await api.items.many(wanted, signal).catch(() => []);
+        for (const item of found) items.set(`${item.itemType} ${item.id}`, item);
         priced = true;
         draw();
       } catch (error) {

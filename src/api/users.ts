@@ -2,6 +2,7 @@ import { Batch } from '../core/batch.ts';
 import type { Http } from '../core/http.ts';
 import type { Present } from '../core/online.ts';
 import { arr, bool, date, type Infer, id, map, num, obj, or, record, some, str } from '../core/schema.ts';
+import type { ItemType } from './items.ts';
 import { allPages, HOUR, MINUTE, pageOf, url } from './shared.ts';
 
 const user = obj({ id, name: str, displayName: str, created: date, isBanned: or(bool, false) });
@@ -28,14 +29,15 @@ export type Collectible = Infer<typeof collectible>;
 export type Worn = Infer<typeof worn>;
 
 /**
- * The person who is signed in, from the tag that Roblox puts in the head of
- * every page. Features start before that is read, so ask only once there is a body.
+ * The person who is signed in. Roblox puts that into a tag in the head of every
+ * page, or, on pages that it has rebuilt, on the page itself. Features start
+ * before the head is read, so ask only once there is a body.
  */
 export function currentUser(): number | null {
-  // Pages that Roblox has rebuilt do not have the tag, but your name in the header still leads to your profile.
   const link = () => document.querySelector<HTMLAnchorElement>('#header .age-bracket-label a[href*="/users/"]')?.pathname;
   const tag = document.querySelector('meta[name="user-data"]');
-  const value = Number(tag ? tag.getAttribute('data-userid') : /^\/users\/(\d+)\/profile/.exec(link() ?? '')?.[1]);
+  const named = () => document.documentElement.dataset['user'] ?? /^\/users\/(\d+)\/profile/.exec(link() ?? '')?.[1];
+  const value = Number(tag ? tag.getAttribute('data-userid') : named());
   return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
@@ -56,9 +58,16 @@ export interface Shelf {
   /** What it belongs to, such as "Accessories". */
   group: string;
   name: string;
+  /** Heads and bodies are sold as bundles, and Roblox has another list for those. */
+  type: ItemType;
 }
 
-export type Owned = Infer<typeof owned>;
+/** A thing in an inventory. */
+export interface Owned extends Omit<Infer<typeof owned>, 'created'> {
+  type: ItemType;
+  /** Since when, which Roblox does not say about bundles. */
+  created: number | null;
+}
 
 /** Places, badges and passes have lists of their own on Roblox. */
 const ELSEWHERE = new Set([9, 21, 34]);
@@ -224,22 +233,40 @@ export function users(http: Http) {
       const { categories } = await http.get(url('inventory', `/v1/users/${userId}/categories`), shape, { ttl: HOUR, signal });
       return categories.flatMap(({ displayName, items }) =>
         items
-          .filter((item) => item.type === 'AssetType' && !ELSEWHERE.has(item.id))
-          .map((item) => ({ id: item.id, group: displayName, name: item.displayName })),
+          .filter((item) => item.type === 'Bundle' || (item.type === 'AssetType' && !ELSEWHERE.has(item.id)))
+          .map((item) => ({
+            id: item.id,
+            group: displayName,
+            name: item.displayName,
+            type: item.type === 'Bundle' ? 'Bundle' : 'Asset',
+          })),
       );
     },
 
     /** Everything of one kind that somebody has, the newest first. */
-    inventory: (userId: number, shelfId: number, pages: number, signal?: AbortSignal) =>
-      allPages(
-        (cursor) =>
-          http.get(
-            url('inventory', `/v2/users/${userId}/inventory/${shelfId}`, { limit: 100, sortOrder: 'Desc', cursor }),
-            pageOf(owned),
-            { ttl: 5 * MINUTE, signal },
-          ),
+    async inventory(
+      userId: number,
+      { id: shelfId, type }: Pick<Shelf, 'id' | 'type'>,
+      pages: number,
+      signal?: AbortSignal,
+    ): Promise<{ data: Owned[]; complete: boolean }> {
+      const query = { limit: 100, sortOrder: 'Desc' };
+      const how = { ttl: 5 * MINUTE, signal };
+      if (type === 'Bundle') {
+        const address = `/v1/users/${userId}/bundles/${shelfId}`;
+        const { data, complete } = await allPages(
+          (cursor) => http.get(url('catalog', address, { ...query, cursor }), pageOf(obj({ id, name: str })), how),
+          pages,
+        );
+        return { data: data.map((bundle) => ({ assetId: bundle.id, assetName: bundle.name, created: null, type })), complete };
+      }
+      const address = `/v2/users/${userId}/inventory/${shelfId}`;
+      const { data, complete } = await allPages(
+        (cursor) => http.get(url('inventory', address, { ...query, cursor }), pageOf(owned), how),
         pages,
-      ),
+      );
+      return { data: data.map((entry) => ({ ...entry, type })), complete };
+    },
 
     /** Minutes that this person played each experience in the last seven days, as Roblox counts them. */
     async week(signal?: AbortSignal): Promise<Map<number, number>> {

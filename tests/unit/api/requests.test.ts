@@ -186,7 +186,13 @@ const READS: [name: string, address: string, keptFor: number, ask: Ask][] = [
     'one list of an inventory',
     'https://inventory.roblox.com/v2/users/5/inventory/8?limit=100&sortOrder=Desc',
     5 * MINUTE,
-    (api, signal) => api.users.inventory(5, 8, 1, signal),
+    (api, signal) => api.users.inventory(5, { id: 8, type: 'Asset' }, 1, signal),
+  ],
+  [
+    'one list of bundles in an inventory',
+    'https://catalog.roblox.com/v1/users/5/bundles/4?limit=100&sortOrder=Desc',
+    5 * MINUTE,
+    (api, signal) => api.users.inventory(5, { id: 4, type: 'Bundle' }, 1, signal),
   ],
   ['one badge', 'https://badges.roblox.com/v1/badges/3', MINUTE, (api, signal) => api.experiences.badge(3, signal)],
   [

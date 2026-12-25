@@ -3,6 +3,7 @@ import { h } from '../../core/dom.ts';
 import { t } from '../../core/i18n.ts';
 import { markRoot } from '../../core/root.ts';
 import type { Run } from '../../core/runtime.ts';
+import { footerParts } from '../../core/skeleton.ts';
 import { button } from '../../ui/controls.ts';
 import { slide } from '../../ui/motion.ts';
 
@@ -25,8 +26,7 @@ function parts(): Element[] {
   const main = document.querySelector('#container-main');
   // This list stays in place while the page scrolls, which it only can while nothing around it moves.
   const list = main?.querySelector('.groups-list-sidebar');
-  const footer = document.querySelectorAll('#footer-container > *');
-  return [...(main ? (list ? around(list, main) : [main]) : []), ...footer];
+  return [...(main ? (list ? around(list, main) : [main]) : []), ...footerParts()];
 }
 
 /**

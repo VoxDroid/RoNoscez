@@ -14,6 +14,8 @@ export const tradeSearch: Run<'tradeSearch'> = async ({ signal, each, place, fir
   const rows = () => [...list.querySelectorAll('.trade-row')];
   const status = h('p', { class: 'rn-note', role: 'status' });
   const sift = () => {
+    // Another tab can be empty. Then there is nothing to find in it.
+    bar.hidden = rows().length === 0;
     let found = 0;
     for (const row of rows()) {
       const fits = (row.querySelector('.text-lead') ?? row).textContent.toLowerCase().includes(text);
@@ -31,11 +33,11 @@ export const tradeSearch: Run<'tradeSearch'> = async ({ signal, each, place, fir
   const heading = document.querySelector('.trades-header');
   if (heading) tradeBar(place, heading, bar);
   else place(bar, 'before', list);
-  each('#trade-row-scroll-container .trade-row', () => {
-    bar.hidden = false;
-    if (text) sift();
-  });
+  each('#trade-row-scroll-container .trade-row', sift);
+  const tabs = new MutationObserver(sift);
+  tabs.observe(list, { childList: true, subtree: true });
   signal.addEventListener('abort', () => {
+    tabs.disconnect();
     for (const row of rows()) row.removeAttribute(OUT);
   });
 };

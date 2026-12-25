@@ -23,7 +23,7 @@ export const pins: Run<'pins'> = async ({ api, vault, page, signal, place, first
         const share = rating(votes);
         fill(
           numbers,
-          share !== null && h('span', { title: t('rating') }, icon('check', 14), percent(share)),
+          share !== null && h('span', { title: t('rating') }, icon('like', 14), percent(share)),
           details && h('span', { title: t('playing') }, icon('users', 14), short(details.playing)),
           details &&
             Date.now() - details.updated < NEWS &&

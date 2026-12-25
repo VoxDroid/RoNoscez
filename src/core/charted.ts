@@ -92,6 +92,8 @@ const plain = (text: string) =>
 /** Everything that fits, as far as the charts can tell. `genres` can be left out, to count what is in each. */
 export function fitting(list: readonly Found[], looking: Wish, withGenres = true): Found[] {
   const words = plain(looking.text).split(' ').filter(Boolean);
+  // Somebody can look for a sign, such as an emoji, that names are otherwise compared without.
+  const sign = words.length === 0 ? looking.text.trim() : '';
   const [from, to] = LIMITS[looking.players];
   const least = looking.rating === 'any' ? 0 : Number(looking.rating) / 100;
   return list.filter(
@@ -102,6 +104,7 @@ export function fitting(list: readonly Found[], looking: Wish, withGenres = true
       (!looking.maturity || maturity === looking.maturity) &&
       (!withGenres || looking.genres.length === 0 || looking.genres.includes(genre)) &&
       // Who types "obby" also means the ones that are only called so by their genre.
+      name.includes(sign) &&
       words.every((word) => plain(`${name} ${genre}`).includes(word)),
   );
 }
