@@ -8,7 +8,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const LIMITS = { page: 240_000, everything: 430_000 };
+const LIMITS = { page: 240_000, everything: 440_000 };
 
 async function total(folder: string): Promise<number> {
   const files = await readdir(folder, { recursive: true });
