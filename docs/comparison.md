@@ -103,7 +103,7 @@ What a visit costs, signed out, with the settings that each extension starts wit
 Every number is the median of five visits with a new browser profile, taken in
 turns on 25 December 2026 with Chromium on Windows. "Busy" is the work of the page
 on its main thread in the first eight seconds, Roblox's own work included.
-RoNoscez was a little smaller then: 156 kB on a page.
+RoNoscez was smaller then, 156 kB on a page, and has not been measured again since.
 
 | Page          | Extension |     Busy | Memory | Requests |
 | ------------- | --------- | -------: | -----: | -------: |
@@ -143,13 +143,13 @@ On 11 December 2026 Roblox
 [reminded](https://devforum.roblox.com/t/a-reminder-about-third-party-apps-launchers-and-extensions/5027773)
 makers of extensions of its Terms of Use. How RoNoscez relates to them:
 
-| Not allowed                                                | RoNoscez                                                                                                                                                     |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Blocking ads or analytics                                  | Blocks nothing. Paid placements cannot be hidden, not even by hiding an experience or a row on Home.                                                         |
-| Spoofing device or system signals                          | Changes no request.                                                                                                                                          |
-| Harvesting credentials or data around the privacy controls | Has no permission to read cookies, and shows only what Roblox shows you.                                                                                     |
-| Automating or running several clients                      | Joins a server only when you press a button.                                                                                                                 |
-| Replacing parts of the app, such as themes                 | Does not touch the app. **Colors changes the look of the website**, which the text does not mention. That is a grey area, so it is off until you turn it on. |
+| Not allowed                                                | RoNoscez                                                                                                                                                       |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Blocking ads or analytics                                  | Blocks nothing. Paid placements cannot be hidden, not even by hiding an experience or a row on Home.                                                           |
+| Spoofing device or system signals                          | Changes no request itself. In the avatar editor it lets Roblox's own editor keep up to ten accessories on, which that editor then saves. It can be turned off. |
+| Harvesting credentials or data around the privacy controls | Has no permission to read cookies, and shows only what Roblox shows you.                                                                                       |
+| Automating or running several clients                      | Joins a server only when you press a button.                                                                                                                   |
+| Replacing parts of the app, such as themes                 | Does not touch the app. **Colors changes the look of the website**, which the text does not mention. That is a grey area, so it is off until you turn it on.   |
 
 Two honest remarks. Roblox names OAuth and Open Cloud as the supported ways to
 read user data; like every extension in this list, RoNoscez reads the same web

@@ -11,15 +11,7 @@
 3. Go through the list below.
 4. Upload `dist/ronoscez-chrome.zip` and `dist/ronoscez-firefox.zip`.
 
-The Firefox store asks for the source of minified code. Send this repository
-without `node_modules`; `pnpm install --frozen-lockfile && pnpm run package`
-makes the same files.
-
-For the privacy questions of both stores: no data is collected. `storage` keeps
-settings, pins, notes and history in the browser. `alarms` and the optional access
-to `friends.roblox.com` are for _Also look while Roblox is closed_, which is off
-until somebody turns it on. Access to `www.roblox.com` is
-needed to add to its pages.
+The texts, pictures and answers for the stores are in [store.md](store.md).
 
 ## By hand, signed in
 

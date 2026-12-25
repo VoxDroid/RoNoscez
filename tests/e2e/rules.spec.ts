@@ -66,6 +66,39 @@ test('streamer mode covers names, balance and messages in the middle of a page t
   await expect(money.locator('.balance-label')).toHaveCSS('filter', covered);
   const messages = await visit('/my/messages', newShell('<h1>Messages</h1><div class="private-message-row">A secret</div>'));
   await expect(messages.locator('.private-message-row')).toHaveCSS('filter', covered);
+
+  // What a stream would show of everybody else, and of where somebody signed in.
+  const more = await visit(
+    '/trades',
+    shell(
+      `<div class="trade-row-details"><b class="text-lead">Friend</b></div>
+      <div class="trades-header-nowrap">Trade with <b class="paired-name">Friend</b></div>
+      <button class="friend-tile-dropdown-button">Chat with Friend</button>
+      <div id="settings-container"><div class="tab-pane" id="security">Signed in from a city</div>
+        <div class="tab-pane" id="info"><div class="setting-section"><div class="container-header">Personal</div><div id="day">A day</div></div></div></div>
+      <div class="rn rn-notes" id="none">Add a note</div><div class="rn rn-notes rn-open" id="note"><textarea></textarea></div>
+      <div id="chat-container"><div class="react-chat-root" style="position:fixed;bottom:0">Chat</div></div>`,
+      { user: 7 },
+    ),
+  );
+  for (const name of [
+    '.text-lead',
+    '.paired-name',
+    '.friend-tile-dropdown-button',
+    '#security',
+    '#day',
+    '#note',
+    '.react-chat-root',
+  ])
+    await expect(more.locator(name)).toHaveCSS('filter', covered);
+  for (const name of ['.container-header', '#info', '#none']) await expect(more.locator(name)).toHaveCSS('filter', 'none');
+  // The chat stays at the bottom of the window.
+  expect(
+    await more.locator('.react-chat-root').evaluate((chat) => Math.round(innerHeight - chat.getBoundingClientRect().bottom)),
+  ).toBe(0);
+  // Nobody writes a note without seeing it.
+  await more.locator('#note textarea').focus();
+  await expect(more.locator('#note')).toHaveCSS('filter', 'none');
 });
 
 test('colours change what Roblox itself uses, and only while the feature is on', async ({ visit, store }) => {

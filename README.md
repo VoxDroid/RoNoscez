@@ -15,7 +15,7 @@ adds a better server list, badge dates, price history, quick search and
 - **Safe for your account.** It only reads. The one thing that you can change with
   it is what your avatar wears, and Roblox's own editor saves that. It cannot buy,
   trade, send or unfriend.
-- **Fast.** One script of about 230 kB and no framework. The only thing it repeats
+- **Fast.** About 240 kB on a page and no framework. The only thing it repeats
   is one small question every two minutes: which friends are online.
 - **Native.** It uses Roblox's own colors, sizes and wording, in light and dark.
 - **Free.** All of it, with public code.
@@ -52,21 +52,23 @@ Every feature has its own switch. [The complete list](docs/features.md).
 
 ## Install
 
-RoNoscez is not in the stores yet. Until then, you need
-[Node.js](https://nodejs.org) 22.18 or later:
+RoNoscez is not in the stores yet. Until then, take `ronoscez-chrome.zip` or
+`ronoscez-firefox.zip` from the
+[latest release](https://github.com/VoxDroid/RoNoscez/releases/latest) and unpack it. Or build
+it yourself, with [Node.js](https://nodejs.org) 22.18 or later:
 
 ```sh
 git clone https://github.com/VoxDroid/RoNoscez.git
 cd RoNoscez
-corepack enable
-pnpm install
-pnpm build
+npx pnpm@10.30.1 install
+npx pnpm@10.30.1 build
 ```
 
-- **Chrome, Edge, Brave, Opera** (123 or later): open `chrome://extensions`, turn
-  on _Developer mode_, choose _Load unpacked_ and select the folder `dist/chrome`.
+- **Chrome, Edge, Brave, Opera** (built on Chromium 123 or later): open `chrome://extensions`, turn
+  on _Developer mode_, choose _Load unpacked_ and select the unpacked folder, or `dist/chrome`.
 - **Firefox** (147 or later): open `about:debugging#/runtime/this-firefox`, choose
-  _Load Temporary Add-on_ and select `dist/firefox/manifest.json`. Firefox removes
+  _Load Temporary Add-on_ and select `manifest.json` in the unpacked folder, or in
+  `dist/firefox`. Firefox removes
   it when it closes.
 
 Turn off other Roblox extensions that change the same pages, or you may see

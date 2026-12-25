@@ -1,7 +1,7 @@
 # Architecture
 
 RoNoscez is TypeScript without a framework and without runtime dependencies. A
-page of Roblox loads one script, one stylesheet and a bridge of about 3 kB.
+page of Roblox loads one script, one stylesheet and a bridge of about 4 kB.
 
 ```mermaid
 flowchart LR
@@ -59,8 +59,8 @@ flowchart LR
 
 Roblox changes pages without loading them again. The
 [router](../src/core/router.ts) listens to the browser's Navigation API, so
-no function of the page is replaced and nothing has to look at the address again
-and again.
+no function of the page has to be replaced for that, and nothing has to look at the
+address again and again.
 
 ## Staying in the page
 

@@ -18,8 +18,8 @@ In your browser, in the extension's own storage. Websites cannot open it:
 | Private notes                                                            | when you write them                                                                 |
 | The last servers you joined through RoNoscez                             | when you join; can be turned off                                                    |
 | The last items you looked at                                             | when you open an item; can be turned off                                            |
-| When a friend was last online, and in which experience                   | while Roblox is open, or always if you choose that; _Last online_ can be turned off |
-| What you bought, and for how much                                        | only if you press _Add it all up_ in _Lifetime spending_                            |
+| When a friend was last online, and in which experience, and your user ID | while Roblox is open, or always if you choose that; _Last online_ can be turned off |
+| What you bought or sent, for how much, and to whom, and your user ID     | only if you press _Add it all up_ in _Lifetime spending_                            |
 | Your friends list, and who joined or left it                             | only if you turn on _Friend changes_                                                |
 
 One thing is kept elsewhere: what you are looking for in _Find in Charts_ stays in the
@@ -30,7 +30,8 @@ On the settings page, _Your data_ shows most of it and deletes all of it. Removi
 the extension deletes it too. A backup file is written only when you ask for it. It
 contains everything in this table, for every Roblox account that was used in this browser.
 
-In a private window, RoNoscez does not add to the servers, the items, your
+In Firefox, RoNoscez does not run in private windows. In a private window of another
+browser, it does not add to the servers, the items, your
 spending, the friends list or the times friends were online. What you choose or write yourself is saved there too.
 
 If several people use the same browser profile, they share this data. Only the
@@ -83,4 +84,25 @@ used Roblox there last, until that person signs out.
 | Read and change `www.roblox.com`     | to add to its pages                                                                                                                         |
 | Read and change `friends.roblox.com` | only for _Also look while Roblox is closed_. Your browser asks you when you turn it on for the first time, and turning it off gives it back |
 
-It cannot read your cookies or password, see other websites, or change requests.
+It cannot see other websites, change requests or open the cookies of your browser.
+Like every extension that adds to a website, it could read what is on the pages of
+www.roblox.com, also on the one where you sign in. It does not read your password.
+The one secret that it takes from a page is the token that Roblox asks for with some
+questions, and that goes back to Roblox only.
+
+## In the words of the stores
+
+What RoNoscez learns from pages and services of Roblox is used only for the features
+that you see. That use complies with the
+[Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/),
+including the Limited Use requirements. The same goes for Microsoft Edge and every
+other browser. Nothing is sold, passed on, or used for ads or to judge anybody, and
+no person can read it but you.
+
+RoNoscez does not ask how old anybody is and learns nothing about children that it
+could pass on.
+
+## Questions
+
+Ask them on [GitHub](https://github.com/VoxDroid/RoNoscez/issues). Do not write
+anything private there.

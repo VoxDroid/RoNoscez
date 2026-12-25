@@ -17,8 +17,8 @@ html {
   background: light-dark(#dcd7e8, #14121a);
 }
 
-/* Dusk: the colors of RoNoscez with the light turned down. */
-body.rn {
+/* Dusk: the colors of RoNoscez with the light turned down. Also for what lies on top of the page. */
+:is(body, dialog, .rn-toast).rn {
   --rn-field: light-dark(#dcd7e8, #14121a);
   --rn-page: light-dark(#f1eff4, #1e1b25);
   --rn-raised: light-dark(#faf9fb, #292532);
@@ -35,6 +35,9 @@ body.rn {
   --rn-saffron: #ecb84f;
   --rn-pupil: #231b45;
   --display: Gabarito, Figtree, sans-serif;
+}
+
+body.rn {
   --top: 76px;
 
   display: grid;
@@ -540,6 +543,94 @@ main > .rn-empty {
 
   .rn .setting {
     padding: 12px 14px;
+  }
+}
+
+/* Right after installing. A leaf, with the eye that everything here is about. */
+.rn.welcome {
+  display: none;
+  grid-template-columns: 250px minmax(0, 1fr);
+  box-sizing: border-box;
+  width: min(760px, 100vw - 32px);
+  max-width: none;
+  padding: 0;
+  overflow: hidden auto;
+  border: 0;
+  border-radius: 72px 0;
+  background: var(--rn-raised);
+}
+
+.rn.welcome[open] {
+  display: grid;
+  animation: rn-appear 200ms var(--rn-ease);
+}
+
+.rn.welcome::backdrop {
+  background: light-dark(rgb(43 39 53 / 45%), rgb(0 0 0 / 60%));
+}
+
+.welcome-eye {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: light-dark(#d5cdec, #3d3560);
+}
+
+/* It looks around the corner, as on the page of what is kept. */
+.welcome-eye > .rn-eye {
+  margin-left: -70px;
+}
+
+.welcome-words {
+  padding: 36px 44px 32px 40px;
+}
+
+.rn .welcome-words h2 {
+  margin-bottom: 16px;
+  color: var(--rn-text);
+  font: 700 38px / 1 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.rn .welcome-words p {
+  margin-bottom: 12px;
+  color: var(--rn-soft);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.welcome-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 24px 0 18px;
+}
+
+.rn .welcome-choice > .rn-button {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 16px 0;
+  font-size: 15px;
+}
+
+.rn .welcome-words > a {
+  color: var(--rn-faint);
+  font-size: 14px;
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .rn.welcome {
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 48px 0;
+  }
+
+  .welcome-eye {
+    display: none;
+  }
+
+  .welcome-words {
+    padding: 32px 26px 28px;
   }
 }
 

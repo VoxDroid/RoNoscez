@@ -2065,11 +2065,16 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .friend-presence-info,
     .avatar-card-caption,
     #settings-container .setting-section > div:not(.container-header),
+    #settings-container .tab-pane:not(:has(.setting-section)),
+    .trade-row-details .text-lead,
+    .trades-header-nowrap .paired-name,
+    .friend-tile-dropdown-button,
     .rn-peek-person,
-    .rn-notes,
+    .rn-notes.rn-open:not(:focus-within),
     .rn-friends-playing .rn-faces > span:last-child,
     .rn-friend-changes .rn-row-text,
-    .rn-person .rn-row-text
+    .rn-person .rn-row-text,
+    .rn-entry .rn-row-text
   ):not(:hover),
 [data-rn-streamer~="alerts"]
   :is(
@@ -2078,7 +2083,6 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .message-summary,
     .private-message-row,
     .notification-content-list,
-    #chat-container,
     .react-chat-root
   ):not(:hover) {
   filter: blur(9px) !important;

@@ -3,7 +3,8 @@ import { h } from '../core/dom.ts';
 import { t } from '../core/i18n.ts';
 import type { Settings } from '../core/settings.ts';
 import { button } from '../ui/controls.ts';
-import { openDialog, toast } from '../ui/overlays.ts';
+import { eye } from '../ui/eye.ts';
+import { showModal, toast } from '../ui/overlays.ts';
 
 export const SOURCE = 'https://github.com/VoxDroid/RoNoscez';
 export const PRIVACY = `${SOURCE}/blob/main/PRIVACY.md`;
@@ -23,16 +24,20 @@ export function welcome(settings: Settings, redraw: () => Promise<void>): void {
     await redraw();
     toast(t('welcomeRefused'));
   };
-  const dialog = openDialog(
-    t('welcome'),
-    [
-      h('p', { class: 'rn-lead' }, t('welcomeReads')),
-      h('p', { class: 'rn-lead' }, t('welcomeKeeps')),
-      h('p', {}, h('a', { href: PRIVACY, target: '_blank', rel: 'noopener' }, t('privacyPolicy'))),
+  const dialog = h(
+    'dialog',
+    { class: 'rn welcome', 'aria-labelledby': 'welcome' },
+    h('div', { class: 'welcome-eye' }, eye(2, 220)),
+    h(
+      'div',
+      { class: 'welcome-words' },
+      h('h2', { id: 'welcome' }, t('welcome')),
+      h('p', {}, t('welcomeReads')),
+      h('p', {}, t('welcomeKeeps')),
       h(
         'div',
-        { class: 'rn-toolbar' },
-        button({ label: t('welcomeYes'), kind: 'primary', onClick: () => dialog.close() }),
+        { class: 'welcome-choice' },
+        button({ label: t('welcomeYes'), kind: 'bright', onClick: () => dialog.close() }),
         button({
           label: t('welcomeNo'),
           onClick: () => {
@@ -41,7 +46,8 @@ export function welcome(settings: Settings, redraw: () => Promise<void>): void {
           },
         }),
       ),
-    ],
-    new AbortController().signal,
+      h('a', { href: PRIVACY, target: '_blank', rel: 'noopener' }, t('privacyPolicy')),
+    ),
   );
+  showModal(dialog, new AbortController().signal);
 }

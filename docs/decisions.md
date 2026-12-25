@@ -61,7 +61,9 @@ accessories sit in one function of Roblox, and at first RoNoscez went around the
 with a window of its own. That was clumsy: two editors for one avatar, and the
 one of Roblox took off what the other had put on. So now
 [`editor.ts`](../src/editor.ts) adds to the answer of that one function what it
-left out, up to ten accessories. It sends nothing itself and stores nothing, and
+left out, up to ten accessories. To reach it before Roblox uses it, the script wraps
+`Object.defineProperty` on that page, also while the feature is off, and then passes
+everything on unchanged. It sends nothing itself and stores nothing, and
 with anything unexpected the answer stays that of Roblox. Outfits are left as they
 are, because they are meant to replace what is on.
 

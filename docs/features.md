@@ -137,8 +137,9 @@ followed from server to server.
 
 ## Your data
 
-The settings page lists everything that is saved and lets you remove single
-entries, save it all to a file, load it again, or delete everything. Loading and
+The settings page lists your pins, hidden experiences and notes, each with a way to
+remove it, and says how much there is of everything that RoNoscez notes by itself.
+You can save it all to a file, load it again, or delete everything. Loading and
 deleting ask for a second press. In the small window of the toolbar, loading a
 file opens the full settings page, because browsers close that window as soon as
 you choose a file.

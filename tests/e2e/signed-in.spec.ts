@@ -252,7 +252,10 @@ test('an old tab says that it cannot save any more after the extension was updat
   await worker.evaluate(() => chrome.runtime.reload()).catch(() => undefined);
   await page.waitForTimeout(1000);
   await page.keyboard.type('too late');
-  await expect(page.locator('.rn-toast')).toContainText('could not be saved');
+  await expect(page.locator('.rn-toast')).toContainText('RoNoscez was updated');
+  // What was written is nowhere else, so it stays on the screen.
+  await page.waitForTimeout(1000);
+  await expect(page.locator('.rn-notes')).toBeVisible();
 });
 
 const card = (id: number) =>
@@ -442,6 +445,10 @@ test('spending is added up only when asked', async ({ visit, complaints }) => {
   await expect(lines).toHaveCount(2);
   await page.locator('.rn-share', { hasText: 'Kite Island' }).click();
   await expect(lines).toHaveCount(1);
+  // The tools above the list go on a second line instead of out of a narrow window.
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1360, height: 900 });
   // The next time it is simply there.
   const before = asked;
   await page.reload();

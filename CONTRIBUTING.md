@@ -11,7 +11,7 @@ with `[RoNoscez]` in the browser console help a lot. Never post your
 ## Setting up
 
 ```sh
-corepack enable
+npm install --global pnpm@10.30.1
 pnpm install
 pnpm dev      # builds again after every change
 ```

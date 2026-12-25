@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FEATURE_IDS, type FeatureId } from '../../../src/catalog.ts';
 import type { Context } from '../../../src/core/runtime.ts';
-import { $, page } from '../../support/feature.ts';
+import { $, $$, page } from '../../support/feature.ts';
 import { FakeRoblox, status } from '../../support/roblox.ts';
 
 type Fake = (context: Context<FeatureId>) => void | Promise<void>;
@@ -83,8 +83,15 @@ describe('the content script', () => {
       },
     });
     await vi.waitFor(() => expect(save()).toBeDefined());
+    // Words that somebody is writing are nowhere else, so everything stays until they are done.
+    page('<div class="rn"><textarea></textarea></div>');
+    $('textarea').focus();
     orphan();
     vi.spyOn(chrome.storage.local, 'set').mockImplementation(() => Promise.reject(new Error('Extension context invalidated.')));
+    act(save);
+    await vi.waitFor(() => expect($$('.rn-toast')).toHaveLength(1));
+    expect(stop).not.toHaveBeenCalled();
+    $('textarea').blur();
     act(save);
     await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
     expect($('.rn-toast').textContent).toBe('RoNoscez was updated or turned off. Load this page again to go on with it.');

@@ -19,14 +19,15 @@ async function start(): Promise<void> {
   /**
    * After an update, or when it is turned off, the script in an open page goes
    * on without its extension: it can save and look up nothing any more. Then it
-   * tidies up after itself, says so once, and leaves.
+   * says so once, tidies up after itself and leaves, but not while somebody
+   * is writing: those words are nowhere else.
    */
+  let told = false;
   const orphaned = () => {
     if (chrome.runtime?.id) return false;
-    if (!signal.aborted) {
-      life.abort();
-      toast(updated, 'refresh');
-    }
+    if (!told) toast(updated, 'refresh');
+    told = true;
+    if (!document.activeElement?.closest('.rn')) life.abort();
     return true;
   };
   const vault = createVault(chrome.storage.local, {

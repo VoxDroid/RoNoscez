@@ -40,7 +40,7 @@ test('a backup brings everything back after deleting it', async ({ settings, sto
   expect(await stored('pins')).toHaveLength(1);
   await settings.waitForTimeout(600);
   await settings.getByRole('button', { name: 'Press again to delete' }).click();
-  await expect(settings.getByRole('status')).toHaveText('Everything is deleted');
+  await expect(settings.locator('.rn-live')).toHaveText('Everything is deleted');
   expect(await stored('pins')).toBeUndefined();
 
   const load = async (buffer: Buffer) => {
@@ -50,7 +50,7 @@ test('a backup brings everything back after deleting it', async ({ settings, sto
     await (await choosing).setFiles({ name: 'backup.json', mimeType: 'application/json', buffer });
   };
   await load(Buffer.from('not a backup'));
-  await expect(settings.getByRole('status')).toContainText('not');
+  await expect(settings.locator('.rn-live')).toContainText('not');
   expect(await stored('pins')).toBeUndefined();
   await load(backup);
   await expect.poll(() => stored('note:profile:5')).toBe('hi');
@@ -64,4 +64,33 @@ test('nothing sticks out of the toolbar window', async ({ settings }) => {
     await link.click();
     expect(await settings.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(420);
   }
+});
+
+test('right after installing it says what it keeps, and takes a no', async ({ context, worker, stored }) => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${new URL(worker.url()).host}/options.html?welcome`);
+  const dialog = page.getByRole('dialog', { name: 'Before you start' });
+  await expect(dialog).toBeVisible();
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  }
+  await dialog.getByRole('button', { name: 'Do not keep these' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(async () => ((await stored('settings')) as { lastOnline?: unknown })?.lastOnline).toEqual({ on: false });
+});
+
+test('nothing sticks out of a narrow window, and a contrast theme still shows which switch is on', async ({ settings }) => {
+  for (const width of [390, 320]) {
+    await settings.setViewportSize({ width, height: 700 });
+    expect(await settings.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await settings.setViewportSize({ width: 1280, height: 800 });
+  await settings.emulateMedia({ forcedColors: 'active' });
+  const outline = (at: number) =>
+    settings
+      .getByRole('switch')
+      .nth(at)
+      .evaluate((element) => getComputedStyle(element).boxShadow);
+  expect(await outline(0)).not.toBe('none');
 });
