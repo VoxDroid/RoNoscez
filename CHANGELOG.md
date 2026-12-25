@@ -15,11 +15,15 @@ follow [Semantic Versioning](https://semver.org).
   German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Malay,
   Norwegian, Polish, Portuguese (Brazil), Romanian, Russian, Spanish, Swedish, Thai,
   Turkish, Ukrainian and Vietnamese.
+- **When something was last on sale, and for how much**, under Roblox's words that it is
+  not for sale, and in the window that opens under the pointer. Limited items also say on
+  which day one was last sold and for how much.
 - From right to left where people read that way. The menu cannot be folded there yet.
 
 ### Fixed
 
 - The better server list takes the place of Roblox's newer one on pages in every language, not only in English.
+- The details of an item no longer say where it is for sale when it is off sale.
 - _Tidy this page_ never offers to hide sponsored parts on pages in another language.
 - The menu of the settings page moves to its own line when it does not fit, whatever the width of the window.
 - Two copies of RoNoscez in one page cannot make it freeze by putting back their own marks for ever.

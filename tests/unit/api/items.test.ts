@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Item, lastPrice, priceOf } from '../../../src/api/items.ts';
+import { type Item, lastOnSale, lastPrice, type Market, priceOf, saleEnd } from '../../../src/api/items.ts';
 import { gone, ISO, MINUTE, setup, TIME } from './harness.ts';
 
 const entry = (change: Partial<Item> = {}) =>
@@ -15,6 +15,29 @@ describe('what something cost before it went off sale', () => {
     ['was never for sale, as a prize', entry({ price: 1 }), null],
   ])('something that %s: %s', (_, item, expected) => {
     expect(lastPrice(item)).toBe(expected);
+  });
+
+  const NEVER = Date.parse('0001-01-01T00:00:00Z');
+  const sale = (offSaleDeadline: number | null) => ({ offSaleDeadline }) as Market;
+  const on = (offSaleDeadline: number | null, change: Partial<Item> = {}) => entry({ offSaleDeadline, ...change });
+
+  it('the end of a sale comes from whoever knows it, and "never" is none', () => {
+    expect(saleEnd(on(5), sale(9))).toBe(5);
+    expect(saleEnd(on(null), sale(9))).toBe(9);
+    expect(saleEnd(on(NEVER), sale(9))).toBe(9);
+    expect(saleEnd(on(NEVER), sale(NEVER))).toBeNull();
+    expect(saleEnd(on(null), null)).toBeNull();
+  });
+
+  it.each([
+    ['is off sale', on(null), sale(TIME), TIME],
+    ['was free', on(null, { price: 0 }), sale(TIME), TIME],
+    ['is back on sale', on(TIME, { isOffSale: false }), null, null],
+    ['was a prize', on(TIME, { price: 1 }), null, null],
+    ['has a sale that ends later', on(Date.now() + 1e9), null, null],
+    ['says nothing about it', on(null), null, null],
+  ])('the last day on sale of something that %s', (_, item, market, expected) => {
+    expect(lastOnSale(item, market)).toBe(expected);
   });
 
   it('a limited item that is sold out costs what an owner asks, even one Robux', () => {
@@ -166,7 +189,7 @@ describe('the sale of an item', () => {
     const { api, asked, roblox } = setup({
       [route]: [
         { collectibleItemId: 'other', sales: 1 },
-        { collectibleItemId: 'abc', sales: 7, quantityLimitPerUser: 2, universeIds: [3, 'x'] },
+        { collectibleItemId: 'abc', sales: 7, quantityLimitPerUser: 2, universeIds: [3, 'x'], offSaleDeadline: ISO },
       ],
     });
     expect(await api.items.market('abc')).toEqual({
@@ -174,6 +197,7 @@ describe('the sale of an item', () => {
       sales: 7,
       quantityLimitPerUser: 2,
       universeIds: [3],
+      offSaleDeadline: TIME,
     });
     expect(asked()).toEqual(['POST https://apis.roblox.com/marketplace-items/v1/items/details']);
     expect(roblox.calls[0]?.body).toEqual({ itemIds: ['abc'] });
@@ -186,6 +210,7 @@ describe('the sale of an item', () => {
       sales: 0,
       quantityLimitPerUser: 0,
       universeIds: [],
+      offSaleDeadline: null,
     });
   });
 

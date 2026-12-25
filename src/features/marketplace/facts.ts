@@ -1,6 +1,6 @@
-import { isLimited, lastPrice, type Market } from '../../api/items.ts';
+import { isLimited, lastOnSale, lastPrice, type Market, type Point, priceOf } from '../../api/items.ts';
 import { fill, h } from '../../core/dom.ts';
-import { ago, full, moment } from '../../core/format.ts';
+import { ago, day, full, moment } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Page } from '../../core/router.ts';
 import type { Run } from '../../core/runtime.ts';
@@ -8,12 +8,15 @@ import { facts, loadInto, panel } from '../../ui/layout.ts';
 import { robux } from '../../ui/robux.ts';
 import { copyable } from '../experiences/facts.ts';
 import { itemPanel } from './panels.ts';
-import { averageFact, saleFacts } from './peek.ts';
+import { averageFact, lastSoldFact, saleFacts } from './peek.ts';
 
 export type ItemPage = Extract<Page, { kind: 'item' }>;
 
 /** Where Roblox puts its own price chart. It is there, but empty, for items without one. */
 export const ITEM_ANCHOR = '#asset-resale-data-container';
+
+/** Where Roblox writes the price, or that there is none. */
+const PRICE_ROW = '.price-row-container .price-container-text';
 
 export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, first }) => {
   const { id, type } = page as ItemPage;
@@ -30,10 +33,23 @@ export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, fi
       let updated: number | null = null;
       let market: Market | null = null;
       let average = 0;
+      let prices: Point[] = [];
+      /** Under Roblox's own words that something is not for sale. */
+      const line = h('p', { class: 'rn rn-last-sale' });
       const made = item.itemCreatedUtc;
       const days = made === null ? 0 : (Date.now() - made) / 86_400_000;
       const before = lastPrice(item);
-      const draw = () =>
+      const price = before === null ? null : before === 0 ? t('free') : robux(before);
+      const draw = () => {
+        const last = lastOnSale(item, market);
+        // With copies of other people for sale, Roblox shows their price there.
+        const said = line.isConnected && priceOf(item) === null;
+        fill(
+          line,
+          said && last !== null && [t('lastOnSale'), ' ', h('time', { title: ago(last) }, day(last))],
+          said && last === null && price !== null && t('lastPrice'),
+          said && price !== null && [last === null ? ' ' : ' · ', price],
+        );
         fill(
           all,
           facts(
@@ -41,9 +57,10 @@ export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, fi
             isLimited(item) && item.price && item.unitsAvailableForConsumption <= 0
               ? { label: t('originalPrice'), value: robux(item.price) }
               : null,
-            before === null ? null : { label: t('lastPrice'), value: before === 0 ? t('free') : robux(before) },
+            price === null || said ? null : { label: t('lastPrice'), value: price },
             averageFact(item, average),
-            ...saleFacts(item, market, true),
+            lastSoldFact(prices),
+            ...saleFacts(item, market, true, said),
             updated === null ? null : { label: t('updated'), value: ago(updated), hint: moment(updated) },
             {
               label: t('favorites'),
@@ -58,6 +75,7 @@ export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, fi
             item.productId === null ? null : { label: t('productId'), value: copyable(item.productId) },
           ),
         );
+      };
       /** The rest is worth less than waiting for it, or failing over it. */
       const add = <T>(asked: Promise<T>, take: (value: T) => void) =>
         void asked.then(
@@ -70,7 +88,8 @@ export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, fi
       draw();
       if (type === 'Asset') add(api.items.updated(id, signal), (value) => (updated = value));
       if (code) add(api.items.market(code, signal), (value) => (market = value));
-      if (code && isLimited(item)) add(api.items.history(code, signal), (value) => (average = value.average));
+      if (code && isLimited(item)) add(api.items.history(code, signal), (value) => ({ average, prices } = value));
+      if (item.isOffSale) add(first(PRICE_ROW), (row) => place(line, 'append', row));
       return all;
     },
   });

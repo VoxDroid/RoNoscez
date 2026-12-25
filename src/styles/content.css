@@ -277,6 +277,22 @@
   background: var(--rn-accent);
 }
 
+/* Under Roblox's own words that something is not for sale. */
+.rn.rn-last-sale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  margin: 4px 0 0;
+  color: var(--rn-soft);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.rn.rn-last-sale:empty {
+  display: none;
+}
+
 /* The panels of an item page share one column, so that they keep their places. */
 .rn-item-panels {
   display: flex;

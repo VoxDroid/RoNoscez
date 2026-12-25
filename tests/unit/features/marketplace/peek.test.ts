@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Item, Market } from '../../../../src/api/items.ts';
-import { averageFact, itemAt, placesOf, saleFacts } from '../../../../src/features/marketplace/peek.ts';
+import { averageFact, itemAt, lastSoldFact, placesOf, saleFacts } from '../../../../src/features/marketplace/peek.ts';
+import type { Fact } from '../../../../src/ui/layout.ts';
 import { PAUSE } from '../../../../src/ui/peek.ts';
 import { $, $$, page, run, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
@@ -81,7 +82,14 @@ describe('where something can be bought', () => {
 describe('what is known about the sale', () => {
   const facts = (entry: Partial<Item>, sales = 0) =>
     saleFacts(
-      { totalQuantity: 0, unitsAvailableForConsumption: 0, offSaleDeadline: null, saleLocationType: '', ...entry } as Item,
+      {
+        totalQuantity: 0,
+        itemRestrictions: [],
+        unitsAvailableForConsumption: 0,
+        offSaleDeadline: null,
+        saleLocationType: '',
+        ...entry,
+      } as unknown as Item,
       sales ? ({ sales, universeIds: [], quantityLimitPerUser: 0 } as unknown as Market) : null,
     ).filter((fact) => fact !== null);
 
@@ -97,9 +105,37 @@ describe('what is known about the sale', () => {
     expect(facts({}, 40)).toEqual([{ label: 'Sold', value: '40', hint: undefined }]);
   });
 
+  it('says where it is for sale only while it is', () => {
+    const where = { saleLocationType: 'ShopOnly', itemRestrictions: [] as string[] };
+    expect(facts(where)).toEqual([{ label: 'For sale', value: 'Only in the Marketplace' }]);
+    expect(facts({ ...where, isOffSale: true })).toEqual([]);
+    expect(facts({ ...where, isOffSale: true, itemRestrictions: ['Limited'] })).toHaveLength(1);
+  });
+
   it('says when it went off sale, and nothing for "never"', () => {
-    expect(facts({ offSaleDeadline: Date.now() - 86_400_000 })).toMatchObject([{ label: 'Went off sale', value: 'yesterday' }]);
+    const yesterday = Date.now() - 86_400_000;
+    expect(facts({ offSaleDeadline: yesterday, isOffSale: true })).toEqual([
+      { label: 'Last on sale', value: 'yesterday', hint: 'Jan 9, 2026' },
+    ]);
     expect(facts({ offSaleDeadline: Date.parse('0001-01-01T00:00:00Z') })).toEqual([]);
+  });
+});
+
+describe('the last time that one was sold', () => {
+  it('is unknown without any sale', () => {
+    expect(lastSoldFact([])).toBeNull();
+    expect(lastSoldFact([{ date: 5, value: 0 }])).toBeNull();
+  });
+
+  it('is the last day in the list, with its price', () => {
+    const fact = lastSoldFact([
+      { date: Date.parse('2025-12-01T00:00:00Z'), value: 900 },
+      { date: Date.parse('2026-01-07T00:00:00Z'), value: 1200 },
+    ]);
+    expect(fact).toMatchObject({ label: 'Last sold', hint: 'Average price on the last day with a sale' });
+    page('<p></p>');
+    $('p').append(...((fact as Fact).value as (Node | string)[]));
+    expect(textOf($('p'))).toBe('Robux 1,200 · Jan 7, 2026');
   });
 });
 
@@ -119,6 +155,20 @@ describe('the average of late', () => {
 });
 
 describe('peeking at items', () => {
+  it('says when something without a limit was last on sale, and for how much', async () => {
+    const market = [{ collectibleItemId: 'abc-123', offSaleDeadline: '2026-01-05T12:00:00Z' }];
+    const entry = { isOffSale: true, itemRestrictions: [], totalQuantity: 0, price: 250, lowestResalePrice: 0 };
+    const { roblox } = await look(entry, { [MARKET]: market });
+    expect(read()).toEqual(expect.arrayContaining(['Last price: Robux 250', 'Last on sale: 5 days ago']));
+    expect(roblox.to(HISTORY)).toEqual([]);
+  });
+
+  it('says when a limited item was last sold', async () => {
+    const sold = { ...SALES, priceDataPoints: [{ value: 4200, date: '2026-01-08T00:00:00Z' }] };
+    await look({}, { [HISTORY]: sold });
+    expect(read()).toContain('Last sold: Robux 4,200 · Jan 8, 2026');
+  });
+
   it('shows what is behind a limited item', async () => {
     const entry = {
       description: 'A very fine hat.',

@@ -249,6 +249,72 @@ describe('item details', () => {
     expect(facts()[0]).toEqual(['Last price', text]);
   });
 
+  describe('under the words of Roblox that it is not for sale', () => {
+    const ROW = '<div class="price-row-container"><div class="price-container-text"><b>Not for sale.</b></div></div>';
+    const OFF = { isOffSale: true, itemRestrictions: [], totalQuantity: 0, lowestResalePrice: 0, price: 250 };
+    const sale = (offSaleDeadline: string | null) => ({ [MARKET]: [{ collectibleItemId: 'abc-123', offSaleDeadline }] });
+    const PAST = sale('2026-01-05T12:00:00Z');
+    const line = () => textOf($('.price-container-text > .rn-last-sale'));
+
+    it('says when it was last on sale and for how much, and not twice', async () => {
+      page(ROW + PAGE);
+      const { errors } = await run('itemFacts', ASSET, routes(PAST, OFF));
+      await vi.waitFor(() => expect(line()).toBe('Last on sale Jan 5, 2026 · Robux 250'));
+      expect($('.rn-last-sale time').getAttribute('title')).toBe('5 days ago');
+      expect(labels()).not.toContain('Last on sale');
+      expect(labels()).not.toContain('Last price');
+      expect(errors).toEqual([]);
+    });
+
+    it.each([
+      ['only the price is known', { price: 250 }, sale(null), 'Last price Robux 250'],
+      ['it was free', { price: 0 }, PAST, 'Last on sale Jan 5, 2026 · Free'],
+      ['only the day is known', { price: null }, PAST, 'Last on sale Jan 5, 2026'],
+      ['all copies of a limited item are gone', { itemRestrictions: ['Limited'] }, PAST, 'Last on sale Jan 5, 2026'],
+    ])('says what there is when %s', async (_, entry, market, text) => {
+      page(ROW + PAGE);
+      await run('itemFacts', ASSET, routes(market, { ...OFF, ...entry }));
+      await vi.waitFor(() => expect(line()).toBe(text));
+    });
+
+    it.each([
+      ['it was a prize and never sold', { price: 1 }, PAST],
+      ['nothing is known', { price: null }, sale('0001-01-01T00:00:00')],
+      ['somebody sells a copy', { itemRestrictions: ['Limited'], lowestResalePrice: 900 }, PAST],
+    ])('stays empty when %s', async (_, entry, market) => {
+      page(ROW + PAGE);
+      const { roblox } = await run('itemFacts', ASSET, routes(market, { ...OFF, ...entry }));
+      await loaded();
+      await vi.waitFor(() => expect(roblox.to(MARKET)).toHaveLength(1));
+      await pause(10);
+      expect(line()).toBe('');
+      expect(labels().includes('Last on sale')).toBe('lowestResalePrice' in entry);
+    });
+
+    it('is not there while it is for sale', async () => {
+      page(ROW + PAGE);
+      await run('itemFacts', ASSET, routes(PAST, { ...OFF, isOffSale: false }));
+      await loaded();
+      await pause(10);
+      expect($$('.rn-last-sale')).toHaveLength(0);
+      expect(labels()).not.toContain('Last on sale');
+    });
+
+    it('stands among the details on a page without that row', async () => {
+      page(PAGE);
+      await run('itemFacts', ASSET, routes(PAST, OFF));
+      await vi.waitFor(() => expect(facts()).toContainEqual(['Last on sale', '5 days ago']));
+      expect(facts()[0]).toEqual(['Last price', 'Robux 250']);
+    });
+  });
+
+  it('says when a limited item was last sold', async () => {
+    page(PAGE);
+    const sold = { ...history(4000), priceDataPoints: [{ value: 4200, date: '2026-01-08T00:00:00Z' }] };
+    await run('itemFacts', ASSET, routes({ [HISTORY]: sold }));
+    await vi.waitFor(() => expect(facts()).toContainEqual(['Last sold', 'Robux 4,200 · Jan 8, 2026']));
+  });
+
   it.each([
     ['is for sale', { itemRestrictions: [] }],
     ['is a limited item', { isOffSale: true }],

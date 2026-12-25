@@ -30,13 +30,15 @@ const item = obj({
   bundledItems: or(some(obj({ id, type: str })), []),
 });
 
-/** What Roblox only tells about things that can be sold on. */
+/** What the catalogue does not say about things that have a code of their own as something to sell. */
 const market = obj({
   collectibleItemId: str,
   /** Zero as well when Roblox does not count it, which is for everything without a limited number of copies. */
   sales: or(num, 0),
   quantityLimitPerUser: or(num, 0),
   universeIds: or(some(id), []),
+  /** Also there for things that are off sale, about which the catalogue says nothing. */
+  offSaleDeadline: or(date, null),
 });
 
 /** One copy of a limited item. The owner is null when that person keeps their inventory private. */
@@ -71,6 +73,17 @@ export function isLimited(entry: Item): boolean {
 export function lastPrice(entry: Item): number | null {
   const { price } = entry;
   return entry.isOffSale && !isLimited(entry) && price !== null && price !== NEVER_SOLD ? price : null;
+}
+
+/** When the sale ends or ended, or null. Roblox writes the first day of all for "never". */
+export function saleEnd(entry: Item, sale: Market | null): number | null {
+  return [entry.offSaleDeadline, sale?.offSaleDeadline ?? null].find((time) => time !== null && time > 0) ?? null;
+}
+
+/** When something could last be bought from its maker, or null when it still can be, never could or nobody knows. */
+export function lastOnSale(entry: Item, sale: Market | null): number | null {
+  const end = saleEnd(entry, sale);
+  return entry.isOffSale && entry.price !== NEVER_SOLD && end !== null && end <= Date.now() ? end : null;
 }
 
 /** What an item costs today, or null when nobody can buy it. */

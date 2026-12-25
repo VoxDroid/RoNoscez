@@ -1,7 +1,7 @@
 import type { Item, ItemType, Market } from '../../api/items.ts';
-import { isLimited, lastPrice, priceOf } from '../../api/items.ts';
+import { isLimited, lastOnSale, lastPrice, type Point, priceOf, saleEnd } from '../../api/items.ts';
 import { h } from '../../core/dom.ts';
-import { ago, day, full, percent, short } from '../../core/format.ts';
+import { ago, day, full, percent, short, wholeDay } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { type Fact, facts } from '../../ui/layout.ts';
@@ -39,12 +39,17 @@ export function placesOf({ saleLocationType }: Item, market: Market | null): str
   return /^Experience/.test(saleLocationType) ? t('soldExperiences') : null;
 }
 
-/** What Roblox knows about the sale of something. On its page, Roblox itself says how many copies are left of how many. */
-export function saleFacts(item: Item, market: Market | null, onPage = false): (Fact | null)[] {
-  const { totalQuantity, unitsAvailableForConsumption: left, offSaleDeadline } = item;
+/**
+ * What Roblox knows about the sale of something. On its page, Roblox itself says how many copies are left of how many.
+ * `dated` means that the last day of the sale is already written elsewhere.
+ */
+export function saleFacts(item: Item, market: Market | null, onPage = false, dated = false): (Fact | null)[] {
+  const { totalQuantity, unitsAvailableForConsumption: left } = item;
   const sales = market?.sales ?? 0;
-  const places = placesOf(item, market);
-  const past = offSaleDeadline !== null && offSaleDeadline < Date.now();
+  // Of what is off sale, only copies of limited items can still be bought.
+  const places = item.isOffSale && !isLimited(item) ? null : placesOf(item, market);
+  const last = lastOnSale(item, market);
+  const end = saleEnd(item, market);
   const said = onPage && left > 0;
   return [
     totalQuantity > 0 && !said ? { label: t('copies'), value: full(totalQuantity) } : null,
@@ -55,10 +60,8 @@ export function saleFacts(item: Item, market: Market | null, onPage = false): (F
     left > 0 && !said ? { label: t('stillThere'), value: full(left) } : null,
     market?.quantityLimitPerUser ? { label: t('limitEach'), value: full(market.quantityLimitPerUser) } : null,
     places === null ? null : { label: t('soldWhere'), value: places },
-    // Roblox writes the first day of all for "never".
-    offSaleDeadline !== null && offSaleDeadline > 0
-      ? { label: t(past ? 'wentOffSale' : 'goesOffSale'), value: ago(offSaleDeadline), hint: day(offSaleDeadline) }
-      : null,
+    last === null || dated ? null : { label: t('lastOnSale'), value: ago(last), hint: day(last) },
+    end !== null && end > Date.now() ? { label: t('goesOffSale'), value: ago(end), hint: day(end) } : null,
   ];
 }
 
@@ -71,6 +74,14 @@ export function averageFact(item: Item, average: number): Fact | null {
     value: robux(Math.round(average)),
     hint: difference === null ? undefined : t(difference < 0 ? 'dealBelow' : 'dealAbove', percent(Math.abs(difference))),
   };
+}
+
+/** The last day on which somebody sold one, and for how much. The days are in order. Zero is how free ones were given out. */
+export function lastSoldFact(prices: readonly Point[]): Fact | null {
+  const last = prices.findLast(({ value }) => value > 0);
+  return last
+    ? { label: t('lastSold'), value: [robux(last.value), ' · ', h('span', {}, wholeDay(last.date))], hint: t('lastSoldHint') }
+    : null;
 }
 
 function priceFact(item: Item): Fact {
@@ -93,6 +104,7 @@ export const itemPeek: Run<'itemPeek'> = ({ api, signal }) =>
         const limited = isLimited(item) || item.totalQuantity > 0;
         let market: Market | null = null;
         let average = 0;
+        let prices: Point[] = [];
         const draw = () =>
           show([
             h('strong', {}, item.name),
@@ -101,6 +113,7 @@ export const itemPeek: Run<'itemPeek'> = ({ api, signal }) =>
             facts(
               priceFact(item),
               averageFact(item, average),
+              lastSoldFact(prices),
               { label: t('favorites'), value: short(item.favoriteCount) },
               item.itemCreatedUtc === null ? null : { label: t('created'), value: ago(item.itemCreatedUtc) },
               item.bundledItems.length > 0
@@ -110,8 +123,8 @@ export const itemPeek: Run<'itemPeek'> = ({ api, signal }) =>
             ),
           ]);
         draw();
-        // Only things with a limited number of copies have more to tell.
-        if (!limited || !collectibleItemId) return;
+        // Only things with a limited number of copies, or that are off sale, have more to tell.
+        if (!collectibleItemId || !(limited || item.isOffSale)) return;
         await Promise.all([
           api.items.market(collectibleItemId, signal).then(
             (found) => {
@@ -123,7 +136,7 @@ export const itemPeek: Run<'itemPeek'> = ({ api, signal }) =>
           isLimited(item) &&
             api.items.history(collectibleItemId, signal).then(
               (found) => {
-                average = found.average;
+                ({ average, prices } = found);
                 draw();
               },
               () => undefined,

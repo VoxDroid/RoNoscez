@@ -99,6 +99,39 @@ test('a card of an item shows what is behind it under the pointer', async ({ vis
   expect(complaints).toEqual([]);
 });
 
+test('an item that is off sale says when it was last on sale, in line with its price', async ({ visit, complaints }) => {
+  const page = await visit(
+    '/catalog/100/Fine-Hat',
+    shell(
+      `<div class="price-row-container"><div class="price-container-text"><div class="item-first-line">This item is not currently for sale.</div></div></div>
+       <div id="asset-resale-data-container"></div>`,
+      ME,
+    ),
+    {
+      'catalog /v1/catalog/items/100/details': {
+        id: 100,
+        itemType: 'Asset',
+        name: 'Fine Hat',
+        price: 250,
+        isOffSale: true,
+        collectibleItemId: 'abc',
+      },
+      'catalog /v1/assets/100/bundles': { data: [] },
+      'apis /marketplace-items/v1/items/details': [{ collectibleItemId: 'abc', offSaleDeadline: '2026-01-05T12:00:00Z' }],
+    },
+  );
+  const line = page.locator('.price-container-text .rn-last-sale');
+  await expect(line).toContainText('Last on sale');
+  await expect(line).toContainText('2026');
+  await expect(line).toContainText('250');
+  const middle = async (selector: string) => {
+    const box = await line.locator(selector).boundingBox();
+    return box ? box.y + box.height / 2 : Number.NaN;
+  };
+  expect(Math.abs((await middle('time')) - (await middle('.rn-robux')))).toBeLessThan(1.5);
+  expect(complaints).toEqual([]);
+});
+
 /** A badge and a community as they are on a profile, and a stand-in for the launcher of Roblox. */
 const PROFILE = `<div id="content" style="padding:40px"><button type="button">Before</button>
   <div class="base-tile" style="width:150px"><a class="flex flex-col" href="/badges/5/Name" title="Climber">Climber</a></div>
