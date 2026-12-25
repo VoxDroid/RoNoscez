@@ -6,7 +6,7 @@ import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { promote } from '../../core/vault.ts';
 import { button } from '../../ui/controls.ts';
-import { empty, type Fact, facts, loadInto, panel } from '../../ui/layout.ts';
+import { empty, type Fact, facts, loadInto, panel, skeleton } from '../../ui/layout.ts';
 import { copyText, toast } from '../../ui/overlays.ts';
 import { experienceMeta } from './meta.ts';
 
@@ -85,6 +85,7 @@ export const experienceFacts: Run<'experienceFacts'> = async (context) => {
   await loadInto({
     into: body,
     signal,
+    waiting: () => skeleton(1),
     load: () =>
       Promise.all([
         api.experiences.get(universeId),

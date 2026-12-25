@@ -15,10 +15,10 @@ export interface Playing {
 }
 
 /** The experiences that friends are in, the ones with the most friends first. */
-export function gather(present: readonly Present[]): Playing[] {
+export function gather(present: readonly Present[], hidden: ReadonlySet<number> = new Set()): Playing[] {
   const places = new Map<number, Playing>();
   for (const { id, game, placeId } of present) {
-    if (!game || !placeId) continue;
+    if (!game || !placeId || hidden.has(placeId)) continue;
     const place = places.get(placeId) ?? { placeId, game, friends: [] };
     place.friends.push(id);
     places.set(placeId, place);
@@ -37,7 +37,7 @@ function noted(seen: Seen, me: number): Present[] | null {
 }
 
 /** A row on Home with what your friends are playing right now. */
-export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, signal, place, first }) => {
+export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, isOn, signal, place, first }) => {
   const anchor = await first('.friend-carousel-container');
   const me = currentUser();
   if (!me) return;
@@ -66,7 +66,8 @@ export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, signal
 
   let shown = '[]';
   const draw = async (present: readonly Present[]) => {
-    const playing = gather(present);
+    const hidden = isOn('hiddenExperiences') ? await vault.hidden.get() : [];
+    const playing = gather(present, new Set(hidden.map((entry) => entry.placeId)));
     const now = JSON.stringify(playing);
     // The same friends in the same places, so there is nothing to disturb.
     if (now === shown) return;

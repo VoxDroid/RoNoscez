@@ -30,10 +30,20 @@ describe('openDialog', () => {
     expect(show).toHaveBeenCalledOnce();
     expect(dialog.open).toBe(true);
     expect(dialog.parentElement).toBe(document.body);
-    expect(dialog.getAttribute('aria-labelledby')).toBe('rn-dialog-title');
-    expect($('#rn-dialog-title', dialog).textContent).toBe(HOSTILE);
+    expect($(`#${dialog.getAttribute('aria-labelledby')}`, dialog).textContent).toBe(HOSTILE);
     expect(textOf($('.rn-dialog-body', dialog))).toBe('the body');
     expect(dialog.querySelector('img')).toBeNull();
+  });
+
+  it('is ready to type in when there is something to type in', () => {
+    const field = h('input');
+    openDialog('Find', h('label', {}, field), live());
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('has its own title, also on top of another window', () => {
+    const [one, two] = [openDialog('One', null, live()), openDialog('Two', null, live())];
+    expect(one.getAttribute('aria-labelledby')).not.toBe(two.getAttribute('aria-labelledby'));
   });
 
   it('closes and leaves the page with its Close button', () => {
@@ -318,6 +328,20 @@ describe('putNear', () => {
     expect(place(new DOMRect(1000, 100, 20, 30), size)).toEqual(['134px', '816px']);
     expect(place(new DOMRect(-50, 100, 20, 30), size)).toEqual(['134px', '8px']);
     expect(place(new DOMRect(500, 100, 20, 30), { width: 2000, height: 10 })).toEqual(['134px', '8px']);
+  });
+});
+
+describe('toast with a way back', () => {
+  it('stays longer, and goes when it was used', () => {
+    vi.useFakeTimers();
+    const undo = vi.fn();
+    toast('hidden', 'check', undo);
+    vi.advanceTimersByTime(7000);
+    expect($$('.rn-toast')).toHaveLength(1);
+    $('.rn-toast button').click();
+    expect(undo).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1000);
+    expect($$('.rn-toast')).toHaveLength(0);
   });
 });
 

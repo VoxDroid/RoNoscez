@@ -84,12 +84,19 @@ export async function arranger({ cell, title, signal, parentNow, findRows }: Arr
     const slots = new Map(rows.map((row, index) => [row.element, byName.get(arranged[index] as string)]));
     parent.classList.add('rn-home-rows');
     touched.push(parent);
-    for (const [index, child] of ([...parent.children] as HTMLElement[]).entries()) {
+    const children = [...parent.children] as HTMLElement[];
+    for (const [index, child] of children.entries()) {
       const row = slots.get(child);
       const element = row?.element ?? child;
       element.style.order = String(index);
       element.classList.toggle('rn-row-off', row !== undefined && !row.paid && saved.hidden.includes(row.name));
       touched.push(element);
+    }
+    // What RoNoscez adds below a row belongs to it, and goes where it goes.
+    let above: HTMLElement | null = null;
+    for (const child of children) {
+      if (!child.matches('.rn')) above = slots.has(child) ? child : null;
+      else if (above) child.style.order = above.style.order;
     }
   };
 

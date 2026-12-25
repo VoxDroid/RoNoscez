@@ -27,7 +27,7 @@ function press(key: string, more: KeyboardEventInit = { ctrlKey: true }, on: Eve
 
 const input = () => $<HTMLInputElement>('.rn-palette input');
 const options = () => $$<HTMLAnchorElement>('.rn-palette [role=option]');
-const titles = () => options().map((option) => textOf($('span', option)));
+const titles = () => options().map((option) => textOf($(':scope > span:not(.rn-picture)', option)));
 const details = () => options().map((option) => textOf($('small', option)));
 const groups = () => $$('.rn-palette [role=group]').map((group) => group.getAttribute('aria-label'));
 const note = () => textOf(document.querySelector('.rn-palette-note'));

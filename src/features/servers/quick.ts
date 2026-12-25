@@ -8,7 +8,7 @@ import { experienceMeta } from '../experiences/meta.ts';
 import { type Prefer, pickServer } from './pick.ts';
 import { joinAndRemember } from './remember.ts';
 
-const ICONS = { ping: 'signal', fewest: 'users', most: 'users' } as const;
+const ICONS = { ping: 'signal', fewest: 'person', most: 'users' } as const;
 
 export const quickJoin: Run<'quickJoin'> = async (context) => {
   const { api, vault, options, signal, place, first } = context;
@@ -28,7 +28,7 @@ export const quickJoin: Run<'quickJoin'> = async (context) => {
   };
 
   const main = button({
-    label: t(`join_${options.prefer}`),
+    label: t('joinOn', t(`join_${options.prefer}`)),
     icon: ICONS[options.prefer],
     kind: 'bright',
     onClick: () => void go(options.prefer),

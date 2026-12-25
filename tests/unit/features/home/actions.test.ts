@@ -15,6 +15,7 @@ const universes = {
 const run = (id: 'cardActions', where: string, routes = {}, options = {}) =>
   runOnly(id, where, routes, options, ['hiddenExperiences']);
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const bar = () => $('.rn-card-actions');
 const stored = async (key: string) => (await chrome.storage.local.get(key))[key];
 const turnOff = () => saveElsewhere({ settings: { cardActions: { on: false } } });
@@ -35,7 +36,7 @@ describe('card buttons', () => {
     expect(bar().hidden).toBe(false);
     expect(bar().parentElement).toBe(document.body);
     expect([bar().style.top, bar().style.left]).toEqual(['106px', '295px']);
-    const buttons = $$<HTMLButtonElement>('button', bar());
+    const buttons = $$<HTMLButtonElement>('button:not([hidden])', bar());
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Play', 'Pin', 'Hide']);
     expect(buttons.map((button) => button.title)).toEqual(['Play', 'Pin', 'Hide']);
     expect(buttons.map((button) => button.type)).toEqual(['button', 'button', 'button']);
@@ -172,7 +173,7 @@ describe('card buttons', () => {
     const link = addCard(20, 'One');
     await run('cardActions', HOME, {}, options);
     hover(link);
-    expect($$('button', bar()).map((button) => button.getAttribute('aria-label'))).toEqual(labels);
+    expect($$('button:not([hidden])', bar()).map((button) => button.getAttribute('aria-label'))).toEqual(labels);
   });
 
   it('pins with the universe id, newest first, and says so', async () => {
@@ -188,6 +189,62 @@ describe('card buttons', () => {
     ]);
     expect(await stored('hidden')).toBeUndefined();
     expect(roblox.calls.map((call) => call.url.pathname)).toEqual(['/universes/v1/places/20/universe']);
+  });
+
+  describe('a card that is pinned', () => {
+    const PINS = [
+      { universeId: 9, placeId: 90, name: 'Older' },
+      { universeId: 200, placeId: 20, name: 'One' },
+      { universeId: 8, placeId: 80, name: 'Oldest' },
+    ];
+    const shown = () => $$('button:not([hidden])', bar()).map((button) => button.getAttribute('aria-label'));
+
+    it('offers to unpin it, and a way back to the same place', async () => {
+      await saveElsewhere({ pins: PINS });
+      const link = addCard(20, 'One');
+      await run('cardActions', HOME, universes);
+      await vi.waitFor(() => {
+        hover(link);
+        expect(shown()).toEqual(['Play', 'Unpin', 'Hide']);
+      });
+      byName('Unpin').focus();
+      byName('Unpin').click();
+      await vi.waitFor(() => expect(toastText()).toBe('Unpinned One'));
+      expect(await stored('pins')).toEqual([PINS[0], PINS[2]]);
+      expect(shown()).toEqual(['Play', 'Pin', 'Hide']);
+      expect(document.activeElement).toBe(byName('Pin'));
+      byName('Undo').click();
+      await vi.waitFor(async () => expect(await stored('pins')).toEqual(PINS));
+      expect(shown()).toEqual(['Play', 'Unpin', 'Hide']);
+    });
+
+    it('does nothing when another tab was faster', async () => {
+      await saveElsewhere({ pins: PINS });
+      const link = addCard(20, 'One');
+      const { vault } = await run('cardActions', HOME, universes);
+      await vi.waitFor(() => {
+        hover(link);
+        expect(shown()).toContain('Unpin');
+      });
+      const unpin = byName('Unpin');
+      await vault.pins.set([]);
+      unpin.click();
+      await pause(10);
+      expect(toastText()).toBeNull();
+    });
+  });
+
+  it.each([
+    ['Pin', 'pins'],
+    ['Hide', 'hidden'],
+  ])('can take back "%s"', async (label, cell) => {
+    const link = addCard(20, 'One');
+    await run('cardActions', HOME, universes);
+    hover(link);
+    byName(label).click();
+    await vi.waitFor(() => expect(toastText()).not.toBeNull());
+    byName('Undo').click();
+    await vi.waitFor(async () => expect(await stored(cell)).toEqual([]));
   });
 
   it('hides, and keeps one entry per experience', async () => {

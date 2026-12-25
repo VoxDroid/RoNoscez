@@ -80,5 +80,5 @@ export async function saveElsewhere(entries: Record<string, unknown>): Promise<v
 }
 
 export function toastText(): string | null {
-  return document.querySelector('.rn-toast')?.textContent ?? null;
+  return document.querySelector('.rn-toast > span')?.textContent ?? null;
 }

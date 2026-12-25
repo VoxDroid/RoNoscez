@@ -6,12 +6,11 @@ import { serverLink } from '../../core/join.ts';
 import type { Run } from '../../core/runtime.ts';
 import { whenVisible } from '../../core/visible.ts';
 import { button, select } from '../../ui/controls.ts';
-import { eye } from '../../ui/eye.ts';
 import { empty, failure, loadInto, panel, pill } from '../../ui/layout.ts';
 import { copyText } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
 import { experienceMeta } from '../experiences/meta.ts';
-import { byPing, nearest, openness, type Prefer, room, SLOW_FPS } from './pick.ts';
+import { byPing, nearest, type Prefer, room, SLOW_FPS } from './pick.ts';
 import { joinAndRemember } from './remember.ts';
 
 const STEP = 12;
@@ -70,7 +69,6 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
       h(
         'article',
         { class: 'rn-row' },
-        eye(openness(server), 32),
         h(
           'div',
           { class: 'rn-row-text' },
@@ -78,12 +76,16 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
           inside.length > 0 && h('div', { class: 'rn-inside' }, inside),
           h('meter', { min: 0, max: server.maxPlayers, value: server.playing, 'aria-hidden': 'true' }),
         ),
-        server.friendCount > 0 && pill(plural('friendsHere', server.friendCount), 'users'),
-        server.ping !== null &&
-          h('span', { class: `rn-pill rn-ping-${pingLevel(server.ping)}`, title: t('pingHint') }, t('ping', full(server.ping))),
-        server.fps !== null &&
-          server.fps < SLOW_FPS &&
-          pill(t('slowServer'), 'warning', t('slowServerHint', full(Math.round(server.fps)))),
+        h(
+          'div',
+          { class: 'rn-tags' },
+          server.friendCount > 0 && pill(plural('friendsHere', server.friendCount), 'users'),
+          server.fps !== null &&
+            server.fps < SLOW_FPS &&
+            pill(t('slowServer'), 'warning', t('slowServerHint', full(Math.round(server.fps)))),
+          server.ping !== null &&
+            h('span', { class: `rn-pill rn-ping-${pingLevel(server.ping)}`, title: t('pingHint') }, t('ping', full(server.ping))),
+        ),
         ...actionsFor(server.id),
       ),
     );
@@ -177,6 +179,8 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
       },
       show: () => {
         detail.textContent = sort === 'ping' ? t(closest ? 'closestFirst' : 'bestPingFirst') : '';
+        // Two lists of the same servers are one too many.
+        root.classList.add('rn-instead');
         return shown > 0 || note.hasChildNodes() ? [rows, note, more] : empty(t('noServers'), 'server');
       },
     });

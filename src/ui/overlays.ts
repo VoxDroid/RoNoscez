@@ -4,24 +4,29 @@ import { button } from './controls.ts';
 import { type IconName, icon } from './icons.ts';
 import { gone, leave } from './motion.ts';
 
+let titles = 0;
+
 /**
  * A modal on the browser's own <dialog>: focus stays inside, Escape closes it
  * and focus goes back to where it came from, all without extra code.
  */
 export function openDialog(title: string, body: Child, signal: AbortSignal, className = ''): HTMLDialogElement {
+  // Windows can be on top of each other.
+  const id = `rn-dialog-title-${++titles}`;
   const dialog = h(
     'dialog',
-    { class: `rn rn-dialog ${className}`, 'aria-labelledby': 'rn-dialog-title' },
+    { class: `rn rn-dialog ${className}`, 'aria-labelledby': id },
     h(
       'header',
       {},
-      h('h2', { id: 'rn-dialog-title' }, title),
+      h('h2', { id }, title),
       button({ label: t('close'), icon: 'close', kind: 'quiet', iconOnly: true, onClick: () => dialog.close() }),
     ),
     h('div', { class: 'rn-dialog-body' }, body),
   );
   closeOnBackdrop(dialog);
   showModal(dialog, signal);
+  dialog.querySelector<HTMLElement>('.rn-dialog-body input')?.focus();
   return dialog;
 }
 
@@ -149,14 +154,25 @@ export function putNear(floating: HTMLElement, anchor: Element, gap = 4, above =
 
 let current: HTMLElement | null = null;
 
-/** One short message at the bottom of the screen. A new one replaces the old. */
-export function toast(message: string, name: IconName = 'check'): void {
+/** One short message at the bottom of the screen, maybe with a way back. A new one replaces the old. */
+export function toast(message: string, name: IconName = 'check', undo?: () => void): void {
   current?.remove();
   const host = document.querySelector('dialog.rn[open]') ?? document.body;
-  const note = h('div', { class: 'rn rn-toast' }, icon(name), message);
+  const back =
+    undo &&
+    button({
+      label: t('undo'),
+      kind: 'quiet',
+      size: 'small',
+      onClick: () => {
+        leave(note);
+        undo();
+      },
+    });
+  const note: HTMLElement = h('div', { class: 'rn rn-toast' }, icon(name), h('span', {}, message), back);
   current = note;
   host.append(note);
-  setTimeout(() => leave(note), 3200);
+  setTimeout(() => leave(note), undo ? 8000 : 3200);
   announce(host, message);
 }
 

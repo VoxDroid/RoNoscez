@@ -36,11 +36,11 @@ The pupil is a lowercase n, and it opens the more there is to know. It is drawn 
 [`eye()`](../src/ui/eye.ts) and always stands next to words that say the same,
 because a picture alone says nothing to a screen reader.
 
-| Step | Looks like | Means, for example                                   |
-| ---- | ---------- | ---------------------------------------------------- |
-| 0    | a slit     | the server is full, nobody was seen, nothing is here |
-| 1    | half open  | some room, seen within a day                         |
-| 2    | wide open  | plenty of room, online now, a switch that is on      |
+| Step | Looks like | Means, for example                  |
+| ---- | ---------- | ----------------------------------- |
+| 0    | a slit     | not seen for a day, nothing is here |
+| 1    | half open  | seen within a day                   |
+| 2    | wide open  | online now, a switch that is on     |
 
 ## Brand
 

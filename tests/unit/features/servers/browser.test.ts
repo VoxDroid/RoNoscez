@@ -140,6 +140,7 @@ describe('server browser', () => {
     });
     expect(textOf($('.rn-servers h2'))).toBe('Server browser');
     expect($('#game-instances').firstElementChild?.classList.contains('rn-servers')).toBe(true);
+    expect($$('.rn-servers.rn-instead')).toHaveLength(1);
     expect(detail()).toBe('Lowest average ping first');
     expect(counts()).toEqual(['6', '4', '2', '3', '1']);
     expect(rows().map((row) => $$('.rn-pill', row).map(textOf))).toEqual([
@@ -147,7 +148,7 @@ describe('server browser', () => {
       ['1 friend', '100 ms'],
       ['2 friends', '250 ms'],
       [],
-      ['10 ms', 'Slow'],
+      ['Slow', '10 ms'],
     ]);
     const [near, mid, far, , slow] = rows() as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement];
     expect(textOf($('strong', near))).toBe('6 of 10 players');

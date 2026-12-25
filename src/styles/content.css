@@ -285,6 +285,7 @@
 }
 
 .rn .rn-tile-name {
+  unicode-bidi: plaintext;
   overflow: hidden;
   color: var(--rn-text);
   font-weight: 600;
@@ -340,9 +341,24 @@
 }
 
 /* A few of the players in a server. */
-.rn .rn-inside {
+.rn.rn-servers .rn-two {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+}
+
+.rn.rn-servers .rn-row-text {
+  min-width: 124px;
+}
+
+/* What there is to say about a row. It gets more lines instead of pushing the rest away. */
+.rn .rn-tags {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.rn .rn-inside {
+  display: flex;
   margin: 4px 0 6px;
 }
 
@@ -660,6 +676,12 @@
   color: var(--rn-text);
   font-size: 16px;
   outline: none !important;
+}
+
+.rn .rn-palette-list .rn-picture {
+  width: 28px;
+  height: 28px;
+  margin: 0 -4px;
 }
 
 .rn .rn-palette-list {
@@ -1155,6 +1177,8 @@
 /* Where RoNoscez shows the same thing with more to it, Roblox's own steps aside. */
 .rn-replaced,
 .rn-instead ~ .game-badges-list,
+.rn-servers.rn-instead ~ #rbx-public-running-games,
+.rn-servers.rn-instead ~ * #rbx-public-running-games,
 #asset-resale-data-container:has(~ .rn-instead) {
   display: none !important;
 }
@@ -1351,6 +1375,7 @@
     .friends-carousel-tile-label,
     .avatar-name-container,
     .rn-notes,
+    .rn-friends-playing .rn-faces > span:last-child,
     .rn-friend-changes .rn-row-text,
     .rn-person .rn-row-text
   ),
@@ -1372,6 +1397,7 @@
     .friends-carousel-tile-label,
     .avatar-name-container,
     .rn-notes,
+    .rn-friends-playing .rn-faces > span:last-child,
     .rn-friend-changes .rn-row-text,
     .rn-person .rn-row-text,
     .notification-blue,

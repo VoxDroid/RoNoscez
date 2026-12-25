@@ -1,3 +1,4 @@
+import type { ThumbnailKind } from '../../api/thumbnails.ts';
 import { currentUser } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
 import { plural, t } from '../../core/i18n.ts';
@@ -5,10 +6,13 @@ import type { Context, Run } from '../../core/runtime.ts';
 import { openSettings } from '../../core/settings-page.ts';
 import { type IconName, icon } from '../../ui/icons.ts';
 import { closeOnBackdrop, showModal } from '../../ui/overlays.ts';
+import { picture } from '../../ui/picture.ts';
 
 export interface Result {
   title: string;
   detail: string;
+  /** A picture of it, or an icon when there is none. */
+  picture?: [kind: ThumbnailKind, id: number];
   icon: IconName;
   href: string;
   /** Does something other than following the address. */
@@ -63,13 +67,20 @@ async function local(context: Context<'palette'>, text: string): Promise<Group[]
   const pinned = await context.vault.pins.get();
   const items = await context.vault.items.get();
   const experiences = pinned.map(
-    (pin): Result => ({ title: pin.name, detail: '', icon: 'pinned', href: `/games/${pin.placeId}/experience` }),
+    (pin): Result => ({
+      title: pin.name,
+      detail: '',
+      icon: 'pinned',
+      picture: ['GameIcon', pin.universeId],
+      href: `/games/${pin.placeId}/experience`,
+    }),
   );
   const seen = items.map(
     (item): Result => ({
       title: item.name,
       detail: '',
       icon: 'bag',
+      picture: [item.type === 'Asset' ? 'Asset' : 'BundleThumbnail', item.id],
       href: `/${item.type === 'Asset' ? 'catalog' : 'bundles'}/${item.id}/item`,
     }),
   );
@@ -102,13 +113,22 @@ async function remote(
         title: game.name,
         detail: plural('peoplePlaying', game.playerCount),
         icon: 'play',
+        picture: ['GameIcon', game.universeId],
         href: `/games/${game.rootPlaceId}/experience`,
       })),
     },
     {
       name: t('people'),
       results: person
-        ? [{ title: person.displayName, detail: `@${person.name}`, icon: 'users', href: `/users/${person.id}/profile` }]
+        ? [
+            {
+              title: person.displayName,
+              detail: `@${person.name}`,
+              icon: 'users',
+              picture: ['AvatarHeadShot', person.id],
+              href: `/users/${person.id}/profile`,
+            },
+          ]
         : [],
     },
     {
@@ -117,6 +137,7 @@ async function remote(
         title: group.name,
         detail: plural('members', group.memberCount),
         icon: 'users',
+        picture: ['GroupIcon', group.id],
         href: `/communities/${group.id}/community`,
       })),
     },
@@ -175,7 +196,12 @@ export const palette: Run<'palette'> = (context) => {
                     run(result.run);
                   },
                 },
-                icon(result.icon),
+                result.picture
+                  ? picture(
+                      context.api.thumbnails.get(...result.picture),
+                      result.picture[0] === 'AvatarHeadShot' ? 'round' : 'square',
+                    )
+                  : icon(result.icon),
                 h('span', {}, result.title),
                 h('small', {}, result.detail),
               );

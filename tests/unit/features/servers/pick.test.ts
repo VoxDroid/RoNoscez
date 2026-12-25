@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Server } from '../../../../src/api/servers.ts';
-import { byPing, nearest, openness, pickServer, room, SLOW_FPS } from '../../../../src/features/servers/pick.ts';
+import { byPing, nearest, pickServer, room, SLOW_FPS } from '../../../../src/features/servers/pick.ts';
 import { signIn } from '../../../support/feature.ts';
 import { FakeRoblox, fakeApi, status } from '../../../support/roblox.ts';
 
@@ -31,20 +31,6 @@ describe('room', () => {
     expect(room(server('a', { playing: 3 }))).toBe(7);
     expect(room(server('a', { playing: 10 }))).toBe(0);
     expect(room(server('a', { playing: 12 }))).toBe(0);
-  });
-});
-
-describe('openness', () => {
-  it.each([
-    [0, 12, 2],
-    [8, 12, 2],
-    [9, 12, 1],
-    [21, 24, 1],
-    [22, 24, 0],
-    [24, 24, 0],
-    [30, 24, 0],
-  ])('with %i of %i players, the eye is at step %i', (playing, maxPlayers, open) => {
-    expect(openness(server('a', { playing, maxPlayers }))).toBe(open);
   });
 });
 

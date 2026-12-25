@@ -1,7 +1,6 @@
 import type { Api } from '../../api/index.ts';
 import type { Server } from '../../api/servers.ts';
 import { currentUser } from '../../api/users.ts';
-import type { Open } from '../../ui/eye.ts';
 
 export type Prefer = 'ping' | 'fewest' | 'most';
 
@@ -10,12 +9,6 @@ export const SLOW_FPS = 30;
 
 export function room(server: Server): number {
   return Math.max(0, server.maxPlayers - server.playing);
-}
-
-/** The eye next to a server: the more room, the wider it is open. */
-export function openness(server: Server): Open {
-  const free = room(server) / server.maxPlayers;
-  return free >= 1 / 3 ? 2 : free >= 1 / 8 ? 1 : 0;
 }
 
 const isSlow = (server: Server) => server.fps !== null && server.fps < SLOW_FPS;

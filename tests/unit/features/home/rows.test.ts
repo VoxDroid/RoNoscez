@@ -168,6 +168,23 @@ describe('findRows', () => {
   });
 });
 
+describe('what RoNoscez adds below a row', () => {
+  it('goes where that row goes', async () => {
+    await saveRows({ order: ['Continue', 'Friends'], hidden: [] });
+    home(
+      `<div class="rn" id="pins"></div>${row('friends', 'Friends (12)')}<section class="rn" id="playing"></section><div class="rn" id="more"></div>${row('continue', 'Continue')}<p id="other"></p><div class="rn" id="last"></div>`,
+    );
+    await start();
+    const order = (id: string) => $(`#${id}`).style.order;
+    expect(order('playing')).toBe(order('friends'));
+    expect(order('more')).toBe(order('friends'));
+    expect(Number(order('friends'))).toBeGreaterThan(Number(order('continue')));
+    // Above the first row, and after something that is no row, everything stays.
+    expect(Number(order('pins'))).toBeLessThan(Number(order('continue')));
+    expect(Number(order('last'))).toBeGreaterThan(Number(order('other')));
+  });
+});
+
 describe('dragging a row', () => {
   const grip = (index: number) => $$('dialog .rn-grip')[index] as HTMLElement;
   const send = (target: Element, type: string, clientY: number, button = 0) =>

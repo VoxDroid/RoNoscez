@@ -58,7 +58,7 @@ describe('quick join', () => {
     ['most', 'Busy server', 'Desc'],
   ])('puts a "%s" button after Play', async (prefer, label, order) => {
     const { roblox } = await open(SERVERS, { prefer });
-    expect(textOf(main())).toBe(label);
+    expect(textOf(main())).toBe(`Join · ${label}`);
     expect($('.rn-split').previousElementSibling?.id).toBe('game-details-play-button-container');
     expect(chevron().getAttribute('aria-haspopup')).toBe('menu');
     main().click();

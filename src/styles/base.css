@@ -287,10 +287,13 @@
 .rn .rn-toggle::after {
   top: 8px;
   left: 9px;
+  box-sizing: border-box;
   width: 10px;
-  height: 12px;
+  height: 11px;
+  border: 3px solid var(--rn-pupil);
+  border-bottom: 0;
   border-radius: 5px 5px 0 0;
-  background: var(--rn-pupil);
+  background: none;
   box-shadow: none;
   scale: 0.25 1;
 }
@@ -369,6 +372,10 @@
   min-width: 0;
 }
 
+.rn .rn-row-text > * {
+  unicode-bidi: plaintext;
+}
+
 .rn .rn-row-text > :is(a, strong) {
   display: block;
   overflow: hidden;
@@ -404,6 +411,32 @@
   padding: 28px 16px;
   color: var(--rn-faint);
   text-align: center;
+}
+
+/* A part of a page with nothing in it is one line, not a big hole. */
+.rn .rn-panel-body > .rn-empty {
+  display: flex;
+  justify-content: flex-start;
+  padding: 8px 0;
+  text-align: start;
+}
+
+.rn .rn-panel-body > .rn-empty > svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Here the eye is asleep, and not a warning. */
+.rn-empty .rn-eye-lid {
+  fill: var(--rn-fill-strong);
+}
+
+.rn-empty .rn-eye-iris {
+  fill: var(--rn-float);
+}
+
+.rn-empty .rn-eye-pupil {
+  fill: var(--rn-faint);
 }
 
 .rn .rn-picture {

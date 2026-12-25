@@ -85,6 +85,14 @@ describe('what friends are playing', () => {
     expect(errors).toEqual([]);
   });
 
+  it('leaves out what you hid', async () => {
+    signIn();
+    page(PAGE);
+    await saveElsewhere({ hidden: [{ universeId: 2, placeId: 20, name: 'Kite' }] });
+    await run('friendsPlaying', HOME, ROUTES, {}, ['hiddenExperiences']);
+    await vi.waitFor(() => expect(tiles()).toEqual([['Tower', 'User 1']]));
+  });
+
   it('takes what was just written down instead of asking, and follows it', async () => {
     signIn();
     page(PAGE);
