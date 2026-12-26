@@ -208,6 +208,28 @@ describe('who is there, the same everywhere', () => {
     expect(names()).toEqual(['Carl', 'Dora']);
   });
 
+  it('does not count somebody as there when Roblox now says that they are offline', async () => {
+    const at = Date.now() - 90_000;
+    await record({ '7:1': { at, game: 'Maze', placeId: 60 } }, at);
+    await open(WHERE, { [PRESENCES]: { userPresences: [playing(1, 'Offline', 0)] } }, 7, ['lastOnline']);
+    await list();
+    expect(sides()['Dora']).toBe('Last online 2 minutes agoFriends since Jan 2, 2020');
+    choose('Filter', 'playing');
+    expect(names()).toEqual(['Carl']);
+  });
+
+  it.each([
+    ['none has worked yet', 0],
+    ['it is hours old', 5 * HOUR],
+  ])('writes down who is there as seen now when %s', async (_, ago) => {
+    const before = Date.now();
+    await record({}, ago && before - ago);
+    await open(WHERE, { [PRESENCES]: { userPresences: [playing(4, 'Maze')] } }, 7, ['lastOnline']);
+    await list();
+    const { people } = await kept();
+    expect((people['7:4'] as { at: number }).at).toBeGreaterThanOrEqual(before);
+  });
+
   it('says nothing from the record while Last online is off, and leaves it as it is', async () => {
     const at = Date.now() - 30_000;
     const old = { '7:1': { at, game: 'Maze', placeId: 60 }, '7:4': { at: at - 900 * HOUR, game: null, placeId: null } };

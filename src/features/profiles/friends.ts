@@ -72,14 +72,17 @@ export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, si
       api.users.presences(unlisted, here).catch(() => []),
     ]);
     for (const other of others) if (other.userPresenceType > 0) present.set(other.userId, presentOf(other));
+    const answered = new Set(others.map(({ userId }) => userId));
     // Cards and tags go by the record of Last online, so who is there goes into it. Without it the record is out of date.
     const seen = isOn('lastOnline') ? await vault.seen.update((old) => noteMore(old, me, [...present.values()])) : null;
     const known = new Map(insights);
     return people.map((person) => {
       const last = seen && sighting(seen, me, person.id);
-      // Whoever the last look found is there, also when Roblox says nothing this time, as the cards say.
+      // Whoever the last look found is there, as the cards say, unless Roblox has just answered about them.
       const noted =
-        seen && last && isOnline(seen, last, Date.now()) ? { id: person.id, game: last.game, placeId: last.placeId } : null;
+        seen && last && !answered.has(person.id) && isOnline(seen, last, Date.now())
+          ? { id: person.id, game: last.game, placeId: last.placeId }
+          : null;
       return {
         ...person,
         now: present.get(person.id) ?? noted,

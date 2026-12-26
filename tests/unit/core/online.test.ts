@@ -124,10 +124,21 @@ describe('look', () => {
   });
 
   it('adds who else is there to the last look, but not to one for another account', () => {
-    const seen: Seen = { userId: 7, at: 50, asked: 60, people: {} };
+    const seen: Seen = { userId: 7, at: NOW - 30_000, asked: NOW, people: {} };
     const ann = { id: 1, game: 'Tower', placeId: 5 };
-    expect(noteMore(seen, 7, [ann])).toEqual({ ...seen, people: { '7:1': { at: 50, game: 'Tower', placeId: 5 } } });
+    const added = noteMore(seen, 7, [ann]);
+    expect(added).toEqual({ ...seen, people: { '7:1': { at: seen.at, game: 'Tower', placeId: 5 } } });
+    expect(isOnline(added, sighting(added, 7, 1) as Sighting, NOW)).toBe(true);
     expect(noteMore(seen, 8, [ann])).toBe(seen);
+  });
+
+  it.each([
+    ['none has worked yet', 0],
+    ['it is hours old', NOW - 5 * 3_600_000],
+  ])('takes down somebody who is there as seen now, and not at the time of the last look, when %s', (_, at) => {
+    const seen: Seen = { userId: 7, at, asked: NOW, people: {} };
+    const added = noteMore(seen, 7, [{ id: 1, game: 'Tower', placeId: 5 }]);
+    expect(added).toEqual({ ...seen, people: { '7:1': { at: NOW, game: 'Tower', placeId: 5 } } });
   });
 
   it('asks again sooner when the last answer is no longer good enough', async () => {
