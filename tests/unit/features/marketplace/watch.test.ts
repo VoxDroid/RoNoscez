@@ -472,6 +472,29 @@ describe('watched prices on Home and in the Marketplace', () => {
       expect(names()).toEqual(['Item 2']);
       expect((await stored()).map(({ price }) => price)).toEqual([400, 500]);
     });
+
+    it('does not open the item once the check is gone from under the pointer', async () => {
+      await save(watched(1, 500));
+      await open(MARKET, { 'Asset:1': 400 });
+      press(byName('Keep watching Item 1 from this price'), 1);
+      await vi.waitFor(() => expect($$('.rn-watch-keep')).toEqual([]));
+      const link = $('.rn-watched-item > a');
+      // Roblox opens a link from further up in the page, and does not ask whether it was told not to.
+      const opens = (detail: number) => {
+        let reached = false;
+        const roblox = (event: Event) => {
+          reached = true;
+          event.preventDefault();
+        };
+        document.body.addEventListener('click', roblox);
+        const click = new MouseEvent('click', { detail, bubbles: true, cancelable: true });
+        link.dispatchEvent(click);
+        document.body.removeEventListener('click', roblox);
+        return reached || !click.defaultPrevented;
+      };
+      // One press of its own and the Enter key open it as ever.
+      expect([opens(2), opens(1), opens(0)]).toEqual([false, true, true]);
+    });
   });
 
   it('shows six more than are open after one was taken off', async () => {
