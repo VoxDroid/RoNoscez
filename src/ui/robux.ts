@@ -10,6 +10,8 @@ function write(element: HTMLElement, amount: number, compact: boolean, open: boo
   element.title = [t('robuxAmount', full(amount)), cost && `≈ ${cost}`].filter(Boolean).join('\n');
   // A long amount of money is cut where there is little room, and then looks like another one.
   const written = cost && cost.length > 13 ? worth(amount, true) : cost;
+  // Right to left, a "+" after a negative number would go to its other side, onto the minus. The mark keeps it behind.
+  const plus = open ? (amount < 0 ? '+\u200e' : '+') : '';
   fill(
     element,
     h(
@@ -17,7 +19,7 @@ function write(element: HTMLElement, amount: number, compact: boolean, open: boo
       { class: 'rn-amount' },
       icon('coin', 16),
       h('span', { class: 'rn-hidden' }, 'Robux '),
-      (compact ? short(amount) : full(amount)) + (open ? '+' : ''),
+      (compact ? short(amount) : full(amount)) + plus,
     ),
     written && !compact && h('small', { class: 'rn-worth' }, `≈ ${written}`),
   );

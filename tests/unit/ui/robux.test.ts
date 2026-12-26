@@ -26,6 +26,17 @@ describe('an amount of Robux', () => {
     expect(amount()).toBe('Robux 1,500');
   });
 
+  it('holds the "+" behind a negative sum, also where the text runs from right to left', () => {
+    // Without the mark after it, the "+" would be written against the minus.
+    show(robux(-879, false, true));
+    expect(amount()).toBe('Robux -879+\u200e');
+    rewriteRobux();
+    expect(amount()).toBe('Robux -879+\u200e');
+    // A whole sum has no "+" to hold.
+    show(robux(-879));
+    expect(amount()).toBe('Robux -879');
+  });
+
   it('writes a long amount of money short, with all of it in the hint', () => {
     rupiah();
     show(robux(1_234_567));
