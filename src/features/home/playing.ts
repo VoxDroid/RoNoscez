@@ -1,4 +1,5 @@
-import { currentUser, type Person } from '../../api/users.ts';
+import type { Api } from '../../api/index.ts';
+import { currentUser, type Person, type Presence } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
 import { type Named, NOTHING, unwanted, wantedBy } from '../../core/hiding.ts';
 import { plural, t } from '../../core/i18n.ts';
@@ -9,6 +10,8 @@ import { picture } from '../../ui/picture.ts';
 import { HOME_ANCHOR, homePanel } from './panels.ts';
 
 const FACES = 3;
+/** How long Play waits to hear where the friends are. The browser still lets a press start Roblox after this. */
+const SOON = 3000;
 
 export interface Playing {
   placeId: number;
@@ -38,6 +41,23 @@ function noted(seen: Seen, me: number): Present[] | null {
   });
 }
 
+/** Who a tile of this row is about. */
+export const friendsOn = new WeakMap<Element, readonly number[]>();
+
+/**
+ * The server where most of these friends are right now, as long as they are still in this experience. It is asked for
+ * at the moment of the press: what was written down a moment ago has no server, and friends move on.
+ */
+export async function serverOf(api: Pick<Api, 'users'>, friends: readonly number[], placeId: number, signal: AbortSignal) {
+  // Without an answer, Play starts the experience as it always does.
+  const soon = AbortSignal.any([signal, AbortSignal.timeout(SOON)]);
+  const all = await api.users.presences(friends, soon).catch((): Presence[] => []);
+  const there = all.filter((one) => one.userPresenceType === 2 && one.rootPlaceId === placeId && one.gameId);
+  const count = ({ gameId }: Presence) => there.filter((other) => other.gameId === gameId).length;
+  const [most] = there.sort((a, b) => count(b) - count(a));
+  return most ? { placeId: most.placeId ?? placeId, serverId: most.gameId } : null;
+}
+
 /** A row on Home with what your friends are playing right now. */
 export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, isOn, signal, place, first }) => {
   const anchor = await first(HOME_ANCHOR);
@@ -52,18 +72,21 @@ export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, isOn, 
   };
   const tile = ({ placeId, game, friends }: Playing, names: Map<number, Person>) => {
     const people = friends.map((friend) => names.get(friend)?.displayName).filter(Boolean);
-    return h(
+    const link = h(
       'a',
-      { class: 'rn-tile', href: `/games/${placeId}/experience`, title: `${game}\n${people.join(', ')}` },
+      { class: 'rn-tile', href: `/games/${placeId}/experience`, title: game },
       picture(icon(placeId)),
       h('span', { class: 'rn-tile-name' }, game),
       h(
         'span',
         { class: 'rn-tile-numbers rn-faces' },
         friends.slice(0, FACES).map((friend) => picture(api.thumbnails.get('AvatarHeadShot', friend), 'round')),
-        h('span', {}, people.length === 1 ? people : plural('friendsHere', friends.length)),
+        // The names are in the hint of the text that streamer mode covers, and not in that of the whole tile.
+        h('span', { title: people.join(', ') }, people.length === 1 ? people : plural('friendsHere', friends.length)),
       ),
     );
+    friendsOn.set(link, friends);
+    return link;
   };
 
   let shown = '[]';
@@ -89,10 +112,15 @@ export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, isOn, 
     );
   };
 
-  const rules = await unwanted(vault, isOn('hiddenExperiences'), signal, (next) => {
-    wanted = wantedBy(next);
-    void draw(latest).catch(() => undefined);
-  });
+  const rules = await unwanted(
+    vault,
+    () => isOn('hiddenExperiences'),
+    signal,
+    (next) => {
+      wanted = wantedBy(next);
+      void draw(latest).catch(() => undefined);
+    },
+  );
   wanted = wantedBy(rules);
   const seen = noted(await vault.seen.get(), me);
   homePanel(place, anchor, 'friends', root);

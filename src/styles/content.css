@@ -1051,6 +1051,12 @@
   background: rgb(255 255 255 / 18%);
 }
 
+/* Play on a tile of friends waits to hear where they are. */
+.rn-card-actions .rn-button[aria-busy] {
+  opacity: 0.5;
+  cursor: progress;
+}
+
 /* The browser would put it in the middle of the screen. */
 .rn-peek {
   position: fixed;
@@ -1615,7 +1621,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 /* Roblox's pages have no margin of their own in narrow windows, and give their titles one. */
 @media (width < 1000px) {
-  #HomeContainer > .rn-pins {
+  #HomeContainer > :is(.rn-pins, .rn-arrange) {
     margin-inline: 15px;
   }
 
@@ -2410,7 +2416,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .rn-label:not(:focus-visible > *),
     .rn-about-person > span:not(:focus-visible > *),
     /* A person has a picture, and your own pages have a sign. */
-    .rn-palette [role="option"][href*="/users/"]:has(.rn-picture),
+    .rn-palette [role="option"][href*="/users/"]:has(.rn-picture):not([data-arrowed] [aria-selected="true"]),
     .rn-people :is(.rn-row-text, .rn-select),
     /* The button has a name in it only while somebody is compared. */
     .rn-badges:has(.rn-other-name) .rn-compare,
@@ -2563,6 +2569,18 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     [class*="sponsored" i],
     :has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i], a[href*="isAd=true" i])
   ) {
+  display: none;
+}
+
+/* With ads hidden, nothing that was paid for is left to keep a row. */
+[data-rn-no-ads][data-rn-finding]
+  :is(.games-list-container, .game-sort-detail-grid-container, .game-sort-detail-container .game-grid),
+[data-rn-no-ads][data-rn-finding] .search-game-grid > li {
+  display: none;
+}
+
+/* Below the results they would belong to nothing. */
+[data-rn-finding] .rn-pins {
   display: none;
 }
 
@@ -3441,6 +3459,11 @@ html:not([data-rn-inventory])
 .rn.rn-stack {
   display: flex;
   flex-direction: column;
+}
+
+/* The rows of Roblox have their distance below, and none above. In a column the margins do not fall together. */
+.rn-home-panels > .rn-panel {
+  margin: 0 0 40px;
 }
 
 .rn.rn-market-panels {

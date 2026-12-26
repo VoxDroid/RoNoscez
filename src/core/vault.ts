@@ -147,7 +147,8 @@ const upTo = (longest: number) => map(str, (value) => value.slice(0, longest));
 const few = <T>(entry: Parser<T>, most: number) => map(some(entry), (list) => list.slice(0, most));
 
 const name = upTo(LONGEST_NAME);
-const experience = obj({ universeId: id, placeId: id, name });
+// Before 0.4.0, a tile could hand over more than the name, in lines after it.
+const experience = obj({ universeId: id, placeId: id, name: map(name, (text) => text.split('\n')[0] as string) });
 const joined = obj({ placeId: id, serverId: name, name, at: num });
 const item = obj({ id, type: oneOf('Asset', 'Bundle'), name, at: num });
 const friend = obj({ id, name });

@@ -32,17 +32,23 @@ const together = (hidden: readonly { placeId: number }[], { words, makers }: Rul
 /** What is unwanted at this moment. */
 export const unwantedNow = async (vault: Vault): Promise<Unwanted> => together(await vault.hidden.get(), await vault.rules.get());
 
-/** Tells what is unwanted now, and each time that it changes. With `on` false nothing is. */
+/** Tells what is unwanted now, and each time that it changes. While `on` says no, nothing is. */
 export async function unwanted(
   vault: Vault,
-  on: boolean,
+  on: () => boolean,
   signal: AbortSignal,
   changed: (now: Unwanted) => void,
 ): Promise<Unwanted> {
-  if (!on) return NOTHING;
   let hidden: readonly { placeId: number }[] | null = null;
   let rules: Rules | null = null;
-  const tell = () => hidden && rules && changed(together(hidden, rules));
+  /** Whether what was told last was said with hiding on. */
+  let was = false;
+  const now = () => {
+    was = on();
+    return was ? together(hidden as readonly { placeId: number }[], rules as Rules) : NOTHING;
+  };
+  // While hiding stays off, there is never anything new to tell. A feature that is ending in this very change is left alone.
+  const tell = () => !signal.aborted && hidden && rules && (was || on()) && changed(now());
   // Listens before it reads, so that nothing can change unseen in between.
   vault.hidden.onChange((next) => {
     hidden = next;
@@ -52,10 +58,11 @@ export async function unwanted(
     rules = next;
     tell();
   }, signal);
+  vault.settings.onChange(() => on() !== was && tell(), signal);
   const [hiddenThen, rulesThen] = await Promise.all([vault.hidden.get(), vault.rules.get()]);
   hidden ??= hiddenThen;
   rules ??= rulesThen;
-  return together(hidden, rules);
+  return now();
 }
 
 /** A test for the lists that RoNoscez makes itself. */

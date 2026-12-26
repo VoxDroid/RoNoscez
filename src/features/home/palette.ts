@@ -74,8 +74,9 @@ const SESSION = crypto.randomUUID();
 
 /** Everything that is known without asking Roblox. */
 async function local(context: Context<'palette'>, text: string): Promise<Group[]> {
-  const pinned = await context.vault.pins.get();
-  const items = await context.vault.items.get();
+  // What is switched off does not come up here either.
+  const pinned = context.isOn('pins') ? await context.vault.pins.get() : [];
+  const items = context.isOn('recentItems') ? await context.vault.items.get() : [];
   const experiences = pinned.map(
     (pin): Result => ({
       title: pin.name,
@@ -246,6 +247,8 @@ export const palette: Run<'palette'> = (context) => {
           ),
         );
       fill(list, parts);
+      // The first one is chosen by itself. Streamer mode uncovers only what somebody went to with the arrow keys.
+      list.removeAttribute('data-arrowed');
       status.textContent = note;
       mark(0);
     };
@@ -283,9 +286,10 @@ export const palette: Run<'palette'> = (context) => {
       onKeydown: (event: KeyboardEvent) => {
         // While a word is being composed, as in Japanese, these keys belong to the keyboard.
         if (event.isComposing) return;
-        if (event.key === 'ArrowDown') mark(active + 1);
-        else if (event.key === 'ArrowUp') mark(active - 1);
-        else if (event.key === 'Enter') {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          list.setAttribute('data-arrowed', '');
+          mark(active + (event.key === 'ArrowDown' ? 1 : -1));
+        } else if (event.key === 'Enter') {
           const action = actions[active];
           if (action) run(action);
           else options[active]?.click();

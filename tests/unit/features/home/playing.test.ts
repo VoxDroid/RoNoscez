@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { gather } from '../../../../src/features/home/playing.ts';
+import { friendsOn, gather } from '../../../../src/features/home/playing.ts';
 import { $, $$, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { type Call, status } from '../../../support/roblox.ts';
 import { saveElsewhere } from './fixtures.ts';
@@ -80,7 +80,7 @@ describe('what friends are playing', () => {
     expect(row.hidden).toBe(false);
     const [kite, tower] = $$<HTMLAnchorElement>('.rn-tile', row);
     expect(kite?.getAttribute('href')).toBe('/games/20/experience');
-    expect(kite?.title).toBe('Kite\nUser 2, User 4, User 5, User 6');
+    expect(kite?.title).toBe('Kite');
     expect($$('.rn-faces .rn-picture', kite)).toHaveLength(3);
     await vi.waitFor(() =>
       expect($$('img', tower).map((img) => img.getAttribute('src'))).toContain('https://tr.rbxcdn.com/GameIcon-1'),
@@ -215,5 +215,31 @@ describe('what friends are playing', () => {
     await vi.waitFor(() => expect($$('.rn-friends-playing')).toHaveLength(1));
     await pause();
     expect($('.rn-friends-playing').hidden).toBe(true);
+  });
+});
+
+describe('the tiles of the row', () => {
+  it('keep the names of friends in the hint of the text that streamer mode covers, and remember who they are', async () => {
+    signIn();
+    page(PAGE);
+    await run('friendsPlaying', HOME, ROUTES);
+    await vi.waitFor(() => expect(tiles()).toHaveLength(2));
+    const [kite] = $$<HTMLAnchorElement>('.rn-friends-playing .rn-tile');
+    expect($$('[title]', kite).map((element) => [element.textContent, element.title])).toEqual([
+      ['4 friends', 'User 2, User 4, User 5, User 6'],
+    ]);
+    expect(friendsOn.get(kite as Element)).toEqual([2, 4, 5, 6]);
+  });
+
+  it('follow the switch of "Hidden experiences" while Home is open', async () => {
+    signIn();
+    page(PAGE);
+    await saveElsewhere({ hidden: [{ universeId: 2, placeId: 20, name: 'Kite' }] });
+    const { vault } = await run('friendsPlaying', HOME, ROUTES, {}, ['hiddenExperiences']);
+    await vi.waitFor(() => expect(tiles()).toHaveLength(1));
+    await vault.settings.update((saved) => ({ ...saved, hiddenExperiences: { on: false } }));
+    await vi.waitFor(() => expect(tiles()).toHaveLength(2));
+    await vault.settings.update((saved) => ({ ...saved, hiddenExperiences: { on: true } }));
+    await vi.waitFor(() => expect(tiles()).toHaveLength(1));
   });
 });

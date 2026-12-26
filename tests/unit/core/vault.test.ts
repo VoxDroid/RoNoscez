@@ -580,3 +580,15 @@ it('reads back every part of what it saved about servers, items, friends and fol
   storage.values = { folders: [{ name: 'Mine', ids: [] }] };
   expect((await vault.folders.get())[0]?.closed).toBe(false);
 });
+
+describe('a name from a card that said more than the name', () => {
+  it('is cut at the end of its first line when pins and hidden experiences are read', async () => {
+    await chrome.storage.local.set({
+      pins: [{ universeId: 1, placeId: 1, name: 'Tower\nSomebody, Another' }],
+      hidden: [{ universeId: 2, placeId: 2, name: 'Kite\nSomebody' }],
+    });
+    const vault = createVault((chrome.storage.local as unknown as FakeStorage).area);
+    expect((await vault.pins.get()).map((pin) => pin.name)).toEqual(['Tower']);
+    expect((await vault.hidden.get()).map((entry) => entry.name)).toEqual(['Kite']);
+  });
+});

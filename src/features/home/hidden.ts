@@ -7,9 +7,12 @@ import type { Vault } from '../../core/vault.ts';
 import { toast } from '../../ui/overlays.ts';
 import { PAID } from './card.ts';
 
-const CARDS = '.game-card, .game-tile, .grid-tile, .hover-game-tile, [data-testid="wide-game-tile"], [data-testid="game-tile"]';
+// The places among somebody's favorites are cards of another kind. Private servers look alike, but are not places.
+const CARDS =
+  '.game-card, .game-tile, .grid-tile, .hover-game-tile, [data-testid="wide-game-tile"], [data-testid="game-tile"], .item-card.place-item';
 /** Where a card has the link to its experience, or the whole name of it. */
-const NAMES = 'a[href*="/games/"], .game-card-name, .game-name-title, [data-testid="game-tile-game-title"]';
+const NAMES =
+  'a[href*="/games/"], .game-card-name, .game-name-title, [data-testid="game-tile-game-title"], .place-item .item-card-name';
 const MARK = 'data-rn-unwanted';
 
 // Cards are nested, so what says that a card is paid for can be on, inside or around the part with the mark, or next to it.
@@ -19,6 +22,20 @@ const paid = `:is(${PAID}),:is(${PAID}) *,:has(${PAID}),:is(${CARDS}):has(${PAID
  * switch of their own.
  */
 export const HIDING = `:is(${CARDS}):has([${MARK}]):not(${paid}){display:none!important}`;
+
+/** Where Roblox lines cards up: rows, grids, carousels such as the recommendations, and those on profiles. */
+const LISTS = '.hlist, .game-grid, .game-carousel, [class*="-carouselContainer"]';
+/** The name in a card. A card is hidden when its link is marked, or else its name. */
+const NAMED = '.game-card-name, .game-name-title, [data-testid="game-tile-game-title"], .item-card-name';
+
+/**
+ * A line in a list with nothing but hidden cards, so that its heading does not stand over an empty space for no reason.
+ */
+export const emptied = (text: string) =>
+  `:is(${LISTS}):has(:is(${CARDS}) [${MARK}])` +
+  // A name in a link, neither of them marked, is a card that stays. Events lead elsewhere than experiences.
+  `:not(:has(a:not([${MARK}]) :is(${NAMED}):not([${MARK}]))):not(:has(${PAID}))::after` +
+  `{content:${JSON.stringify(text)};display:block;clear:both;grid-column:1/-1;flex:1 0 100%;padding:8px 0;opacity:.7}`;
 
 /** Whether this link or name belongs to an experience that somebody does not want to see. */
 function isUnwanted(element: Element, places: ReadonlySet<number>, words: readonly string[]): boolean {
@@ -55,9 +72,9 @@ export const hiddenExperiences: Run<'hiddenExperiences'> = async ({ api, vault, 
     words = now.words;
     for (const element of document.querySelectorAll(NAMES)) look(element);
   };
-  const now = await unwanted(vault, true, signal, lookAgain);
+  const now = await unwanted(vault, () => true, signal, lookAgain);
   if (signal.aborted) return;
-  place(h('style', {}, HIDING), 'append', document.documentElement);
+  place(h('style', {}, HIDING + emptied(t('allHidden'))), 'append', document.documentElement);
   lookAgain(now);
   each(NAMES, look);
   // While somebody scrolls, Roblox gives the same card to another experience.

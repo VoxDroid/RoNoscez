@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { $, $$, byName, run as runOnly, textOf } from '../../../support/feature.ts';
+import { createVault } from '../../../../src/core/vault.ts';
+import { friendsOn } from '../../../../src/features/home/playing.ts';
+import type { FakeStorage } from '../../../support/chrome.ts';
+import { $, $$, byName, page, run as runOnly, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 import { addCard, addElsewhere, hover, joins, saveElsewhere, toastText } from './fixtures.ts';
 
@@ -11,9 +14,9 @@ const universes = {
   [UNIVERSE]: (call: { url: URL }) => ({ universeId: Number(call.url.pathname.split('/')[4]) * 10 }),
 };
 
-/** With hiding switched on, because the Hide button is only there for that. */
+/** With hiding and the pins switched on, because Hide and Pin are only there for those. */
 const run = (id: 'cardActions', where: string, routes = {}, options = {}) =>
-  runOnly(id, where, routes, options, ['hiddenExperiences']);
+  runOnly(id, where, routes, options, ['hiddenExperiences', 'pins']);
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const bar = () => $('.rn-card-actions');
@@ -100,6 +103,7 @@ describe('card buttons', () => {
     hover(link);
     expect(shown()).toEqual(['Play', 'Pin', 'Hide']);
     await saveElsewhere({ settings: { cardActions: { on: true }, hiddenExperiences: { on: false } } });
+    hover(addElsewhere());
     hover(paid);
     hover(link);
     expect(shown()).toEqual(['Play', 'Pin']);
@@ -163,12 +167,12 @@ describe('card buttons', () => {
       expect(press('Tab')).toBe(true);
     });
 
-    it('leaves Tab alone when the only button that is on has nothing to do on this page', async () => {
+    it('shows not even the ground of the bar when the only button that is on has nothing to do', async () => {
       const link = addCard(20, 'One');
       // Only "Hide" is left, and hiding is off.
       await runOnly('cardActions', HOME, {}, { play: false, pin: false });
       link.focus();
-      expect(bar().hidden).toBe(false);
+      expect(bar().hidden).toBe(true);
       expect(press('Tab')).toBe(true);
       expect(document.activeElement).toBe(link);
     });
@@ -205,7 +209,7 @@ describe('card buttons', () => {
       { universeId: 9, placeId: 90, name: 'Older' },
     ]);
     expect(await stored('hidden')).toBeUndefined();
-    expect(roblox.calls.map((call) => call.url.pathname)).toEqual(['/universes/v1/places/20/universe']);
+    expect(roblox.to(UNIVERSE).map((call) => call.url.pathname)).toEqual(['/universes/v1/places/20/universe']);
   });
 
   describe('a card that is pinned', () => {
@@ -287,7 +291,7 @@ describe('card buttons', () => {
     const details = {
       id: 210,
       rootPlaceId: 21,
-      name: 'One',
+      name: 'Two',
       creator: { id: 3, name: 'Maker', type: 'User' },
       playing: 1,
       visits: 1,
@@ -397,5 +401,363 @@ describe('card buttons', () => {
     await turnOff();
     await new Promise((resolve) => setTimeout(resolve));
     expect(textOf(document.querySelector('.rn-toast'))).toBe('');
+  });
+});
+
+describe('what the buttons are for', () => {
+  const GAMES = 'games /v1/games';
+  const made = (name: string) => ({
+    data: [
+      {
+        id: 200,
+        rootPlaceId: 20,
+        name,
+        creator: { id: 3, name: 'Maker', type: 'User' },
+        playing: 1,
+        visits: 1,
+        maxPlayers: 1,
+        created: '2025-01-01T00:00:00Z',
+        updated: '2025-01-01T00:00:00Z',
+      },
+    ],
+  });
+  const shown = () => $$('button:not([hidden])', bar()).map((button) => button.getAttribute('aria-label'));
+
+  it.each([
+    ['a small picture without a name', '<a href="https://www.roblox.com/games/20/Name"><img></a>'],
+    [
+      'a private server, which is not the experience',
+      '<a href="https://www.roblox.com/games/20#!/game-instances" title="My server"><img></a>',
+    ],
+  ])('leaves %s alone', async (_, html) => {
+    page(html);
+    await run('cardActions', HOME);
+    hover($('a'));
+    expect($$('.rn-card-actions')).toEqual([]);
+  });
+
+  it.each([
+    ['Pin', 'pins', 'Pinned The real name'],
+    ['Hide', 'hidden', 'The real name is now hidden from lists'],
+  ])('saves the name that Roblox has for it with "%s", whatever the card says', async (label, cell, said) => {
+    const link = addCard(20, 'A card says more');
+    await run('cardActions', HOME, { ...universes, [GAMES]: made('The real name') });
+    hover(link);
+    byName(label).click();
+    await vi.waitFor(() => expect(toastText()).toBe(said));
+    expect(await stored(cell)).toEqual([{ universeId: 200, placeId: 20, name: 'The real name' }]);
+  });
+
+  it('saves nothing when it is turned off while the name is being asked for', async () => {
+    const link = addCard(20, 'One');
+    let answer: (value: unknown) => void = () => undefined;
+    const { roblox } = await run('cardActions', HOME, {
+      ...universes,
+      [GAMES]: () => new Promise((resolve) => (answer = resolve)),
+    });
+    hover(link);
+    byName('Pin').click();
+    await vi.waitFor(() => expect(roblox.to(GAMES)).toHaveLength(1));
+    await turnOff();
+    answer(made('One'));
+    await pause(10);
+    expect(await stored('pins')).toBeUndefined();
+  });
+
+  it('offers no Hide on a tile in Pinned, which stays there hidden or not', async () => {
+    page('<div class="rn-pins"></div>');
+    const link = addCard(20, 'One', $('.rn-pins'));
+    await run('cardActions', HOME);
+    hover(link);
+    expect(shown()).toEqual(['Play', 'Pin']);
+  });
+
+  it('offers no Pin while the pins are off, only Unpin for what is pinned', async () => {
+    await saveElsewhere({ pins: [{ universeId: 200, placeId: 20, name: 'One' }] });
+    const link = addCard(20, 'One');
+    const other = addCard(30, 'Two');
+    await runOnly('cardActions', HOME, universes, {}, ['hiddenExperiences']);
+    hover(other);
+    expect(shown()).toEqual(['Play', 'Hide']);
+    await vi.waitFor(() => {
+      hover(addElsewhere());
+      hover(link);
+      expect(shown()).toEqual(['Play', 'Unpin', 'Hide']);
+    });
+    // Pin is not there to take the focus, so it goes back to the card.
+    byName('Unpin').focus();
+    byName('Unpin').click();
+    await vi.waitFor(() => expect(shown()).toEqual(['Play', 'Hide']));
+    expect(document.activeElement).toBe(link);
+  });
+
+  describe('once the card is gone', () => {
+    const PINNED = [1, 2, 3].map((id) => ({ universeId: id, placeId: id * 10, name: `Pin ${id}` }));
+    /** Draws the pins anew with each change, as the row on Home does. */
+    const row = ({ vault }: Awaited<ReturnType<typeof run>>) => {
+      const draw = (list: { placeId: number; name: string }[]) => {
+        document.querySelector('#row')?.remove();
+        page('<div id="row"></div>');
+        for (const { placeId, name } of list) addCard(placeId, name, $('#row'));
+      };
+      draw(PINNED);
+      vault.pins.onChange(draw, new AbortController().signal);
+    };
+    const card = (placeId: number) => $<HTMLAnchorElement>(`a[href*="/games/${placeId}/"]`);
+    const unpinOf = async (placeId: number) => {
+      await vi.waitFor(() => {
+        hover(addElsewhere());
+        card(placeId).focus();
+        hover(card(placeId));
+        expect(shown()).toContain('Unpin');
+      });
+      return byName('Unpin');
+    };
+
+    it.each([
+      ['the one that took its place', 20, 30],
+      ['the one before it, when it was the last', 30, 20],
+    ])('goes, and the keyboard goes on to %s', async (_, pressed, next) => {
+      await saveElsewhere({ pins: PINNED });
+      // The listener of the row comes after that of the buttons, as on Home.
+      row(await run('cardActions', HOME, universes));
+      const unpin = await unpinOf(pressed);
+      unpin.focus();
+      unpin.click();
+      await vi.waitFor(() => expect(document.activeElement).toBe(card(next)));
+      // The buttons are about the card with the focus now.
+      expect(bar().hidden).toBe(false);
+      expect(bar().getAttribute('aria-label')).toBe(`Pin ${next / 10}`);
+    });
+
+    it('keeps its place for the keyboard when the row is drawn before the buttons hear of it', async () => {
+      await saveElsewhere({ pins: PINNED });
+      const vault = createVault((chrome.storage.local as unknown as FakeStorage).area);
+      row({ vault } as Awaited<ReturnType<typeof run>>);
+      await run('cardActions', HOME, universes);
+      const unpin = await unpinOf(20);
+      unpin.focus();
+      unpin.click();
+      await vi.waitFor(() => expect(document.activeElement).toBe(card(30)));
+    });
+
+    it('goes, and leaves a mouse where it is', async () => {
+      await saveElsewhere({ pins: PINNED });
+      row(await run('cardActions', HOME, universes));
+      (await unpinOf(20)).click();
+      await vi.waitFor(() => expect(bar().hidden).toBe(true));
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('goes when a card is hidden where it stands, and the focus moves past it', async () => {
+      const one = addCard(20, 'One');
+      const two = addCard(30, 'Two');
+      await run('cardActions', HOME, universes);
+      one.focus();
+      byName('Hide').focus();
+      // As the style of "Hidden experiences" does it.
+      $('#card-20').style.display = 'none';
+      await vi.waitFor(() => expect(document.activeElement).toBe(two));
+      expect(bar().getAttribute('aria-label')).toBe('Two');
+    });
+
+    it('goes without a new home for the focus when no card is left', async () => {
+      const link = addCard(20, 'One');
+      await run('cardActions', HOME, universes);
+      link.focus();
+      byName('Hide').focus();
+      link.closest('ul')?.remove();
+      await vi.waitFor(() => expect(bar().hidden).toBe(true));
+    });
+  });
+
+  describe('Play on a tile of "Friends are playing"', () => {
+    const PRESENCE = 'presence /v1/presence/users';
+    const at = (userId: number, gameId: string | null, extra: Record<string, unknown> = {}) => ({
+      userId,
+      userPresenceType: 2,
+      placeId: 21,
+      rootPlaceId: 20,
+      gameId,
+      ...extra,
+    });
+    const tile = () => {
+      const link = addCard(20, 'One');
+      friendsOn.set(link, [1, 2, 3]);
+      return link;
+    };
+    const press = async (answer: unknown) => {
+      const link = tile();
+      const joined = joins();
+      const running = await run('cardActions', HOME, { [PRESENCE]: answer });
+      hover(link);
+      byName('Join').click();
+      await vi.waitFor(() => expect(joined).toHaveLength(1));
+      return { joined, ...running };
+    };
+
+    it('is called Join, and joins the server where most of them are', async () => {
+      const { joined, roblox } = await press({ userPresences: [at(1, 'a'), at(2, 'b'), at(3, 'b')] });
+      expect(joined).toEqual([{ placeId: 21, serverId: 'b' }]);
+      expect(roblox.to(PRESENCE)[0]?.body).toEqual({ userIds: [1, 2, 3] });
+      const other = addCard(30, 'Two');
+      hover(other);
+      expect(byName('Play').title).toBe('Play');
+    });
+
+    it('takes the place of the tile when Roblox names no place', async () => {
+      const { joined } = await press({ userPresences: [at(1, 'a', { placeId: null })] });
+      expect(joined).toEqual([{ placeId: 20, serverId: 'a' }]);
+    });
+
+    it.each([
+      ['they are somewhere else by now', { userPresences: [at(1, 'a', { rootPlaceId: 90 })] }],
+      ['they are only in Studio', { userPresences: [at(1, 'a', { userPresenceType: 3 })] }],
+      ['Roblox keeps the server to itself', { userPresences: [at(1, null)] }],
+      ['Roblox does not answer', status(500)],
+    ])('starts the experience as usual when %s', async (_, answer) => {
+      expect((await press(answer)).joined).toEqual([{ placeId: 20, serverId: null }]);
+    });
+
+    /** Presses Join while Roblox has not yet said where the friends are. */
+    const wait = async () => {
+      const link = tile();
+      const joined = joins();
+      const answers: ((value: unknown) => void)[] = [];
+      const running = await run('cardActions', HOME, {
+        [PRESENCE]: () => new Promise((resolve) => answers.push(resolve)),
+      });
+      hover(link);
+      byName('Join').click();
+      await vi.waitFor(() => expect(answers).toHaveLength(1));
+      const busy = () => $('[aria-label="Join"], [aria-label="Play"]').getAttribute('aria-busy');
+      return { link, joined, answers, busy, ...running };
+    };
+
+    it('starts Roblox once, however often it is pressed while it waits, and shows that it does', async () => {
+      const { link, joined, answers, busy } = await wait();
+      expect(busy()).toBe('true');
+      byName('Join').click();
+      // The other cards are not waiting for anything.
+      hover(addCard(30, 'Two'));
+      expect(busy()).toBeNull();
+      hover(link);
+      expect(busy()).toBe('true');
+      byName('Join').click();
+      answers[0]?.({ userPresences: [at(1, 'a')] });
+      await vi.waitFor(() => expect(joined).toHaveLength(1));
+      await pause(10);
+      expect(answers).toHaveLength(1);
+      expect(joined).toEqual([{ placeId: 21, serverId: 'a' }]);
+      expect(busy()).toBeNull();
+      // Once it is done, a press counts again.
+      byName('Join').click();
+      await vi.waitFor(() => expect(answers).toHaveLength(2));
+    });
+
+    it('starts only what was pressed last', async () => {
+      const { joined, answers } = await wait();
+      hover(addCard(30, 'Two'));
+      byName('Play').click();
+      answers[0]?.({ userPresences: [at(1, 'a')] });
+      await pause(10);
+      expect(joined).toEqual([{ placeId: 30, serverId: null }]);
+    });
+
+    it('does not wait long for where the friends are', async () => {
+      const limit = new AbortController();
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+      const { joined } = await wait();
+      expect(timeout).toHaveBeenCalledWith(3000);
+      expect(joined).toEqual([]);
+      limit.abort();
+      await vi.waitFor(() => expect(joined).toEqual([{ placeId: 20, serverId: null }]));
+    });
+
+    it('joins nothing once turned off', async () => {
+      const link = tile();
+      const joined = joins();
+      let answer: (value: unknown) => void = () => undefined;
+      const { roblox } = await run('cardActions', HOME, { [PRESENCE]: () => new Promise((resolve) => (answer = resolve)) });
+      hover(link);
+      byName('Join').click();
+      await vi.waitFor(() => expect(roblox.to(PRESENCE)).toHaveLength(1));
+      await turnOff();
+      answer({ userPresences: [] });
+      await pause(10);
+      expect(joined).toEqual([]);
+    });
+  });
+
+  describe('a visit', () => {
+    const play = async (also: 'freshUpdates'[], routes: Record<string, unknown> = universes) => {
+      const link = addCard(20, 'One');
+      const joined = joins();
+      const { roblox, errors } = await runOnly('cardActions', HOME, routes, {}, also);
+      hover(link);
+      byName('Play').click();
+      await vi.waitFor(() => expect(joined).toHaveLength(1));
+      await pause(10);
+      return { roblox, errors };
+    };
+
+    it('is noted by playing from a card, so that the update is no news any more', async () => {
+      await saveElsewhere({ visits: { 3: 5 } });
+      await play(['freshUpdates']);
+      expect(await stored('visits')).toEqual({ 3: 5, 200: expect.any(Number) });
+    });
+
+    it('is not noted while "New updates" is off', async () => {
+      const { roblox } = await play([]);
+      expect(roblox.calls).toEqual([]);
+      expect(await stored('visits')).toBeUndefined();
+    });
+
+    it('is left out quietly when Roblox does not say what the place belongs to', async () => {
+      const { errors } = await play(['freshUpdates'], { [UNIVERSE]: status(500) });
+      expect(await stored('visits')).toBeUndefined();
+      expect(errors).toEqual([]);
+    });
+  });
+
+  describe('pinning while a folder is open', () => {
+    const open = async (shelves: unknown[], shelf = 'Games', settings = {}) => {
+      await saveElsewhere({
+        shelves,
+        view: { folded: false, communities: 'name', shelf },
+        pins: [{ universeId: 9, placeId: 90, name: 'Older' }],
+      });
+      const link = addCard(20, 'One');
+      const running = await run('cardActions', HOME, universes);
+      if (Object.keys(settings).length > 0) await running.vault.settings.update((saved) => ({ ...saved, ...settings }));
+      hover(link);
+      byName('Pin').click();
+      await vi.waitFor(() => expect(toastText()).toBe('Pinned One'));
+      return running;
+    };
+    const folder = (name: string, ids: number[]) => ({ name, ids, closed: false });
+    const offers = () => $$('.rn-toast button').map(textOf);
+
+    it('offers to put it in there, where it can be seen', async () => {
+      const { vault } = await open([folder('Games', [9]), folder('Work', [])]);
+      expect(offers()).toEqual(['Put in Games', 'Undo']);
+      byName('Put in Games').click();
+      await vi.waitFor(async () => expect((await vault.shelves.get())[0]?.ids).toEqual([9, 200]));
+    });
+
+    it.each([
+      ['no folder is open', [folder('Games', [9])], ''],
+      ['the open one is gone', [folder('Work', [9])], 'Games'],
+      ['nothing pinned is in it, so the row shows all', [folder('Games', [7])], 'Games'],
+      ['it is in there already', [folder('Games', [9, 200])], 'Games'],
+    ])('offers only Undo when %s', async (_, shelves, shelf) => {
+      await open(shelves, shelf);
+      expect(offers()).toEqual(['Undo']);
+    });
+
+    it('offers only Undo when folders are switched off', async () => {
+      await open([folder('Games', [9])], 'Games', { pins: { on: true, folders: false } });
+      expect(offers()).toEqual(['Undo']);
+    });
   });
 });

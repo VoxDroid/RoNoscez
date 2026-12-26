@@ -2,9 +2,9 @@ import { fill, h } from '../../core/dom.ts';
 import { ago, full, moment, short } from '../../core/format.ts';
 import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
-import type { Folder } from '../../core/vault.ts';
+import type { Folder, Vault } from '../../core/vault.ts';
 import { button } from '../../ui/controls.ts';
-import { editFolders, type FolderWords } from '../../ui/folders.ts';
+import { editFolders, type FolderWords, moveTo } from '../../ui/folders.ts';
 import { icon } from '../../ui/icons.ts';
 import { moreList, panel } from '../../ui/layout.ts';
 import { picture } from '../../ui/picture.ts';
@@ -25,6 +25,24 @@ const words = (): FolderWords => ({
 
 type Pin = { universeId: number; placeId: number; name: string };
 
+/**
+ * For the message after pinning: while a folder is open above the row, what was just pinned is not in it and so not
+ * to be seen. This offers to put it there.
+ */
+export async function offerFolder(vault: Vault, universeId: number) {
+  const [{ shelf }, folders, list, settings] = await Promise.all([
+    vault.view.get(),
+    vault.shelves.get(),
+    vault.pins.get(),
+    vault.settings.get(),
+  ]);
+  const ids = folders.find(({ name }) => name === shelf)?.ids;
+  // As the row has it: a folder without anything pinned in it is not open.
+  const open = settings['pins']?.['folders'] !== false && list.some((pin) => ids?.includes(pin.universeId));
+  if (!open || ids?.includes(universeId)) return null;
+  return { label: t('putInFolder', shelf), onClick: () => void vault.shelves.update(moveTo(universeId, shelf)) };
+}
+
 /** A row of pinned experiences at the top of Home and Charts. */
 export const pins: Run<'pins'> = async ({ api, vault, options, page, signal, place, first }) => {
   const { root, body, actions } = panel(t('pinnedExperiences'), 'pins');
@@ -33,6 +51,12 @@ export const pins: Run<'pins'> = async ({ api, vault, options, page, signal, pla
     const numbers = h('span', { class: 'rn-tile-numbers' });
     void Promise.all([api.experiences.get(pin.universeId), api.experiences.votes(pin.universeId)])
       .then(([details, votes]) => {
+        // Before 0.4.0, a card without a name could be pinned. The list is drawn again once it has one.
+        if (!pin.name && details?.name) {
+          const named = (saved: Pin[]) =>
+            saved.map((other) => (other.universeId === pin.universeId ? { ...other, name: details.name } : other));
+          void vault.pins.update(named).catch(() => undefined);
+        }
         const share = rating(votes);
         fill(
           numbers,
@@ -75,7 +99,7 @@ export const pins: Run<'pins'> = async ({ api, vault, options, page, signal, pla
           draw();
         },
       },
-      h('span', {}, label),
+      h('span', { title: label }, label),
       h('small', {}, full(count)),
     );
   const draw = () => {
