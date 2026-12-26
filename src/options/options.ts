@@ -360,14 +360,24 @@ const takeOut = <E>(cell: Cell<E[]>, meant: (entry: E) => boolean) =>
     meant,
   );
 
-/** Forgets all that a cell keeps, and gives the way to have it back. */
+/**
+ * Forgets all that a cell keeps, and gives the way to have it back. What was
+ * saved there since stays, and `join` says how the old goes with it.
+ */
 const whole =
-  <T>(cell: Cell<T>) =>
+  <T>(cell: Cell<T>, join: (before: T, now: T) => T = (_, now) => now) =>
   async (): Promise<Back> => {
     const before = await cell.get();
     await cell.clear();
-    return () => cell.set(before);
+    // What the cell gives while nothing is written in it.
+    const nothing = JSON.stringify(await cell.get());
+    return () => cell.update((now) => (JSON.stringify(now) === nothing ? before : join(before, now)));
   };
+
+/** For a list with the newest first: what is not there again follows, as far as there is room. */
+const behind =
+  <E>(key: (entry: E) => unknown) =>
+  (before: E[], now: E[]) => [...now, ...before.filter((old) => !now.some((entry) => key(entry) === key(old)))];
 
 interface Entry {
   label: string;
@@ -517,11 +527,19 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
     const clear = async () => {
       const backs = await Promise.all(forget.map((one) => one())).catch(() => undefined);
       await redraw();
-      if (backs) removed(title, () => Promise.all(backs.map((back) => back())), redraw);
+      // The keyboard goes back to "Clear", which is there again with what it forgot.
+      const then = () =>
+        redraw().then(() =>
+          [...document.querySelectorAll('.kept')]
+            .find((block) => block.querySelector('h3')?.textContent === title)
+            ?.querySelector('button')
+            ?.focus(),
+        );
+      if (backs) removed(title, () => Promise.all(backs.map((back) => back())), then);
     };
     return h(
       'div',
-      { class: 'setting' },
+      { class: 'setting kept' },
       line(
         title,
         `${about} ${count > 0 ? plural('entries', count) : t('data_nothing')}`,
@@ -599,9 +617,15 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
         t('data_history'),
         t('data_history_about'),
         servers.length + items.length + Object.keys(visits).length,
-        whole(vault.servers),
-        whole(vault.items),
-        whole(vault.visits),
+        whole(
+          vault.servers,
+          behind((server) => server.serverId),
+        ),
+        whole(
+          vault.items,
+          behind((item) => `${item.type}:${item.id}`),
+        ),
+        whole(vault.visits, (before, now) => ({ ...before, ...now })),
       ),
       kept(
         t('data_layout'),

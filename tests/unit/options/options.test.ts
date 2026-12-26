@@ -903,6 +903,8 @@ describe('your data', () => {
       undo();
       await vi.waitFor(() => expect(about(title)).toBe(listed));
       expect(stored()).toEqual(before);
+      // The keyboard goes back to where it was pressed.
+      await vi.waitFor(() => expect(document.activeElement).toBe(byName('Clear', setting(title))));
     },
   );
 
@@ -911,10 +913,54 @@ describe('your data', () => {
     byName('Clear', setting('Last online')).click();
     await vi.waitFor(() => expect(toastText()).toContain('Removed'));
     const newer = { at: 9, game: null, placeId: null };
-    await vault().seen.update((now) => ({ ...now, people: { '1:4': newer } }));
+    await vault().seen.update((now) => ({ ...now, people: { '1:2': newer, '1:4': newer } }));
     undo();
     await vi.waitFor(() => expect(about('Last online')).toContain('2 entries'));
-    expect(stored()['seen']).toMatchObject({ people: { '1:4': newer, '1:2': { at: 5 } } });
+    expect(stored()['seen']).toMatchObject({ people: { '1:2': newer, '1:4': newer } });
+  });
+
+  it('keeps what was noted since "Clear" of the history, and puts the old behind it', async () => {
+    const server = (serverId: string, at: number) => ({ placeId: 10, serverId, name: 'x', at });
+    const item = (id: number, type: string, at: number) => ({ id, type, name: 'Hat', at });
+    await open('#privacy', {
+      servers: [server('a', 2), server('b', 1)],
+      items: [item(9, 'Asset', 2), item(9, 'Bundle', 1)],
+      visits: { '200': 5, '300': 6 },
+    });
+    byName('Clear', setting('Recently viewed')).click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    // As a Roblox tab does: one that was there before, and new ones.
+    await vault().servers.set([server('c', 9), server('b', 8)]);
+    await vault().items.set([item(9, 'Bundle', 9) as never]);
+    await vault().visits.set({ '300': 9 });
+    undo();
+    await vi.waitFor(() => expect(about('Recently viewed')).toContain('7 entries'));
+    expect(stored()['servers']).toEqual([server('c', 9), server('b', 8), server('a', 2)]);
+    expect(stored()['items']).toEqual([item(9, 'Bundle', 9), item(9, 'Asset', 2)]);
+    expect(stored()['visits']).toEqual({ '200': 5, '300': 9 });
+  });
+
+  it('does not put anything else back over what was saved since "Clear"', async () => {
+    const folder = (name: string) => ({ name, ids: [1], closed: false });
+    await open('#privacy', { shelves: [folder('Old')], folders: [folder('Old')] });
+    byName('Clear', setting('Folders and order')).click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    await vault().shelves.set([folder('New')]);
+    undo();
+    await vi.waitFor(() => expect(stored()['folders']).toEqual([folder('Old')]));
+    expect(stored()['shelves']).toEqual([folder('New')]);
+  });
+
+  it('brings back what "Clear" forgot from another section too, and draws nothing anew there', async () => {
+    await open('#privacy', seed());
+    byName('Clear', setting('Friends list')).click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    await go('#home');
+    const field = byName<HTMLInputElement>('A word in the name');
+    undo();
+    await vi.waitFor(() => expect(stored()['friends']).toHaveLength(1));
+    await settle();
+    expect(field.isConnected).toBe(true);
   });
 
   it('marks the page for streamer mode, which covers what is kept', async () => {
