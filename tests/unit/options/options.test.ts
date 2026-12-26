@@ -260,6 +260,14 @@ describe('switches and options', () => {
       await vi.waitFor(() => expect(comes()).toBe('1,000 Robux ≈ ¥1,500'));
     });
 
+    it('minds nobody who is looking at something else when Roblox says another price', async () => {
+      await open('#privacy');
+      const before = $('main').textContent;
+      await chrome.storage.local.set({ price: { at: 2, price: { code: 'PHP', robux: 1000, amount: 680 } } });
+      await settle();
+      expect($('main').textContent).toBe(before);
+    });
+
     it('is saved a moment after typing too, for whoever closes the window then', async () => {
       await open('#marketplace', { settings: { realMoney: { on: true } } });
       const set = vi.spyOn(chrome.storage.local, 'set');
@@ -741,6 +749,19 @@ describe('your data', () => {
     expect(stored()['pins']).toHaveLength(2);
   });
 
+  it('does not say that everything is deleted when it is not', async () => {
+    await open('#privacy', seed());
+    vi.spyOn(chrome.storage.local, 'clear').mockRejectedValue(new Error('busy'));
+    vi.spyOn(chrome.storage.local, 'remove').mockRejectedValue(new Error('busy'));
+    const erase = byName('Delete everything');
+    erase.click();
+    erase.click();
+    await vi.waitFor(() => expect(toastText()).toBe('Something went wrong. Try again in a moment.'));
+    await settle();
+    expect(document.body.inert).toBe(false);
+    expect(sessionStorage.getItem('say')).toBeNull();
+  });
+
   it('deletes everything only on the second press', async () => {
     await open('#privacy', { ...seed(), settings: { theme: { on: true } } });
     const erase = byName('Delete everything');
@@ -805,6 +826,34 @@ describe('backup', () => {
     expect(blobs[0]?.type).toBe('application/json');
     expect(await blobs[0]?.text()).toBe(await exportVault(vault()));
     expect(JSON.parse((await blobs[0]?.text()) ?? '').data.notes).toEqual({ 'profile:5': 'hi' });
+  });
+
+  it('says that it is done when the page had to start over for another language', async () => {
+    await open('#privacy');
+    const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined);
+    await load(good({ language: 'de' }));
+    expect(reload).toHaveBeenCalled();
+    expect(sessionStorage.getItem('say')).toBe('backupLoaded');
+    document.body.replaceChildren();
+    await open('#privacy');
+    expect(toastText()).toMatch(/Backup|Sicherung/);
+    expect(sessionStorage.getItem('say')).toBeNull();
+  });
+
+  it('says that something went wrong when a good file cannot be saved', async () => {
+    await open('#privacy');
+    vi.spyOn(chrome.storage.local, 'set').mockRejectedValue(new Error('full'));
+    await load(good({ pins: [{ universeId: 1, placeId: 2, name: 'x' }] }));
+    expect(toastText()).toBe('Something went wrong. Try again in a moment.');
+  });
+
+  it('forgets what was to be said a moment later when the page stays', async () => {
+    await open('#privacy');
+    const wait = vi.spyOn(globalThis, 'setTimeout');
+    await load(good({ pins: [] }));
+    const forget = wait.mock.calls.find(([, ms]) => ms === 1000)?.[0] as () => void;
+    forget();
+    expect(sessionStorage.getItem('say')).toBeNull();
   });
 
   it('loads a backup, shows it and says so', async () => {

@@ -119,6 +119,20 @@ describe('what friends are playing', () => {
     expect(roblox.to(ONLINE)).toHaveLength(1);
   });
 
+  it('keeps what is there when Roblox does not say who somebody is after a change', async () => {
+    signIn();
+    page(PAGE);
+    let busy = false;
+    const names = (call: Call) => (busy ? status(400) : people(call));
+    const { errors } = await run('friendsPlaying', HOME, { ...ROUTES, [PEOPLE]: names }, {}, ['hiddenExperiences']);
+    await vi.waitFor(() => expect(tiles()).toHaveLength(2));
+    busy = true;
+    await saveElsewhere({ hidden: [{ universeId: 2, placeId: 20, name: 'Kite' }] });
+    await pause();
+    expect(tiles()).toHaveLength(2);
+    expect(errors).toEqual([]);
+  });
+
   it('leaves out what has an unwanted word in its name', async () => {
     signIn();
     page(PAGE);

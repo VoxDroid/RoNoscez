@@ -28,7 +28,8 @@ export function readRate(text: string): Rate | null {
   const written = plain(text);
   // A point right after letters belongs to them, as in "Rs.50".
   const [found] = /(?<!\p{L})[.,]\d[\d.,'’\s]*|\d[\d.,'’\s]*/u.exec(written) ?? [];
-  if (!found) return null;
+  // "-5" is no price, and neither is a number such as 1e9.
+  if (!found || /[-−]\s*[.,]?\d|\de[+\d]/i.test(written)) return null;
   const number = found.trim();
   const parts = THOUSANDTHS.test(written) ? 3 : 2;
   // The last point or comma starts the cents, if few enough digits follow or nothing is before it. All others only group

@@ -557,6 +557,7 @@ main > section {
 }
 
 main > .rn-empty {
+  overflow-wrap: anywhere;
   margin: 0 32px;
 }
 
@@ -740,6 +741,17 @@ body.rn.crowded {
   flex-wrap: wrap;
   gap: 10px;
   margin: 24px 0 18px;
+}
+
+/* In a low window, as when everything is enlarged, both answers are there from the start. */
+@media (max-height: 560px) {
+  .welcome-choice {
+    position: sticky;
+    bottom: 0;
+    margin: 12px 0;
+    padding-block: 10px;
+    background: var(--rn-raised);
+  }
 }
 
 .rn .welcome-choice > .rn-button {

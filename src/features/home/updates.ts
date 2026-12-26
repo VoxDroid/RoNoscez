@@ -2,7 +2,7 @@ import type { Experience } from '../../api/experiences.ts';
 import { currentUser } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
 import { ago, moment } from '../../core/format.ts';
-import { type Named, unwanted, wantedBy } from '../../core/hiding.ts';
+import { NOTHING, unwanted, wantedBy } from '../../core/hiding.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { moreList, panel } from '../../ui/layout.ts';
@@ -30,9 +30,9 @@ export const freshUpdates: Run<'freshUpdates'> = async (context) => {
   }
   const anchor = await first(HOME_ANCHOR);
   if (!currentUser()) return;
-  let wanted: (entry: Named) => boolean = () => true;
+  let wanted = wantedBy(NOTHING);
   let redraw: () => void = () => undefined;
-  const [played, pinned, visits, now] = await Promise.all([
+  const [played, pinned, visits] = await Promise.all([
     // Without this list, there are still the pinned ones.
     api.experiences.played(signal).catch(() => []),
     vault.pins.get(),
@@ -40,6 +40,9 @@ export const freshUpdates: Run<'freshUpdates'> = async (context) => {
     unwanted(vault, isOn('hiddenExperiences'), signal, (next) => {
       wanted = wantedBy(next);
       redraw();
+    }).then((now) => {
+      // Taken at once: until the others have answered, it can change again.
+      wanted = wantedBy(now);
     }),
   ]);
   if (signal.aborted) return;
@@ -47,7 +50,6 @@ export const freshUpdates: Run<'freshUpdates'> = async (context) => {
   const known = await Promise.all([...ids].map((id) => api.experiences.get(id).catch(() => null)));
   if (signal.aborted) return;
   const experiences = known.filter((entry) => entry !== null);
-  wanted = wantedBy(now);
   let seen = visits;
 
   const { root, body } = panel(t('freshUpdates'), 'updates');

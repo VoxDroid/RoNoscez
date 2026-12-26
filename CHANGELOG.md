@@ -39,6 +39,11 @@ follow [Semantic Versioning](https://semver.org).
 - Small windows stay clear of the scroll bar and inside of the screen.
 - <kbd>Tab</kbd> gets out of the empty search box of Roblox.
 - Streamer mode covers the list behind the bell.
+- In Firefox, saving something from a page no longer says that it could not be saved, and _Last online_, _Recently viewed
+  items_ and _New updates_ work there.
+- RoNoscez says so when it is installed twice, which happens when a new version is loaded from another folder.
+- What is hidden while Home is still loading is not in _New updates_ either.
+- The message that a backup was loaded or everything was deleted is there too when that changes the language.
 - Paid places that have no label are recognized as such.
 - Hidden words are found in large and small letters of every alphabet.
 - Lists with more than 300 people, such as a long friends list, have all of the names.

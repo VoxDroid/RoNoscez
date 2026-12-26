@@ -78,7 +78,9 @@ npx pnpm@10.30.1 build
   it when it closes.
 
 For a new version, put its files in the place of the old ones and press the reload
-arrow of RoNoscez on that same page. Restarting the browser is not enough.
+arrow of RoNoscez on that same page. Restarting the browser is not enough. Your settings and
+your data stay. Do not remove RoNoscez first, which deletes them, and do not load the new
+version from another folder: to the browser that is a second, empty RoNoscez.
 
 Turn off other Roblox extensions that change the same pages, or you may see
 things twice.

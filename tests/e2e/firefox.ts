@@ -32,10 +32,13 @@ async function connect(): Promise<WebSocket> {
 let failed = false;
 try {
   const socket = await connect();
+  const complaints: string[] = [];
   const waiting = new Map<number, (message: { result?: unknown; error?: string; message?: string }) => void>();
   socket.addEventListener('message', ({ data }) => {
     const message = JSON.parse(String(data));
     waiting.get(message.id)?.(message);
+    if (message.method === 'log.entryAdded' && /RoNoscez|Permission denied/.test(message.params.text ?? ''))
+      complaints.push(message.params.text.slice(0, 200));
   });
   let last = 0;
   const send = <T>(method: string, params: object): Promise<T> =>
@@ -49,6 +52,7 @@ try {
 
   const { capabilities } = await send<{ capabilities: { browserVersion: string } }>('session.new', { capabilities: {} });
   console.log(`Firefox ${capabilities.browserVersion}`);
+  await send('session.subscribe', { events: ['log.entryAdded'] });
   await send('webExtension.install', { extensionData: { type: 'path', path: resolve('dist/firefox') } });
   const { context } = await send<{ context: string }>('browsingContext.create', { type: 'tab' });
   const evaluate = async (expression: string) => {
@@ -138,6 +142,15 @@ try {
   await check('an experience can be pinned', experience, pin);
   await press(pin);
   await wait(500);
+  // Something can be saved and still be reported as lost, and features can stop without anybody seeing it.
+  if (
+    await evaluate(
+      `document.querySelector('.rn-toast .rn-warning, .rn-toast [data-icon=warning]') !== null || /could not be saved/.test(document.querySelector('.rn-toast')?.textContent)`,
+    )
+  ) {
+    failed = true;
+    console.log('  x   nothing is reported as lost');
+  } else console.log('  ok  nothing is reported as lost');
   await check('and is still pinned after a reload', experience, `/unpin/i.test(${pin}?.outerHTML)`);
   await check('a profile has room for a note', '/users/156/profile', `document.querySelector('.rn-notes')?.offsetHeight < 36`);
   await press(`document.querySelector('.rn-notes')`);
@@ -148,6 +161,8 @@ try {
     '/users/156/profile',
     `document.querySelector('.rn-notes')?.offsetHeight > 36`,
   );
+  if (complaints.length > 0) failed = true;
+  console.log(complaints.length > 0 ? `  x   no feature stopped\n${complaints.join('\n')}` : '  ok  no feature stopped');
   socket.close();
 } finally {
   browser.kill();

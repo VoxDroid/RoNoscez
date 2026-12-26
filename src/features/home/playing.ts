@@ -1,6 +1,6 @@
 import { currentUser, type Person } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
-import { type Named, unwanted, wantedBy } from '../../core/hiding.ts';
+import { type Named, NOTHING, unwanted, wantedBy } from '../../core/hiding.ts';
 import { plural, t } from '../../core/i18n.ts';
 import { EVERY, isOnline, type Present, type Seen } from '../../core/online.ts';
 import type { Run } from '../../core/runtime.ts';
@@ -17,7 +17,7 @@ export interface Playing {
 }
 
 /** The experiences that friends are in, the ones with the most friends first. */
-export function gather(present: readonly Present[], wanted: (entry: Named) => boolean = () => true): Playing[] {
+export function gather(present: readonly Present[], wanted: (entry: Named) => boolean = wantedBy(NOTHING)): Playing[] {
   const places = new Map<number, Playing>();
   for (const { id, game, placeId } of present) {
     if (!game || !placeId || !wanted({ placeId, name: game })) continue;
@@ -68,7 +68,7 @@ export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, isOn, 
 
   let shown = '[]';
   let latest: readonly Present[] = [];
-  let wanted: (entry: Named) => boolean = () => true;
+  let wanted = wantedBy(NOTHING);
   const draw = async (present: readonly Present[]) => {
     latest = present;
     const playing = gather(present, wanted);

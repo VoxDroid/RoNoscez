@@ -26,18 +26,36 @@ export interface CellOptions {
  */
 async function alone<T>(name: string, work: () => Promise<T>): Promise<T> {
   const { locks } = navigator as { locks?: LockManager };
-  if (!locks) return work();
-  let started = false;
-  const begin = () => {
-    started = true;
-    return work();
-  };
+  const release = locks && (await hold(locks, `ronoscez:${name}`));
   try {
-    return (await locks.request(`ronoscez:${name}`, { signal: AbortSignal.timeout(PATIENCE) }, begin)) as T;
-  } catch (error) {
-    if (started) throw error;
-    return work();
+    return await work();
+  } finally {
+    release?.();
   }
+}
+
+/** Firefox lets pages and their objects call something of an extension only if it was handed to them. */
+declare const exportFunction: (<F>(work: F, to: Window) => F) | undefined;
+
+/** Waits for a lock, and gives what lets go of it. Without an answer it gives nothing, and the work goes on without one. */
+function hold(locks: LockManager, name: string): Promise<(() => void) | null> {
+  const firefox = typeof exportFunction === 'function';
+  const hand = <F>(work: F): F => (firefox ? exportFunction(work, window) : work);
+  // The lock belongs to the page, so in Firefox the promise that keeps it has to be one of the page as well.
+  const PagePromise = firefox ? (window as unknown as { Promise: PromiseConstructor }).Promise : Promise;
+  return new Promise((resolve) => {
+    let release: () => void;
+    const held = new PagePromise<void>(
+      hand((done: () => void) => {
+        release = done;
+      }),
+    );
+    const begin = () => {
+      resolve(release);
+      return held;
+    };
+    locks.request(name, { signal: AbortSignal.timeout(PATIENCE) }, hand(begin)).catch(hand(() => resolve(null)));
+  });
 }
 
 /** One saved value, checked every time it is read or written. */
@@ -230,10 +248,9 @@ export type Rules = Infer<typeof rules>;
 const NO_PRICE = { at: 0, price: null };
 const pack = obj({ code: str, robux: num, amount: num });
 /** Without a price that makes sense, Roblox is asked again. */
-const price = map(obj({ at: num, price: or(pack, null) }), (known) => {
-  const { code, robux, amount } = known.price ?? { code: '', robux: 0, amount: 0 };
-  return /^[A-Z]{3}$/.test(code) && robux > 0 && amount > 0 ? known : NO_PRICE;
-});
+const price = map(obj({ at: num, price: maybe(pack) }), (known) =>
+  !known.price || (/^[A-Z]{3}$/.test(known.price.code) && known.price.robux > 0 && known.price.amount > 0) ? known : NO_PRICE,
+);
 
 const LONGEST_OPTION = 40;
 const MOST_OPTIONS = 20;

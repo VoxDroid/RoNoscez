@@ -37,6 +37,23 @@ describe('the content script', () => {
     expect(document.documentElement.hasAttribute('data-rn-streamer')).toBe(false);
   });
 
+  it.each([
+    ['says so', 2, 1],
+    ['says nothing', 1, 0],
+  ])('%s when %i RoNoscez are in the browser', async (_, copies, toasts) => {
+    const wait = vi.spyOn(globalThis, 'setTimeout');
+    await load({});
+    const look = await vi.waitFor(() => {
+      const [call] = wait.mock.calls.filter(([, ms]) => ms === 8000);
+      if (!call) throw new Error('It does not look');
+      return call[0] as () => void;
+    });
+    page('<section class="rn rn-panel"><header><h2 id="rn-badges-title">Badges</h2></header></section>'.repeat(copies));
+    look();
+    expect($$('.rn-toast')).toHaveLength(toasts);
+    if (toasts) expect($('.rn-toast').textContent).toContain('RoNoscez is installed twice.');
+  });
+
   it('gives each feature the page that the address names', async () => {
     history.replaceState(null, '', '/games/123/Name');
     const seen = vi.fn();

@@ -408,6 +408,7 @@
   "notSaved": "This could not be saved. Reload the page and try again.",
   "orphaned": "RoNoscez was updated or turned off. Load this page again to go on with it.",
   "orphanedNote": "RoNoscez was updated and cannot save your note any more. Copy it, then load this page again.",
+  "twice": "RoNoscez is installed twice. Save your data as a file in the settings of the one that has it before you remove the other.",
   "note": "Private note",
   "notePlaceholder": "Stays in this browser. RoNoscez never sends it anywhere.",
 

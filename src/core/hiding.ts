@@ -12,7 +12,7 @@ export interface Unwanted {
   words: string[];
 }
 
-const NOTHING: Unwanted = { places: [], words: [] };
+export const NOTHING: Unwanted = { places: [], words: [] };
 
 /** The same letters in one form. In Greek, a small sigma is another one at the end of a word. */
 const plain = (text: string) => text.normalize('NFC').toLowerCase().replaceAll('ς', 'σ');
@@ -37,15 +37,21 @@ export async function unwanted(
   changed: (now: Unwanted) => void,
 ): Promise<Unwanted> {
   if (!on) return NOTHING;
-  let [hidden, rules] = await Promise.all([vault.hidden.get(), vault.rules.get()]);
+  let hidden: readonly { placeId: number }[] | null = null;
+  let rules: Rules | null = null;
+  const tell = () => hidden && rules && changed(together(hidden, rules));
+  // Listens before it reads, so that nothing can change unseen in between.
   vault.hidden.onChange((next) => {
     hidden = next;
-    changed(together(hidden, rules));
+    tell();
   }, signal);
   vault.rules.onChange((next) => {
     rules = next;
-    changed(together(hidden, rules));
+    tell();
   }, signal);
+  const [hiddenThen, rulesThen] = await Promise.all([vault.hidden.get(), vault.rules.get()]);
+  hidden ??= hiddenThen;
+  rules ??= rulesThen;
   return together(hidden, rules);
 }
 

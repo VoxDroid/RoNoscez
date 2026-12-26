@@ -17,7 +17,7 @@ import {
 } from '../../core/charted.ts';
 import { append, fill, h } from '../../core/dom.ts';
 import { ago, full, percent, short } from '../../core/format.ts';
-import { type Named, type Unwanted, unwanted, wantedBy } from '../../core/hiding.ts';
+import { NOTHING, type Unwanted, unwanted, wantedBy } from '../../core/hiding.ts';
 import { plural, t } from '../../core/i18n.ts';
 import { markRoot } from '../../core/root.ts';
 import { onNavigate } from '../../core/router.ts';
@@ -88,7 +88,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
   let all: Found[] = [];
   /** What fits what is looked for, or null while that is being found out. */
   let last: Found[] | null = null;
-  let wanted: (entry: Named) => boolean = () => true;
+  let wanted = wantedBy(NOTHING);
   /** Which charts were asked for last, or an empty text when that failed. */
   let asked = '';
   /** Whether the last question got no answer. */

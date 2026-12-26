@@ -42,7 +42,7 @@ describe('what somebody paid for a thousand Robux', () => {
     expect(readRate(text)).toEqual(rate);
   });
 
-  it.each(['', '   ', 'free', '$', '0', '0.00', '€ -', '.,'])('is nothing for "%s"', (text) => {
+  it.each(['', '   ', 'free', '$', '0', '0.00', '€ -', '.,', '-5', '€ −5', '1e9', '2E+3'])('is nothing for "%s"', (text) => {
     expect(readRate(text)).toBeNull();
   });
 

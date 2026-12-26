@@ -14,6 +14,23 @@ import { betweenPages } from './features/appearance/marks.ts';
 import { features } from './features/index.ts';
 import { toast } from './ui/overlays.ts';
 
+/** When everything that is on a page from the start is there. */
+const SETTLED = 8000;
+
+/**
+ * An extension from another folder is another one to the browser, with data of
+ * its own. Whoever unpacks a new version somewhere else has two of them, sees
+ * everything twice, and loses the data by removing the wrong one.
+ */
+function warnOfTwo(signal: AbortSignal): void {
+  const look = () => {
+    const titles = [...document.querySelectorAll('.rn-panel > header > [id^="rn-"]')].map(({ id }) => id);
+    if (new Set(titles).size < titles.length) toast(t('twice'), 'warning');
+  };
+  const waiting = setTimeout(look, SETTLED);
+  signal.addEventListener('abort', () => clearTimeout(waiting));
+}
+
 /** What says on a page who is signed in: on older pages, on newer ones, and in the header of all of them. */
 const SIGNED_IN = 'meta[name="user-data"], html[data-user], #header .age-bracket-label a';
 
@@ -68,6 +85,7 @@ async function start(): Promise<void> {
     report: (id, error) => console.warn(`[RoNoscez] ${id} stopped:`, error),
   });
   runtime.start(matchPage(location.href), signal);
+  warnOfTwo(signal);
   onNavigate(() => {
     if (!orphaned()) runtime.go(matchPage(location.href));
   }, signal);

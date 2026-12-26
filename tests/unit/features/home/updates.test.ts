@@ -311,6 +311,19 @@ describe('the row on Home after something was visited', () => {
     expect(names()).toEqual(['Experience 2', 'Experience 1']);
   });
 
+  it.each([0, 20])(
+    'takes what is hidden %i ms after it began, while Roblox is still answering, for what is hidden',
+    async (ms) => {
+      const answer = held();
+      const { errors } = await open(routes({ [PLAYED]: answer.route }), ['hiddenExperiences']);
+      if (ms) await pause();
+      await saveElsewhere({ hidden: [pin(2)] });
+      answer.give(history(1, 2));
+      await vi.waitFor(() => expect(names()).toEqual(['Experience 1']));
+      expect(errors).toEqual([]);
+    },
+  );
+
   it('leaves what is hidden alone while hiding is off', async () => {
     await ready();
     await saveElsewhere({ hidden: [pin(2)] });

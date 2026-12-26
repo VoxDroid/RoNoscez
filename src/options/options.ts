@@ -34,8 +34,26 @@ const ICONS: Record<View, IconName> = {
 
 /** Whether the page started over because of another language. */
 const CHOSE = 'chose-language';
+/** What was to be said when it started over. */
+const SAY = 'say';
 
 const text = (key: string) => t(key as MessageKey);
+
+/**
+ * Does something with all data, and says when it is done. If that brings
+ * another language, the page starts over in the middle of it, and says it then.
+ */
+async function sayDone(done: 'backupLoaded' | 'eraseDone', work: () => Promise<boolean>): Promise<boolean | null> {
+  sessionStorage.setItem(SAY, done);
+  const worked = await work().catch(() => {
+    toast(t('error_server'), 'warning');
+    return null;
+  });
+  if (worked) toast(t(done), 'check');
+  // By then the page has started over, if it does.
+  setTimeout(() => sessionStorage.removeItem(SAY), worked ? 1000 : 0);
+  return worked;
+}
 
 /** A line with a title, an explanation and something to press. */
 function line(title: string, about: string, ...controls: Node[]): HTMLElement {
@@ -383,10 +401,11 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
   const load = async () => {
     const file = await pickFile();
     if (!file) return;
-    const worked = await importVault(vault, chrome.storage.local, await file.text());
+    const words = await file.text();
+    const worked = await sayDone('backupLoaded', () => importVault(vault, chrome.storage.local, words));
     if (worked) await settings.load();
+    else if (worked === false) toast(t('backupBad'), 'warning');
     void redraw();
-    toast(t(worked ? 'backupLoaded' : 'backupBad'), worked ? 'check' : 'warning');
   };
   return h(
     'section',
@@ -472,12 +491,11 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
           risky(t('erase'), t('eraseSure'), async () => {
             // Nothing may be saved until it is done, or that would be erased with the rest.
             document.body.inert = true;
-            await eraseVault(chrome.storage.local).finally(() => {
+            await sayDone('eraseDone', () => eraseVault(chrome.storage.local).then(() => true)).finally(() => {
               document.body.inert = false;
             });
             await settings.load();
             void redraw();
-            toast(t('eraseDone'));
           }),
         ),
       ),
@@ -676,5 +694,8 @@ export async function start(root: HTMLElement): Promise<void> {
   // The keyboard goes on where it was before the page started over.
   if (sessionStorage.getItem(CHOSE)) languages.querySelector('select')?.focus();
   sessionStorage.removeItem(CHOSE);
+  const done = sessionStorage.getItem(SAY);
+  sessionStorage.removeItem(SAY);
+  if (done) toast(text(done), 'check');
   if (location.search === '?welcome') welcome(settings, draw);
 }

@@ -86,6 +86,7 @@ async function open(routes: Record<string, unknown> = {}) {
 describe('the inventory on the page', () => {
   it.each([
     ['somebody hides theirs', status(403), 0],
+    ['everybody may look', { data: [] }, 1],
     ['Roblox cannot say', status(500), 1],
   ])('is there or not when %s', async (_, answer, bars) => {
     page('<div id="inventory-container"><h1>Inventory</h1></div>');

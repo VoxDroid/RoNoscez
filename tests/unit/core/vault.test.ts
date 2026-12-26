@@ -87,6 +87,27 @@ describe('Cell', () => {
     expect(await cell.get()).toBe(0);
   });
 
+  it('hands Firefox only what it lets a page call, and keeps the lock until it is done', async () => {
+    const handed = new Set<unknown>();
+    vi.stubGlobal('exportFunction', (work: (...given: unknown[]) => unknown) => {
+      handed.add(work);
+      return work;
+    });
+    const steps: string[] = [];
+    const request = vi.fn(async (_: string, __: LockOptions, work: () => Promise<unknown>) => {
+      // Anything else ends in "Permission denied".
+      expect(handed.has(work)).toBe(true);
+      steps.push('locked');
+      await work();
+      steps.push('free');
+    });
+    vi.stubGlobal('navigator', { locks: { request } });
+    vi.spyOn(storage, 'set').mockImplementation(async () => void steps.push('saved'));
+    await new Cell(storage.area, 'n', num, 0).update(() => 1);
+    await vi.waitFor(() => expect(steps).toEqual(['locked', 'saved', 'free']));
+    vi.unstubAllGlobals();
+  });
+
   it('works where the browser has no locks', async () => {
     vi.stubGlobal('navigator', {});
     const value = await new Cell(storage.area, 'n', num, 0).update((now) => now + 1);
@@ -530,6 +551,13 @@ it('shows the pages unfolded and by name when what was saved about that is odd',
 it('still reads a backup of exactly the largest size', async () => {
   const file = JSON.stringify({ app: 'RoNoscez', version: 1, data: {} }).padEnd(20_000_000, ' ');
   expect(await importVault(vault, storage.area, file)).toBe(true);
+});
+
+it('keeps the name from before of a friend who has another one', async () => {
+  const change = { id: 8, name: 'new', gone: false, at: 9 };
+  const saved = [{ userId: 5, at: 6, named: true, friends: [], changes: [{ ...change, was: 'old' }, change] }];
+  await vault.friends.set(saved);
+  expect(await vault.friends.get()).toEqual(saved);
 });
 
 it('reads back every part of what it saved about servers, items, friends and folders', async () => {
