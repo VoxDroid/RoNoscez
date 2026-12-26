@@ -87,7 +87,12 @@ describe('the settings page', () => {
     expect(textOf($('.colophon'))).toBe(
       `RoNoscez 0.1.0 is free and open source. It is not made by or connected to Roblox. Privacy policy · Source codeLanguageSame as Roblox${Object.values(LANGUAGE_NAMES).join('')}`,
     );
+    expect($$<HTMLAnchorElement>('.colophon a').map((link) => [textOf(link), link.href])[0]).toEqual([
+      '0.1.0',
+      'https://github.com/VoxDroid/RoNoscez/releases/tag/v0.1.0',
+    ]);
     expect($$<HTMLAnchorElement>('.colophon a').map(({ href }) => href)).toEqual([
+      'https://github.com/VoxDroid/RoNoscez/releases/tag/v0.1.0',
       'https://github.com/VoxDroid/RoNoscez/blob/main/PRIVACY.md',
       'https://github.com/VoxDroid/RoNoscez',
     ]);
@@ -753,6 +758,158 @@ describe('your data', () => {
     await vi.waitFor(() => expect(entries('Private notes')).toHaveLength(2));
     expect(stored()).not.toHaveProperty('note:experience:6');
     expect(stored()).toMatchObject({ 'note:profile:5': HOSTILE, 'note:community:7': 'nice' });
+  });
+
+  it('says whose a note is by leading to the page, in a tab of its own', async () => {
+    await open('#privacy', seed());
+    const links = $$<HTMLAnchorElement>('a', setting('Private notes'));
+    expect(links.map((link) => [textOf(link), link.href, link.target, link.rel])).toEqual([
+      ['Person 5', 'https://www.roblox.com/users/5/profile', '_blank', 'noopener'],
+      ['Experience 6', 'https://www.roblox.com/games/6', '_blank', 'noopener'],
+      ['Community 7', 'https://www.roblox.com/communities/7', '_blank', 'noopener'],
+    ]);
+  });
+
+  /** Presses the Undo of the message. */
+  const undo = () => {
+    const back = $$<HTMLButtonElement>('.rn-toast button').find((one) => textOf(one) === 'Undo');
+    if (!back) throw new Error(`No way back in "${toastText()}"`);
+    back.click();
+  };
+  const maker = { id: 3, type: 'User', name: 'Maker', places: [20], at: 5 };
+  const price = { id: 1, type: 'Asset', name: 'Hat', price: 5, at: 1, full: true };
+  const kept = () => ({
+    ...seed(),
+    rules: { words: ['tycoon', 'obby'], makers: [maker] },
+    watched: [price, { ...price, type: 'Bundle', name: 'Head' }],
+  });
+
+  it.each([
+    ['Pinned experiences', 'Pinned one', 'Removed: Pinned one', 'pins'],
+    ['Hidden experiences', 'Hidden one', 'Removed: Hidden one', 'hidden'],
+    ['Hidden experiences', '“obby”', 'Removed: “obby”', 'rules'],
+    ['Hidden experiences', 'By Maker', 'Removed: Maker', 'rules'],
+    // The last one: the made-up storage, unlike a browser, lists what is written again at its end.
+    ['Private notes', 'Community 7: nice', 'Removed: Private note', 'note:community:7'],
+    ['Watched prices', 'Head', 'Removed: Head', 'watched'],
+  ])('puts back what was removed from %s, "%s", where it was', async (title, label, said, key) => {
+    await open('#privacy', kept());
+    const before = structuredClone(stored()[key]);
+    const listed = entries(title);
+    byName(`Remove ${label}`).click();
+    await vi.waitFor(() => expect(entries(title)).toEqual(listed.filter((entry) => entry !== label)));
+    // It can be a name, which streamer mode covers like the list.
+    expect(textOf($('.rn-toast > span'))).toBe(said);
+    expect($('.rn-toast').classList.contains('rn-about-person')).toBe(true);
+    undo();
+    await vi.waitFor(() => expect(entries(title)).toEqual(listed));
+    expect(stored()[key]).toEqual(before);
+    // The keyboard goes back to it.
+    await vi.waitFor(() => expect(document.activeElement).toBe(byName(`Remove ${label}`)));
+  });
+
+  it('does not put a note back over one that was written since', async () => {
+    await open('#privacy', seed());
+    byName('Remove Experience 6: fun').click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    await vault().note('experience:6').set('newer');
+    undo();
+    await vi.waitFor(() => expect(entries('Private notes')).toContain('Experience 6: newer'));
+    expect(stored()['note:experience:6']).toBe('newer');
+  });
+
+  it('brings it back from another section too, and draws nothing anew there', async () => {
+    await open('#privacy', seed());
+    byName('Remove Pinned one').click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    await go('#home');
+    const field = byName<HTMLInputElement>('A word in the name');
+    field.value = 'half';
+    undo();
+    await vi.waitFor(() => expect(stored()['pins']).toHaveLength(2));
+    await settle();
+    expect(field.isConnected).toBe(true);
+  });
+
+  it('says nothing about a way back when it could not be removed', async () => {
+    await open('#privacy', seed());
+    vi.spyOn(chrome.storage.local, 'set').mockRejectedValue(new Error('full'));
+    vi.spyOn(chrome.storage.local, 'remove').mockRejectedValue(new Error('full'));
+    const refused = 'This could not be saved. Reload the page and try again.';
+    byName('Remove Pinned one').click();
+    await vi.waitFor(() => expect(toastText()).toBe(refused));
+    await settle();
+    expect(toastText()).toBe(refused);
+    $('.rn-toast').remove();
+    byName('Clear', setting('Recently viewed')).click();
+    await vi.waitFor(() => expect(toastText()).toBe(refused));
+    await settle();
+    expect(toastText()).toBe(refused);
+    expect(entries('Pinned experiences')).toHaveLength(2);
+  });
+
+  it('stays quiet when the way back cannot be saved either', async () => {
+    await open('#privacy', seed());
+    byName('Remove Pinned one').click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    vi.spyOn(chrome.storage.local, 'set').mockRejectedValue(new Error('full'));
+    undo();
+    await vi.waitFor(() => expect(toastText()).toBe('This could not be saved. Reload the page and try again.'));
+    expect(stored()['pins']).toHaveLength(1);
+  });
+
+  const circles = { 7: { favorites: [2, 3], labels: [{ name: 'School', ids: [2], closed: false }] } };
+  const folder = { name: 'A', ids: [1], closed: false };
+  const bought = { at: 9, amount: 5, tickets: 0, type: 'Asset', id: 1, name: 'Hat', place: '', universe: 0, who: '' };
+  const everything = () => ({
+    ...seed(),
+    circles,
+    visits: { '200': 5 },
+    shelves: [folder],
+    rows: { order: ['friends'], hidden: [] },
+    tidy: { home: ['About'] },
+    spent: { userId: 1, at: 5, list: [bought] },
+    // As the current version writes it.
+    friends: [{ userId: 1, at: 1, named: false, friends: [{ id: 2, name: 'b' }], changes: [] }],
+  });
+
+  it.each(['Favorite friends and labels', 'Recently viewed', 'Folders and order', 'Friends list', 'Last online', 'Spending'])(
+    'can bring back what "Clear" forgot: %s',
+    async (title) => {
+      await open('#privacy', everything());
+      const before = structuredClone(stored());
+      const listed = about(title);
+      byName('Clear', setting(title)).click();
+      await vi.waitFor(() => expect(about(title)).toContain('Nothing saved.'));
+      expect(textOf($('.rn-toast > span'))).toBe(`Removed: ${title}`);
+      // No name is in it, so nothing of it has to be covered.
+      expect($('.rn-toast').classList.contains('rn-about-person')).toBe(false);
+      undo();
+      await vi.waitFor(() => expect(about(title)).toBe(listed));
+      expect(stored()).toEqual(before);
+    },
+  );
+
+  it('keeps who was seen since "Clear", when the rest comes back', async () => {
+    await open('#privacy', seed());
+    byName('Clear', setting('Last online')).click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    const newer = { at: 9, game: null, placeId: null };
+    await vault().seen.update((now) => ({ ...now, people: { '1:4': newer } }));
+    undo();
+    await vi.waitFor(() => expect(about('Last online')).toContain('2 entries'));
+    expect(stored()['seen']).toMatchObject({ people: { '1:4': newer, '1:2': { at: 5 } } });
+  });
+
+  it('marks the page for streamer mode, which covers what is kept', async () => {
+    const covered = () => document.documentElement.classList.contains('streamer');
+    await open('#privacy', seed());
+    expect(covered()).toBe(false);
+    await vault().settings.set({ streamerMode: { on: true } });
+    await vi.waitFor(() => expect(covered()).toBe(true));
+    await go('#appearance');
+    byName('Streamer mode').click();
+    await vi.waitFor(() => expect(covered()).toBe(false));
   });
 
   it('removes two entries that are pressed one right after the other', async () => {

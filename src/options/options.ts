@@ -1,15 +1,24 @@
 import { CATALOG, FEATURE_IDS, type FeatureId, type OptionSpec, SECTIONS, type Section } from '../catalog.ts';
 import { FRIENDS_ACCESS } from '../core/access.ts';
-import { fill, h } from '../core/dom.ts';
+import { type Child, fill, h } from '../core/dom.ts';
 import { full } from '../core/format.ts';
-import { hideWord, unhideMaker, unhideWord } from '../core/hiding.ts';
+import { hideWord, sameMaker, unhideMaker, unhideWord } from '../core/hiding.ts';
 import { language, type MessageKey, plural, t } from '../core/i18n.ts';
 import { direction } from '../core/language.ts';
 import type { PageKind } from '../core/router.ts';
 import { LONGEST_TEXT, type OptionValue, Settings } from '../core/settings.ts';
 import { ASK_PAGE } from '../core/settings-page.ts';
 import { forSettings, readTexts, speakIn } from '../core/speech.ts';
-import { createVault, eraseVault, exportVault, importVault, LONGEST_WORD, type Rules, type Vault } from '../core/vault.ts';
+import {
+  type Cell,
+  createVault,
+  eraseVault,
+  exportVault,
+  importVault,
+  LONGEST_WORD,
+  type Rules,
+  type Vault,
+} from '../core/vault.ts';
 import { AUTOMATIC, CURRENCIES, type Price, readRate, worthOf } from '../core/worth.ts';
 import { button, linkButton, searchBox, select, toggle } from '../ui/controls.ts';
 import { download } from '../ui/download.ts';
@@ -88,6 +97,13 @@ const YOUR_DATA = [
   'erase',
 ] as const satisfies readonly MessageKey[];
 
+/** Where a note is about, by the number that was in that address. */
+const PAGE_OF = {
+  profile: (id: string) => `users/${id}/profile`,
+  experience: (id: string) => `games/${id}`,
+  community: (id: string) => `communities/${id}`,
+};
+
 const inPopup = () => document.documentElement.classList.contains('popup');
 
 /** For what does not work in the toolbar window. */
@@ -117,8 +133,8 @@ interface Cost {
   price: Price | null;
   /** Writes it again below the field, for another currency. */
   retell: (currency: string) => void;
-  /** Turns the list of currencies off while an own price counts instead. */
-  overrule: (own: boolean) => void;
+  /** The list of currencies, which does not count while an own price does. */
+  list: HTMLSelectElement;
 }
 
 /** What the settings of _Real money_ come to, so that nobody has to guess how they were read. */
@@ -139,10 +155,7 @@ function currencyControl(label: string, chosen: string, cost: Cost, save: (next:
     save(next);
     cost.retell(next);
   });
-  const list = control.querySelector('select') as HTMLSelectElement;
-  cost.overrule = (own) => {
-    list.disabled = own;
-  };
+  cost.list = control.querySelector('select') as HTMLSelectElement;
   return control;
 }
 
@@ -184,7 +197,7 @@ function optionControl(settings: Settings, id: FeatureId, key: string, spec: Opt
     input.toggleAttribute('data-wrong', input.value.trim() !== '' && !read);
     input.setAttribute('aria-invalid', String(input.hasAttribute('data-wrong')));
     result.textContent = input.hasAttribute('data-wrong') ? '' : comesTo(input.value, currency, cost);
-    cost.overrule(read !== null);
+    cost.list.disabled = read !== null;
   };
   let { currency } = settings.options('realMoney');
   cost.retell = (next) => {
@@ -308,20 +321,69 @@ function head(view: View): HTMLElement {
   return h('header', { class: 'section-head' }, h('h2', {}, text(`section_${view}`)), h('p', {}, text(`section_${view}_about`)));
 }
 
+/** Brings back what was just removed. */
+type Back = () => Promise<unknown>;
+
+/** Says that something is gone, with the way back to it. */
+function removed(what: string, back: Back, then: () => Promise<unknown>, about?: 'person'): void {
+  // When it cannot be saved, the message says so.
+  toast(t('removed', what), 'check', () => void back().then(then, () => undefined), about);
+}
+
+/** Takes what is meant out of a list that is saved, and gives the way to put it back where it was. */
+async function take<S, E>(
+  cell: Cell<S>,
+  list: (saved: S) => readonly E[],
+  put: (saved: S, next: E[]) => S,
+  meant: (entry: E) => boolean,
+): Promise<Back> {
+  let at = 0;
+  let taken: E[] = [];
+  const others = (saved: S) => list(saved).filter((entry) => !meant(entry));
+  await cell.update((saved) => {
+    at = list(saved).findIndex(meant);
+    taken = list(saved).filter(meant);
+    return put(saved, others(saved));
+  });
+  return () => cell.update((saved) => put(saved, others(saved).toSpliced(at, 0, ...taken)));
+}
+
+/** The same for a cell that is nothing but the list. */
+const takeOut = <E>(cell: Cell<E[]>, meant: (entry: E) => boolean) =>
+  take(
+    cell,
+    (list) => list,
+    (_, next) => next,
+    meant,
+  );
+
+/** Forgets all that a cell keeps, and gives the way to have it back. */
+const whole =
+  <T>(cell: Cell<T>) =>
+  async (): Promise<Back> => {
+    const before = await cell.get();
+    await cell.clear();
+    return () => cell.set(before);
+  };
+
 interface Entry {
   label: string;
-  remove: () => Promise<unknown>;
+  /** What is shown, where that is more than the label. */
+  shown?: Child;
+  /** What is called removed afterwards, where the label is too much to say again. */
+  name?: string;
+  remove: () => Promise<Back>;
 }
 
 function saved(title: string, about: string, entries: readonly Entry[], redraw: () => Promise<void>): HTMLElement {
   const list = h(
     'ul',
     { class: 'entries' },
-    entries.map(({ label, remove }) =>
+    entries.map(({ label, shown = label, name = label, remove }) =>
       h(
         'li',
         {},
-        h('span', {}, label),
+        h('span', {}, shown),
         button({
           label: t('remove', label),
           icon: 'close',
@@ -332,8 +394,10 @@ function saved(title: string, about: string, entries: readonly Entry[], redraw: 
             const all = () => [...document.querySelectorAll<HTMLElement>('.entries button')];
             const index = all().indexOf(event.currentTarget as HTMLElement);
             // When it could not be saved, the message says so and the entry stays.
-            await remove().catch(() => undefined);
+            const back = await remove().catch(() => undefined);
             await redraw();
+            // The keyboard goes back to what comes back.
+            if (back) removed(name, back, () => redraw().then(() => all()[index]?.focus()), 'person');
             // The button is gone, so carry on at the next one instead of at the top of the page.
             (all()[index] ?? all().at(-1) ?? document.querySelector<HTMLElement>('nav [aria-current]'))?.focus();
           },
@@ -375,12 +439,7 @@ function pickFile(): Promise<File | undefined> {
   });
 }
 
-async function data(
-  vault: Vault,
-  settings: Settings,
-  redraw: () => Promise<void>,
-  languages: HTMLElement,
-): Promise<HTMLElement> {
+async function data(vault: Vault, settings: Settings, redraw: () => Promise<void>, languages: HTMLElement): Promise<HTMLElement> {
   const [
     pins,
     hidden,
@@ -426,26 +485,43 @@ async function data(
   const experiences = (cell: 'pins' | 'hidden', list: typeof pins): Entry[] =>
     list.map((entry) => ({
       label: entry.name,
-      remove: () => vault[cell].update((now) => now.filter((other) => other.universeId !== entry.universeId)),
+      remove: () => takeOut(vault[cell], (other) => other.universeId === entry.universeId),
     }));
   const written = Object.entries(notes).map(([about, note]): Entry => {
-    const [kind, id] = about.split(':');
+    const [kind, id] = about.split(':') as [keyof typeof PAGE_OF, string];
+    const who = t(`noteOn_${kind}`, id);
+    const href = `https://www.roblox.com/${PAGE_OF[kind](id)}`;
     return {
-      label: `${t(`noteOn_${kind}` as MessageKey, String(id))}: ${note}`,
-      remove: () => vault.note(about).set(''),
+      label: `${who}: ${note}`,
+      // Only the number is known, so it leads to where that can be seen.
+      shown: [h('a', { href, target: '_blank', rel: 'noopener' }, who), `: ${note}`],
+      name: t('note'),
+      remove: async () => {
+        const cell = vault.note(about);
+        const before = await cell.get();
+        await cell.set('');
+        // A newer one that was written meanwhile stays.
+        return () => cell.update((now) => now || before);
+      },
     };
   });
   /** Something that is only counted here, with a button to forget it. */
-  const kept = (title: string, about: string, count: number, forget: () => Promise<unknown>) =>
-    h(
+  const kept = (title: string, about: string, count: number, ...forget: (() => Promise<Back>)[]) => {
+    const clear = async () => {
+      const backs = await Promise.all(forget.map((one) => one())).catch(() => undefined);
+      await redraw();
+      if (backs) removed(title, () => Promise.all(backs.map((back) => back())), redraw);
+    };
+    return h(
       'div',
       { class: 'setting' },
       line(
         title,
         `${about} ${count > 0 ? plural('entries', count) : t('data_nothing')}`,
-        ...(count > 0 ? [button({ label: t('clear'), size: 'small', onClick: () => void forget().then(redraw) })] : []),
+        ...(count > 0 ? [button({ label: t('clear'), size: 'small', onClick: () => void clear() })] : []),
       ),
     );
+  };
 
   const save = async () =>
     download(`ronoscez-${new Date().toISOString().slice(0, 10)}.json`, await exportVault(vault), 'application/json');
@@ -471,8 +547,27 @@ async function data(
         t('data_hidden'),
         '',
         [
-          ...rules.words.map((word) => ({ label: `“${word}”`, remove: () => unhideWord(vault, word) })),
-          ...rules.makers.map((maker) => ({ label: t('by', maker.name), remove: () => unhideMaker(vault, maker) })),
+          ...rules.words.map((word) => ({
+            label: `“${word}”`,
+            remove: () =>
+              take(
+                vault.rules,
+                (saved) => saved.words,
+                (saved, words) => ({ ...saved, words }),
+                (other) => other === word,
+              ),
+          })),
+          ...rules.makers.map((maker) => ({
+            label: t('by', maker.name),
+            name: maker.name,
+            remove: () =>
+              take(
+                vault.rules,
+                (saved) => saved.makers,
+                (saved, makers) => ({ ...saved, makers }),
+                sameMaker(maker),
+              ),
+          })),
           ...experiences('hidden', hidden),
         ],
         redraw,
@@ -483,8 +578,7 @@ async function data(
         '',
         watched.map((entry) => ({
           label: entry.name,
-          remove: () =>
-            vault.watched.update((list) => list.filter((other) => other.id !== entry.id || other.type !== entry.type)),
+          remove: () => takeOut(vault.watched, (other) => other.id === entry.id && other.type === entry.type),
         })),
         redraw,
       ),
@@ -492,19 +586,34 @@ async function data(
         t('data_people'),
         t('data_people_about'),
         Object.values(circles).reduce((sum, { favorites, labels }) => sum + favorites.length + labels.length, 0),
-        () => vault.circles.clear(),
+        whole(vault.circles),
       ),
-      kept(t('data_history'), t('data_history_about'), servers.length + items.length + Object.keys(visits).length, () =>
-        Promise.all([vault.servers.clear(), vault.items.clear(), vault.visits.clear()]),
+      kept(
+        t('data_history'),
+        t('data_history_about'),
+        servers.length + items.length + Object.keys(visits).length,
+        whole(vault.servers),
+        whole(vault.items),
+        whole(vault.visits),
       ),
-      kept(t('data_layout'), t('data_layout_about'), arranged, () =>
-        Promise.all([vault.shelves, vault.folders, vault.rows, vault.menu, vault.tidy].map((cell) => cell.clear())),
+      kept(
+        t('data_layout'),
+        t('data_layout_about'),
+        arranged,
+        whole(vault.shelves),
+        whole(vault.folders),
+        whole(vault.rows),
+        whole(vault.menu),
+        whole(vault.tidy),
       ),
-      kept(t('data_friends'), t('data_friends_about'), friends.length, () => vault.friends.clear()),
-      kept(t('data_seen'), t('data_seen_about'), Object.keys(seen.people).length, () =>
-        vault.seen.update((now) => ({ ...now, people: {} })),
-      ),
-      kept(t('data_spent'), t('data_spent_about'), spent.list.length, () => vault.spent.clear()),
+      kept(t('data_friends'), t('data_friends_about'), friends.length, whole(vault.friends)),
+      kept(t('data_seen'), t('data_seen_about'), Object.keys(seen.people).length, async () => {
+        const { people } = await vault.seen.get();
+        await vault.seen.update((now) => ({ ...now, people: {} }));
+        // Who was seen since then was seen later.
+        return () => vault.seen.update((now) => ({ ...now, people: { ...people, ...now.people } }));
+      }),
+      kept(t('data_spent'), t('data_spent_about'), spent.list.length, whole(vault.spent)),
       h(
         'div',
         { class: 'setting' },
@@ -568,7 +677,7 @@ export async function start(root: HTMLElement): Promise<void> {
   const vault = createVault(chrome.storage.local, { failed: () => toast(t('notSaved'), 'warning') });
   const spoken = await speakIn(await forSettings(vault), readTexts);
   const settings = await new Settings(vault.settings).load();
-  const cost: Cost = { price: (await vault.price.get()).price, retell: () => undefined, overrule: () => undefined };
+  const cost: Cost = { price: (await vault.price.get()).price, retell: () => undefined, list: h('select') };
   const main = h('main');
   /** Says how many settings a search finds, for those who do not see it. */
   const said = h('p', { class: 'rn-hidden', role: 'status' });
@@ -631,7 +740,11 @@ export async function start(root: HTMLElement): Promise<void> {
   };
   const fits = (words: string) => words.toLocaleLowerCase(spoken).includes(query);
   /** What the whole page has to know about the settings. The style sheet does the rest. */
-  const mark = () => document.documentElement.classList.toggle('no-hiding', !settings.on('hiddenExperiences'));
+  const mark = () => {
+    const { classList } = document.documentElement;
+    classList.toggle('no-hiding', !settings.on('hiddenExperiences'));
+    classList.toggle('streamer', settings.on('streamerMode'));
+  };
   let turn = 0;
   const draw = async (): Promise<void> => {
     mark();
@@ -666,11 +779,17 @@ export async function start(root: HTMLElement): Promise<void> {
       const here = FEATURE_IDS.filter((id) => CATALOG[id].section === view);
       fill(main, features(here, head(view)));
     }
+    const { version } = chrome.runtime.getManifest();
+    // The version leads to what is new in it, wherever a language puts it in the sentence.
+    const [start, end] = t('about', '\n').split('\n');
+    const notes = `${SOURCE}/releases/tag/v${version}`;
     (main.querySelector('.cards') ?? main).append(
       h(
         'p',
         { class: 'colophon' },
-        t('about', chrome.runtime.getManifest().version),
+        start,
+        h('a', { href: notes, target: '_blank', rel: 'noopener' }, version),
+        end,
         ' ',
         h('a', { href: PRIVACY, target: '_blank', rel: 'noopener' }, t('privacyPolicy')),
         ' · ',

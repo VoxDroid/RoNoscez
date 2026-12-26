@@ -832,6 +832,7 @@
   "welcomeNo": "Do not keep these",
   "welcomeRefused": "RoNoscez does not note these.",
   "remove": "Remove $1",
+  "removed": "Removed: $1",
   "data_pins": "Pinned experiences",
   "data_hidden": "Hidden experiences",
   "data_watched": "Watched prices",

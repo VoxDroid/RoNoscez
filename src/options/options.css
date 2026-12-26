@@ -545,6 +545,17 @@ main > section {
   overflow-wrap: anywhere;
 }
 
+.rn .entries a {
+  text-decoration: underline;
+}
+
+/* Streamer mode: what is kept is covered, except where the pointer or the keyboard is. */
+.streamer .entries li:not(:hover, :has(:focus-visible)) > span,
+.streamer .rn-about-person > span:not(:hover) {
+  filter: blur(9px);
+  transition: filter 160ms;
+}
+
 .rn .danger {
   background: var(--rn-bad);
   color: light-dark(#fff, #1b1b1f);
