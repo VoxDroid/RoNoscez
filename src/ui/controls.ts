@@ -44,7 +44,8 @@ export function onceButton(props: ButtonProps): HTMLButtonElement {
       if (event.detail < 2) props.onClick?.(event);
     },
   });
-  element.addEventListener('keydown', (event) => event.repeat && event.preventDefault());
+  // Only Enter presses again while it is held. Tab and the arrows have to go on.
+  element.addEventListener('keydown', (event) => event.repeat && event.key === 'Enter' && event.preventDefault());
   return element;
 }
 

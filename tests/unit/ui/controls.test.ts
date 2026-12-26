@@ -43,8 +43,8 @@ describe('button', () => {
 
 describe('a button that takes something out of a list', () => {
   const press = (element: Element, detail: number) => element.dispatchEvent(new MouseEvent('click', { detail, bubbles: true }));
-  const hold = (element: Element, repeat: boolean) =>
-    !element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat, cancelable: true }));
+  const hold = (element: Element, repeat: boolean, key = 'Enter') =>
+    !element.dispatchEvent(new KeyboardEvent('keydown', { key, repeat, cancelable: true }));
 
   it('acts once for a double click, and for every press of its own', () => {
     const run = vi.fn();
@@ -63,6 +63,12 @@ describe('a button that takes something out of a list', () => {
     const element = onceButton({ label: 'Remove' });
     expect([hold(element, false), hold(element, true)]).toEqual([false, true]);
     expect(() => press(element, 1)).not.toThrow();
+  });
+
+  it('lets every other key that is held go on moving and scrolling', () => {
+    const element = onceButton({ label: 'Remove' });
+    const keys = ['Tab', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'];
+    expect(keys.filter((key) => hold(element, true, key))).toEqual([]);
   });
 });
 
