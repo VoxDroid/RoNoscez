@@ -991,6 +991,12 @@
   background: rgb(255 255 255 / 18%);
 }
 
+/* Play on a tile of friends waits to hear where they are. */
+.rn-card-actions .rn-button[aria-busy] {
+  opacity: 0.5;
+  cursor: progress;
+}
+
 /* The browser would put it in the middle of the screen. */
 .rn-peek {
   position: fixed;

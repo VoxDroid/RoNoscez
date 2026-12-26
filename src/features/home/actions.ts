@@ -94,11 +94,26 @@ export const cardActions: Run<'cardActions'> = ({ api, vault, options, isOn, sig
       more,
     );
   };
+  /** The card whose Play still waits to hear where the friends are. */
+  let asking: HTMLAnchorElement | null = null;
+  /** Called only where there is a button for Play. */
+  const showWaiting = () => {
+    const button = start as HTMLButtonElement;
+    if (asking === card.link) button.setAttribute('aria-busy', 'true');
+    else button.removeAttribute('aria-busy');
+  };
   const play = async () => {
     const { link, placeId } = card;
+    // A second press would start Roblox a second time.
+    if (asking === link) return;
+    asking = link;
+    showWaiting();
     const friends = friendsOn.get(link);
     const there = friends && (await serverOf(api, friends, placeId, signal));
-    if (signal.aborted) return;
+    // A press on another card in the meantime counts instead.
+    if (signal.aborted || asking !== link) return;
+    asking = null;
+    showWaiting();
     join(there?.placeId ?? placeId, there?.serverId);
     // Playing is a visit too, so an update that somebody went to play is no news any more.
     if (!isOn('freshUpdates')) return;
@@ -145,6 +160,7 @@ export const cardActions: Run<'cardActions'> = ({ api, vault, options, isOn, sig
     if (start) {
       start.title = t(friendsOn.has(card.link) ? 'join' : 'play');
       start.setAttribute('aria-label', start.title);
+      showWaiting();
     }
     // A button that would do nothing is worse than none. A pinned one stays where it is, hidden or not.
     if (hide) hide.hidden = !isOn('hiddenExperiences') || isPaid(card.link) || card.link.closest('.rn-pins') !== null;

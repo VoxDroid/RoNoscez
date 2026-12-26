@@ -619,6 +619,61 @@ describe('what the buttons are for', () => {
       expect((await press(answer)).joined).toEqual([{ placeId: 20, serverId: null }]);
     });
 
+    /** Presses Join while Roblox has not yet said where the friends are. */
+    const wait = async () => {
+      const link = tile();
+      const joined = joins();
+      const answers: ((value: unknown) => void)[] = [];
+      const running = await run('cardActions', HOME, {
+        [PRESENCE]: () => new Promise((resolve) => answers.push(resolve)),
+      });
+      hover(link);
+      byName('Join').click();
+      await vi.waitFor(() => expect(answers).toHaveLength(1));
+      const busy = () => $('[aria-label="Join"], [aria-label="Play"]').getAttribute('aria-busy');
+      return { link, joined, answers, busy, ...running };
+    };
+
+    it('starts Roblox once, however often it is pressed while it waits, and shows that it does', async () => {
+      const { link, joined, answers, busy } = await wait();
+      expect(busy()).toBe('true');
+      byName('Join').click();
+      // The other cards are not waiting for anything.
+      hover(addCard(30, 'Two'));
+      expect(busy()).toBeNull();
+      hover(link);
+      expect(busy()).toBe('true');
+      byName('Join').click();
+      answers[0]?.({ userPresences: [at(1, 'a')] });
+      await vi.waitFor(() => expect(joined).toHaveLength(1));
+      await pause(10);
+      expect(answers).toHaveLength(1);
+      expect(joined).toEqual([{ placeId: 21, serverId: 'a' }]);
+      expect(busy()).toBeNull();
+      // Once it is done, a press counts again.
+      byName('Join').click();
+      await vi.waitFor(() => expect(answers).toHaveLength(2));
+    });
+
+    it('starts only what was pressed last', async () => {
+      const { joined, answers } = await wait();
+      hover(addCard(30, 'Two'));
+      byName('Play').click();
+      answers[0]?.({ userPresences: [at(1, 'a')] });
+      await pause(10);
+      expect(joined).toEqual([{ placeId: 30, serverId: null }]);
+    });
+
+    it('does not wait long for where the friends are', async () => {
+      const limit = new AbortController();
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+      const { joined } = await wait();
+      expect(timeout).toHaveBeenCalledWith(3000);
+      expect(joined).toEqual([]);
+      limit.abort();
+      await vi.waitFor(() => expect(joined).toEqual([{ placeId: 20, serverId: null }]));
+    });
+
     it('joins nothing once turned off', async () => {
       const link = tile();
       const joined = joins();

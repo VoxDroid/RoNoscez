@@ -10,6 +10,8 @@ import { picture } from '../../ui/picture.ts';
 import { HOME_ANCHOR, homePanel } from './panels.ts';
 
 const FACES = 3;
+/** How long Play waits to hear where the friends are. The browser still lets a press start Roblox after this. */
+const SOON = 3000;
 
 export interface Playing {
   placeId: number;
@@ -48,7 +50,8 @@ export const friendsOn = new WeakMap<Element, readonly number[]>();
  */
 export async function serverOf(api: Pick<Api, 'users'>, friends: readonly number[], placeId: number, signal: AbortSignal) {
   // Without an answer, Play starts the experience as it always does.
-  const all = await api.users.presences(friends, signal).catch((): Presence[] => []);
+  const soon = AbortSignal.any([signal, AbortSignal.timeout(SOON)]);
+  const all = await api.users.presences(friends, soon).catch((): Presence[] => []);
   const there = all.filter((one) => one.userPresenceType === 2 && one.rootPlaceId === placeId && one.gameId);
   const count = ({ gameId }: Presence) => there.filter((other) => other.gameId === gameId).length;
   const [most] = there.sort((a, b) => count(b) - count(a));
