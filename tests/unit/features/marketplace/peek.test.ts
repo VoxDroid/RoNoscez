@@ -157,20 +157,13 @@ describe('the last time that one was sold', () => {
 });
 
 describe('the average of late', () => {
-  const entry = (lowestResalePrice: number) =>
-    ({ lowestResalePrice, itemRestrictions: ['Limited'], unitsAvailableForConsumption: 0 }) as unknown as Item;
-
   it('is nothing when there is none', () => {
-    expect(averageFact(entry(5), 0)).toBeNull();
+    expect(averageFact(0)).toBeNull();
   });
 
-  it('is compared with the price of today, when there is one', () => {
-    expect(averageFact(entry(50), 100)).toMatchObject({ hint: '50% below average' });
-    expect(averageFact(entry(150), 100)).toMatchObject({ hint: '50% above average' });
-    // What a membership takes off is no bargain.
-    const plus = { itemRestrictions: [], price: 80, discountInformation: { originalPrice: 100 } } as unknown as Item;
-    expect(averageFact(plus, 100)).toMatchObject({ hint: '0% above average' });
-    expect(averageFact(entry(0), 100)).toMatchObject({ hint: undefined });
+  it('is only what was paid: how today compares with it is for Price history', () => {
+    const fact = averageFact(99.6) as Fact;
+    expect([fact.label, textOf(fact.value as HTMLElement), fact.hint]).toEqual(['Average sale', 'Robux 100', undefined]);
   });
 });
 
