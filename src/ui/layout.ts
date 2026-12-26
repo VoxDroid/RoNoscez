@@ -168,6 +168,9 @@ export function moreList<T>(
     const columns = tracks.split(' ').length;
     add(seen + columns - shown);
     const whole = more.parentNode ? shown - (shown % columns) : shown;
+    // A tile that goes out of sight would take the keyboard with it.
+    if ([...list.children].slice(whole).some((item) => item.contains(document.activeElement)))
+      more.focus({ preventScroll: true });
     for (const [index, item] of [...list.children].entries()) (item as HTMLElement).hidden = index >= whole;
   };
   const grow = (count: number) => {

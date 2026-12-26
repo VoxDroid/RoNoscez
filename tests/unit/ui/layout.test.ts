@@ -365,6 +365,18 @@ describe('moreList with tiles', () => {
     expect(textOf(document.activeElement)).toBe('n15');
   });
 
+  it('keeps the keyboard in the list when its tile no longer fits a full line', () => {
+    const root = list(40, 12);
+    widen(6);
+    $$('a', root)[3]?.focus();
+    widen(5);
+    expect(textOf(document.activeElement)).toBe('n3');
+    widen(6);
+    $$('a', root)[11]?.focus();
+    widen(7);
+    expect(document.activeElement).toBe(byName('Show more', root));
+  });
+
   it('counts nothing while the list cannot be seen', () => {
     const root = list(40, 12);
     widen(0);
