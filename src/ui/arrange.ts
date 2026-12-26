@@ -60,7 +60,7 @@ export const piecesIn = (parent: Element): HTMLElement[] =>
 const placeOf = (element: HTMLElement) => Number(element.style.getPropertyValue('--rn-place'));
 
 /** Whether something else than this arrangement takes it off the page, as when another setting hides it. */
-function elsewise(element: HTMLElement): boolean {
+function offPage(element: HTMLElement): boolean {
   const off = element.classList.contains('rn-row-off');
   element.classList.remove('rn-row-off');
   const gone = getComputedStyle(element).display === 'none';
@@ -68,7 +68,7 @@ function elsewise(element: HTMLElement): boolean {
   return gone;
 }
 /** The rows to offer in the window: a switch for one that is not on the page anyway would do nothing that can be seen. */
-const offered = (rows: readonly Row[]) => rows.filter(({ element, also = [] }) => ![element, ...also].every(elsewise));
+const offered = (rows: readonly Row[]) => rows.filter(({ element, also = [] }) => ![element, ...also].every(offPage));
 
 export interface ArrangeOptions {
   cell: Cell<Arrangement>;
