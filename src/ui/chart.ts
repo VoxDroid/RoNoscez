@@ -30,9 +30,11 @@ export function lineChart(
   const values = points.map((point) => point.value);
   const low = Math.min(...values);
   const high = Math.max(...values);
-  const range = high - low || 1;
+  // A price that never changed is one line with one amount, and not at the bottom of something.
+  const flat = high === low;
+  const range = high - low;
   const x = (point: ChartPoint) => SIDE + ((point.at - first.at) / span) * (WIDTH - SIDE * 2);
-  const y = (point: ChartPoint) => HEIGHT - PAD - ((point.value - low) / range) * (HEIGHT - PAD * 2);
+  const y = (point: ChartPoint) => (flat ? PAD : HEIGHT - PAD - ((point.value - low) / range) * (HEIGHT - PAD * 2));
 
   const line = points.map((point, index) => `${index ? 'L' : 'M'}${x(point).toFixed(1)} ${y(point).toFixed(1)}`).join('');
   const area = `${line}L${WIDTH - SIDE} ${HEIGHT}L${SIDE} ${HEIGHT}Z`;
@@ -99,14 +101,14 @@ export function lineChart(
       'svg',
       { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
       level(PAD),
-      level(HEIGHT - PAD),
+      !flat && level(HEIGHT - PAD),
       svg('path', { class: 'rn-chart-area', d: area }),
       svg('path', { class: 'rn-chart-line', d: line }),
       guide,
     ),
     dot,
     h('small', { class: 'rn-chart-high' }, scale(high)),
-    h('small', { class: 'rn-chart-low' }, scale(low)),
+    !flat && h('small', { class: 'rn-chart-low' }, scale(low)),
   );
   mark(marked);
   const dates = h(

@@ -1,4 +1,5 @@
 import type { Api } from '../api/index.ts';
+import type { Presence } from '../api/users.ts';
 import type { Vault } from './vault.ts';
 
 export interface Sighting {
@@ -50,10 +51,49 @@ export function note(seen: Seen, userId: number, present: readonly Present[], no
   return { ...seen, userId, at: now, people: latest({ ...seen.people, ...fresh }) };
 }
 
+/** Somebody who is in Roblox, as Roblox's own icons know it. */
+export const presentOf = ({ userId, rootPlaceId: placeId, lastLocation }: Presence): Present => ({
+  id: userId,
+  placeId,
+  // Without a place it says "Website" or "Studio", which is not a game.
+  game: (placeId && lastLocation) || null,
+});
+
+/** Adds who else is there to what the last look found. */
+export const noteMore = (seen: Seen, userId: number, present: readonly Present[]): Seen =>
+  seen.userId === userId ? note(seen, userId, present, seen.at) : seen;
+
 /** Whether somebody was there when Roblox was last asked, and that was a moment ago. */
 export function isOnline(seen: Seen, { at }: Sighting, now: number): boolean {
   return at === seen.at && now - at < 2 * EVERY;
 }
+
+/** Who was there within this time and is not in the answer any more is looked at once more. */
+const LATELY = 60 * 60_000;
+/** As many as Roblox answers for at once. */
+const AT_ONCE = 100;
+
+/**
+ * Roblox's list of friends who are online leaves some of them out now and then,
+ * for minutes, while they play. What its icons go by knows better, so it is
+ * asked about those who were just there.
+ */
+async function missed({ users }: Asking, seen: Seen, userId: number, found: readonly Present[], signal?: AbortSignal) {
+  const there = new Set(found.map(({ id }) => id));
+  const now = Date.now();
+  const doubtful = Object.entries(seen.people)
+    .filter(([key, { at }]) => key.startsWith(`${userId}:`) && now - at < LATELY)
+    .map(([key]) => Number(key.slice(key.indexOf(':') + 1)))
+    .filter((id) => !there.has(id))
+    .slice(0, AT_ONCE);
+  if (doubtful.length === 0 || !users.presences) return [];
+  // Without an answer, the list alone has to do.
+  const known = await users.presences(doubtful, signal).catch(() => []);
+  return known.filter(({ userPresenceType }) => userPresenceType > 0).map(presentOf);
+}
+
+/** While Roblox is closed, the extension may only ask one of its services. */
+type Asking = { users: Pick<Api['users'], 'online'> & Partial<Pick<Api['users'], 'presences'>> };
 
 /**
  * Looks who is online, unless another tab is doing that. Who goes first writes
@@ -61,7 +101,7 @@ export function isOnline(seen: Seen, { at }: Sighting, now: number): boolean {
  * `pause` is how long the last answer is good enough.
  */
 export async function look(
-  api: Pick<Api, 'users'>,
+  api: Asking,
   vault: Vault,
   userId: number,
   signal?: AbortSignal,
@@ -78,5 +118,6 @@ export async function look(
   });
   if (!mine) return;
   const present = await api.users.online(userId, signal);
-  await vault.seen.update((seen) => note(seen, userId, present, Date.now()));
+  const more = await missed(api, await vault.seen.get(), userId, present, signal);
+  await vault.seen.update((seen) => note(seen, userId, [...present, ...more], Date.now()));
 }

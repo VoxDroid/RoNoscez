@@ -249,7 +249,11 @@ it('reads the requests that wait for an answer, and skips what is odd about them
   const { api, asked } = setup({
     'friends /v1/my/friends/requests': {
       data: [
-        { id: 1, friendRequest: { sentAt, originSourceType: 'UserProfile' }, mutualFriendsList: ['Ann', 'Bo'] },
+        {
+          id: 1,
+          friendRequest: { sentAt, originSourceType: 'UserProfile', sourceUniverseId: 9 },
+          mutualFriendsList: ['Ann', 'Bo'],
+        },
         { id: 2, friendRequest: { sentAt, originSourceType: 'QrCode' } },
         { id: 3, friendRequest: { sentAt: 'soon' } },
         { id: -1, friendRequest: { sentAt } },
@@ -260,8 +264,8 @@ it('reads the requests that wait for an answer, and skips what is odd about them
   const sent = Date.parse(sentAt);
   expect(await api.users.requests(null)).toEqual({
     data: [
-      { id: 1, sent, origin: 'UserProfile', mutual: 2 },
-      { id: 2, sent, origin: null, mutual: 0 },
+      { id: 1, sent, origin: 'UserProfile', universe: 9, mutual: 2 },
+      { id: 2, sent, origin: null, universe: null, mutual: 0 },
     ],
     next: 'more',
   });

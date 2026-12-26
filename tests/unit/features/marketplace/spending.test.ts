@@ -508,6 +508,7 @@ describe('spending', () => {
       press(column('2025'));
       expect(labels()).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
       expect(textOf($('.rn-time h3'))).toBe('2025');
+      expect(textOf($('.rn-time > header .rn-robux'))).toBe('Robux 25');
       // The years are gone, so the keyboard goes to the way back.
       expect(document.activeElement).toBe(byName('All years'));
       expect(columns().filter((each) => !each.disabled)).toEqual([column('Jun')]);

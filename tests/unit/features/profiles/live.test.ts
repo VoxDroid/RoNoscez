@@ -234,6 +234,19 @@ describe('live friends', () => {
     expect(roblox.to(ONLINE).length).toBeGreaterThanOrEqual(before + 1);
   });
 
+  it('lets the time beside the icon agree with it when the list of Roblox leaves somebody out', async () => {
+    const { vault } = await open(tile(8), {}, ['lastOnline']);
+    now = { 8: playing('Tower') };
+    await round();
+    const seen = await vault.seen.get();
+    expect(seen.people['7:8']).toEqual({ at: seen.at, game: 'Tower', placeId: 20 });
+    const write = vi.spyOn(vault.seen, 'update');
+    vi.advanceTimersByTime(1000);
+    await round();
+    // Nothing is written twice for the same look.
+    expect(write.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+
   it('does not ask for them without it', async () => {
     const { roblox } = await open(tile(8));
     now = { 8: WEBSITE };

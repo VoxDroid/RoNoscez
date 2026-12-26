@@ -1,6 +1,6 @@
 import { currentUser, type Presence } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
-import { look } from '../../core/online.ts';
+import { look, noteMore, presentOf, sighting } from '../../core/online.ts';
 import { tellRoblox } from '../../core/presence.ts';
 import type { Run } from '../../core/runtime.ts';
 
@@ -80,10 +80,18 @@ export const liveFriends: Run<'liveFriends'> = async ({ api, vault, isOn, signal
       }
       if (theirs.length > 0) news.push(person);
     }
-    if (news.length === 0) return;
-    tellRoblox(news);
-    // The other rows and times come from there. They would be up to two minutes behind.
-    if (isOn('lastOnline')) await look(api, vault, me, signal, EVERY - PAUSE);
+    if (news.length > 0) {
+      tellRoblox(news);
+      // The other rows and times come from there. They would be up to two minutes behind.
+      if (isOn('lastOnline')) await look(api, vault, me, signal, EVERY - PAUSE);
+    }
+    if (!isOn('lastOnline')) return;
+    // Roblox's list of who is online leaves some out, and then the icon and the time beside it would not agree.
+    const seen = await vault.seen.get();
+    const left = people.filter(
+      ({ userId, userPresenceType }) => userPresenceType > 0 && sighting(seen, me, userId)?.at !== seen.at,
+    );
+    if (left.length > 0) await vault.seen.update((now) => noteMore(now, me, left.map(presentOf)));
   };
   /** Nobody asked for these answers, so when Roblox is busy nothing is said about it. The next round tries again. */
   const quietly = () => update().catch(() => undefined);

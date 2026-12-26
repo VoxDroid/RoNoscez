@@ -77,6 +77,20 @@ export const friendRequests: Run<'friendRequests'> = ({ api, signal, each, follo
     return { senders, complete };
   };
 
+  /** Roblox names it on its own cards. Here it follows, because the list does not wait for all of the names. */
+  const experience = (universe: number) => {
+    const link = h('a');
+    void api.experiences
+      .get(universe)
+      .catch(quietly)
+      .then((found) => {
+        if (!found) return link.remove();
+        link.href = `/games/${found.rootPlaceId}/experience`;
+        link.textContent = found.name;
+      });
+    return link;
+  };
+
   const row = ({ id, name, displayName, ...sender }: Sender) =>
     h(
       'article',
@@ -87,7 +101,13 @@ export const friendRequests: Run<'friendRequests'> = ({ api, signal, each, follo
         { class: 'rn-row-text' },
         h('a', { href: `/users/${id}/profile` }, displayName),
         h('p', {}, `@${name}`),
-        h('div', { class: 'rn rn-stranger' }, factsOf(sender), sentOf({ id, ...sender })),
+        h(
+          'div',
+          { class: 'rn rn-stranger' },
+          factsOf(sender),
+          sentOf({ id, ...sender }),
+          sender.universe !== null && experience(sender.universe),
+        ),
       ),
     );
 

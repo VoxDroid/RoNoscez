@@ -44,7 +44,8 @@ chrome.alarms.onAlarm.addListener(async () => {
     now: Date.now,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   });
-  await look({ users: users(http) }, vault, userId).catch(async (error) => {
+  const { online } = users(http);
+  await look({ users: { online } }, vault, userId).catch(async (error) => {
     // Offline or busy: the next look is two minutes away. Signed out: there is nobody
     // to look for until somebody opens Roblox again.
     if (error instanceof ApiError && error.kind === 'signedOut') await vault.seen.update((seen) => ({ ...seen, userId: null }));

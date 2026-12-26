@@ -133,7 +133,9 @@ describe('lineChart', () => {
     const { figure, dot } = chart(source);
     expect($('.rn-chart-line', figure).getAttribute('d')).not.toMatch(/NaN|Infinity/);
     expect(dot.style.left).toMatch(/^\d/);
-    expect(dot.style.top).toBe('88%');
+    // One amount stands above it, and nothing below: there is no other.
+    expect(dot.style.top).toBe('12%');
+    expect($$('.rn-chart-high, .rn-chart-low', figure)).toHaveLength(1);
   });
 
   it('tells screen readers the point that is marked', () => {

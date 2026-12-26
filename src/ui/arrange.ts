@@ -74,6 +74,8 @@ export interface ArrangeOptions {
 export async function arranger({ cell, title, signal, parentNow, findRows, applied }: ArrangeOptions) {
   let saved: Arrangement = { order: [], hidden: [] };
   let touched: HTMLElement[] = [];
+  /** Brings the open window up to date with rows that Roblox added since. */
+  let refresh: () => void = () => undefined;
 
   const clear = () => {
     for (const element of touched) {
@@ -87,6 +89,7 @@ export async function arranger({ cell, title, signal, parentNow, findRows, appli
     clear();
     const parent = parentNow();
     if (!parent) return;
+    refresh();
     const rows = findRows(parent);
     const split = rows.some(({ also }) => also?.length);
     if (saved.order.length + saved.hidden.length === 0 && !split) return;
@@ -140,8 +143,8 @@ export async function arranger({ cell, title, signal, parentNow, findRows, appli
   const open = () => {
     const list = h('ul', { class: 'rn-rows rn-arranged' });
     const parent = parentNow();
-    const rows = parent ? findRows(parent) : [];
-    const known = new Map(rows.map((row) => [row.name, row]));
+    let rows = parent ? findRows(parent) : [];
+    let known = new Map(rows.map((row) => [row.name, row]));
     const labelOf = (name: string) => (known.get(name) as Row).label;
     let names = arrangeNames(
       rows.map((row) => row.name),
@@ -230,8 +233,8 @@ export async function arranger({ cell, title, signal, parentNow, findRows, appli
         draw();
       },
     });
-    const anyPictures = rows.some((row) => row.pictures?.().length);
     const draw = () => {
+      const anyPictures = rows.some((row) => row.pictures?.().length);
       original.disabled = saved.order.length + saved.hidden.length === 0;
       fill(
         list,
@@ -268,6 +271,19 @@ export async function arranger({ cell, title, signal, parentNow, findRows, appli
       );
     };
     draw();
+    refresh = () => {
+      const now = parentNow();
+      if (!list.isConnected || !now || list.classList.contains('rn-carrying')) return;
+      const found = findRows(now);
+      if (found.every(({ name }) => known.has(name))) return;
+      rows = found;
+      known = new Map(rows.map((row) => [row.name, row]));
+      names = arrangeNames(
+        rows.map((row) => row.name),
+        saved.order,
+      );
+      draw();
+    };
     openDialog(title, [h('p', { class: 'rn-lead' }, t('arrangeAbout')), list, h('div', { class: 'rn-foot' }, original)], signal);
   };
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { EVERY, isOnline, look, note, type Seen, type Sighting, sighting } from '../../../src/core/online.ts';
+import { EVERY, isOnline, look, note, noteMore, type Seen, type Sighting, sighting } from '../../../src/core/online.ts';
 import { createVault, type Vault } from '../../../src/core/vault.ts';
 import { FakeStorage } from '../../support/chrome.ts';
 import { FakeRoblox, fakeApi, status } from '../../support/roblox.ts';
@@ -87,6 +87,47 @@ describe('look', () => {
     const { api: made, roblox } = api({ data: [] });
     await look(made, vault, 7);
     expect(roblox.to(ONLINE)).toHaveLength(calls);
+  });
+
+  it('looks once more at those who were just there and are missing in the answer', async () => {
+    const since = (minutes: number) => ({ at: NOW - minutes * 60_000, game: null, placeId: null });
+    const people = { '7:1': since(4), '7:2': since(30), '7:3': since(90), '8:4': since(4), '7:5': since(4) };
+    await vault.seen.set({ userId: 7, at: 0, asked: 0, people });
+    const person = (userId: number, userPresenceType: number, rootPlaceId: number | null) => ({
+      userId,
+      userPresenceType,
+      rootPlaceId,
+      lastLocation: rootPlaceId ? 'Tower' : 'Website',
+    });
+    const roblox = new FakeRoblox({
+      [ONLINE]: { data: [{ id: 5, userPresence: null }] },
+      'presence /v1/presence/users': { userPresences: [person(1, 2, 5), person(2, 0, null)] },
+    });
+    await look(fakeApi(roblox), vault, 7);
+    expect(roblox.to('presence /v1/presence/users').map(({ body }) => body)).toEqual([{ userIds: [1, 2] }]);
+    const { people: now } = await vault.seen.get();
+    expect(now['7:1']).toEqual({ at: NOW, game: 'Tower', placeId: 5 });
+    expect(now['7:2']).toEqual(since(30));
+    expect(now['7:5']?.at).toBe(NOW);
+  });
+
+  it('makes do with the list when nobody can say more', async () => {
+    const people = { '7:1': { at: NOW - 1000, game: null, placeId: null } };
+    await vault.seen.set({ userId: 7, at: 0, asked: 0, people });
+    const { api: made } = api({ data: [] });
+    // As in the background, where only one service may be asked.
+    await look({ users: { online: made.users.online } }, vault, 7);
+    expect((await vault.seen.get()).people).toEqual(people);
+    await vault.seen.update((seen) => ({ ...seen, asked: 0 }));
+    await look(fakeApi(new FakeRoblox({ [ONLINE]: { data: [] }, 'presence /v1/presence/users': status(400) })), vault, 7);
+    expect((await vault.seen.get()).people).toEqual(people);
+  });
+
+  it('adds who else is there to the last look, but not to one for another account', () => {
+    const seen: Seen = { userId: 7, at: 50, asked: 60, people: {} };
+    const ann = { id: 1, game: 'Tower', placeId: 5 };
+    expect(noteMore(seen, 7, [ann])).toEqual({ ...seen, people: { '7:1': { at: 50, game: 'Tower', placeId: 5 } } });
+    expect(noteMore(seen, 8, [ann])).toBe(seen);
   });
 
   it('asks again sooner when the last answer is no longer good enough', async () => {

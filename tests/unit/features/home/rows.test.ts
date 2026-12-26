@@ -449,6 +449,19 @@ describe('arrange Home', () => {
     await vi.waitFor(async () => expect(await stored()).toEqual({ order: [], hidden: ['Friends'] }));
   });
 
+  it('takes a row that Roblox adds while the window is open into the list', async () => {
+    home();
+    await openDialog();
+    expect(listed()).toEqual(['Friends', 'Continue', 'Recommended For You']);
+    drawRow('late', 'Favorites');
+    await vi.waitFor(() => expect(listed()).toEqual(['Friends', 'Continue', 'Recommended For You', 'Favorites']));
+    byName('Close').click();
+    drawRow('later', 'Events');
+    await frame();
+    await frame();
+    expect($$('dialog')).toHaveLength(0);
+  });
+
   it('can hide a row with ads for somebody who hides ads anyway', async () => {
     home(row('friends', 'Friends') + row('ads', 'Standout', '<a href="/games/1/x?isAd=true">x</a>'));
     await saveRows({ order: [], hidden: ['Standout'] });

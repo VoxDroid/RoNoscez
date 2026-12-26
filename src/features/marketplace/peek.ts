@@ -1,5 +1,5 @@
 import type { Item, ItemType, Market } from '../../api/items.ts';
-import { isLimited, lastOnSale, lastPrice, type Point, priceOf, saleEnd } from '../../api/items.ts';
+import { fullPriceOf, isLimited, lastOnSale, lastPrice, type Point, priceOf, saleEnd } from '../../api/items.ts';
 import { h } from '../../core/dom.ts';
 import { ago, day, full, percent, short, wholeDay } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
@@ -70,7 +70,7 @@ export function saleFacts(item: Item, market: Market | null, onPage = false, dat
 /** How the cheapest copy compares with what was paid of late. */
 export function averageFact(item: Item, average: number): Fact | null {
   if (average <= 0) return null;
-  const difference = deal(priceOf(item), average);
+  const difference = deal(fullPriceOf(item), average);
   return {
     label: t('averagePrice'),
     value: robux(Math.round(average)),

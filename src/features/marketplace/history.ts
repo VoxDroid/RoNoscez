@@ -1,4 +1,4 @@
-import { isLimited, type Point, priceOf } from '../../api/items.ts';
+import { fullPriceOf, isLimited, type Point } from '../../api/items.ts';
 import { fill, h } from '../../core/dom.ts';
 import { full, percent, wholeDay } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
@@ -86,7 +86,8 @@ export const itemHistory: Run<'itemHistory'> = async ({ api, page, signal, place
         fill(
           area,
           facts(
-            dealFact(deal(priceOf(item), average)),
+            // What a membership saves is no better price than others paid.
+            dealFact(deal(fullPriceOf(item), average)),
             { label: t('averageThen'), value: robux(Math.round(average)) },
             { label: t('lowestAverage'), value: robux(lowest) },
             {

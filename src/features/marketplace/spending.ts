@@ -327,6 +327,8 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
         'header',
         {},
         h('h3', {}, year || t('byYear')),
+        // The column that said it has given way to the months.
+        year && robux([...known.values()].reduce((sum, { amount }) => sum + amount, 0)),
         year &&
           button({
             label: t('allYears'),

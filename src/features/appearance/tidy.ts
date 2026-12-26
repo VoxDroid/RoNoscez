@@ -118,6 +118,7 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
   };
 
   const open = () => {
+    const opened = new AbortController();
     const where = placeName(location.href);
     const content = document.querySelector(CONTENT);
     // Home has more to it: its rows also have an order.
@@ -161,14 +162,21 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
         say(on);
         await (await new Settings(vault.settings).load()).set('hideAds', 'on', !on);
       };
+      const control = toggle(t('showRow', t('tidy_ads')), shown, (on) => void flip(on));
+      // It can be pressed in the settings too, while this is open.
+      vault.settings.onChange(async () => {
+        const on = !(await new Settings(vault.settings).load()).on('hideAds');
+        say(on);
+        control.setAttribute('aria-checked', String(on));
+      }, opened.signal);
       return h(
         'li',
         { class: 'rn-row' },
         h('div', { class: 'rn-row-text' }, h('strong', {}, t('tidy_ads')), now, h('p', {}, t('adsRule'))),
-        toggle(t('showRow', t('tidy_ads')), shown, (on) => void flip(on)),
+        control,
       );
     };
-    openDialog(
+    const dialog = openDialog(
       t('tidyPage'),
       [
         h('h3', { class: 'rn-group-title' }, t('onEveryPage')),
@@ -191,6 +199,7 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
       ],
       signal,
     );
+    dialog.addEventListener('close', () => opened.abort());
   };
 
   gearEntry(context, t('tidyPage'), open);

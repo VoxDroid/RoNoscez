@@ -41,6 +41,40 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(NOW);
 });
 
+describe('where a request was sent', () => {
+  const tower = {
+    id: 5,
+    rootPlaceId: 50,
+    name: 'Tower',
+    creator: { id: 3, name: 'Maker', type: 'User' },
+    playing: 1,
+    visits: 1,
+    maxPlayers: 1,
+    created: '2025-01-01T00:00:00Z',
+    updated: '2025-01-01T00:00:00Z',
+  };
+
+  it.each([
+    ['is named with a link', { data: [tower] }, ['Person 1', 'Tower']],
+    ['is left out when Roblox does not know it', { data: [] }, ['Person 1']],
+    ['is left out when Roblox does not answer', status(400), ['Person 1']],
+  ])('%s in the list of our own', async (_, games, expected) => {
+    page(`<ul>${card(1)}</ul>`);
+    const { errors } = await run('friendRequests', WHERE, {
+      [REQUESTS]: waiting(request(1, '2026-06-14T12:00:00Z')),
+      [NAMES]: people,
+      [INSIGHTS]: insights({ 1: '2019-03-02T12:00:00Z' }),
+      'games /v1/games': games,
+    });
+    await vi.waitFor(() => expect($$('.rn-request-filter')).toHaveLength(1));
+    choose('Filter', 'week');
+    await vi.waitFor(() => expect(names().length).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(names()).toEqual(expected));
+    if (expected.length > 1) expect($$('.rn-request-filter article a')[1]?.getAttribute('href')).toBe('/games/50/experience');
+    expect(errors).toEqual([]);
+  });
+});
+
 describe('friend requests', () => {
   it('says how old each account is and whom you both know, with one question', async () => {
     page(`<ul>${card(1)}${card(2)}</ul>`);

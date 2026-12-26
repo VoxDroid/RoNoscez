@@ -346,7 +346,8 @@
 
 @media (width < 1000px) {
   .rn-item-panels,
-  .rn.rn-item-history {
+  .rn.rn-item-history,
+  .rn-item-panels ~ .rn.rn-recent-items {
     margin-inline: 9px;
   }
 
@@ -2633,6 +2634,12 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   line-height: 1.15;
 }
 
+.rn .rn-sum-total .rn-worth {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 15px;
+}
+
 .rn .rn-sum-total .rn-icon {
   width: 34px;
   height: 34px;
@@ -2779,9 +2786,15 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn .rn-share-text {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto 44px;
   gap: 4px 12px;
   align-items: center;
+}
+
+/* Under all of it, so that the lengths of two bars can be compared. */
+.rn .rn-share-text > meter {
+  grid-row: 2;
+  grid-column: 1 / -1;
 }
 
 .rn .rn-share-text > strong {
@@ -3039,7 +3052,8 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     #about .games-detail.container-list,
     [data-testid="home-page-game-grid"]
   ),
-[data-rn-no-ads] .game-sort-carousel-wrapper:has(a[href*="isAd=true" i]):not(:has(a[href*="isAd=false" i])) {
+[data-rn-no-ads]
+  :is(.game-sort-carousel-wrapper, .games-list-container):has(a[href*="isAd=true" i]):not(:has(a[href*="isAd=false" i])) {
   display: none !important;
 }
 
@@ -3520,7 +3534,7 @@ html:not([data-rn-inventory])
 }
 
 .rn-worth.rn,
-.rn :is(.rn-facts dd, .rn-month > header) .rn-worth,
+.rn :is(.rn-facts dd, .rn-month > header, .rn-time > header) .rn-worth,
 .rn-last-sale .rn-worth {
   display: inline;
 }

@@ -167,6 +167,9 @@ describe('the average of late', () => {
   it('is compared with the price of today, when there is one', () => {
     expect(averageFact(entry(50), 100)).toMatchObject({ hint: '50% below average' });
     expect(averageFact(entry(150), 100)).toMatchObject({ hint: '50% above average' });
+    // What a membership takes off is no bargain.
+    const plus = { itemRestrictions: [], price: 80, discountInformation: { originalPrice: 100 } } as unknown as Item;
+    expect(averageFact(plus, 100)).toMatchObject({ hint: '0% above average' });
     expect(averageFact(entry(0), 100)).toMatchObject({ hint: undefined });
   });
 });

@@ -36,7 +36,7 @@ export type Origin = (typeof ORIGINS)[number];
 
 const request = obj({
   id,
-  friendRequest: obj({ sentAt: date, originSourceType: or(oneOf(...ORIGINS), null) }),
+  friendRequest: obj({ sentAt: date, originSourceType: or(oneOf(...ORIGINS), null), sourceUniverseId: or(id, null) }),
   mutualFriendsList: or(some(str), []),
 });
 
@@ -45,6 +45,8 @@ export interface FriendRequest {
   id: number;
   sent: number;
   origin: Origin | null;
+  /** The experience in which it was sent. */
+  universe: number | null;
   mutual: number;
 }
 
@@ -200,6 +202,7 @@ export function users(http: Http) {
           id,
           sent: friendRequest.sentAt,
           origin: friendRequest.originSourceType,
+          universe: friendRequest.sourceUniverseId,
           mutual: mutualFriendsList.length,
         })),
         next,

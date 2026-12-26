@@ -253,6 +253,20 @@ describe('tidy pages', () => {
     await vi.waitFor(async () => expect((await vault.settings.get())['hideAds']).toBeUndefined());
   });
 
+  it('follows the switch of the settings while the window is open', async () => {
+    content(section('About'));
+    const { vault } = await run('tidyPages', '/games/1/x');
+    const ads = byName('Show Ads and sponsored items', open());
+    const turn = (on: boolean) => vault.settings.update((saved) => ({ ...saved, hideAds: { on } }));
+    await turn(true);
+    await vi.waitFor(() => expect(ads.getAttribute('aria-checked')).toBe('false'));
+    expect(textOf(ads.closest('li') as Element)).toContain('Hidden');
+    byName('Close').click();
+    await turn(false);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(ads.getAttribute('aria-checked')).toBe('false');
+  });
+
   it('offers and hides parts with ads too when somebody hides ads', async () => {
     await chrome.storage.local.set({ tidy: { experience: ['Ads'] } });
     content(section('Ads', '<div class="native-ad"></div>'));
