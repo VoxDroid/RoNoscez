@@ -1,6 +1,6 @@
 import { type Item, isLimited, priceOf } from '../../api/items.ts';
 import { currentUser, type Owned } from '../../api/users.ts';
-import { fill, h } from '../../core/dom.ts';
+import { fill, h, keepIn } from '../../core/dom.ts';
 import { day, full, moment } from '../../core/format.ts';
 import { ApiError, together } from '../../core/http.ts';
 import { t } from '../../core/i18n.ts';
@@ -43,15 +43,6 @@ export function sortThings<T extends Owned>(
   };
   // Where two are alike, such as two that cost the same, the newer one comes first.
   return [...things].sort((a, b) => by[sort](a, b) || by.newest(a, b));
-}
-
-/** Puts these in, in this order. What can stay where it is does, and keeps its focus. */
-function keepIn(into: Element, wanted: readonly Element[]): void {
-  const staying = new Set(wanted);
-  for (const child of [...into.children]) if (!staying.has(child)) child.remove();
-  wanted.forEach((element, index) => {
-    if (into.children[index] !== element) into.insertBefore(element, into.children[index] ?? null);
-  });
 }
 
 const isForbidden = (error: unknown) => error instanceof ApiError && error.kind === 'forbidden';

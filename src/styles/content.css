@@ -3083,6 +3083,27 @@ html:not([data-rn-inventory])
   display: none;
 }
 
+/* The list behind the bell: the chips stay on top of what scrolls below them. */
+.notification-stream-scroll > .rn.rn-notice-chips {
+  position: sticky;
+  z-index: 10;
+  top: -8px;
+  gap: 6px;
+  margin: -8px -8px 8px;
+  padding: 8px;
+  background: var(--color-surface-200, var(--rn-float));
+}
+
+.rn .rn-notice-chips .rn-chip,
+.rn-notice-chips .rn-chip {
+  height: 28px;
+  padding: 0 10px;
+}
+
+.rn-filtered {
+  display: none !important;
+}
+
 /* Panels that share a column keep the distance they have elsewhere. */
 .rn.rn-stack {
   display: flex;

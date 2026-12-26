@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { append, fill, focusAfter, focusBefore, h, safeUrl, sideways, svg } from '../../../src/core/dom.ts';
+import { append, fill, focusAfter, focusBefore, h, keepIn, safeUrl, sideways, svg } from '../../../src/core/dom.ts';
 
 describe('h', () => {
   it('builds elements with attributes, listeners and children', () => {
@@ -133,5 +133,21 @@ describe('where the focus goes when something goes away', () => {
     (document.getElementById('before') as HTMLElement).focus();
     focusAfter(gone);
     expect(at()).toBe('before');
+  });
+});
+
+describe('keepIn', () => {
+  it('puts these in, in this order, and leaves what can stay where it is', () => {
+    const into = h('div', {}, h('button', { id: 'a' }), h('button', { id: 'b' }), h('button', { id: 'c' }));
+    document.body.append(into);
+    const [a, b, c] = [...into.children] as [HTMLElement, HTMLElement, HTMLElement];
+    a.focus();
+    const d = h('button', { id: 'd' });
+    keepIn(into, [a, d, b]);
+    expect([...into.children].map((child) => child.id)).toEqual(['a', 'd', 'b']);
+    expect(c.isConnected).toBe(false);
+    expect(document.activeElement).toBe(a);
+    keepIn(into, [a, d, b, c]);
+    expect(into.lastElementChild).toBe(c);
   });
 });

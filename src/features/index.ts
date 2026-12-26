@@ -3,6 +3,7 @@ import { headStart } from './appearance/ahead.ts';
 import { settingsLink } from './appearance/link.ts';
 import { declutter, motion, streamerMode } from './appearance/marks.ts';
 import { menuEntries } from './appearance/menu.ts';
+import { noticeFilter } from './appearance/notices.ts';
 import { sideBar } from './appearance/sidebar.ts';
 import { theme } from './appearance/theme.ts';
 import { tidyPages } from './appearance/tidy.ts';
@@ -146,4 +147,5 @@ export const features: Features = {
   balanceAfter,
   realMoney,
   privateServers,
+  noticeFilter,
 };

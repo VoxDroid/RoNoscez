@@ -297,6 +297,7 @@
   "kind": "Kind",
   "ownedSince": "Since $1",
   "foundOf": "$1 of $2",
+  "eventsLabel": "Events",
   "searchServers": "Search your private servers",
   "activeOnly": "Active only",
   "serverCount_one": "$1 private server",
@@ -788,6 +789,8 @@
   "f_streamerMode_o_balance": "Robux balance",
   "f_streamerMode_o_names": "Your name and the names of friends",
   "f_streamerMode_o_alerts": "Notifications and messages",
+  "f_noticeFilter": "Notification filter",
+  "f_noticeFilter_about": "Small buttons in the list behind the bell that show only friends, communities, events or experiences.",
   "f_settingsLink": "Settings link",
   "f_settingsLink_about": "Adds RoNoscez to the menu behind the gear on Roblox.",
 

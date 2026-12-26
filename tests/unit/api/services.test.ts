@@ -374,6 +374,33 @@ describe('servers', () => {
   });
 });
 
+describe('notifications', () => {
+  it('has the kind and the texts of the state that each is in, and none that is not there', async () => {
+    const entry = (currentState: string, textBody: unknown[]) => ({
+      content: {
+        notificationType: 'GroupShout',
+        currentState,
+        states: { now: { visualItems: { textBody } }, broken: { visualItems: null } },
+      },
+    });
+    const { api, roblox } = setup({
+      'notifications /v2/stream-notifications/get-recent': [
+        entry('now', [{ title: { text: 'A' }, label: { text: 'B' } }, { label: { text: 'C' } }]),
+        entry('broken', []),
+        entry('constructor', []),
+        { content: null },
+      ],
+    });
+    expect(await api.notifications.recent(20)).toEqual([
+      { type: 'GroupShout', texts: ['A', 'B', 'C'] },
+      { type: 'GroupShout', texts: [] },
+      { type: 'GroupShout', texts: [] },
+    ]);
+    expect(query(roblox.calls[0])).toEqual({ maxRows: '20', startIndex: '20' });
+    expect(roblox.calls[0]?.method).toBe('GET');
+  });
+});
+
 describe('private servers', () => {
   const mine = (id: number, extra = {}) => ({
     id,

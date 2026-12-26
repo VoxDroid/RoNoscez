@@ -174,6 +174,7 @@ const catalog = {
       alerts: { type: 'toggle', default: true },
     },
   },
+  noticeFilter: { section: 'appearance', pages: 'all', on: true, options: {} },
   settingsLink: { section: 'appearance', pages: 'all', on: true, options: {} },
 } as const satisfies Record<string, FeatureSpec>;
 

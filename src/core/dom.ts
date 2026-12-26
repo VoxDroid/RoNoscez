@@ -75,6 +75,15 @@ export function fill(element: Element, ...children: Child[]): void {
   element.replaceChildren(fragment);
 }
 
+/** Puts these in, in this order. What can stay where it is does, and keeps its focus. */
+export function keepIn(into: Element, wanted: readonly Element[]): void {
+  const staying = new Set(wanted);
+  for (const child of [...into.children]) if (!staying.has(child)) child.remove();
+  wanted.forEach((element, index) => {
+    if (into.children[index] !== element) into.insertBefore(element, into.children[index] ?? null);
+  });
+}
+
 /** The arrow keys as a step to the next (1) or the one before (-1), which depends on the way that people read. */
 export function sideways({ key, currentTarget }: KeyboardEvent): number {
   const step = { ArrowLeft: -1, ArrowRight: 1 }[key] ?? 0;

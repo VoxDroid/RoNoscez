@@ -349,6 +349,10 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
         [412, 40, 132, 70],
         ['menu', 2],
       ],
+      noticeFilter: [
+        [412, 118, 132, 28],
+        ['keys', 4],
+      ],
       motion: [
         [166, 152, 378, 160],
         ['tiles', 3],
