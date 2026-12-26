@@ -84,6 +84,15 @@ describe('the card about a badge', () => {
     expect(textOf($('.rn-peek > strong'))).toBe('Climber');
   });
 
+  it('stays away from the list of badges of RoNoscez, which says it all already', async () => {
+    page('<div class="rn rn-badges"><a href="/badges/5/Name" title="Name">Name</a></div>');
+    const { roblox } = await run('badgePeek', HOME, ROUTES);
+    hover($('.rn-badges a'));
+    await rest();
+    expect($$('.rn-peek')).toHaveLength(0);
+    expect(roblox.calls).toHaveLength(0);
+  });
+
   it('leads into that experience', async () => {
     const joined = joins();
     await look();
