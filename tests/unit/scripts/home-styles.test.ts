@@ -21,11 +21,12 @@ describe('the looks of the search in messages', () => {
 describe('names that run the other way than RoNoscez does', () => {
   /** A hover window, the one in Roblox's menu of a friend, a chip and a result of the quick search. */
   const NAMED = `<div class="rn rn-peek"><strong></strong><div class="rn-peek-from"><div><strong></strong></div></div>
-      <p class="rn-peek-about"></p><p class="rn-peek-presence"><span><small></small></span></p></div>
+      <p class="rn-peek-about"></p><p class="rn-peek-presence"><span><small></small></span></p>
+      <dl class="rn-facts"><div class="rn-fact"><dd></dd></div></dl></div>
     <div class="rn rn-peek-in"><div class="rn-peek-person"><div><strong></strong><p></p></div></div></div>
     <div class="rn rn-chips"><button class="rn-chip"><span></span></button></div>
     <dialog class="rn rn-palette"><div class="rn-palette-list"><a role="option"><span></span><small></small></a></div></dialog>`;
-  const parts = () => [...document.querySelectorAll('strong, p, small, .rn-chip > span, [role=option] > span')];
+  const parts = () => [...document.querySelectorAll('strong, p, small, dd, .rn-chip > span, [role=option] > span')];
 
   it.each([
     ['rtl', 'right'],
@@ -36,7 +37,16 @@ describe('names that run the other way than RoNoscez does', () => {
     if (turned) document.body.dataset['rnDir'] = turned;
     const found = parts().map((part) => [getComputedStyle(part).unicodeBidi, getComputedStyle(part).textAlign]);
     delete document.body.dataset['rnDir'];
-    expect(found).toEqual(Array(10).fill(['plaintext', side]));
+    expect(found).toEqual(Array(11).fill(['plaintext', side]));
+  });
+
+  it('leave money the way of the amount beside it, so that its sign stays between the two', () => {
+    document.body.innerHTML = `<div class="rn rn-peek" id="x"><span class="rn-robux"><small class="rn-worth"></small></span></div>
+      <div class="rn rn-peek-in"><span class="rn-robux"><small class="rn-worth"></small></span></div>`;
+    document.body.dataset['rnDir'] = 'rtl';
+    const found = [...document.querySelectorAll('small')].map((money) => getComputedStyle(money).unicodeBidi);
+    delete document.body.dataset['rnDir'];
+    expect(found).not.toContain('plaintext');
   });
 });
 

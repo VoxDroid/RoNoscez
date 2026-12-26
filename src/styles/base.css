@@ -415,15 +415,18 @@
   text-align: right;
 }
 
-/* The same in hover windows, on chips and in the quick search. Their parts are named, because each was given a side of its own. */
-.rn:is(.rn-peek, .rn-peek-in) :is(strong, p, small),
+/*
+ * The same in hover windows, on chips and in the quick search. Their parts are named, because each was given a side of
+ * its own. Money is left out: its sign stays on the side of the amount beside it.
+ */
+.rn:is(.rn-peek, .rn-peek-in) :is(strong, p, small:not(.rn-worth), dd),
 .rn .rn-chip > span,
 .rn .rn-palette-list [role="option"] > :is(span, small) {
   unicode-bidi: plaintext;
   text-align: left;
 }
 
-[data-rn-dir="rtl"] .rn:is(.rn-peek, .rn-peek-in) :is(strong, p, small),
+[data-rn-dir="rtl"] .rn:is(.rn-peek, .rn-peek-in) :is(strong, p, small:not(.rn-worth), dd),
 [data-rn-dir="rtl"] .rn .rn-chip > span,
 [data-rn-dir="rtl"] .rn .rn-palette-list [role="option"] > :is(span, small) {
   text-align: right;
