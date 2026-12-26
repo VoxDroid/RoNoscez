@@ -61,13 +61,13 @@ export const pins: Run<'pins'> = async ({ api, vault, options, page, signal, pla
   ]);
   const chips = h('div', { class: 'rn-chips', role: 'group', 'aria-label': t('folders') });
   const rows = h('div');
-  const chip = (name: string, label: string, count: number) =>
+  const chip = (name: string, label: string, count: number, on: boolean) =>
     h(
       'button',
       {
         type: 'button',
         class: 'rn-chip',
-        'aria-pressed': String(name === open),
+        'aria-pressed': String(on),
         'data-name': name,
         onClick: () => {
           open = name;
@@ -85,13 +85,14 @@ export const pins: Run<'pins'> = async ({ api, vault, options, page, signal, pla
       .map(({ name, ids }) => ({ name, inside: list.filter(({ universeId }) => ids.includes(universeId)) }))
       .filter(({ inside }) => inside.length > 0);
     const shown = filled.find(({ name }) => name === open);
-    if (!shown) open = '';
+    // What was chosen stays chosen: the storage may still be telling about a moment when it was empty.
+    const current = shown ? open : '';
     chips.hidden = filled.length === 0;
     const focused = chips.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset['name'] : undefined;
     fill(
       chips,
-      chip('', t('allPins'), list.length),
-      filled.map(({ name, inside }) => chip(name, name, inside.length)),
+      chip('', t('allPins'), list.length, current === ''),
+      filled.map(({ name, inside }) => chip(name, name, inside.length, name === current)),
     );
     // The chip that somebody is on is a new one now.
     if (focused !== undefined)
@@ -105,10 +106,15 @@ export const pins: Run<'pins'> = async ({ api, vault, options, page, signal, pla
     draw();
   }, signal);
   if (options.folders) {
-    vault.shelves.onChange((next) => {
+    /** How many changes of our own are on their way into the storage. */
+    let saving = 0;
+    const take = (next: Folder[]) => {
+      // Until the last one is there, it tells about moments that are over.
+      if (saving > 0) return;
       folders = next;
       draw();
-    }, signal);
+    };
+    vault.shelves.onChange(take, signal);
     actions.append(
       button({
         label: t('folders'),
@@ -124,7 +130,12 @@ export const pins: Run<'pins'> = async ({ api, vault, options, page, signal, pla
             change: (change) => {
               folders = change(folders);
               draw();
-              void vault.shelves.update(change);
+              saving++;
+              void vault.shelves.update(change).then(async () => {
+                saving--;
+                // Another tab may have changed something in the meantime.
+                take(await vault.shelves.get());
+              });
             },
             signal,
           }),

@@ -326,6 +326,50 @@ describe('folders of pinned experiences', () => {
     expect(names()).toEqual(['Pin 1', 'Pin 4']);
   });
 
+  it('keeps the folder that was pressed when the storage says only later that it was empty before', async () => {
+    const { vault } = await open([folder('Games', [2])]);
+    chip('Games').click();
+    await vault.shelves.set([folder('Games', [])]);
+    expect(row().hidden).toBe(true);
+    expect(names()).toEqual(['Pin 1', 'Pin 2', 'Pin 3']);
+    await vault.shelves.set([folder('Games', [2])]);
+    expect(chips()).toEqual([
+      ['All3', 'false'],
+      ['Games1', 'true'],
+    ]);
+    expect(names()).toEqual(['Pin 2']);
+  });
+
+  it('does not go back to an earlier moment while it saves, and follows other tabs again after that', async () => {
+    const { vault } = await open([]);
+    // The storage takes its time.
+    const waiting: (() => void)[] = [];
+    const update = vault.shelves.update.bind(vault.shelves);
+    vi.spyOn(vault.shelves, 'update').mockImplementation(async (change) => {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return update(change);
+    });
+    byName('Folders', $('.rn-pins')).click();
+    const window = $('dialog');
+    byName<HTMLInputElement>('Name of a new folder', window).value = 'Games';
+    byName('Add', window).click();
+    const where = byName<HTMLSelectElement>('Folder of Pin 2', window);
+    where.value = 'Games';
+    where.dispatchEvent(new Event('change', { bubbles: true }));
+    chip('Games').focus();
+    chip('Games').click();
+    expect(names()).toEqual(['Pin 2']);
+    for (const go of waiting) {
+      go();
+      await vi.waitFor(async () => expect(await vault.shelves.get()).not.toEqual([]));
+      expect(names()).toEqual(['Pin 2']);
+      expect(document.activeElement).toBe(chip('Games'));
+    }
+    await vi.waitFor(async () => expect(await vault.shelves.get()).toEqual([folder('Games', [2])]));
+    await vault.shelves.set([folder('Games', [2, 3])]);
+    await vi.waitFor(() => expect(names()).toEqual(['Pin 2', 'Pin 3']));
+  });
+
   it('keeps the keyboard on its chip when another tab changes pins or folders', async () => {
     const { vault } = await open([folder('Games', [2, 3])]);
     chip('Games').focus();
