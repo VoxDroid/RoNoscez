@@ -280,7 +280,10 @@ describe('the window for folders', () => {
     expect(textOf($('span', toast))).toBe('Removed Attic');
     expect(toast.classList.contains('rn-about-person')).toBe(false);
     expect(toast.closest('dialog')).not.toBeNull();
+    byName('Undo', toast).focus();
     byName('Undo', toast).click();
+    // The button is gone with its message.
+    expect(document.activeElement).toBe(byName('Shelf name'));
     expect(folders()).toEqual([folder('Attic', [2])]);
     expect(list()).toEqual(['Attic1 things']);
     expect(chosen('Lamp')).toBe('Attic');

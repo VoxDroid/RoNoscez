@@ -462,6 +462,26 @@ describe('toast', () => {
     expect($('.rn-toast').parentElement).toBe(below);
   });
 
+  it('stays with its way back when its window is closed, and goes on to the window below', () => {
+    const below = openDialog('one', null, live());
+    const above = openDialog('two', null, live());
+    const undo = vi.fn();
+    toast('removed', 'check', undo);
+    above.close();
+    expect($('.rn-toast').parentElement).toBe(below);
+    below.close();
+    expect($('.rn-toast').parentElement).toBe(document.body);
+    byName('Undo').click();
+    expect(undo).toHaveBeenCalledOnce();
+  });
+
+  it('does not come back with a window once it is gone', () => {
+    const dialog = openDialog('x', null, live());
+    toast('hello')();
+    dialog.close();
+    expect($$('.rn-toast')).toEqual([]);
+  });
+
   it('shows inside an open dialog, above the backdrop', () => {
     const dialog = openDialog('x', null, live());
     toast('hello');

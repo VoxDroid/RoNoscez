@@ -194,8 +194,6 @@ export function toast(
   more?: More | false | null,
 ): () => void {
   current?.remove();
-  // The window on top, which is the last one that was opened. Under it, nobody could read or press the message.
-  const host = [...document.querySelectorAll('dialog.rn[open]')].at(-1) ?? document.body;
   const act = (label: string, onClick: () => void) =>
     button({
       label,
@@ -214,11 +212,22 @@ export function toast(
     (more || undo) && h('div', {}, more && act(more.label, more.onClick), undo && act(t('undo'), undo)),
   );
   current = note;
-  host.append(note);
+  const host = putOnTop(note);
   // What can be pressed needs time to be read and decided about.
   setTimeout(() => leave(note), undo || more ? 8000 : 3200);
   announce(host, message);
   return () => note.remove();
+}
+
+/**
+ * Into the window on top, which is the last one that was opened: under it, nobody could read or press the message.
+ * When that window is closed, the message goes on to the next one, and its way back with it.
+ */
+function putOnTop(note: HTMLElement): Element {
+  const host = [...document.querySelectorAll('dialog.rn[open]')].at(-1) ?? document.body;
+  host.append(note);
+  if (host !== document.body) host.addEventListener('close', () => host.contains(note) && putOnTop(note), { once: true });
+  return host;
 }
 
 /** Screen readers only notice a change in a region that was there before. */

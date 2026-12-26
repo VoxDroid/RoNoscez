@@ -130,6 +130,7 @@ export function editFolders({ words, all, picture, now, change, watch, signal }:
       () => {
         change(restoreFolder(removed, at));
         draw();
+        input.focus();
       },
       words.people ? 'person' : undefined,
     );
