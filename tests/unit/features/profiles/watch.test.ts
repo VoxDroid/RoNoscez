@@ -23,7 +23,11 @@ const snapshot = (ids: number[], changes: Snapshot['changes'] = [], userId = 7):
 });
 
 const rows = () =>
-  $$('.rn-friend-changes article').map((row) => [textOf($('a', row)), textOf($('.rn-pill', row)), textOf($('p', row))]);
+  $$('.rn-friend-changes article').map((row) => [
+    textOf($('a', row)),
+    textOf(row.querySelector('.rn-pill')),
+    textOf($('p', row)),
+  ]);
 const empty = () => textOf(document.querySelector('.rn-friend-changes .rn-empty'));
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -77,6 +81,23 @@ describe('compare', () => {
     });
   });
 
+  it('notes who took another name', () => {
+    const now = new Map([
+      [1, 'fresh'],
+      [2, 'old2'],
+      [3, 'three'],
+    ]);
+    const before = snapshot([1, 2]);
+    expect(compare(before, 7, [1, 2], now, 100).changes).toEqual([{ id: 1, name: 'fresh', was: 'old1', gone: false, at: 100 }]);
+  });
+
+  it('takes no number for a name that somebody had', () => {
+    const before = { ...snapshot([]), friends: [{ id: 1, name: '1' }] };
+    const after = compare(before, 7, [1], known, 100);
+    expect(after.changes).toEqual([]);
+    expect(after.friends).toEqual([{ id: 1, name: 'one' }]);
+  });
+
   it('keeps the 200 newest changes', () => {
     const old = Array.from({ length: 200 }, (_, index) => ({ id: index + 100, name: 'x', gone: true, at: 1 }));
     const { changes } = compare(snapshot([], old), 7, [1], known, 100);
@@ -104,9 +125,12 @@ describe('friend watch', () => {
     expect(errors).toEqual([]);
   });
 
-  it('shows who left and who joined, and asks only for the new names', async () => {
+  it('shows who left and who joined, and asks for all names', async () => {
     const earlier = { id: 9, name: 'nine', gone: false, at: NOW - 86_400_000 };
-    const { vault, roblox } = await open(find(2, 3), snapshot([1, 2], [earlier]));
+    const { vault, roblox } = await open(find(2, 3), snapshot([1, 2], [earlier]), FRIENDS_PAGE, {
+      // Whoever Roblox leaves out keeps the name that is known.
+      [NAMES]: ({ body }: { body: { userIds: number[] } }) => ({ data: names({ body }).data.filter(({ id }) => id !== 2) }),
+    });
     await panelShown();
     expect(rows()).toEqual([
       ['@old1', 'No longer friends', 'just now'],
@@ -115,17 +139,44 @@ describe('friend watch', () => {
     ]);
     expect($('.rn-friend-changes a').getAttribute('href')).toBe('/users/1/profile');
     expect($('.rn-friend-changes p').title).toBe(moment(NOW));
-    expect(roblox.to(NAMES)[0]?.body).toEqual({ userIds: [3], excludeBannedUsers: false });
+    expect(roblox.to(NAMES)[0]?.body).toEqual({ userIds: [2, 3], excludeBannedUsers: false });
     expect((await vault.friends.get())[0]?.friends).toEqual([
       { id: 2, name: 'old2' },
       { id: 3, name: 'user3' },
     ]);
   });
 
+  it('shows who has another name now, also in what was saved', async () => {
+    const earlier = { id: 3, name: 'newer', was: 'older', gone: false, at: NOW - 86_400_000 };
+    const { vault } = await open(find(2, 3), {
+      userId: 7,
+      at: 1,
+      friends: [
+        { id: 2, name: 'before' },
+        { id: 3, name: 'user3' },
+      ],
+      changes: [earlier],
+    });
+    await panelShown();
+    expect(rows()).toEqual([
+      ['@before is now @user2', '', 'just now'],
+      ['@older is now @newer', '', 'yesterday'],
+    ]);
+    expect($('.rn-friend-changes a').className).toBe('rn-renamed');
+    expect($('.rn-friend-changes a').getAttribute('href')).toBe('/users/2/profile');
+    expect((await vault.friends.get())[0]).toMatchObject({
+      friends: [
+        { id: 2, name: 'user2' },
+        { id: 3, name: 'user3' },
+      ],
+      changes: [{ id: 2, name: 'user2', was: 'before', gone: false, at: NOW }, earlier],
+    });
+  });
+
   it('shows six changes at first and keeps hostile names as text', async () => {
     const hostile = '<img src=x onerror=alert(1)>';
     const changes = Array.from({ length: 7 }, (_, index) => ({ id: index + 1, name: hostile, gone: true, at: NOW }));
-    await open(find(50), { userId: 7, at: 1, friends: [{ id: 50, name: 'x' }], changes });
+    await open(find(50), { userId: 7, at: 1, friends: [{ id: 50, name: 'user50' }], changes });
     await panelShown();
     expect(rows()).toHaveLength(6);
     expect(rows()[0]?.[0]).toBe(`@${hostile}`);

@@ -15,6 +15,8 @@ interface Friend {
 interface Change extends Friend {
   gone: boolean;
   at: number;
+  /** The name from before, when what changed is the name. */
+  was?: string;
 }
 
 export interface Snapshot {
@@ -40,10 +42,16 @@ export function compare(
   const old = new Map(known?.friends.map((friend) => [friend.id, friend.name]));
   const nameOf = (id: number) => names.get(id) ?? old.get(id) ?? String(id);
   const current = new Set(ids);
+  const renamed = (id: number): Change[] => {
+    const [was, name] = [old.get(id), nameOf(id)];
+    // A number stands in for a name that could not be looked up, and was never a name.
+    return was === undefined || was === name || was === String(id) ? [] : [{ id, name, was, gone: false, at: now }];
+  };
   const changes: Change[] = known
     ? [
         ...known.friends.filter((friend) => !current.has(friend.id)).map((friend) => ({ ...friend, gone: true, at: now })),
         ...ids.filter((id) => !old.has(id)).map((id) => ({ id, name: nameOf(id), gone: false, at: now })),
+        ...ids.flatMap(renamed),
       ]
     : [];
   return {
@@ -66,10 +74,8 @@ export const friendWatch: Run<'friendWatch'> = async ({ api, vault, page, signal
   const old = new Set(before?.friends.map((friend) => friend.id));
   // An empty answer after a full list is an outage, not everyone leaving at once.
   if (ids.length === 0 && old.size > 1) return;
-  const names = await api.users.names(
-    ids.filter((id) => !old.has(id)),
-    signal,
-  );
+  // All of them, because a friend can take another name.
+  const names = await api.users.names(ids, signal);
   const now = Date.now();
   const all = await vault.friends.update((saved) =>
     promote(saved, compare(mine(saved), userId, ids, names, now), (entry) => entry.userId === userId, ACCOUNTS),
@@ -86,10 +92,15 @@ export const friendWatch: Run<'friendWatch'> = async ({ api, vault, page, signal
       h(
         'div',
         { class: 'rn-row-text' },
-        h('a', { href: `/users/${change.id}/profile` }, `@${change.name}`),
+        h(
+          'a',
+          { href: `/users/${change.id}/profile`, class: change.was !== undefined && 'rn-renamed' },
+          change.was ? t('nowCalled', `@${change.was}`, `@${change.name}`) : `@${change.name}`,
+        ),
         h('p', { title: moment(change.at) }, ago(change.at)),
       ),
-      change.gone ? pill(t('friendGone'), 'close') : pill(t('friendNew'), 'check'),
+      // A new name says by itself what happened, and needs the room.
+      change.was === undefined && (change.gone ? pill(t('friendGone'), 'close') : pill(t('friendNew'), 'check')),
     );
   fill(body, changes.length > 0 ? moreList(changes, row, 6, 'rn-rows rn-two') : empty(t('noFriendChanges'), 'users'));
   place(root, 'before', await first('#friends-web-app'));

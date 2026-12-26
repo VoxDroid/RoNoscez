@@ -401,6 +401,11 @@
   padding: 4px 8px;
 }
 
+/* Two names on one line would cut off the one that somebody has now. */
+.rn .rn-row-text > a.rn-renamed {
+  white-space: normal;
+}
+
 .rn.rn-friend-changes .rn-picture {
   width: 32px;
   height: 32px;

@@ -133,7 +133,14 @@ const experience = obj({ universeId: id, placeId: id, name });
 const joined = obj({ placeId: id, serverId: name, name, at: num });
 const item = obj({ id, type: oneOf('Asset', 'Bundle'), name, at: num });
 const friend = obj({ id, name });
-const change = obj({ id, name, gone: bool, at: num });
+const listed = obj({ id, name, gone: bool, at: num });
+const before = obj({ was: or(name, undefined) });
+/** `was` is the name from before, and only a change of a name has one. */
+const change: Parser<Infer<typeof listed> & { was?: string }> = (value, path) => {
+  const read = listed(value, path);
+  const { was } = before(value, path);
+  return was === undefined ? read : { ...read, was };
+};
 const watch = obj({ userId: id, at: num, friends: few(friend, 5000), changes: few(change, 200) });
 
 const folder = obj({ name, ids: few(id, 1000), closed: or(bool, false) });
