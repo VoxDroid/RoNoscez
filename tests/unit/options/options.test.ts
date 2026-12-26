@@ -87,7 +87,12 @@ describe('the settings page', () => {
     expect(textOf($('.colophon'))).toBe(
       `RoNoscez 0.1.0 is free and open source. It is not made by or connected to Roblox. Privacy policy · Source codeLanguageSame as Roblox${Object.values(LANGUAGE_NAMES).join('')}`,
     );
+    expect($$<HTMLAnchorElement>('.colophon a').map((link) => [textOf(link), link.href])[0]).toEqual([
+      '0.1.0',
+      'https://github.com/VoxDroid/RoNoscez/releases/tag/v0.1.0',
+    ]);
     expect($$<HTMLAnchorElement>('.colophon a').map(({ href }) => href)).toEqual([
+      'https://github.com/VoxDroid/RoNoscez/releases/tag/v0.1.0',
       'https://github.com/VoxDroid/RoNoscez/blob/main/PRIVACY.md',
       'https://github.com/VoxDroid/RoNoscez',
     ]);
@@ -268,6 +273,22 @@ describe('switches and options', () => {
       expect($('main').textContent).toBe(before);
     });
 
+    it('leaves the currency alone while an own price counts instead', async () => {
+      await open('#marketplace', { settings: { realMoney: { on: true, rate: 'PHP 699' } } });
+      const list = () => byName<HTMLSelectElement>('Currency');
+      const type = (value: string) => {
+        rate().value = value;
+        rate().dispatchEvent(new Event('input'));
+      };
+      expect(list().disabled).toBe(true);
+      type('');
+      expect(list().disabled).toBe(false);
+      type('cheap');
+      expect(list().disabled).toBe(false);
+      type('9,99 €');
+      expect(list().disabled).toBe(true);
+    });
+
     it('is saved a moment after typing too, for whoever closes the window then', async () => {
       await open('#marketplace', { settings: { realMoney: { on: true } } });
       const set = vi.spyOn(chrome.storage.local, 'set');
@@ -339,6 +360,24 @@ describe('switches and options', () => {
     });
   });
 
+  it.each([
+    ['the words next to a switch', () => $('.line > div', setting('Peek'))],
+    ['its part of the picture', () => $('.sketch [data-feature=cardPeek]')],
+  ])('keeps a half-typed word when %s are pressed', async (_, what) => {
+    await open('#home');
+    const field = byName<HTMLInputElement>('A word in the name');
+    field.focus();
+    field.value = 'tycoon simul';
+    // A press on what takes no focus leaves it on the page as a whole.
+    field.blur();
+    what().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await vi.waitFor(() => expect(stored()['settings']).toEqual({ cardPeek: { on: false } }));
+    await settle();
+    expect(field.isConnected).toBe(true);
+    expect(field.value).toBe('tycoon simul');
+    expect(document.activeElement).toBe(byName('Peek'));
+  });
+
   it.each(['rubbish', 42, [1], { theme: 'on' }, { theme: { on: 'yes', accent: 'red}body{}' } }])(
     'falls back to the defaults when the saved settings are %j',
     async (value) => {
@@ -348,6 +387,21 @@ describe('switches and options', () => {
       expect(byName<HTMLInputElement>('Accent color').value).toBe('#335fff');
     },
   );
+
+  it('marks the page while hiding is off, so that the choice of a Hide button is left out', async () => {
+    await open('#home', { settings: { hiddenExperiences: { on: false } } });
+    const off = () => document.documentElement.classList.contains('no-hiding');
+    const line = () => byName('Hide', setting('Card buttons')).closest('.line') as HTMLElement;
+    expect([off(), line().classList.contains('needs-hiding')]).toEqual([true, true]);
+    expect(byName('Play', setting('Card buttons')).closest('.needs-hiding')).toBeNull();
+    byName('Hidden experiences').click();
+    await vi.waitFor(() => expect(off()).toBe(false));
+    // Somebody else turns it off, while the keyboard is on a switch here and nothing is drawn anew.
+    byName('Peek').focus();
+    await vault().settings.set({ hiddenExperiences: { on: false } });
+    await settle();
+    expect(off()).toBe(true);
+  });
 
   it('draws again when a setting changes somewhere else', async () => {
     await open();
@@ -391,6 +445,17 @@ describe('search', () => {
     await open();
     await search('remember the servers');
     expect(titles()).toEqual(['Better server list', 'Quick join']);
+  });
+
+  it.each([
+    ['fewest players', ['Better server list']],
+    ['quiet server', ['Quick join']],
+    ['best connection', ['Better server list', 'Quick join']],
+    ['word in the name', ['Hidden experiences']],
+  ])('finds "%s", which is written on a setting', async (words, found) => {
+    await open();
+    await search(words);
+    expect(titles()).toEqual(found);
   });
 
   it('says that nothing matches, with the words as they were typed', async () => {
@@ -453,13 +518,26 @@ describe('what is no feature but is looked for all the same', () => {
   const elsewhere = () => $$<HTMLAnchorElement>('main .elsewhere a');
   const empty = () => $$('main .rn-empty');
 
-  it.each(['backup', 'delete everything', 'spending', 'YOUR DATA'])('offers the way to your data for "%s"', async (words) => {
+  it.each([
+    'backup',
+    'delete everything',
+    'spending',
+    'YOUR DATA',
+    'start over',
+    'watched',
+    'favorite friends and labels',
+    'folders and order',
+    'friends list',
+    'last online',
+    'hidden experiences',
+  ])('offers the way to your data for "%s"', async (words) => {
     await open('#servers');
     await search(words);
     expect(elsewhere().map((link) => [textOf(link), link.getAttribute('href')])).toEqual([['Your data', '#privacy']]);
     expect(empty()).toEqual([]);
     // Those who do not see it hear the same, and not that there is nothing.
-    expect(textOf($('[role=status].rn-hidden'))).toBe(titles().length > 0 ? '1 setting found' : 'Your data');
+    const found = titles().length;
+    expect(textOf($('[role=status].rn-hidden'))).toBe(found ? `${found} setting${found > 1 ? 's' : ''} found` : 'Your data');
   });
 
   it('offers it above the settings that fit too', async () => {
@@ -472,11 +550,112 @@ describe('what is no feature but is looked for all the same', () => {
     expect(heading()).toBe('Your data');
   });
 
+  it('leads out of the search also from your data itself, where the address stays the same', async () => {
+    await open('#privacy');
+    await search('backup');
+    elsewhere()[0]?.click();
+    await settle();
+    expect(byName<HTMLInputElement>('Search settings').value).toBe('');
+    expect(heading()).toBe('Your data');
+    expect(elsewhere()).toEqual([]);
+  });
+
   it('does not offer it for other words', async () => {
     await open('#servers');
     await search('zzz');
     expect(elsewhere()).toEqual([]);
     expect(empty()).toHaveLength(1);
+  });
+});
+
+describe('the toolbar window', () => {
+  /** The tab behind the window, and what its page answers. */
+  function behind(answer: () => Promise<unknown>) {
+    const query = vi.fn(async () => [{ id: 7 }]);
+    const sendMessage = vi.fn(answer);
+    Object.assign(chrome.tabs, { query, sendMessage });
+    return { query, sendMessage };
+  }
+
+  it.each([
+    ['item', 'Marketplace'],
+    ['marketplace', 'Marketplace'],
+    ['profile', 'People'],
+    ['friends', 'People'],
+    ['home', 'Finding things'],
+    ['charts', 'Finding things'],
+    ['experience', 'Experiences'],
+    ['community', 'Communities'],
+    // As much for servers as for the Marketplace.
+    ['inventory', 'Marketplace'],
+    // Nothing is for this page in particular.
+    ['other', 'Experiences'],
+  ])('opens at the section for the page behind it: %s', async (kind, section) => {
+    const { query, sendMessage } = behind(async () => kind);
+    await open('', {}, '?popup');
+    await settle();
+    expect(heading()).toBe(section);
+    expect(current()).toEqual([section]);
+    expect(query).toHaveBeenCalledExactlyOnceWith({ active: true, currentWindow: true });
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith(7, 'ronoscez:page');
+  });
+
+  it('opens as ever when the tab is no page of Roblox, or there is none', async () => {
+    behind(async () => Promise.reject(new Error('Receiving end does not exist.')));
+    await open('', {}, '?popup');
+    await settle();
+    expect(heading()).toBe('Experiences');
+    Object.assign(chrome.tabs, { query: async () => [] });
+    await open('', {}, '?popup');
+    await settle();
+    expect(heading()).toBe('Experiences');
+  });
+
+  it('keeps the section that its address names', async () => {
+    const { query } = behind(async () => 'item');
+    await open('#servers', {}, '?popup');
+    await settle();
+    expect(heading()).toBe('Servers');
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('asks nobody in a tab', async () => {
+    const { query } = behind(async () => 'item');
+    await open();
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['has had the time to read', () => vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 301)],
+    ['has scrolled', () => (document.body.scrollTop = 40)],
+  ])('keeps its section when the answer comes and somebody %s', async (_, meanwhile) => {
+    let answer: (kind: string) => void = () => undefined;
+    behind(() => new Promise((resolve) => (answer = resolve)));
+    await open('', {}, '?popup');
+    meanwhile();
+    const before = $('main').firstElementChild;
+    answer('item');
+    await settle();
+    expect($('main').firstElementChild).toBe(before);
+    expect(location.hash).toBe('');
+    document.body.scrollTop = 0;
+  });
+
+  it.each([
+    ['chose a section', async () => go('#servers'), 'Servers'],
+    ['is on a switch', async () => byName('Badges').focus(), 'Experiences'],
+    ['is searching', async () => search('badge'), undefined],
+  ])('does not wait for the answer, and leaves alone whoever %s before it', async (_, act, section) => {
+    let answer: (kind: string) => void = () => undefined;
+    behind(() => new Promise((resolve) => (answer = resolve)));
+    await open('', {}, '?popup');
+    expect(heading()).toBe('Experiences');
+    await act();
+    const before = $('main').firstElementChild;
+    answer('item');
+    await settle();
+    expect($('main').firstElementChild).toBe(before);
+    expect(document.querySelector('main h2')?.textContent).toBe(section);
   });
 });
 
@@ -597,6 +776,209 @@ describe('your data', () => {
     expect(stored()).toMatchObject({ 'note:profile:5': HOSTILE, 'note:community:7': 'nice' });
   });
 
+  it('says whose a note is by leading to the page, in a tab of its own', async () => {
+    await open('#privacy', seed());
+    const links = $$<HTMLAnchorElement>('a', setting('Private notes'));
+    expect(links.map((link) => [textOf(link), link.href, link.target, link.rel])).toEqual([
+      ['Person 5', 'https://www.roblox.com/users/5/profile', '_blank', 'noopener'],
+      ['Experience 6', 'https://www.roblox.com/games/6', '_blank', 'noopener'],
+      ['Community 7', 'https://www.roblox.com/communities/7', '_blank', 'noopener'],
+    ]);
+  });
+
+  /** Presses the Undo of the message. */
+  const undo = () => {
+    const back = $$<HTMLButtonElement>('.rn-toast button').find((one) => textOf(one) === 'Undo');
+    if (!back) throw new Error(`No way back in "${toastText()}"`);
+    back.click();
+  };
+  const maker = { id: 3, type: 'User', name: 'Maker', places: [20], at: 5 };
+  const price = { id: 1, type: 'Asset', name: 'Hat', price: 5, at: 1, full: true };
+  const kept = () => ({
+    ...seed(),
+    rules: { words: ['tycoon', 'obby'], makers: [maker] },
+    watched: [price, { ...price, type: 'Bundle', name: 'Head' }],
+  });
+
+  it.each([
+    ['Pinned experiences', 'Pinned one', 'Removed: Pinned one', 'pins'],
+    ['Hidden experiences', 'Hidden one', 'Removed: Hidden one', 'hidden'],
+    ['Hidden experiences', '“obby”', 'Removed: “obby”', 'rules'],
+    ['Hidden experiences', 'By Maker', 'Removed: Maker', 'rules'],
+    // The last one: the made-up storage, unlike a browser, lists what is written again at its end.
+    ['Private notes', 'Community 7: nice', 'Removed: Private note', 'note:community:7'],
+    ['Watched prices', 'Head', 'Removed: Head', 'watched'],
+  ])('puts back what was removed from %s, "%s", where it was', async (title, label, said, key) => {
+    await open('#privacy', kept());
+    const before = structuredClone(stored()[key]);
+    const listed = entries(title);
+    byName(`Remove ${label}`).click();
+    await vi.waitFor(() => expect(entries(title)).toEqual(listed.filter((entry) => entry !== label)));
+    expect(textOf($('.rn-toast > span'))).toBe(said);
+    // A name is covered in streamer mode, like the list. Of a note, nothing is said that would have to be.
+    expect($('.rn-toast').classList.contains('rn-about-person')).toBe(key !== 'note:community:7');
+    undo();
+    await vi.waitFor(() => expect(entries(title)).toEqual(listed));
+    expect(stored()[key]).toEqual(before);
+    // The keyboard goes back to it.
+    await vi.waitFor(() => expect(document.activeElement).toBe(byName(`Remove ${label}`)));
+  });
+
+  it('does not put a note back over one that was written since', async () => {
+    await open('#privacy', seed());
+    byName('Remove Experience 6: fun').click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    await vault().note('experience:6').set('newer');
+    undo();
+    await vi.waitFor(() => expect(entries('Private notes')).toContain('Experience 6: newer'));
+    expect(stored()['note:experience:6']).toBe('newer');
+  });
+
+  it('brings it back from another section too, and draws nothing anew there', async () => {
+    await open('#privacy', seed());
+    byName('Remove Pinned one').click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    await go('#home');
+    const field = byName<HTMLInputElement>('A word in the name');
+    field.value = 'half';
+    undo();
+    await vi.waitFor(() => expect(stored()['pins']).toHaveLength(2));
+    await settle();
+    expect(field.isConnected).toBe(true);
+  });
+
+  it('says nothing about a way back when it could not be removed', async () => {
+    await open('#privacy', seed());
+    vi.spyOn(chrome.storage.local, 'set').mockRejectedValue(new Error('full'));
+    vi.spyOn(chrome.storage.local, 'remove').mockRejectedValue(new Error('full'));
+    const refused = 'This could not be saved. Reload the page and try again.';
+    byName('Remove Pinned one').click();
+    await vi.waitFor(() => expect(toastText()).toBe(refused));
+    await settle();
+    expect(toastText()).toBe(refused);
+    $('.rn-toast').remove();
+    byName('Clear', setting('Recently viewed')).click();
+    await vi.waitFor(() => expect(toastText()).toBe(refused));
+    await settle();
+    expect(toastText()).toBe(refused);
+    expect(entries('Pinned experiences')).toHaveLength(2);
+  });
+
+  it('stays quiet when the way back cannot be saved either', async () => {
+    await open('#privacy', seed());
+    byName('Remove Pinned one').click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    vi.spyOn(chrome.storage.local, 'set').mockRejectedValue(new Error('full'));
+    undo();
+    await vi.waitFor(() => expect(toastText()).toBe('This could not be saved. Reload the page and try again.'));
+    expect(stored()['pins']).toHaveLength(1);
+  });
+
+  const circles = { 7: { favorites: [2, 3], labels: [{ name: 'School', ids: [2], closed: false }] } };
+  const folder = { name: 'A', ids: [1], closed: false };
+  const bought = { at: 9, amount: 5, tickets: 0, type: 'Asset', id: 1, name: 'Hat', place: '', universe: 0, who: '' };
+  const everything = () => ({
+    ...seed(),
+    circles,
+    visits: { '200': 5 },
+    shelves: [folder],
+    rows: { order: ['friends'], hidden: [] },
+    tidy: { home: ['About'] },
+    spent: { userId: 1, at: 5, list: [bought] },
+    // As the current version writes it.
+    friends: [{ userId: 1, at: 1, named: false, friends: [{ id: 2, name: 'b' }], changes: [] }],
+  });
+
+  it.each(['Favorite friends and labels', 'Recently viewed', 'Folders and order', 'Friends list', 'Last online', 'Spending'])(
+    'can bring back what "Clear" forgot: %s',
+    async (title) => {
+      await open('#privacy', everything());
+      const before = structuredClone(stored());
+      const listed = about(title);
+      byName('Clear', setting(title)).click();
+      await vi.waitFor(() => expect(about(title)).toContain('Nothing saved.'));
+      expect(textOf($('.rn-toast > span'))).toBe(`Removed: ${title}`);
+      // No name is in it, so nothing of it has to be covered.
+      expect($('.rn-toast').classList.contains('rn-about-person')).toBe(false);
+      undo();
+      await vi.waitFor(() => expect(about(title)).toBe(listed));
+      expect(stored()).toEqual(before);
+      // The keyboard goes back to where it was pressed.
+      await vi.waitFor(() => expect(document.activeElement).toBe(byName('Clear', setting(title))));
+    },
+  );
+
+  it('keeps who was seen since "Clear", when the rest comes back', async () => {
+    await open('#privacy', seed());
+    byName('Clear', setting('Last online')).click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    const newer = { at: 9, game: null, placeId: null };
+    await vault().seen.update((now) => ({ ...now, people: { '1:2': newer, '1:4': newer } }));
+    undo();
+    await vi.waitFor(() => expect(about('Last online')).toContain('2 entries'));
+    expect(stored()['seen']).toMatchObject({ people: { '1:2': newer, '1:4': newer } });
+  });
+
+  it('keeps what was noted since "Clear" of the history, and puts the old behind it', async () => {
+    const server = (serverId: string, at: number) => ({ placeId: 10, serverId, name: 'x', at });
+    const item = (id: number, type: string, at: number) => ({ id, type, name: 'Hat', at });
+    await open('#privacy', {
+      servers: [server('a', 2), server('b', 1)],
+      items: [item(9, 'Asset', 2), item(9, 'Bundle', 1)],
+      visits: { '200': 5, '300': 6 },
+    });
+    byName('Clear', setting('Recently viewed')).click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    // As a Roblox tab does: one that was there before, and new ones.
+    await vault().servers.set([server('c', 9), server('b', 8)]);
+    await vault().items.set([item(9, 'Bundle', 9) as never]);
+    await vault().visits.set({ '300': 9 });
+    undo();
+    await vi.waitFor(() => expect(about('Recently viewed')).toContain('7 entries'));
+    expect(stored()['servers']).toEqual([server('c', 9), server('b', 8), server('a', 2)]);
+    expect(stored()['items']).toEqual([item(9, 'Bundle', 9), item(9, 'Asset', 2)]);
+    expect(stored()['visits']).toEqual({ '200': 5, '300': 9 });
+  });
+
+  it('does not put anything else back over what was saved since "Clear"', async () => {
+    const folder = (name: string) => ({ name, ids: [1], closed: false });
+    await open('#privacy', { shelves: [folder('Old')], folders: [folder('Old')] });
+    byName('Clear', setting('Folders and order')).click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    await vault().shelves.set([folder('New')]);
+    undo();
+    await vi.waitFor(() => expect(stored()['folders']).toEqual([folder('Old')]));
+    expect(stored()['shelves']).toEqual([folder('New')]);
+  });
+
+  it('brings back what "Clear" forgot from another section too, and draws nothing anew there', async () => {
+    await open('#privacy', seed());
+    byName('Clear', setting('Friends list')).click();
+    await vi.waitFor(() => expect(toastText()).toContain('Removed'));
+    await go('#home');
+    const field = byName<HTMLInputElement>('A word in the name');
+    undo();
+    await vi.waitFor(() => expect(stored()['friends']).toHaveLength(1));
+    await settle();
+    expect(field.isConnected).toBe(true);
+  });
+
+  it('marks the page for streamer mode, which covers what is kept', async () => {
+    const covered = () => document.documentElement.classList.contains('streamer');
+    await open('#privacy', seed());
+    expect(covered()).toBe(false);
+    await vault().settings.set({ streamerMode: { on: true } });
+    await vi.waitFor(() => expect(covered()).toBe(true));
+    // Somebody who lets names be seen on Roblox sees them here too.
+    await vault().settings.set({ streamerMode: { on: true, names: false } });
+    await vi.waitFor(() => expect(covered()).toBe(false));
+    await vault().settings.set({ streamerMode: { on: true, balance: false, alerts: false } });
+    await vi.waitFor(() => expect(covered()).toBe(true));
+    await go('#appearance');
+    byName('Streamer mode').click();
+    await vi.waitFor(() => expect(covered()).toBe(false));
+  });
+
   it('removes two entries that are pressed one right after the other', async () => {
     await open('#privacy', seed());
     byName('Remove Pinned one').click();
@@ -699,13 +1081,101 @@ describe('your data', () => {
     }
   });
 
-  it('starts over: settings and row order go back, pins stay', async () => {
-    await open('#privacy', { ...seed(), settings: { theme: { on: true } }, rows: { order: ['a'], hidden: ['b'] } });
+  it('starts over: settings, row order and menu go back, pins stay', async () => {
+    const menu = { order: [], hidden: ['Groups'] };
+    await open('#privacy', { ...seed(), settings: { theme: { on: true } }, rows: { order: ['a'], hidden: ['b'] }, menu });
     byName('Start over').click();
     await vi.waitFor(() => expect(toastText()).toBe('Settings are back to how they were'));
     expect(stored()['settings']).toEqual({});
     expect(stored()['rows']).toEqual({ order: [], hidden: [] });
+    expect(stored()['menu']).toEqual({ order: [], hidden: [] });
     expect(entries('Pinned experiences')).toHaveLength(2);
+  });
+
+  it('shows what was saved while the tab was away, once it is looked at again', async () => {
+    await open('#privacy');
+    const see = (state: DocumentVisibilityState) => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    await chrome.storage.local.set({ pins: [experience(1, 'Meanwhile')] });
+    see('hidden');
+    await settle();
+    expect(about('Pinned experiences')).toBe('Nothing saved.');
+    see('visible');
+    await vi.waitFor(() => expect(entries('Pinned experiences')).toEqual(['Meanwhile']));
+    // Settings and search results are not drawn anew under somebody.
+    await search('pinned');
+    const found = $('main').firstElementChild;
+    see('visible');
+    await settle();
+    expect($('main').firstElementChild).toBe(found);
+    await go('#home');
+    const field = byName<HTMLInputElement>('A word in the name');
+    field.value = 'obby';
+    see('visible');
+    await settle();
+    expect(field.isConnected).toBe(true);
+  });
+
+  describe('on the way back to Your data', () => {
+    const back = () => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const notes = { 'note:profile:5': 'one', 'note:profile:6': 'two' };
+    const link = (who: string) => $$<HTMLAnchorElement>('.entries a').find((one) => textOf(one) === who) as HTMLElement;
+    const list = () => $('.entries', setting('Private notes'));
+
+    it('leaves everything as it is when nothing was saved meanwhile', async () => {
+      await open('#privacy', notes);
+      const followed = link('Person 6');
+      followed.focus();
+      back();
+      await settle();
+      expect(followed.isConnected).toBe(true);
+      expect(document.activeElement).toBe(followed);
+    });
+
+    it.each([
+      ['a link', () => link('Person 6'), () => link('Person 6')],
+      ['a cross', () => byName('Remove Person 6: two'), () => byName('Remove Person 6: two')],
+      ['a link below the lists', () => byName('Source code'), () => byName('Source code')],
+      ['the language', () => byName('Language'), () => byName('Language')],
+    ])('keeps the place of each list and the keyboard on %s', async (_, held, again) => {
+      await open('#privacy', notes);
+      list().scrollTop = 90;
+      const before = held();
+      before.focus();
+      await chrome.storage.local.set({ pins: [experience(1, 'Meanwhile')] });
+      // happy-dom leaves the focus on what is taken out and put in again. A browser does not.
+      before.blur();
+      before.focus();
+      back();
+      await vi.waitFor(() => expect(entries('Pinned experiences')).toEqual(['Meanwhile']));
+      await settle();
+      expect(list().scrollTop).toBe(90);
+      expect(document.activeElement).toBe(again());
+    });
+
+    it('goes to the top of the list when what had the keyboard is gone', async () => {
+      await open('#privacy', notes);
+      link('Person 6').focus();
+      await chrome.storage.local.remove('note:profile:6');
+      back();
+      await vi.waitFor(() => expect(document.activeElement).toBe($('main h2')));
+    });
+
+    it('draws nothing anew once it has shown what was saved', async () => {
+      await open('#privacy', notes);
+      await chrome.storage.local.set({ pins: [experience(1, 'Meanwhile')] });
+      back();
+      await vi.waitFor(() => expect(entries('Pinned experiences')).toEqual(['Meanwhile']));
+      const shown = $('main').firstElementChild;
+      back();
+      await settle();
+      expect($('main').firstElementChild).toBe(shown);
+    });
   });
 
   it('keeps the keyboard in the list when what was pressed is gone', async () => {
@@ -747,6 +1217,28 @@ describe('your data', () => {
     await settle();
     expect(textOf(erase)).toBe('Press again to delete');
     expect(stored()['pins']).toHaveLength(2);
+  });
+
+  it('deletes also what another tab was saving, when a language was chosen', async () => {
+    await open('#privacy', { ...seed(), language: 'de' });
+    const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined);
+    const clear = chrome.storage.local.clear.bind(chrome.storage.local);
+    let early = 0;
+    vi.spyOn(chrome.storage.local, 'clear').mockImplementation(async () => {
+      await clear();
+      // A Roblox tab saves a visit just after the first time.
+      if (early++ === 0) await chrome.storage.local.set({ visits: { '1': 2 } });
+      else expect(reload).not.toHaveBeenCalled();
+    });
+    const erase = byName('Delete everything');
+    erase.click();
+    erase.click();
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(early).toBe(2);
+    expect(stored()).toEqual({});
+    // The page that starts over says it.
+    expect(sessionStorage.getItem('say')).toBe('eraseDone');
+    sessionStorage.removeItem('say');
   });
 
   it('does not say that everything is deleted when it is not', async () => {

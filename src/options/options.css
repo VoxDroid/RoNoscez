@@ -390,6 +390,17 @@ main > section {
   text-overflow: ellipsis;
 }
 
+/* An own price counts instead. */
+.options .rn-select select:disabled,
+.options .rn-select select:disabled + .rn-icon {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.no-hiding .options .needs-hiding {
+  display: none;
+}
+
 .rn .options .rn-toggle {
   border-radius: 14px 0;
 }
@@ -534,6 +545,17 @@ main > section {
   overflow-wrap: anywhere;
 }
 
+.rn .entries a {
+  text-decoration: underline;
+}
+
+/* Streamer mode: what is kept is covered, except where the pointer or the keyboard is. */
+.streamer .entries li:not(:hover, :has(:focus-visible)) > span,
+.streamer .rn-about-person > span:not(:hover) {
+  filter: blur(9px);
+  transition: filter 160ms;
+}
+
 .rn .danger {
   background: var(--rn-bad);
   color: light-dark(#fff, #1b1b1f);
@@ -621,7 +643,9 @@ body.rn.crowded {
     padding: 14px 16px 6px;
   }
 
-  .top nav {
+  /* The second selector is for where the menu has a line of its own, which moves it on wider windows. */
+  .top nav,
+  .crowded .top nav {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
     margin: 0;

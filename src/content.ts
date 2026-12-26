@@ -7,6 +7,7 @@ import { markRoot } from './core/root.ts';
 import { matchPage, onNavigate } from './core/router.ts';
 import { Runtime } from './core/runtime.ts';
 import { Settings } from './core/settings.ts';
+import { ASK_PAGE } from './core/settings-page.ts';
 import { askAccount, forPage, fromPage, speakIn } from './core/speech.ts';
 import { createVault } from './core/vault.ts';
 import { Watcher } from './core/watch.ts';
@@ -120,5 +121,9 @@ async function start(): Promise<void> {
   // Without an answer it stays as it is, and the next page asks again.
   if (me) await askAccount(vault, me, () => api.users.language(signal)).catch(() => undefined);
 }
+
+chrome.runtime.onMessage.addListener((message, _sender, answer) => {
+  if (message === ASK_PAGE) answer(matchPage(location.href).kind);
+});
 
 void start();
