@@ -18,7 +18,6 @@ export const PLACE = {
   created: 6,
   playing: 7,
   id: 8,
-  label: 9,
   collectibles: 21,
   mutual: 22,
   shared: 23,

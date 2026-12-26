@@ -73,8 +73,9 @@ know. The [watcher](../src/core/watch.ts) deals with that for everyone:
 - `follow()` tells whom a card is about, and tells it again when Roblox puts
   somebody else in the same card, which it does on every next page of a list. Use
   it for everything that is said about a person.
-- `place()` puts an element in the page and puts it back when Roblox drops it. It
-  gives up after five times, so it can never get into a fight with the page.
+- `place()` puts an element in the page, puts it back when Roblox drops it and moves
+  it back when something of Roblox gets in between, also when it belongs at the end.
+  It gives up after five times, so it can never get into a fight with the page.
 
 ## Data from outside
 
