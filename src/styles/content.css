@@ -856,8 +856,9 @@
 
 :is(.rn-dialog, .rn-palette)[open] {
   opacity: 1;
-  translate: 0;
-  scale: 1;
+  /* Not 0 and 1: with those a message in the window stands at the end of the window, on what is being used there. */
+  translate: none;
+  scale: none;
 }
 
 /* The direction stays while the window closes. Otherwise its title would jump next to what is in it for that moment. */
