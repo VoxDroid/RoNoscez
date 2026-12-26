@@ -157,11 +157,11 @@ followed from server to server.
 The settings page lists your pins, hidden experiences and notes, each with a way to
 remove it, and says how much there is of everything that RoNoscez notes by itself.
 A note leads to the page it is about. What you remove can be brought back from the
-message that follows. In Streamer mode, what is listed there is blurred until you
-point at it. You can save it all to a file, load it again, or delete everything.
-Loading and deleting ask for a second press. In the small window of the toolbar,
-loading a file opens the full settings page, because browsers close that window
-as soon as you choose a file.
+message that follows. While Streamer mode covers names, what is listed there is
+blurred until you point at it. You can save it all to a file, load it again, or
+delete everything. Loading and deleting ask for a second press. In the small
+window of the toolbar, loading a file opens the full settings page, because
+browsers close that window as soon as you choose a file.
 
 ## Known limits
 

@@ -769,7 +769,7 @@ export async function start(root: HTMLElement): Promise<void> {
   const mark = () => {
     const { classList } = document.documentElement;
     classList.toggle('no-hiding', !settings.on('hiddenExperiences'));
-    classList.toggle('streamer', settings.on('streamerMode'));
+    classList.toggle('streamer', settings.on('streamerMode') && settings.options('streamerMode').names);
   };
   let turn = 0;
   /** Whether something was saved since the page was last drawn. */

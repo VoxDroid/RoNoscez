@@ -923,6 +923,11 @@ describe('your data', () => {
     expect(covered()).toBe(false);
     await vault().settings.set({ streamerMode: { on: true } });
     await vi.waitFor(() => expect(covered()).toBe(true));
+    // Somebody who lets names be seen on Roblox sees them here too.
+    await vault().settings.set({ streamerMode: { on: true, names: false } });
+    await vi.waitFor(() => expect(covered()).toBe(false));
+    await vault().settings.set({ streamerMode: { on: true, balance: false, alerts: false } });
+    await vi.waitFor(() => expect(covered()).toBe(true));
     await go('#appearance');
     byName('Streamer mode').click();
     await vi.waitFor(() => expect(covered()).toBe(false));
