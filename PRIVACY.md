@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed: 26 December 2026
+Last changed: 27 December 2026
 
 **RoNoscez collects nothing.** There is no server, no analytics and no account.
 The people who make it get nothing from your browser.
@@ -22,17 +22,18 @@ In your browser, in the extension's own storage. Websites cannot open it:
 | The language you choose, and the one Roblox last had                                          | when you choose one, and when you open Roblox                                       |
 | The language in the settings of your account, and your user ID                                | where Roblox shows its pages in English                                             |
 | The parts of pages that you hide                                                              | when you choose them                                                                |
+| Whether you ever used Streamer mode                                                           | when you turn it on                                                                 |
 | Private notes                                                                                 | when you write them                                                                 |
 | The last servers you joined through RoNoscez                                                  | when you join; can be turned off                                                    |
 | The last items you looked at                                                                  | when you open an item; can be turned off                                            |
-| When you last opened the page of each experience, up to 500                                   | when you open it; _New updates_ can be turned off                                   |
+| When you last opened or played each experience, up to 500                                     | when you open it or press _Play_ or _Seen_; _New updates_ can be turned off         |
 | When a friend was last online, and in which experience, and your user ID                      | while Roblox is open, or always if you choose that; _Last online_ can be turned off |
 | What you bought or sent, for how much, and to whom, and your user ID                          | only if you press _Add it all up_ in _Lifetime spending_                            |
 | Your friends list, and who joined or left it, or took another name                            | only if you turn on _Friend changes_                                                |
 
-One thing is kept elsewhere: what you are looking for in _Find in Charts_, and the words of a search in Roblox that you
-filter with it, stay in the tab, so that it is still there when you come back from an experience. Pages of
-Roblox can read it, and it is gone when you close the tab.
+One thing is kept elsewhere: what you are looking for in _Find in Charts_, the words of a search in Roblox that you
+filter with it, and how far down the results you were, stay in the tab, so that it is all still there when you come back
+from an experience. Pages of Roblox can read it, and it is gone when you close the tab.
 
 On the settings page, _Your data_ shows most of it and deletes all of it. Removing
 the extension deletes it too. A backup file is written only when you ask for it. It
