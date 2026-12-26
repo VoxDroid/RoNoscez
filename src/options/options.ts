@@ -359,7 +359,12 @@ function pickFile(): Promise<File | undefined> {
   });
 }
 
-async function data(vault: Vault, settings: Settings, redraw: () => Promise<void>): Promise<HTMLElement> {
+async function data(
+  vault: Vault,
+  settings: Settings,
+  redraw: () => Promise<void>,
+  languages: HTMLElement,
+): Promise<HTMLElement> {
   const [
     pins,
     hidden,
@@ -505,7 +510,11 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
             label: t('reset'),
             size: 'small',
             onClick: () =>
-              void Promise.all([settings.reset(), vault.rows.set({ order: [], hidden: [] })]).then(() => {
+              void Promise.all([
+                settings.reset(),
+                vault.rows.set({ order: [], hidden: [] }),
+                vault.menu.set({ order: [], hidden: [] }),
+              ]).then(() => {
                 void redraw();
                 toast(t('resetDone'));
               }),
@@ -521,9 +530,12 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
           risky(t('erase'), t('eraseSure'), async () => {
             // Nothing may be saved until it is done, or that would be erased with the rest.
             document.body.inert = true;
-            await sayDone('eraseDone', () => eraseVault(chrome.storage.local).then(() => true)).finally(() => {
+            const worked = await sayDone('eraseDone', () => eraseVault(chrome.storage.local).then(() => true)).finally(() => {
               document.body.inert = false;
             });
+            // A chosen language is gone too. Only now the page starts over, so that nothing cuts the erasing off.
+            if (worked && (languages.querySelector('select') as HTMLSelectElement).value !== (await vault.language.get()))
+              return location.reload();
             await settings.load();
             void redraw();
           }),
@@ -628,7 +640,7 @@ export async function start(root: HTMLElement): Promise<void> {
       said.textContent =
         found.length > 0 ? plural('settingsFound', found.length) : data ? t('section_privacy') : t('noSettings', query);
     } else if (view === 'privacy') {
-      const section = await data(vault, settings, refresh);
+      const section = await data(vault, settings, refresh, languages);
       // Something else may have been chosen while the storage was read.
       if (mine !== turn) return;
       fill(main, section);
@@ -692,8 +704,9 @@ export async function start(root: HTMLElement): Promise<void> {
   // A backup can bring another choice, and deleting everything takes it away.
   vault.language.onChange((now) => {
     const list = languages.querySelector('select') as HTMLSelectElement;
-    // One that was chosen elsewhere is spoken here too.
-    if (list.value !== now) location.reload();
+    // One that was chosen elsewhere is spoken here too. Not while everything is being deleted: that
+    // waits for what other tabs are saving, and starting over would cut it off.
+    if (list.value !== now && !document.body.inert) location.reload();
   }, new AbortController().signal);
 
   const search = searchBox(t('searchSettings'), (value) => {

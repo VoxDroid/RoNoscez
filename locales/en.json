@@ -863,7 +863,7 @@
   "backupLoaded": "Backup loaded",
   "backupBad": "This file is not a RoNoscez backup. Nothing was changed.",
   "reset": "Start over",
-  "reset_about": "Puts every switch and the rows of Home back to how they were. Pins, notes, folders and hidden parts of pages stay.",
+  "reset_about": "Puts every switch, the rows of Home and the menu back to how they were. Pins, notes, folders and hidden parts of pages stay.",
   "resetDone": "Settings are back to how they were",
   "erase": "Delete everything",
   "erase_about": "Removes all settings, pins, notes and history. This cannot be undone.",

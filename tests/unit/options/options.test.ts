@@ -782,12 +782,14 @@ describe('your data', () => {
     }
   });
 
-  it('starts over: settings and row order go back, pins stay', async () => {
-    await open('#privacy', { ...seed(), settings: { theme: { on: true } }, rows: { order: ['a'], hidden: ['b'] } });
+  it('starts over: settings, row order and menu go back, pins stay', async () => {
+    const menu = { order: [], hidden: ['Groups'] };
+    await open('#privacy', { ...seed(), settings: { theme: { on: true } }, rows: { order: ['a'], hidden: ['b'] }, menu });
     byName('Start over').click();
     await vi.waitFor(() => expect(toastText()).toBe('Settings are back to how they were'));
     expect(stored()['settings']).toEqual({});
     expect(stored()['rows']).toEqual({ order: [], hidden: [] });
+    expect(stored()['menu']).toEqual({ order: [], hidden: [] });
     expect(entries('Pinned experiences')).toHaveLength(2);
   });
 
@@ -856,6 +858,28 @@ describe('your data', () => {
     await settle();
     expect(textOf(erase)).toBe('Press again to delete');
     expect(stored()['pins']).toHaveLength(2);
+  });
+
+  it('deletes also what another tab was saving, when a language was chosen', async () => {
+    await open('#privacy', { ...seed(), language: 'de' });
+    const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined);
+    const clear = chrome.storage.local.clear.bind(chrome.storage.local);
+    let early = 0;
+    vi.spyOn(chrome.storage.local, 'clear').mockImplementation(async () => {
+      await clear();
+      // A Roblox tab saves a visit just after the first time.
+      if (early++ === 0) await chrome.storage.local.set({ visits: { '1': 2 } });
+      else expect(reload).not.toHaveBeenCalled();
+    });
+    const erase = byName('Delete everything');
+    erase.click();
+    erase.click();
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(early).toBe(2);
+    expect(stored()).toEqual({});
+    // The page that starts over says it.
+    expect(sessionStorage.getItem('say')).toBe('eraseDone');
+    sessionStorage.removeItem('say');
   });
 
   it('does not say that everything is deleted when it is not', async () => {
