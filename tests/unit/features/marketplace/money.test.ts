@@ -194,6 +194,22 @@ describe('lines under their months', () => {
     expect(byMonth([], 50, Number, () => null, String, true)).toEqual([]);
   });
 
+  it('tells the sum of that month that there is more of it', () => {
+    const open: boolean[] = [];
+    byMonth(
+      [Date.parse('2025-06-02'), Date.parse('2025-05-02')],
+      50,
+      Number,
+      (_, more) => {
+        open.push(more);
+        return 'sum';
+      },
+      String,
+      true,
+    );
+    expect(open).toEqual([false, true]);
+  });
+
   it('has every month with its number of lines and its sum', () => {
     expect(made(10)).toEqual([
       ['June 2025', '2', '3', ['line 1', 'line 2']],

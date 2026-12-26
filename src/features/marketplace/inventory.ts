@@ -157,7 +157,8 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
           known.get(name) ??
           h(
             'button',
-            { type: 'button', class: 'rn-chip', 'data-name': name, onClick: () => choose(name) },
+            // A long name is cut short in the chip.
+            { type: 'button', class: 'rn-chip', 'data-name': name, title: name, onClick: () => choose(name) },
             h('span', {}, name),
             h('small'),
           );
@@ -173,11 +174,15 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
     for (const thing of all) if (found.has(thing)) counts.set(nameOf(thing), (counts.get(nameOf(thing)) as number) + 1);
     return counts;
   };
-  /** A number that needs the prices. When Roblox does not tell them, it is left out. */
-  const priceFact = (label: string, value: () => string | Node): Fact | null => {
+  /**
+   * A number that needs the prices. When Roblox does not tell them, it is left out. `least` says that not all is
+   * counted in it.
+   */
+  const priceFact = (label: string, value: (least: boolean) => string | Node): Fact | null => {
     if (!priced) return { label, value: h('span', { class: 'rn-wait' }) };
-    return items.size > 0 ? { label, value: complete && !unpriced ? value() : h('span', {}, value(), '+') } : null;
+    return items.size > 0 ? { label, value: value(!complete || unpriced) } : null;
   };
+  const counted = (count: number, least: boolean) => `${full(count)}${least ? '+' : ''}`;
 
   const draw = () => {
     markOpen();
@@ -193,9 +198,15 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
       numbers,
       facts(
         { label: t('itemsInAll'), value: `${full(things.length)}${complete ? '' : '+'}` },
-        priceFact(t('outfitTotal'), () => robux(buyable.reduce((sum, price) => sum + price, 0))),
-        priceFact(t('canBeBought'), () => full(buyable.length)),
-        priceFact(t('limitedItems'), () => full(things.filter(fits.limited).length)),
+        priceFact(t('outfitTotal'), (least) =>
+          robux(
+            buyable.reduce((sum, price) => sum + price, 0),
+            false,
+            least,
+          ),
+        ),
+        priceFact(t('canBeBought'), (least) => counted(buyable.length, least)),
+        priceFact(t('limitedItems'), (least) => counted(things.filter(fits.limited).length, least)),
         Number.isFinite(earliest) ? { label: t('firstItem'), value: day(earliest) } : null,
       ),
     );
