@@ -490,7 +490,7 @@ test('a profile says when a friend was last online', async ({ visit, store, comp
     'friends /v1/user/following-exists': { followings: [] },
     'inventory /v1/users/5/assets/collectibles': { data: [] },
     'avatar /v2/avatar/users/5/avatar': { assets: [] },
-    'groups /v2/users/': { data: [] },
+    'groups /v1/users/': { data: [] },
     'apis /profile-insights-api/v1/multiProfileInsights': { userInsights: [] },
   });
   const pill = page.getByText('Last online 3 hours ago');
