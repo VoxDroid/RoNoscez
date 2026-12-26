@@ -63,9 +63,10 @@ describe('the looks of quick join', () => {
 });
 
 describe('the rules for windows of some widths', () => {
-  it('leave the icon of quick join out where Roblox makes its column so narrow that the words would be cut', () => {
+  it('leave the icon of quick join out where Roblox makes its column narrow, but not while its menu is folded', () => {
+    const button = ':root:not([data-rn-folded]) .rn-split .rn-button:first-child';
     expect(written).toContain(
-      '@media (1140px < width < 1280px) { .rn-split .rn-button:first-child { padding-inline: 12px 8px; } .rn-split .rn-button:first-child > .rn-icon { display: none; } }',
+      `@media (1140px < width < 1280px) { ${button} { padding-inline: 12px 8px; } ${button} > .rn-icon { display: none; } }`,
     );
   });
 

@@ -1508,13 +1508,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   border-radius: 0 0 20px;
 }
 
-/* In these windows Roblox's column is narrow, so the icon makes room for the words. */
+/* In these windows Roblox's column is narrow while its menu is open, so the icon makes room for the words. */
 @media (1140px < width < 1280px) {
-  .rn-split .rn-button:first-child {
+  :root:not([data-rn-folded]) .rn-split .rn-button:first-child {
     padding-inline: 12px 8px;
   }
 
-  .rn-split .rn-button:first-child > .rn-icon {
+  :root:not([data-rn-folded]) .rn-split .rn-button:first-child > .rn-icon {
     display: none;
   }
 }
