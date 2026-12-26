@@ -343,6 +343,8 @@
   min-width: 0;
   height: 100%;
   color: var(--rn-text);
+  /* What is typed goes its own way, such as English in an Arabic page. The words in an empty box stay. */
+  unicode-bidi: plaintext;
 }
 
 /* The frame is around the whole box. */
