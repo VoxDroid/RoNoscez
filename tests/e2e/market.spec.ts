@@ -31,6 +31,13 @@ test('price history takes the place of the chart of Roblox only, and the reselle
   await expect(page.locator('#price-chart')).toBeHidden();
   await expect(page.locator('#item-details-limited-inventory-container')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Buy' })).toBeVisible();
+  // As far above the box as the parts of an item page are from each other.
+  const below = (await page.locator('#asset-resale-data-container').boundingBox())?.y ?? 0;
+  const ours = await page.locator('.rn-item-history').boundingBox();
+  expect(below - ((ours?.y ?? 0) + (ours?.height ?? 0))).toBeCloseTo(24, 0);
+  // In narrow windows Roblox has a tab for its chart, which still shows it.
+  await page.locator('#price-chart').evaluate((chart) => chart.classList.add('active'));
+  await expect(page.locator('#price-chart')).toBeVisible();
   expect(complaints).toEqual([]);
 });
 
@@ -219,5 +226,74 @@ test('streamer mode leaves readable what holds nothing private', async ({ visit,
   const palette = page.getByRole('option', { name: /Profile|Friends|Inventory/ });
   await expect(palette.first()).toBeVisible();
   for (const own of await palette.all()) await readable(own);
+  expect(complaints).toEqual([]);
+});
+
+test('the check on a watched tile stands next to the cross, and the message with Undo can be pressed', async ({
+  visit,
+  store,
+  complaints,
+}) => {
+  await store({ watched: [{ id: 5, type: 'Asset', name: 'Old Hat', price: 500, at: 1, full: true }] });
+  const page = await visit('/catalog', shell('<div class="catalog-header"></div>'), {
+    'catalog /v1/catalog/items/details': { data: [{ id: 5, itemType: 'Asset', name: 'Old Hat', price: 100 }] },
+  });
+  await page.locator('.rn-watched-item').hover();
+  const keep = page.getByRole('button', { name: 'Keep watching Old Hat from this price' });
+  const [check, cross] = [
+    await keep.boundingBox(),
+    await page.getByRole('button', { name: 'Stop watching Old Hat' }).boundingBox(),
+  ];
+  expect((check?.x ?? 0) + (check?.width ?? 0)).toBeLessThanOrEqual(cross?.x ?? 0);
+  await keep.click();
+  await expect(page.locator('.rn-watched-item .rn-change')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.rn-watched-item .rn-change')).toBeVisible();
+  expect(complaints).toEqual([]);
+});
+
+test('a message in a small window lies over nothing that is in it', async ({ visit, store, complaints }) => {
+  await store({ settings: { pendingCommunities: { on: false } } });
+  const link = '<a class="groups-list-item" href="/communities/1/x"><div class="group-list-item-info"><span>One</span></div></a>';
+  const page = await visit(
+    '/communities',
+    shell(`<div class="groups-list-search"></div><div class="groups-list-items-container"><div>${link}</div></div>`, { user: 7 }),
+    {
+      'groups /v1/users/7/groups/roles': {
+        data: [{ group: { id: 1, name: 'One', memberCount: 5 }, role: { name: 'Fan', rank: 1 } }],
+      },
+    },
+  );
+  await page.getByRole('button', { name: 'Folders' }).click();
+  const name = page.getByRole('textbox', { name: 'Name of a new folder' });
+  await name.fill('Games');
+  await name.press('Enter');
+  await page.getByRole('button', { name: 'Remove the folder Games' }).click();
+  const note = page.locator('.rn-toast');
+  await expect(note).toBeVisible();
+  // Once it has risen to its place.
+  await page.waitForTimeout(400);
+  const [message, field] = [await note.boundingBox(), await name.boundingBox()];
+  expect(message?.y ?? 0).toBeGreaterThanOrEqual((field?.y ?? 0) + (field?.height ?? 0));
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'Remove the folder Games' })).toBeVisible();
+  expect(complaints).toEqual([]);
+});
+
+test('a card of a store that is higher for its money leaves no hole in the next row', async ({ visit, store, complaints }) => {
+  await store({ settings: OWN_PRICE });
+  // As Roblox has them: they float, and are as high as what is in them.
+  const card = (amount: string) =>
+    `<li style="float:left;width:160px"><div class="store-card-price"><span class="text-robux" style="display:inline-block">${amount}</span></div></li>`;
+  const page = await visit(
+    '/games/1/Name',
+    shell(`<ul class="hlist store-cards" style="width:480px;margin:0;padding:0;list-style:none">
+      ${card('123,456,789,012')}${card('1')}${card('2')}${card('3')}</ul>`),
+  );
+  const cards = page.locator('.store-cards > li');
+  await expect(page.locator('.rn-worth')).toHaveCount(4);
+  const height = async (at: number) => (await cards.nth(at).locator('.store-card-price').boundingBox())?.height ?? 0;
+  expect(await height(0)).toBeGreaterThan(await height(1));
+  expect((await cards.nth(3).boundingBox())?.x).toBeCloseTo((await cards.nth(0).boundingBox())?.x ?? -1, 0);
   expect(complaints).toEqual([]);
 });
