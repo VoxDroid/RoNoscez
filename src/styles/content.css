@@ -1492,17 +1492,23 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   border-radius: 20px 0 0;
 }
 
-/* Where Roblox makes its Play button narrow, the text gives way and not the arrow. */
+/* Where Roblox makes its Play button narrow, the words take a second line and the arrow stays in place. */
 .rn-split .rn-button:first-child > span {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
+  line-height: 16px;
+  text-align: center;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .rn-split .rn-button:last-child {
   border-radius: 0 0 20px;
 }
 
-/* In these windows Roblox's column is so narrow that the words would be cut, so the icon makes room for them. */
+/* In these windows Roblox's column is narrow, so the icon makes room for the words. */
 @media (1140px < width < 1280px) {
   .rn-split .rn-button:first-child {
     padding-inline: 12px 8px;

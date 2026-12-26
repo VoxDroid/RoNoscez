@@ -43,6 +43,15 @@ describe('names that run the other way than RoNoscez does', () => {
 /** The made-up browser does not know which window a rule is meant for, so these rules are read as they are written. */
 const written = sheets.replace(/\s+/g, ' ');
 
+describe('the looks of quick join', () => {
+  it('lets the words take a second line where they are too long for one', () => {
+    document.body.innerHTML = '<div class="rn rn-split"><button class="rn-button"><span></span></button></div>';
+    const { whiteSpace, overflow } = looks('span');
+    expect([whiteSpace, overflow]).toEqual(['normal', 'hidden']);
+    expect(written).toContain('-webkit-box-orient: vertical; -webkit-line-clamp: 2; }');
+  });
+});
+
 describe('the rules for windows of some widths', () => {
   it('leave the icon of quick join out where Roblox makes its column so narrow that the words would be cut', () => {
     expect(written).toContain(
