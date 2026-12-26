@@ -39,17 +39,20 @@ const SAY = 'say';
 
 const text = (key: string) => t(key as MessageKey);
 
+const DONE = { backupLoaded: () => t('backupLoaded'), eraseDone: () => t('eraseDone') };
+const isDone = (key: string | null): key is keyof typeof DONE => key !== null && Object.hasOwn(DONE, key);
+
 /**
  * Does something with all data, and says when it is done. If that brings
  * another language, the page starts over in the middle of it, and says it then.
  */
-async function sayDone(done: 'backupLoaded' | 'eraseDone', work: () => Promise<boolean>): Promise<boolean | null> {
+async function sayDone(done: keyof typeof DONE, work: () => Promise<boolean>): Promise<boolean | null> {
   sessionStorage.setItem(SAY, done);
   const worked = await work().catch(() => {
     toast(t('error_server'), 'warning');
     return null;
   });
-  if (worked) toast(t(done), 'check');
+  if (worked) toast(DONE[done](), 'check');
   // By then the page has started over, if it does.
   setTimeout(() => sessionStorage.removeItem(SAY), worked ? 1000 : 0);
   return worked;
@@ -696,6 +699,6 @@ export async function start(root: HTMLElement): Promise<void> {
   sessionStorage.removeItem(CHOSE);
   const done = sessionStorage.getItem(SAY);
   sessionStorage.removeItem(SAY);
-  if (done) toast(text(done), 'check');
+  if (isDone(done)) toast(DONE[done](), 'check');
   if (location.search === '?welcome') welcome(settings, draw);
 }

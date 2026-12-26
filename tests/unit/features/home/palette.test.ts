@@ -61,7 +61,7 @@ it.each([
     hidden: [{ universeId: 2, placeId: 20, name: 'Kitten' }],
     rules: { words: ['adopt'], makers: [] },
   });
-  await run(
+  const { roblox } = await run(
     'palette',
     HOME,
     { ...nothing, [GAMES]: { searchResults: [{ contents: [game(1, 'Adopt Me!'), game(2, 'Kitten')] }] } },
@@ -70,8 +70,11 @@ it.each([
   );
   press('k');
   type('zz');
-  await vi.waitFor(() => expect(note()).not.toBe('Searching…'));
-  await vi.waitFor(() => expect(titles()).toEqual(expected));
+  // An empty list is also what there is before anything was found.
+  await vi.waitFor(() => expect(roblox.to(GAMES)).toHaveLength(1));
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(titles()).toEqual(expected);
+  expect(note()).toBe(expected.length > 0 ? '' : 'Nothing found for “zz”.');
 });
 
 describe('pages', () => {
