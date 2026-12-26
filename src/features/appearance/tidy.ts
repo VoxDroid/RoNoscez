@@ -206,7 +206,13 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
   };
 
   gearEntry(context, t('tidyPage'), open);
-  each(`${CONTENT} :is(${TITLES})`, soon);
+  // Roblox can change the words of a title after it was drawn, and a part is saved under those words.
+  const words = new MutationObserver(soon);
+  signal.addEventListener('abort', () => words.disconnect());
+  each(`${CONTENT} :is(${TITLES})`, (title) => {
+    if (!title.closest('.rn')) words.observe(title, { characterData: true, childList: true, subtree: true });
+    soon();
+  });
   // What is paid for can arrive in a part that is already left out. Then that part has to come back.
   each(`${CONTENT} :is(${PAID})`, soon);
   onNavigate(soon, signal);
