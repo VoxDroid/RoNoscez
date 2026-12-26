@@ -518,6 +518,17 @@
   }
 }
 
+/* As high as the sums of the passes, which take two lines in a narrow window. */
+.rn.rn-passes .rn-skeleton span {
+  height: 68px;
+}
+
+@media (width < 420px) {
+  .rn.rn-passes .rn-skeleton span {
+    height: 137px;
+  }
+}
+
 /* Tiles */
 
 .rn .rn-tiles {
