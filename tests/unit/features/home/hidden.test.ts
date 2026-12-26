@@ -268,6 +268,23 @@ describe('cards of other kinds, and lists with nothing left', () => {
     expect(said()).toEqual(['all', 'grid', 'carousel']);
   });
 
+  it('say it in a carousel such as the recommendations too', async () => {
+    page(
+      `<div class="game-carousel" id="recommended"><div class="game-tile"><a href="/games/20/Name">x</a></div></div>` +
+        `<div class="game-carousel" id="left"><div class="game-tile">${card(50, 'Stays')}</div></div>`,
+    );
+    await hide({ hidden: [entry(20)] });
+    expect(said()).toEqual(['recommended']);
+  });
+
+  it('say nothing while an event is still in sight, although it leads elsewhere', async () => {
+    const gone = `<li class="game-tile"><a href="/games/20/Name">x</a></li>`;
+    const event = `<li class="hover-game-tile"><a href="/events/1"><div class="game-card-name">Stays</div></a></li>`;
+    page(`<ul class="hlist" id="with">${gone}${event}</ul><ul class="hlist" id="without">${gone}</ul>`);
+    await hide({ hidden: [entry(20)] });
+    expect(said()).toEqual(['without']);
+  });
+
   it('has the words as text in the style, whatever is in them', () => {
     expect(emptied('a "quote" \\ back')).toContain('::after{content:"a \\"quote\\" \\\\ back";');
   });

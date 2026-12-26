@@ -135,19 +135,28 @@ test('says why a list is empty only when every card in it is hidden', async ({ v
   await store({ hidden: [{ universeId: 2, placeId: 20, name: 'x' }], rules: { words: ['kite'], makers: [] } });
   const card = (placeId: number, name: string, more = '') =>
     `<li class="game-card ${more}"><a href="/games/${placeId}/x"><div class="game-card-name" title="${name}">${name}</div></a></li>`;
+  // The list of events on the page of an experience leads to the events, not to experiences.
+  const event = (name: string) =>
+    `<li class="hover-game-tile"><a href="/events/1"><div class="game-card-name" title="${name}">${name}</div></a></li>`;
   const page = await visit(
     '/charts',
     shell(`
       <ul class="hlist" id="address">${card(20, 'One')}</ul>
       <ul class="hlist" id="word">${card(30, 'Kite')}${card(20, 'One')}</ul>
       <ul class="hlist" id="some">${card(30, 'Kite')}${card(40, 'Stays')}</ul>
-      <ul class="hlist" id="paid">${card(20, 'One')}${card(30, 'Kite', 'sponsored')}</ul>`),
+      <ul class="hlist" id="paid">${card(20, 'One')}${card(30, 'Kite', 'sponsored')}</ul>
+      <div class="game-grid" id="events">${event('Kite')}${event('Stays')}</div>
+      <div class="game-grid" id="no-events">${event('Kite')}</div>
+      <div class="game-carousel" id="carousel">${card(20, 'One')}</div>`),
   );
   const said = (id: string) => page.locator(`#${id}`).evaluate((list) => getComputedStyle(list, '::after').content);
   await expect.poll(() => said('word')).toBe('"Everything here is hidden"');
   expect(await said('address')).toBe('"Everything here is hidden"');
   expect(await said('some')).toBe('none');
   expect(await said('paid')).toBe('none');
+  expect(await said('events')).toBe('none');
+  expect(await said('no-events')).toBe('"Everything here is hidden"');
+  expect(await said('carousel')).toBe('"Everything here is hidden"');
 });
 
 test('a search in Charts leaves no row of Roblox without ads, and no pinned row below the results', async ({ visit, store }) => {

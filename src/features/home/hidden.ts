@@ -23,8 +23,8 @@ const paid = `:is(${PAID}),:is(${PAID}) *,:has(${PAID}),:is(${CARDS}):has(${PAID
  */
 export const HIDING = `:is(${CARDS}):has([${MARK}]):not(${paid}){display:none!important}`;
 
-/** Where Roblox lines cards up: rows, the grid on Home and the carousels on profiles. */
-const LISTS = '.hlist, .game-grid, [class*="-carouselContainer"]';
+/** Where Roblox lines cards up: rows, grids, carousels such as the recommendations, and those on profiles. */
+const LISTS = '.hlist, .game-grid, .game-carousel, [class*="-carouselContainer"]';
 /** The name in a card. A card is hidden when its link is marked, or else its name. */
 const NAMED = '.game-card-name, .game-name-title, [data-testid="game-tile-game-title"], .item-card-name';
 
@@ -33,7 +33,8 @@ const NAMED = '.game-card-name, .game-name-title, [data-testid="game-tile-game-t
  */
 export const emptied = (text: string) =>
   `:is(${LISTS}):has(:is(${CARDS}) [${MARK}])` +
-  `:not(:has(a[href*="/games/"]:not([${MARK}]) :is(${NAMED}):not([${MARK}]))):not(:has(${PAID}))::after` +
+  // A name in a link, neither of them marked, is a card that stays. Events lead elsewhere than experiences.
+  `:not(:has(a:not([${MARK}]) :is(${NAMED}):not([${MARK}]))):not(:has(${PAID}))::after` +
   `{content:${JSON.stringify(text)};display:block;clear:both;grid-column:1/-1;flex:1 0 100%;padding:8px 0;opacity:.7}`;
 
 /** Whether this link or name belongs to an experience that somebody does not want to see. */
