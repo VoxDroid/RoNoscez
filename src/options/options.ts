@@ -43,6 +43,9 @@ const ICONS: Record<View, IconName> = {
   privacy: 'lock',
 };
 
+/** How long after it is drawn the toolbar window may still turn to another section, in milliseconds. */
+const SOON = 300;
+
 /** Whether the page started over because of another language. */
 const CHOSE = 'chose-language';
 /** What was to be said when it started over. */
@@ -885,9 +888,11 @@ export async function start(root: HTMLElement): Promise<void> {
   );
   fill(root, top, main, said);
   await draw();
+  const drawn = performance.now();
   void behind?.then((section) => {
-    // Not when somebody is at something already.
-    if (!section || location.hash || query || main.contains(document.activeElement)) return;
+    // Not when somebody is at something already. After a moment they may be reading, with no other sign of it.
+    const busy = performance.now() - drawn > SOON || document.body.scrollTop > 0;
+    if (!section || busy || location.hash || query || main.contains(document.activeElement)) return;
     history.replaceState(null, '', `#${section}`);
     void draw();
   });

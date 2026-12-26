@@ -626,6 +626,22 @@ describe('the toolbar window', () => {
   });
 
   it.each([
+    ['has had the time to read', () => vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 301)],
+    ['has scrolled', () => (document.body.scrollTop = 40)],
+  ])('keeps its section when the answer comes and somebody %s', async (_, meanwhile) => {
+    let answer: (kind: string) => void = () => undefined;
+    behind(() => new Promise((resolve) => (answer = resolve)));
+    await open('', {}, '?popup');
+    meanwhile();
+    const before = $('main').firstElementChild;
+    answer('item');
+    await settle();
+    expect($('main').firstElementChild).toBe(before);
+    expect(location.hash).toBe('');
+    document.body.scrollTop = 0;
+  });
+
+  it.each([
     ['chose a section', async () => go('#servers'), 'Servers'],
     ['is on a switch', async () => byName('Badges').focus(), 'Experiences'],
     ['is searching', async () => search('badge'), undefined],
