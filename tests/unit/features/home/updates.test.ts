@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Experience } from '../../../../src/api/experiences.ts';
 import { moment } from '../../../../src/core/format.ts';
+import { Cell } from '../../../../src/core/vault.ts';
 import { news } from '../../../../src/features/home/updates.ts';
 import type { FakeStorage } from '../../../support/chrome.ts';
 import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
@@ -366,5 +367,77 @@ describe('the visit to an experience', () => {
     page(META);
     await pause();
     expect(await vault.visits.get()).toEqual({});
+  });
+});
+
+describe('taking the updates for seen', () => {
+  const many = Array.from({ length: 14 }, (_, index) => index + 10);
+  const drawn = async (ids: number[]) => {
+    const running = await open(routes({ [PLAYED]: history(...ids) }));
+    await vi.waitFor(() => expect(names().length).toBeGreaterThan(0));
+    return running;
+  };
+
+  it('empties the row, also of what is behind "Show more", and Undo brings everything back', async () => {
+    await saveElsewhere({ visits: { 10: 5, 99: 6 } });
+    const { vault } = await drawn(many);
+    byName('Seen').click();
+    await vi.waitFor(() => expect($('.rn-updates').hidden).toBe(true));
+    const seen = await vault.visits.get();
+    expect(Object.keys(seen)).toHaveLength(15);
+    expect([seen['23'], seen['99']]).toEqual([NOW, 6]);
+    expect(textOf($('.rn-toast > span'))).toBe('Marked as seen');
+    byName('Undo').click();
+    await vi.waitFor(() => expect(names()).toHaveLength(12));
+    expect(await vault.visits.get()).toEqual({ 10: 5, 99: 6 });
+  });
+
+  it('is not offered where nothing is written down, as in a private window', async () => {
+    vi.spyOn(Cell.prototype, 'frozen', 'get').mockReturnValue(true);
+    await drawn([1, 2]);
+    expect($$('.rn-updates .rn-panel-actions button')).toEqual([]);
+  });
+
+  /** A row as wide as this holds as many tiles of 128 px with 12 px between them. */
+  const width = (pixels: number) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(pixels);
+  };
+
+  it('shows one line at first, and the rest behind "Show more"', async () => {
+    width(270);
+    await drawn([1, 2, 3, 5]);
+    expect(names()).toEqual(['Experience 2', 'Experience 1']);
+    byName('Show more').click();
+    expect(names()).toHaveLength(4);
+    expect(document.activeElement).toBe($$('.rn-updates .rn-tile')[2]);
+    expect($$('.rn-updates .rn-wide')).toEqual([]);
+  });
+
+  it('has no "Show more" when one line holds them all', async () => {
+    width(1200);
+    await drawn([1, 2]);
+    expect($$('.rn-updates .rn-wide')).toEqual([]);
+  });
+
+  it('fills the line again when the window gets wider', async () => {
+    width(130);
+    await drawn([1, 2, 3, 5]);
+    expect(names()).toHaveLength(1);
+    const first = $('.rn-updates .rn-tile');
+    dispatchEvent(new Event('resize'));
+    expect($('.rn-updates .rn-tile')).toBe(first);
+    width(410);
+    dispatchEvent(new Event('resize'));
+    expect(names()).toHaveLength(3);
+  });
+
+  it('follows the switch of "Hidden experiences" while Home is open', async () => {
+    await saveElsewhere({ hidden: [pin(2)] });
+    const { vault } = await open(routes({ [PLAYED]: history(1, 2) }), ['hiddenExperiences']);
+    await vi.waitFor(() => expect(names()).toEqual(['Experience 1']));
+    await vault.settings.update((saved) => ({ ...saved, hiddenExperiences: { on: false } }));
+    expect(names()).toEqual(['Experience 2', 'Experience 1']);
+    await vault.settings.update((saved) => ({ ...saved, hiddenExperiences: { on: true } }));
+    expect(names()).toEqual(['Experience 1']);
   });
 });

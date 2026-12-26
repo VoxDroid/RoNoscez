@@ -5,7 +5,9 @@ import { ago, moment } from '../../core/format.ts';
 import { NOTHING, unwanted, wantedBy } from '../../core/hiding.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
+import { button } from '../../ui/controls.ts';
 import { moreList, panel } from '../../ui/layout.ts';
+import { toast } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
 import { experienceMeta } from '../experiences/meta.ts';
 import { HOME_ANCHOR, homePanel } from './panels.ts';
@@ -57,7 +59,7 @@ export const freshUpdates: Run<'freshUpdates'> = async (context) => {
   const experiences = known.filter((entry) => entry !== null);
   let seen = visits;
 
-  const { root, body } = panel(t('freshUpdates'), 'updates');
+  const { root, body, actions } = panel(t('freshUpdates'), 'updates');
   const tile = ({ id, rootPlaceId, name, updated }: Experience) =>
     h(
       'a',
@@ -66,17 +68,60 @@ export const freshUpdates: Run<'freshUpdates'> = async (context) => {
       h('span', { class: 'rn-tile-name' }, name),
       h('span', { class: 'rn-tile-numbers' }, h('span', { title: moment(updated) }, t('updatedAgo', ago(updated)))),
     );
+  let fresh: Experience[] = [];
+  /** Whether somebody asked for more than the first line. */
+  let all = false;
+  /** As many tiles as one line holds, from the measures in the style. Before anything is laid out, it cannot be said. */
+  const perLine = () => Math.floor((body.clientWidth + 12) / 140) || 12;
+  const tiles = (line: number) => {
+    if (all) return moreList(fresh, tile, 24, 'rn-tiles');
+    const more = button({
+      label: t('showMore'),
+      onClick: () => {
+        all = true;
+        draw();
+        // Keyboard users carry on at the first new one.
+        body.querySelectorAll<HTMLElement>('a')[line]?.focus();
+      },
+    });
+    more.classList.add('rn-wide');
+    return [moreList(fresh.slice(0, line), tile, line, 'rn-tiles'), fresh.length > line && more];
+  };
   let shown = '';
+  let drawn = '';
   const draw = () => {
-    const fresh = news(experiences, seen, Date.now()).filter(({ rootPlaceId: placeId, name }) => wanted({ placeId, name }));
+    fresh = news(experiences, seen, Date.now()).filter(({ rootPlaceId: placeId, name }) => wanted({ placeId, name }));
     const now = fresh.map(({ id }) => id).join();
     root.hidden = fresh.length === 0;
-    // The same ones as before, so there is nothing to disturb.
-    if (now === shown) return;
-    if (!shown) homePanel(place, anchor, 'updates', root);
+    // In the page first, because it is measured.
+    if (now && !shown) homePanel(place, anchor, 'updates', root);
     shown = now;
-    fill(body, moreList(fresh, tile, 12, 'rn-tiles'));
+    const line = perLine();
+    const next = `${all || line}:${now}`;
+    // The same ones as before, so there is nothing to disturb.
+    if (next === drawn) return;
+    drawn = next;
+    fill(body, tiles(line));
   };
+  /** Takes them all for seen, also those behind "Show more". */
+  const markSeen = async () => {
+    const ids = fresh.map(({ id }) => id);
+    let before: Record<string, number> = {};
+    await vault.visits.update((saved) => {
+      before = saved;
+      return { ...saved, ...Object.fromEntries(ids.map((id) => [id, Date.now()])) };
+    });
+    toast(t('markedSeen'), 'check', () => {
+      void vault.visits.update((saved) => {
+        const rest = Object.entries(saved).filter(([id]) => !ids.includes(Number(id)));
+        const old = ids.flatMap((id) => (before[id] === undefined ? [] : [[id, before[id]]]));
+        return Object.fromEntries([...rest, ...old]);
+      });
+    });
+  };
+  // In a private window it could not be written down.
+  if (!vault.visits.frozen)
+    actions.append(button({ label: t('markSeen'), kind: 'quiet', size: 'small', onClick: () => void markSeen() }));
   redraw = draw;
   const visited = (next: typeof visits) => {
     seen = next;
@@ -84,6 +129,8 @@ export const freshUpdates: Run<'freshUpdates'> = async (context) => {
   };
   draw();
   vault.visits.onChange(visited, signal);
+  // Another width holds another number of tiles.
+  addEventListener('resize', draw, { signal });
   // On the way back, the browser can show this page as it was left.
   addEventListener('pageshow', (event) => event.persisted && void vault.visits.get().then(visited), { signal });
 };

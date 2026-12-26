@@ -189,6 +189,8 @@
   "experienceCount_one": "$1 experience",
   "experienceCount_other": "$1 experiences",
   "freshUpdates": "New updates",
+  "markSeen": "Seen",
+  "markedSeen": "Marked as seen",
   "surprise": "Surprise me",
   "friendsPlaying": "Friends are playing",
 
