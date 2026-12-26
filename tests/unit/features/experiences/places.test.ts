@@ -58,6 +58,8 @@ describe('experience places', () => {
     expect($$('.rn-pill', lobby).map(textOf)).toEqual(['Start place']);
     expect($$('.rn-pill', arena).map(textOf)).toEqual(['You are here']);
     expect($('a', lobby).getAttribute('href')).toBe('/games/20/place');
+    // A long name is cut off, and the hint has all of it.
+    expect($('a', lobby).title).toBe('Lobby');
     expect(textOf($('p', lobby))).toBe('Updated 3 days ago');
     expect($('p', lobby).title).toBe(moment(Date.parse('2026-06-12T12:00:00Z')));
 
@@ -102,9 +104,22 @@ describe('experience places', () => {
     expect($$('img')).toHaveLength(0);
   });
 
-  it('adds nothing and reports a refusal', async () => {
-    const { errors } = await open(status(401));
-    await vi.waitFor(() => expect(errors).toMatchObject([{ kind: 'signedOut' }]));
+  it.each([400, 401, 403, 500])('takes a refusal with %i as nothing to show', async (code) => {
+    const { roblox, errors } = await open(status(code));
+    await vi.waitFor(() => expect(roblox.to(PLACES).length).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect($$('.rn')).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('reports what is not a refusal of Roblox', async () => {
+    FakeIntersections.visible = false;
+    const { api, errors } = await open({ data: TWO });
+    await vi.waitFor(() => expect(FakeIntersections.all.size).toBe(1));
+    const mistake = new TypeError('broken');
+    vi.spyOn(api.experiences, 'places').mockRejectedValue(mistake);
+    FakeIntersections.show($('.game-about-tab-container'));
+    await vi.waitFor(() => expect(errors).toEqual([mistake]));
     expect($$('.rn')).toHaveLength(0);
   });
 
