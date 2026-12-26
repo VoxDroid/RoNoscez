@@ -131,7 +131,7 @@ describe('item details', () => {
       ['Product ID', '777'],
     ]);
     // How today compares is said once, by Price history.
-    expect(hint('Average sale')).toBe('');
+    expect(hint('Average sale')).toBeNull();
     expect(hint('Sold')).toBe('25%');
     expect(hint('Goes off sale')).toBe('Jan 20, 2026');
     expect(hint('Favorites')).toBe('6 a day on average');
