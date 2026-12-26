@@ -8,6 +8,7 @@ import { button, select } from '../../ui/controls.ts';
 import { editFolders, type FolderChange, type FolderWords, turn } from '../../ui/folders.ts';
 import { icon } from '../../ui/icons.ts';
 import { picture } from '../../ui/picture.ts';
+import { stack } from '../../ui/stack.ts';
 
 const SORTS = ['name', 'members', 'rank'] as const;
 const LINK = '.groups-list-items-container a.groups-list-item';
@@ -43,7 +44,8 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
   const me = currentUser();
   if (!me) return;
   const [all, view, saved] = await Promise.all([api.users.communities(me, signal), vault.view.get(), vault.folders.get()]);
-  if (signal.aborted) return;
+  // Somebody in no community has nothing to sort or to file.
+  if (signal.aborted || all.length === 0) return;
   const known = new Map(all.map((community) => [community.id, community]));
   let sort: Sort = SORTS.find((value) => value === view.communities) ?? 'name';
   let order = places(all, sort);
@@ -66,6 +68,7 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
       {
         type: 'button',
         class: 'rn rn-folder',
+        title: name,
         'aria-expanded': String(!closed),
         onClick: () => {
           change(turn(name));
@@ -128,14 +131,17 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
     onClick: () =>
       editFolders({
         words: words(),
-        all: all.map(({ id, name, role }) => ({ id, name, about: role })),
+        // By name whatever the list behind is sorted by, because one looks for a name here.
+        all: [...all].sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name, role }) => ({ id, name, about: role })),
         picture: (id) => picture(api.thumbnails.get('GroupIcon', id)),
         now: () => filed,
         change,
         signal,
       }),
   });
-  place(h('div', { class: 'rn rn-toolbar rn-communities-sort' }, choice, options.folders && edit), 'after', search);
+  // In one column with Requests waiting, which comes below, whichever answer of Roblox is first.
+  const bar = h('div', { class: 'rn rn-toolbar rn-communities-sort' }, choice, options.folders && edit);
+  stack(place, 'after', search, 'rn-communities-tools', 1, bar);
 
   search.addEventListener('input', arrangeAll, { signal });
   const waiting = new Set<HTMLElement>();
@@ -152,7 +158,8 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
     waiting.add(list);
     const role = known.get(idOf(link))?.role;
     const line = link.querySelector('.group-list-item-info > :last-child');
-    if (role && line) place(h('span', { class: 'rn-role' }, ` · ${role}`), 'append', line);
+    // The same dot as Roblox has in this line. A long one is cut off.
+    if (role && line) place(h('span', { class: 'rn-role', title: role }, ` • ${role}`), 'append', line);
   });
   if (options.folders) {
     vault.folders.onChange((next) => {

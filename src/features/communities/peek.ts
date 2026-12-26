@@ -38,7 +38,7 @@ export const communityPeek: Run<'communityPeek'> = ({ api, signal }) => {
         const wait = () => h('span', { class: 'rn-wait' });
         if (name)
           show([
-            h('div', { class: 'rn-peek-person' }, icon, h('div', {}, h('strong', {}, name), h('p', {}, wait()))),
+            h('div', { class: 'rn-peek-person rn-peek-place' }, icon, h('div', {}, h('strong', {}, name), h('p', {}, wait()))),
             facts(
               { label: t('membersLabel'), value: wait() },
               { label: t('experiences'), value: wait() },
@@ -61,7 +61,8 @@ export const communityPeek: Run<'communityPeek'> = ({ api, signal }) => {
           show([
             h(
               'div',
-              { class: 'rn-peek-person' },
+              // Streamer mode covers only the owner here: a community is no person.
+              { class: 'rn-peek-person rn-peek-place' },
               icon,
               h(
                 'div',
