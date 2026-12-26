@@ -1,13 +1,29 @@
-<p align="center"><img src="assets/icons/mark.svg" width="128" height="128" alt=""></p>
-<h1 align="center">RoNoscez</h1>
-<p align="center">What the Roblox website leaves out. Fast, private, and it looks like it was always there.</p>
-<p align="center"><a href="https://github.com/VoxDroid/RoNoscez/actions/workflows/check.yml"><img src="https://github.com/VoxDroid/RoNoscez/actions/workflows/check.yml/badge.svg" alt="Whether all checks pass"></a></p>
+<p align="center">
+  <a href="https://chromewebstore.google.com/detail/ronoscez/eloepbmkfogjmdanobjcnennllllegmi"><img src="docs/images/banner.png" alt="RoNoscez: what the Roblox website leaves out, such as the ping of a server, the day you won a badge, and what a price is in money"></a>
+</p>
+
+<p align="center">
+  <a href="https://chromewebstore.google.com/detail/ronoscez/eloepbmkfogjmdanobjcnennllllegmi"><img src="https://img.shields.io/chrome-web-store/v/eloepbmkfogjmdanobjcnennllllegmi?label=Chrome%20Web%20Store&color=4A2BDF&labelColor=170B45" alt="Version in the Chrome Web Store"></a>
+  <a href="https://github.com/VoxDroid/RoNoscez/releases/latest"><img src="https://img.shields.io/github/v/release/VoxDroid/RoNoscez?label=Latest%20release&color=4A2BDF&labelColor=170B45" alt="Latest release"></a>
+  <a href="https://github.com/VoxDroid/RoNoscez/actions/workflows/check.yml"><img src="https://github.com/VoxDroid/RoNoscez/actions/workflows/check.yml/badge.svg" alt="Whether all checks pass"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-4A2BDF?labelColor=170B45" alt="License: GPL-3.0"></a>
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="docs/features.md">All 77 features</a> ·
+  <a href="docs/comparison.md">Compared with others</a> ·
+  <a href="PRIVACY.md">Privacy</a> ·
+  <a href="CHANGELOG.md">What is new</a>
+</p>
+
+RoNoscez is a free browser extension for Chrome, Edge, Brave, Opera and Firefox. It adds what is missing on
+roblox.com: a better server list, the day you won a badge, whether a price is a good one, and much more. All of it stands
+where you would look for it, in Roblox's own style, as if it had always been there.
 
 ![An experience on Roblox, with a panel of numbers and a list of badges by RoNoscez](docs/images/experience.webp)
 
-RoNoscez is a browser extension for Chrome, Edge, Brave, Opera and Firefox. It
-adds a better server list, badge dates, price history, quick search and
-[more](docs/features.md) to roblox.com.
+## Why this one
 
 - **Private.** No server, no account, no tracking. It talks to Roblox and nobody
   else. When you install it, it may save things in your browser, set a timer and
@@ -15,13 +31,11 @@ adds a better server list, badge dates, price history, quick search and
 - **Safe for your account.** It only reads. The one thing that you can change with
   it is what your avatar wears, and Roblox's own editor saves that. It cannot buy,
   trade, send or unfriend.
-- **Fast.** About 310 kB on a page (104 kB compressed) and no framework. The only things it repeats
-  are small questions: every two minutes which friends are online, every 30 seconds where
-  the friends on your screen are, and every minute how many people play the experience
-  you are looking at.
+- **Fast.** On the page of an experience and on a profile, the browser has no more work than without it.
+  [Measured](docs/comparison.md#speed), also where it does cost something.
 - **Native.** It uses Roblox's own colors, sizes and wording, in light and dark.
 - **In your language.** It speaks the one your Roblox account is set to, out of 31.
-- **Free.** All of it, with public code.
+- **Yours.** Every feature has its own switch. All of it is free, with public code.
 
 ## What it adds
 
@@ -30,29 +44,37 @@ adds a better server list, badge dates, price history, quick search and
 | ![Server list](docs/images/servers.webp)                                                                       | ![Price history of a limited item](docs/images/history.webp)            |
 | **Better server list.** The closest servers first, with ping and free places. Go back to a server you were in. | **Price history.** Whether today's price is a good one, before you buy. |
 | ![Quick search](docs/images/search.webp)                                                                       | ![Collectibles of a profile](docs/images/collectibles.webp)             |
-| **Quick search.** Press <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere.                                                 | **Collectibles.** What a collection is worth, item by item.             |
+| **Quick search.** Press <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere: experiences, items, people, friends, pages.     | **Collectibles.** What a collection is worth, item by item.             |
 
-Also:
+**Playing**
 
-- **Friends:** favorites that come first on Home, labels in your own words, when they were last online, what they are playing right now, who
-  played an experience or owns an item, mutual friends, and how old the account
-  behind a friend request is.
-- **Avatar and items:** up to ten accessories at once, saved outfits and what they
-  cost, a search for inventories and the avatar editor, owners of limited items.
-- **Trades and Robux:** all your trades and who got more, every transaction in one
-  list that you can save, and everything you ever spent, by year and by experience.
-- **Prices:** follow an item and see when it gets cheaper, when it was last on sale and
-  for how much, what you have left after buying, and prices in real money.
-- **Charts:** search and filter over 900 experiences at once, by genre, players,
-  rating and how new they are.
-- **Experiences:** badges by rarity with the date you won them, next to those of a
-  friend, what all passes cost, places that the page does not show, the next event and the
-  ones before, and what was updated of what you play.
-- **The site itself:** pages that open sooner and fade into each other, arrange Home
-  and the menu, hide the parts you never use, folders for communities and pins, private
-  notes and streamer mode.
+- Badges by rarity, with the day you won them, next to those of a friend
+- What all passes cost, what is sold inside, the next event, and places that the page does not show
+- Over 900 experiences of Charts at once, by genre, players, rating and how new they are, and the same for searches
+- What was updated of what you play, and which experience your friends are in right now
+- Private servers: for which experience, until when, and what they cost a month
 
-Every feature has its own switch. [The complete list](docs/features.md).
+**Friends**
+
+- Who is online changes by itself, and when everybody else was last there
+- Favorites first on Home, and labels in your own words
+- Friend requests filtered and sorted all together, with how old each account is and whom you both know
+- A search in your messages, and a filter for the bell
+
+**Items and Robux**
+
+- Prices in money, in the currency that Roblox uses where you live, or in one of 45
+- Follow an item, and see when it gets cheaper or comes back
+- Every transaction in one list that you can save, and everything you ever spent, by year and by experience
+- All your trades, and who got more
+- Search and sort a whole inventory, and wear up to ten accessories at once
+
+**The site itself**
+
+- Hide experiences, everything of a creator, or all with a word in their name
+- Arrange Home and the menu, pin experiences in folders, and leave out the parts of pages you never use
+- Hide ads, if you accept that [Roblox's rules](docs/comparison.md#robloxs-rules) do not allow it. Off at first
+- Pages that open sooner and fade into each other, private notes, and a mode for streamers
 
 ![Settings](docs/images/settings.webp)
 
@@ -108,7 +130,17 @@ can do and RoNoscez cannot, and why there is no server region.
   [steal accounts](https://research.checkpoint.com/2026/hidden-infostealers-in-browser-extensions-a-youtube-campaign-targeting-roblox-players/).
   Never install one from a video or a chat, and never give anyone your cookie.
 
+## Help and support
+
+- Something does not work, or a translation reads badly? [Tell us](https://github.com/VoxDroid/RoNoscez/issues). Say which
+  page it was, and leave out anything private.
+- A hole in the security? Please [report it privately](SECURITY.md).
+- You like it? A star helps others to find it, and so does a review in the store. The _Sponsor_ button at the top of this
+  page leads to ways to support the work.
+
 ## Documentation
+
+[A guide to all of it](docs/README.md).
 
 | For everyone                     | For developers                                                          |
 | -------------------------------- | ----------------------------------------------------------------------- |

@@ -81,6 +81,8 @@ try {
   // The profile of the founder of Roblox, whose collection is public.
   page = await open('https://www.roblox.com/users/156/profile', (at) => at.getByRole('button', { name: /RAP/ }));
   await page.getByRole('button', { name: /RAP/ }).click();
+  // Where the pointer rests, an item says more about itself, over the ones around it.
+  await page.mouse.move(2, 600);
   await settle(page);
   await save('collectibles', await page.screenshot());
 

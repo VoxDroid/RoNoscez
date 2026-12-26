@@ -15,6 +15,11 @@
 
 The texts, pictures and answers for the stores are in [store.md](store.md).
 
+The pictures are drawn by scripts, after a build: `node scripts/shots.ts` takes those of the README on Roblox itself,
+`node scripts/store.ts` those of the stores, and `node scripts/promo.ts` the banner, the promo tiles and
+[the picture](images/social-preview.png) that a link to the repository shows elsewhere. GitHub takes that last one only by
+hand: _Settings_, _General_, _Social preview_.
+
 ## By hand, signed in
 
 - [ ] The balance at the top is exact.
