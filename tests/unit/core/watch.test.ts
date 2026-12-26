@@ -205,6 +205,55 @@ describe('keep', () => {
     expect(node.isConnected).toBe(false);
   });
 
+  it.each([
+    ['before', 'after'],
+    ['after', 'before'],
+    ['prepend', 'prepend'],
+  ] as const)('comes back when Roblox puts something in between: %s', async (where, between) => {
+    const anchor = h('div', {}, h('i'));
+    const node = h('p', { class: 'rn' });
+    const other = h('p', { class: 'rn' });
+    document.body.append(h('div', {}, h('u'), anchor, h('u')));
+    watcher.keep(node, where, anchor, controller.signal);
+    // What another feature adds is no reason to move.
+    if (where === 'prepend') anchor.prepend(other);
+    else node[between](other);
+    await settle();
+    const steps = () => [...(node.parentElement as Element).children].map((child) => child.tagName + (child === node ? '!' : ''));
+    const before = steps();
+    if (where === 'prepend') anchor.prepend(h('b'));
+    else anchor[where](h('b'));
+    await settle();
+    expect(steps().filter((name) => name !== 'B')).toHaveLength(before.length);
+    const beside =
+      where === 'before'
+        ? anchor.previousElementSibling
+        : where === 'after'
+          ? anchor.nextElementSibling
+          : anchor.firstElementChild;
+    expect(beside).toBe(node);
+  });
+
+  it('goes along when Roblox replaces or moves the anchor and leaves the node behind', async () => {
+    const node = h('p', { class: 'rn' });
+    const anchor = h('div', { class: 'badges' });
+    const parent = h('section', {}, h('i'), anchor);
+    document.body.append(parent);
+    watcher.keep(node, 'before', anchor, controller.signal, '.badges');
+    anchor.remove();
+    await settle();
+    expect(node.isConnected).toBe(true);
+    const next = h('div', { class: 'badges' });
+    parent.append(h('b'), next);
+    await settle();
+    expect(next.previousElementSibling).toBe(node);
+    const elsewhere = h('section');
+    document.body.append(elsewhere);
+    elsewhere.append(next);
+    await settle();
+    expect(next.previousElementSibling).toBe(node);
+  });
+
   it('leaves the end to other features, and to somebody who is typing', async () => {
     const field = h('input');
     const node = h('p', { class: 'rn' }, field);

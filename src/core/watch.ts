@@ -1,16 +1,22 @@
-/** At the 'end' is more than 'append': it stays there when Roblox adds something later. */
+/** At the 'end' is more than 'append': it stays there when Roblox adds something later, as next to or before something does. */
 export type Where = 'before' | 'after' | 'prepend' | 'append' | 'end';
 
 function put(node: Element, where: Where, anchor: Element): void {
   anchor[where === 'end' ? 'append' : where](node);
 }
 
-/** Whether something of Roblox came after this in the anchor. What other features put there may stay. */
-function overtaken({ node, where, anchor }: Kept): boolean {
-  if (where !== 'end' || node.parentElement !== anchor) return false;
-  for (let next = node.nextElementSibling; next; next = next.nextElementSibling)
-    if (!next.matches('.rn, script, style, template')) return true;
-  return false;
+/**
+ * Whether something of Roblox got between a node and the place it was given. What other features put there may stay.
+ * With 'append', any place will do.
+ */
+function drifted({ node, where, anchor }: Kept): boolean {
+  if (where === 'append') return false;
+  const beside = where === 'before' || where === 'after';
+  if (node.parentElement !== (beside ? anchor.parentElement : anchor)) return true;
+  const way = where === 'before' || where === 'end' ? 'nextElementSibling' : 'previousElementSibling';
+  let next = node[way];
+  while (next && next !== anchor && next.matches('.rn, script, style, template')) next = next[way];
+  return next !== (beside ? anchor : null);
 }
 
 interface Kept {
@@ -188,9 +194,14 @@ export class Watcher {
     for (const kept of this.#kept) {
       if (kept.node.isConnected) {
         kept.away = null;
-        // The browser hands over a page in pieces, so the first piece can end in the middle of the anchor.
+        if (!kept.anchor.isConnected) {
+          const next = kept.selector && (this.#root as ParentNode).querySelector(kept.selector);
+          if (!next) continue;
+          kept.anchor = next;
+        }
+        // The browser hands over a page in pieces, and Roblox adds to it later, so something else can come in between.
         // Whoever is typing in it keeps the focus, and the place.
-        if (!overtaken(kept) || kept.node.contains(document.activeElement)) continue;
+        if (!drifted(kept) || kept.node.contains(document.activeElement)) continue;
       } else if (!kept.anchor.isConnected) {
         // Without a selector there is nothing to wait for: a new anchor gets a new node.
         if (!kept.selector) {
