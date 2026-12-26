@@ -628,6 +628,8 @@
   "f_lastOnline_o_background": "Robloxを閉じている間も確認する。その場合、ブラウザを開いている間ずっと、Robloxであなたがオンラインと表示されることがあります。",
   "f_mutualFriends": "共通の友達",
   "f_mutualFriends_about": "相手と共通の友達や、友達になった日を、相手のプロフィールに表示します。",
+  "f_liveFriends": "友達の状況を自動更新",
+  "f_liveFriends_about": "ホームと友達リストでは、オンラインやプレイ中の表示が、ページを再読み込みしなくても自動で切り替わります。",
   "f_favoriteFriends": "お気に入りの友達",
   "f_favoriteFriends_about": "お気に入りの友達がホームの先頭に表示され、自分の言葉で付けたラベルで誰が誰かがわかります。",
   "f_sharedCommunities": "共通のコミュニティ",

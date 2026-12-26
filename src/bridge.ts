@@ -1,8 +1,8 @@
 /**
  * The only code that runs inside the page itself. It passes a "join" request
- * to Roblox's launcher, and in the avatar editor it keeps up to ten accessories
- * on (editor.ts). A page could already do both, so listening here gives it no
- * new powers.
+ * to Roblox's launcher, says where friends are now to Roblox's own cards, and in
+ * the avatar editor it keeps up to ten accessories on (editor.ts). A page could
+ * already do all of it, so listening here gives it no new powers.
  */
 import { openEditor } from './editor.ts';
 
@@ -26,7 +26,14 @@ document.addEventListener('ronoscez:join', (event) => {
   else launcher.joinMultiplayerGame(placeId as number);
 });
 
-/** Anyone can send this event, so it may hold anything. */
+// The same message that Roblox's live connection brings, when it brings one.
+document.addEventListener('ronoscez:presence', (event) => {
+  const people = read((event as CustomEvent<unknown>).detail);
+  if (!Array.isArray(people) || !people.every((person) => Number.isSafeInteger(person?.userId))) return;
+  document.dispatchEvent(new CustomEvent('Roblox.Presence.Update', { detail: people }));
+});
+
+/** Anyone can send these events, so they may hold anything. */
 function read(detail: unknown): { placeId?: unknown; serverId?: unknown } {
   try {
     return JSON.parse(String(detail)) ?? {};

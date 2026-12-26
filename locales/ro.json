@@ -663,6 +663,8 @@
   "f_lastOnline_o_background": "Verifică și când Roblox este închis. Atunci Roblox te poate afișa online cât timp browserul tău este deschis.",
   "f_mutualFriends": "Prieteni comuni",
   "f_mutualFriends_about": "Prietenii pe care îi ai în comun cu cineva și de când sunteți prieteni, pe profilul acelei persoane.",
+  "f_liveFriends": "Starea prietenilor în direct",
+  "f_liveFriends_about": "Cine e online sau în joc se actualizează singur în Acasă și în lista ta de prieteni, fără să reîncarci pagina.",
   "f_favoriteFriends": "Prieteni favoriți",
   "f_favoriteFriends_about": "Favoriții tăi apar primii în Acasă, iar etichetele, în cuvintele tale, spun cine e cine.",
   "f_sharedCommunities": "Comunități în comun",

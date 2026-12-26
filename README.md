@@ -15,9 +15,10 @@ adds a better server list, badge dates, price history, quick search and
 - **Safe for your account.** It only reads. The one thing that you can change with
   it is what your avatar wears, and Roblox's own editor saves that. It cannot buy,
   trade, send or unfriend.
-- **Fast.** About 270 kB on a page and no framework. The only things it repeats
-  are small questions: every two minutes which friends are online, and every minute how
-  many people play the experience you are looking at.
+- **Fast.** About 275 kB on a page and no framework. The only things it repeats
+  are small questions: every two minutes which friends are online, every 30 seconds where
+  the friends on your screen are, and every minute how many people play the experience
+  you are looking at.
 - **Native.** It uses Roblox's own colors, sizes and wording, in light and dark.
 - **In your language.** It speaks the one your Roblox account is set to, out of 31.
 - **Free.** All of it, with public code.

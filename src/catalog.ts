@@ -72,6 +72,7 @@ const catalog = {
   profileFacts: { section: 'profiles', pages: ['profile'], on: true, options: {} },
   outfitValue: { section: 'profiles', pages: ['profile'], on: true, options: {} },
   lastOnline: { section: 'profiles', pages: 'all', on: true, options: { background: { type: 'toggle', default: false } } },
+  liveFriends: { section: 'profiles', pages: ['home', 'friends'], on: true, options: {} },
   mutualFriends: { section: 'profiles', pages: ['profile'], on: true, options: {} },
   sharedCommunities: { section: 'profiles', pages: ['profile'], on: true, options: {} },
   favoriteFriends: { section: 'profiles', pages: ['home', 'profile', 'friends'], on: true, options: {} },

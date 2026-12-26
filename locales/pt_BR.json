@@ -656,6 +656,8 @@
   "f_lastOnline_o_background": "Verificar também com o Roblox fechado. Assim, o Roblox pode mostrar você como online enquanto seu navegador estiver aberto.",
   "f_mutualFriends": "Amizades em comum",
   "f_mutualFriends_about": "As amizades que você tem em comum com alguém, e desde quando há amizade entre vocês, no perfil da pessoa.",
+  "f_liveFriends": "Status das amizades ao vivo",
+  "f_liveFriends_about": "O Início e a sua lista de amizades atualizam sozinhos quem está online ou jogando, sem recarregar a página.",
   "f_favoriteFriends": "Amizades favoritas",
   "f_favoriteFriends_about": "Suas favoritas aparecem primeiro no Início, e etiquetas com suas próprias palavras dizem quem é quem.",
   "f_sharedCommunities": "Comunidades em comum",

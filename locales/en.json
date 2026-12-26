@@ -655,6 +655,8 @@
   "f_lastOnline_o_background": "Also look while Roblox is closed. Roblox may then show you as online for as long as your browser is open.",
   "f_mutualFriends": "Mutual friends",
   "f_mutualFriends_about": "The friends you share with somebody, and since when you are friends, on their profile.",
+  "f_liveFriends": "Live friends",
+  "f_liveFriends_about": "Who is online or playing changes by itself on Home and in your friends list, without loading the page again.",
   "f_favoriteFriends": "Favorite friends",
   "f_favoriteFriends_about": "Your favorites come first on Home, and labels in your own words say who is who.",
   "f_sharedCommunities": "Communities in common",

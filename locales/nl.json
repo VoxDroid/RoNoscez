@@ -636,6 +636,8 @@
   "f_lastOnline_o_background": "Ook kijken als Roblox dicht is. Roblox kan je dan als online tonen zolang je browser open is.",
   "f_mutualFriends": "Gemeenschappelijke vrienden",
   "f_mutualFriends_about": "De vrienden die je met iemand deelt, en sinds wanneer jullie vrienden zijn, op diens profiel.",
+  "f_liveFriends": "Live status van vrienden",
+  "f_liveFriends_about": "Wie online is of speelt, wordt vanzelf bijgewerkt op de startpagina en in je vriendenlijst, zonder dat je de pagina opnieuw hoeft te laden.",
   "f_favoriteFriends": "Favoriete vrienden",
   "f_favoriteFriends_about": "Je favorieten staan vooraan op de startpagina, en labels in je eigen woorden zeggen wie wie is.",
   "f_sharedCommunities": "Gemeenschappelijke community’s",

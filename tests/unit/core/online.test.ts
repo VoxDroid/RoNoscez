@@ -89,6 +89,15 @@ describe('look', () => {
     expect(roblox.to(ONLINE)).toHaveLength(calls);
   });
 
+  it('asks again sooner when the last answer is no longer good enough', async () => {
+    await vault.seen.set({ userId: 7, at: 0, asked: NOW - 20_000, people: {} });
+    const { api: made, roblox } = api({ data: [] });
+    await look(made, vault, 7);
+    expect(roblox.calls).toEqual([]);
+    await look(made, vault, 7, undefined, 20_000);
+    expect(roblox.to(ONLINE)).toHaveLength(1);
+  });
+
   it('asks once for many tabs that start together', async () => {
     vi.stubGlobal('navigator', { language: 'en', locks: locks() });
     const { area } = new FakeStorage();

@@ -56,6 +56,7 @@ import { connections } from './profiles/connections.ts';
 import { profileFacts } from './profiles/facts.ts';
 import { favoriteFriends } from './profiles/favorites.ts';
 import { friendList } from './profiles/friends.ts';
+import { liveFriends } from './profiles/live.ts';
 import { mutualFriends } from './profiles/mutual.ts';
 import { notes } from './profiles/notes.ts';
 import { lastOnline } from './profiles/online.ts';
@@ -135,6 +136,7 @@ export const features: Features = {
   experienceEvents,
   freshUpdates,
   favoriteFriends,
+  liveFriends,
   priceWatch,
   balanceAfter,
   realMoney,

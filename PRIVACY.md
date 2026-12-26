@@ -75,9 +75,10 @@ passed to Roblox's own avatar editor, which saves it as always. A table that you
 spending_ or _All transactions_ is written to your computer and sent nowhere.
 
 What it asks for is listed in [Roblox services](docs/roblox-services.md). Nearly
-all of it is asked when you open a page or press something. Two questions are
+all of it is asked when you open a page or press something. Three questions are
 repeated: which of your friends are online, every two minutes while Roblox is
-open, and how many people play an experience, every minute while its page is on the screen. Where the pages are in English, it also asks once a day, and on the page of your settings each time, which language your
+open, where the friends on the screen are, every 30 seconds while you look at Home
+or your friends list, and how many people play an experience, every minute while its page is on the screen. Where the pages are in English, it also asks once a day, and on the page of your settings each time, which language your
 account is set to. If you turn on _Also look while Roblox is closed_, it is asked for as long as
 your browser runs, and Roblox may then show you as online. That
 choice counts for the whole browser profile: it looks for the friends of whoever

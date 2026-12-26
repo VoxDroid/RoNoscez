@@ -28,6 +28,7 @@ describe('what can change an account', () => {
       'api/search.ts /v1/usernames/users',
       'api/thumbnails.ts /v1/batch',
       'api/users.ts /profile-insights-api/v1/multiProfileInsights',
+      'api/users.ts /v1/presence/users',
       'api/users.ts /v1/user/following-exists',
       'api/users.ts /v1/usernames/users',
       'api/users.ts /v1/users',

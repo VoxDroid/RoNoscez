@@ -55,6 +55,42 @@ test('favorite friends come first on Home, also those that Roblox leaves out, an
   expect(complaints).toEqual([]);
 });
 
+test('a friend who starts to play is told to the page of Roblox, which draws its own cards', async ({ visit, complaints }) => {
+  let plays = false;
+  const card = `<div class="friends-carousel-tile"><a href="/users/9/profile">Ann</a><div class="avatar-status"></div></div>`;
+  const page = await visit('/home', shell(`<div id="HomeContainer">${card}</div>`, ME), {
+    ...HOME_ANSWERS,
+    'presence /v1/presence/users': () => ({
+      userPresences: [
+        {
+          userId: 9,
+          userPresenceType: plays ? 2 : 0,
+          lastLocation: plays ? 'Tower' : 'Website',
+          placeId: plays ? 20 : null,
+          rootPlaceId: plays ? 20 : null,
+          gameId: plays ? 'server' : null,
+          universeId: plays ? 200 : null,
+        },
+      ],
+    }),
+  });
+  await expect(page.locator('.friends-carousel-tile')).toBeVisible();
+  // What Roblox's own script does with it.
+  await page.evaluate(() =>
+    document.addEventListener('Roblox.Presence.Update', (event) => {
+      const [ann] = (event as CustomEvent<{ userId: number; lastLocation: string }[]>).detail;
+      (document.querySelector('.avatar-status') as Element).textContent = `${ann?.userId} ${ann?.lastLocation}`;
+    }),
+  );
+  plays = true;
+  const back = async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    return page.locator('.avatar-status').textContent();
+  };
+  await expect.poll(back, { timeout: 25_000, intervals: [1000] }).toBe('9 Tower');
+  expect(complaints).toEqual([]);
+});
+
 test('Home shows what was updated, and no longer after a visit', async ({ visit, stored, complaints }) => {
   const page = await visit('/home', shell(HOME, ME), HOME_ANSWERS);
   await expect(page.getByRole('region', { name: 'New updates' })).toContainText('Tower');

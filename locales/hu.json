@@ -655,6 +655,8 @@
   "f_lastOnline_o_background": "Figyelés akkor is, amikor a Roblox be van zárva. A Roblox ilyenkor addig mutathat online állapotban, amíg a böngésződ nyitva van.",
   "f_mutualFriends": "Közös barátok",
   "f_mutualFriends_about": "Akik mindkettőtök barátai, és hogy mióta vagytok barátok, az illető profilján.",
+  "f_liveFriends": "Barátok állapota élőben",
+  "f_liveFriends_about": "Az, hogy ki van online vagy játszik, a kezdőlapon és a barátlistádon magától frissül, az oldal újratöltése nélkül.",
   "f_favoriteFriends": "Kedvenc barátok",
   "f_favoriteFriends_about": "A kezdőlapon a kedvenceid kerülnek előre, és a saját szavaiddal írt címkék mutatják, ki kicsoda.",
   "f_sharedCommunities": "Közös közösségek",

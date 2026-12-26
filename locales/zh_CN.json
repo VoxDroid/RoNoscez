@@ -628,6 +628,8 @@
   "f_lastOnline_o_background": "Roblox 关闭时也继续查看。这样一来，只要浏览器开着，Roblox 就可能一直显示你在线。",
   "f_mutualFriends": "共同好友",
   "f_mutualFriends_about": "在对方的个人资料上显示你们的共同好友，以及你们从何时起成为好友。",
+  "f_liveFriends": "好友实时状态",
+  "f_liveFriends_about": "首页和好友列表中的在线和游戏中状态会自动更新，无需重新加载页面。",
   "f_favoriteFriends": "最爱好友",
   "f_favoriteFriends_about": "最爱好友在首页排在最前，你自己写的标签标明谁是谁。",
   "f_sharedCommunities": "共同社区",

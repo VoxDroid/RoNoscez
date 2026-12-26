@@ -636,6 +636,8 @@
   "f_lastOnline_o_background": "Auch nachschauen, während Roblox geschlossen ist. Roblox zeigt dich dann vielleicht als online an, solange dein Browser geöffnet ist.",
   "f_mutualFriends": "Gemeinsame Freunde",
   "f_mutualFriends_about": "Die Freunde, die du mit jemandem gemeinsam hast, und seit wann ihr befreundet seid, auf dem jeweiligen Profil.",
+  "f_liveFriends": "Live-Status der Freunde",
+  "f_liveFriends_about": "Wer online ist oder spielt, wird im Hauptmenü und in deiner Freundesliste von selbst aktualisiert, ohne dass du die Seite neu laden musst.",
   "f_favoriteFriends": "Lieblingsfreunde",
   "f_favoriteFriends_about": "Deine Favoriten stehen im Hauptmenü ganz vorn, und Labels in deinen eigenen Worten zeigen, wer wer ist.",
   "f_sharedCommunities": "Gemeinsame Communitys",

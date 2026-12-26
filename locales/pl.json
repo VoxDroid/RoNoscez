@@ -709,6 +709,8 @@
   "f_lastOnline_o_background": "Sprawdzaj też, gdy Roblox jest zamknięty. Roblox może wtedy pokazywać cię jako online tak długo, jak przeglądarka jest otwarta.",
   "f_mutualFriends": "Wspólni znajomi",
   "f_mutualFriends_about": "Wspólni znajomi i to, od kiedy jesteście znajomymi, na profilu drugiej osoby.",
+  "f_liveFriends": "Status znajomych na żywo",
+  "f_liveFriends_about": "Informacja o tym, kto jest online lub w grze, aktualizuje się sama na Stronie głównej i na liście znajomych, bez ponownego wczytywania strony.",
   "f_favoriteFriends": "Ulubieni znajomi",
   "f_favoriteFriends_about": "Ulubieni są na początku na Stronie głównej, a etykiety z twoimi własnymi słowami mówią, kto jest kim.",
   "f_sharedCommunities": "Wspólne społeczności",

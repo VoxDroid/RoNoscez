@@ -219,3 +219,27 @@ it('remembers what Roblox tells about somebody for five minutes', async () => {
   await ask();
   expect(asked()).toHaveLength(2);
 });
+
+it('asks where people are a hundred at a time, and skips what it cannot read', async () => {
+  const { api, roblox } = setup({
+    'presence /v1/presence/users': (call: Call) => ({
+      userPresences: [
+        ...(call.body as { userIds: number[] }).userIds.map((userId) => ({ userId, userPresenceType: 0 })),
+        { userId: 'x' },
+      ],
+    }),
+  });
+  const people = await api.users.presences(Array.from({ length: 101 }, (_, index) => index + 1));
+  expect(people).toHaveLength(101);
+  expect(people[0]).toEqual({
+    userId: 1,
+    userPresenceType: 0,
+    lastLocation: '',
+    placeId: null,
+    rootPlaceId: null,
+    gameId: null,
+    universeId: null,
+  });
+  expect(roblox.calls.map((call) => (call.body as { userIds: number[] }).userIds.length)).toEqual([100, 1]);
+  expect(await api.users.presences([])).toEqual([]);
+});

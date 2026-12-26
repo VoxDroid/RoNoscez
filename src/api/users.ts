@@ -7,6 +7,18 @@ import { allPages, HOUR, MINUTE, pageOf, url } from './shared.ts';
 
 const user = obj({ id, name: str, displayName: str, created: date, isBanned: or(bool, false) });
 
+/** Where somebody is, with everything that Roblox's own page wants to know about it. 0 is offline, 1 on the website, 2 playing, 3 in Studio. */
+const presence = obj({
+  userId: id,
+  userPresenceType: num,
+  lastLocation: or(str, ''),
+  placeId: or(id, null),
+  rootPlaceId: or(id, null),
+  gameId: or(str, null),
+  universeId: or(id, null),
+});
+export type Presence = Infer<typeof presence>;
+
 const collectible = obj({
   userAssetId: num,
   serialNumber: or(num, null),
@@ -166,6 +178,17 @@ export function users(http: Http) {
         // Without a place it says "Website" or "Studio", which is not a game.
         return { id, placeId, game: (placeId && userPresence?.lastLocation) || null };
       });
+    },
+
+    /** Where these people are right now. */
+    async presences(userIds: readonly number[], signal?: AbortSignal): Promise<Presence[]> {
+      const shape = obj({ userPresences: some(presence) });
+      const found: Presence[] = [];
+      for (let start = 0; start < userIds.length; start += 100) {
+        const body = { userIds: userIds.slice(start, start + 100) };
+        found.push(...(await http.post(url('presence', '/v1/presence/users'), body, shape, { signal })).userPresences);
+      }
+      return found;
     },
 
     async isFriend(userId: number, other: number, signal?: AbortSignal): Promise<boolean> {

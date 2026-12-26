@@ -636,6 +636,8 @@
   "f_lastOnline_o_background": "Kolla även när Roblox är stängt. Då kan Roblox visa dig som online så länge webbläsaren är öppen.",
   "f_mutualFriends": "Gemensamma vänner",
   "f_mutualFriends_about": "De vänner du har gemensamt med någon, och sedan när ni är vänner, på personens profil.",
+  "f_liveFriends": "Vänners status live",
+  "f_liveFriends_about": "Vem som är online eller spelar uppdateras av sig självt på startsidan och i din vänlista, utan att sidan laddas om.",
   "f_favoriteFriends": "Favoritvänner",
   "f_favoriteFriends_about": "Dina favoriter kommer först på startsidan, och etiketter med dina egna ord visar vem som är vem.",
   "f_sharedCommunities": "Gemensamma communities",

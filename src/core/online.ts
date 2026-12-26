@@ -58,15 +58,22 @@ export function isOnline(seen: Seen, { at }: Sighting, now: number): boolean {
 /**
  * Looks who is online, unless another tab is doing that. Who goes first writes
  * that down before asking, so that many tabs, and errors, make no more questions.
+ * `pause` is how long the last answer is good enough.
  */
-export async function look(api: Pick<Api, 'users'>, vault: Vault, userId: number, signal?: AbortSignal): Promise<void> {
+export async function look(
+  api: Pick<Api, 'users'>,
+  vault: Vault,
+  userId: number,
+  signal?: AbortSignal,
+  // A little less than the time between two looks, because timers are never exact.
+  pause: number = EVERY - 10_000,
+): Promise<void> {
   // In a private window the answer could not be kept.
   if (vault.seen.frozen) return;
   let mine = false;
   await vault.seen.update((seen) => {
     const now = Date.now();
-    // A little less than the pause, because timers are never exact.
-    mine = seen.userId !== userId || Math.abs(now - seen.asked) >= EVERY - 10_000;
+    mine = seen.userId !== userId || Math.abs(now - seen.asked) >= pause;
     return mine ? { ...seen, userId, asked: now } : seen;
   });
   if (!mine) return;

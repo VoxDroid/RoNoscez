@@ -22,6 +22,7 @@ wrong numbers. The code is in [`src/api`](../src/api).
 | `users`      | `/v1/usernames/users` (POST)                                                          | a person by name                                                                             | –          |
 | `friends`    | `/v1/users/{id}/friends/find` ✱                                                       | your friends list                                                                            | 1 min      |
 | `friends`    | `/v1/users/{id}/friends/online` ✱                                                     | who is online now, asked every 2 min                                                         | –          |
+| `presence`   | `/v1/presence/users` (POST) ✱                                                         | where the friends on the screen are now, every 30 s while you look at Home or your friends   | –          |
 | `friends`    | `/v1/users/{id}/friends/statuses` ✱                                                   | whether somebody is a friend                                                                 | 1 min      |
 | `friends`    | `/v1/users/{id}/friendsWhoPlayed` ✱                                                   | friends who played an experience                                                             | 5 min      |
 | `inventory`  | `/v1/users/{id}/assets/collectibles`                                                  | limited items                                                                                | 5 min      |

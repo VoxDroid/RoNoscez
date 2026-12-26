@@ -191,8 +191,12 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
         ['lines', 3],
       ],
       personPeek: [
-        [16, 508, 202, 76],
+        [16, 508, 96, 76],
         ['rows', 1],
+      ],
+      liveFriends: [
+        [124, 508, 92, 76],
+        ['faces', 2],
       ],
       friendList: [[376, 62, 168, 32], ['field']],
       favoriteFriends: [

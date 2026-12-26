@@ -636,6 +636,8 @@
   "f_lastOnline_o_background": "Vérifier aussi quand Roblox est fermé. Roblox peut alors te montrer en ligne tant que ton navigateur est ouvert.",
   "f_mutualFriends": "Amis communs",
   "f_mutualFriends_about": "Les amis que tu partages avec quelqu’un, et depuis quand vous êtes amis, sur son profil.",
+  "f_liveFriends": "Statut des amis en direct",
+  "f_liveFriends_about": "Sur l’Accueil et dans ta liste d’amis, les statuts « En ligne » et « En jeu » se mettent à jour tout seuls, sans recharger la page.",
   "f_favoriteFriends": "Amis favoris",
   "f_favoriteFriends_about": "Tes favoris passent en premier sur l’Accueil, et des étiquettes avec tes propres mots disent qui est qui.",
   "f_sharedCommunities": "Communautés en commun",

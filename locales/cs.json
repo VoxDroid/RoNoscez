@@ -682,6 +682,8 @@
   "f_lastOnline_o_background": "Dívat se i se zavřeným Robloxem. Roblox tě pak může ukazovat jako online po celou dobu, kdy máš otevřený prohlížeč.",
   "f_mutualFriends": "Společní přátelé",
   "f_mutualFriends_about": "Přátelé, které máte oba, a odkdy se přátelíte, na profilu druhého člověka.",
+  "f_liveFriends": "Stav přátel živě",
+  "f_liveFriends_about": "Kdo je online nebo ve hře, se na domovské stránce a v seznamu přátel mění samo, bez nového načtení stránky.",
   "f_favoriteFriends": "Oblíbení přátelé",
   "f_favoriteFriends_about": "Oblíbení přátelé jsou na domovské stránce první a štítky s tvými vlastními slovy říkají, kdo je kdo.",
   "f_sharedCommunities": "Společné komunity",

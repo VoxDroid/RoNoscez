@@ -628,6 +628,8 @@
   "f_lastOnline_o_background": "Roblox를 닫은 동안에도 확인하기. 이 경우 브라우저가 열려 있는 동안 Roblox에서 내가 온라인으로 표시될 수 있어요.",
   "f_mutualFriends": "서로 아는 친구",
   "f_mutualFriends_about": "상대와 함께 아는 친구, 그리고 언제부터 친구인지를 상대 프로필에 보여 줘요.",
+  "f_liveFriends": "친구 상태 실시간 갱신",
+  "f_liveFriends_about": "페이지를 새로 고치지 않아도 홈과 친구 목록에서 누가 온라인인지, 플레이 중인지가 자동으로 바뀌어요.",
   "f_favoriteFriends": "즐겨찾는 친구",
   "f_favoriteFriends_about": "즐겨찾는 친구는 홈에서 맨 앞에 오고, 직접 만든 라벨로 누가 누구인지 알 수 있어요.",
   "f_sharedCommunities": "공통 커뮤니티",

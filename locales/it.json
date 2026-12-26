@@ -656,6 +656,8 @@
   "f_lastOnline_o_background": "Controlla anche con Roblox chiuso. In tal caso Roblox potrebbe mostrarti online finché il browser è aperto.",
   "f_mutualFriends": "Amici comuni",
   "f_mutualFriends_about": "Gli amici che hai in comune con qualcuno e da quanto siete amici, sul suo profilo.",
+  "f_liveFriends": "Stato degli amici in diretta",
+  "f_liveFriends_about": "Chi è online o in gioco si aggiorna da solo in Inizio e nel tuo elenco amici, senza ricaricare la pagina.",
   "f_favoriteFriends": "Amici preferiti",
   "f_favoriteFriends_about": "I tuoi preferiti vengono per primi in Inizio, e le etichette con parole tue dicono chi è chi.",
   "f_sharedCommunities": "Community in comune",

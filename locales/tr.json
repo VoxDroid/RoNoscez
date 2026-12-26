@@ -636,6 +636,8 @@
   "f_lastOnline_o_background": "Roblox kapalıyken de bak. Bu durumda Roblox, tarayıcın açık olduğu sürece seni çevrimiçi gösterebilir.",
   "f_mutualFriends": "Ortak arkadaşlar",
   "f_mutualFriends_about": "Biriyle ortak arkadaşların ve ne zamandan beri arkadaş olduğunuz, onun profilinde.",
+  "f_liveFriends": "Canlı arkadaş durumu",
+  "f_liveFriends_about": "Kimin çevrimiçi olduğu veya oynadığı, Ana Sayfa'da ve arkadaş listende sayfa yeniden yüklenmeden kendiliğinden güncellenir.",
   "f_favoriteFriends": "Favori arkadaşlar",
   "f_favoriteFriends_about": "Favorilerin Ana Sayfa'da önce gelir; kendi sözlerinle yazdığın etiketler de kimin kim olduğunu söyler.",
   "f_sharedCommunities": "Ortak topluluklar",

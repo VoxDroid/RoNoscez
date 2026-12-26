@@ -12,7 +12,7 @@ flowchart LR
   subgraph content["content.js (isolated)"]
     router["router"] --> runtime["runtime"]
     settings["settings"] --> runtime
-    runtime --> features["69 features"]
+    runtime --> features["70 features"]
     features --> ui["ui kit"]
     features --> api["api"] --> http["http"]
     features --> watcher["watcher"]
@@ -21,7 +21,7 @@ flowchart LR
   end
   watcher <--> dom
   ui --> dom
-  features -- "join" --> bridge
+  features -- "join, where friends are" --> bridge
   http --> roblox[("*.roblox.com")]
   vault --> storage[("extension storage")]
   background["background.js<br/>timer, only if turned on"] --> storage
@@ -130,10 +130,14 @@ A server can only be joined through a function of the Roblox page. Content
 scripts cannot call that, so [`bridge.ts`](../src/bridge.ts) runs inside the page
 and passes a place and a server to Roblox's own launcher.
 
+It also tells Roblox's page where friends are now. Roblox draws its cards anew on an
+event that its live connection sends, and that does not always come. `bridge.ts` sends
+the same event, so the icons, names and menus stay Roblox's own.
+
 On the page of the avatar editor it also starts [`editor.ts`](../src/editor.ts),
 which lets Roblox's editor keep up to ten accessories and passes on what you
 press in the panel beside it. [Why that is worth an
-exception](decisions.md#5-not-replacing-functions-of-the-page). Both talk to the
+exception](decisions.md#5-not-replacing-functions-of-the-page). All of it talks to the
 rest of RoNoscez through events of the document, and check whatever arrives there.
 
 Styles depend on marks on `<html>`, such as `data-rn-motion`. Roblox sometimes builds

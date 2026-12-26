@@ -1,6 +1,6 @@
 # Features
 
-RoNoscez has 69 features. Each one has its own switch, and a change works at
+RoNoscez has 70 features. Each one has its own switch, and a change works at
 once in every open Roblox tab. Three things that change how the site looks,
 the friends list check and prices in real money are off until you turn them on.
 
@@ -60,6 +60,7 @@ RoNoscez does not show the country of a server.
 | **Peek at people**        | Point at somebody's name or picture to see when they joined, how many friends and followers they have, and how many friends you share. It opens at once with what is known, and the rest fills in. For friends on Home it is part of the menu that Roblox opens there, together with its own buttons to chat, join or open the profile. |
 | **Friend requests**       | How old an account is and how many friends you share, on every request. Accounts younger than 30 days stand out. A filter leaves out new accounts, or everybody without mutual friends. Needs an account.                                                                                                                               |
 | **Last online**           | When each friend was last online, and in what: on Home, in your friends list, on their profile and when you point at them. [How it knows](#last-online). Needs an account.                                                                                                                                                              |
+| **Live friends**          | Who is online, playing or in Studio changes by itself on Home and in your friends list, every 30 seconds while you look and when you come back to the tab. Roblox often shows it only after loading the page again. The icons, the names of experiences and the menus to join are Roblox's own. Needs an account.                       |
 | **Private notes**         | A note on a person, an experience or a community, up to 2,000 characters. It is saved while you type and [stays in your browser](../PRIVACY.md#what-roblox-could-see).                                                                                                                                                                  |
 | **Friend changes** (off)  | Remembers your friends list and shows on your own Friends page who joined or left it. It looks when you open Home (at most every 30 minutes) or that page. Needs an account. Each change comes with a picture.                                                                                                                          |
 

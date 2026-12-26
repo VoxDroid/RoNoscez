@@ -17,6 +17,8 @@ follow [Semantic Versioning](https://semver.org).
   Turkish, Ukrainian and Vietnamese.
 - **Favorite friends** come first on Home, also those that Roblox leaves out there, and
   labels in your own words say who is who.
+- **Live friends.** Who is online or playing changes by itself on Home and in your friends
+  list, in Roblox's own icons and menus, without loading the page again.
 - **Price watch.** Follow the price of an item. The Marketplace lists what you follow, and
   Home says when one got cheaper, dearer, went off sale or came back.
 - **Compare badges** with a friend: who has which, since when, and what only they have.

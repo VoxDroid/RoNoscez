@@ -636,6 +636,8 @@
   "f_lastOnline_o_background": "Tarkista myös, kun Roblox on kiinni. Roblox saattaa silloin näyttää sinut paikalla olevana niin kauan kuin selaimesi on auki.",
   "f_mutualFriends": "Yhteiset kaverit",
   "f_mutualFriends_about": "Yhteiset kaverinne ja se, mistä lähtien olette kavereita, pelaajan profiilissa.",
+  "f_liveFriends": "Kaverien reaaliaikainen tila",
+  "f_liveFriends_about": "Tieto siitä, kuka on paikalla tai pelaamassa, päivittyy itsestään etusivulla ja kaverilistassasi, eikä sivua tarvitse ladata uudelleen.",
   "f_favoriteFriends": "Suosikkikaverit",
   "f_favoriteFriends_about": "Suosikkisi näkyvät etusivulla ensimmäisinä, ja omin sanoin tehdyt tunnisteet kertovat, kuka kukin on.",
   "f_sharedCommunities": "Yhteiset yhteisöt",

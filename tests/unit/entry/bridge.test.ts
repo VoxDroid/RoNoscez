@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Presence } from '../../../src/api/users.ts';
 import { join } from '../../../src/core/join.ts';
+import { tellRoblox } from '../../../src/core/presence.ts';
 
 const added: [string, EventListenerOrEventListenerObject][] = [];
 
@@ -31,8 +33,40 @@ function ask(detail: unknown): boolean {
 }
 
 describe('the bridge', () => {
-  it('listens for join requests only', () => {
-    expect(added.map(([type]) => type)).toEqual(['ronoscez:join']);
+  it('listens for two messages only', () => {
+    expect(added.map(([type]) => type)).toEqual(['ronoscez:join', 'ronoscez:presence']);
+  });
+
+  describe('where friends are', () => {
+    const heard: unknown[] = [];
+    const hear = (event: Event) => heard.push((event as CustomEvent<unknown>).detail);
+    beforeEach(() => {
+      heard.length = 0;
+      document.addEventListener('Roblox.Presence.Update', hear);
+      return () => document.removeEventListener('Roblox.Presence.Update', hear);
+    });
+
+    it('goes to the page the way in which Roblox says it', () => {
+      const ann: Presence = {
+        userId: 8,
+        userPresenceType: 2,
+        lastLocation: 'Tower',
+        placeId: 20,
+        rootPlaceId: 20,
+        gameId: 'x',
+        universeId: 200,
+      };
+      tellRoblox([ann]);
+      expect(heard).toEqual([[ann]]);
+    });
+
+    it.each(['no json', '{}', 'null', '[null]', '[{}]', '[{"userId":"8"}]', '[{"userId":8},{"userId":1.5}]'])(
+      'is turned away when it is %s',
+      (detail) => {
+        document.dispatchEvent(new CustomEvent('ronoscez:presence', { detail }));
+        expect(heard).toEqual([]);
+      },
+    );
   });
 
   it('hands a join to the launcher of Roblox', () => {
