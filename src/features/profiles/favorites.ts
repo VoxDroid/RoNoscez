@@ -5,8 +5,9 @@ import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import type { Circle, Folder, Vault } from '../../core/vault.ts';
 import { button } from '../../ui/controls.ts';
-import { editFolders, type FolderWords } from '../../ui/folders.ts';
+import { editFolders, type FolderWords, moveTo } from '../../ui/folders.ts';
 import { icon } from '../../ui/icons.ts';
+import { openMenu } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
 import { at, shelf } from '../../ui/shelf.ts';
 
@@ -66,7 +67,36 @@ export function editLabels(api: Api, mine: MyCircle, friends: readonly Person[],
 export function labelOf(labels: readonly Folder[], id: number): HTMLElement | null {
   const index = labels.findIndex((label) => label.ids.includes(id));
   const label = labels[index];
-  return label ? h('span', { class: 'rn-label', 'data-color': String(index % COLORS) }, label.name) : null;
+  // A long one is cut off.
+  return label ? h('span', { class: 'rn-label', 'data-color': String(index % COLORS), title: label.name }, label.name) : null;
+}
+
+/** The label of a friend on their profile. A press on it gives them another one. */
+function labelButton(mine: MyCircle, id: number, labels: readonly Folder[], signal: AbortSignal): HTMLElement {
+  const current = labels.find((label) => label.ids.includes(id))?.name ?? '';
+  const control = button({
+    label: t('labels'),
+    icon: 'folder',
+    size: 'small',
+    onClick: () =>
+      openMenu(
+        control,
+        [...labels.map(({ name }) => name), ''].map((name) => ({
+          label: name || t('noLabel'),
+          ...(name === current && { icon: 'check' as const }),
+          onSelect: () => void mine.update((circle) => ({ labels: moveTo(id, name)(circle.labels) })),
+        })),
+        signal,
+      ),
+  });
+  control.setAttribute('aria-haspopup', 'menu');
+  control.setAttribute('aria-expanded', 'false');
+  if (current) {
+    // Only the label is shown, so what the button is has to be said.
+    control.setAttribute('aria-label', `${t('labels')}: ${current}`);
+    fill(control, labelOf(labels, id));
+  }
+  return control;
 }
 
 const flipFavorite = (mine: MyCircle, id: number) =>
@@ -83,11 +113,14 @@ export function star(mine: MyCircle, id: number, name: string, signal: AbortSign
     const control = button({
       label: iconOnly ? t('favoriteOf', name) : t('favorite'),
       icon: on ? 'starred' : 'star',
-      kind: 'quiet',
+      // With its word it is a button like the ones beside it.
+      kind: iconOnly ? 'quiet' : 'standard',
       size: 'small',
       iconOnly,
       onClick: () => void flipFavorite(mine, id),
     });
+    // Pointing at a star is not pointing at a name, which streamer mode covers. Screen readers still get the name.
+    if (iconOnly) control.title = t('favorite');
     control.classList.add('rn-star');
     control.setAttribute('aria-pressed', String(on));
     fill(slot, control);
@@ -118,10 +151,16 @@ export const favoriteFriends: Run<'favoriteFriends'> = async ({ api, vault, page
     const header = await first('.user-profile-header');
     if (!(await api.users.isFriend(me, id, signal).catch(() => false))) return;
     const slot = h('span', { class: 'rn-slot' });
-    const draw = () => fill(slot, labelOf(labels, id));
+    const draw = () => {
+      const focused = slot.contains(document.activeElement);
+      // With no label made yet, there is nothing to choose.
+      fill(slot, labels.length > 0 && labelButton(mine, id as number, labels, signal));
+      if (focused) slot.querySelector('button')?.focus();
+    };
     drawings.add(draw);
     draw();
-    shelf(place, header, at('label', slot), at('favorite', star(mine, id, '', signal, false)));
+    // It is pressed like the star, so it stands with the buttons and not with the facts.
+    shelf(place, header, at('favorite', slot), at('favorite', star(mine, id, '', signal, false)));
     return;
   }
 
