@@ -1,5 +1,5 @@
 import { priceOf } from '../../api/items.ts';
-import { fill, h } from '../../core/dom.ts';
+import { fill, focusAfter, h } from '../../core/dom.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { promote } from '../../core/vault.ts';
@@ -52,7 +52,9 @@ export const recentItems: Run<'recentItems'> = async ({ api, vault, page, signal
       label: t('clear'),
       kind: 'quiet',
       size: 'small',
-      onClick: () => {
+      onClick: (event) => {
+        // The button goes with the row, so the keyboard goes on after it.
+        if (event.currentTarget === document.activeElement) focusAfter(root);
         remove();
         void vault.items.clear();
       },

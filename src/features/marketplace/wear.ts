@@ -76,6 +76,8 @@ export const wearMore: Run<'wearMore'> = async ({ api, signal, place, first }) =
   const known = new Map<number, Worn>();
   /** What was on when Roblox had last saved everything. */
   let settled: readonly Worn[] = [];
+  /** And what had been taken off by then. */
+  let settledOff: Worn[] = [];
   /** Whether something else happened since then than what was asked for here. */
   let unsure = false;
   /** Steps back and forth that wait for that. */
@@ -264,14 +266,19 @@ export const wearMore: Run<'wearMore'> = async ({ api, signal, place, first }) =
     if (unsure) {
       steps.restore();
       const change = difference(settled, shown);
-      // Roblox turned it down, so there is nothing to go back from.
-      if (change.length === 0) later = [];
+      // Roblox turned it down, so there is nothing to go back from, and nothing was taken off.
+      if (change.length === 0) {
+        later = [];
+        off = settledOff;
+        draw(shown);
+      }
       // From nothing on at all, with nothing done yet, Roblox was only late.
       else if (settled.length > 0 || steps.back || steps.forth) steps.add(change);
     }
     unsure = false;
     steps.keep();
     settled = shown;
+    settledOff = off;
     buttons();
     const by = later.shift();
     if (by) go(by);

@@ -68,7 +68,7 @@ export const profileFacts: Run<'profileFacts'> = async (context) => {
       fill(
         list,
         visible.length === 0
-          ? empty(t('nothingMatches'), 'search')
+          ? empty(t('nothingMatches'))
           : moreList(
               visible,
               (item) =>

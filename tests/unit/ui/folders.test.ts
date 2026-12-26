@@ -203,10 +203,11 @@ describe('the window for folders', () => {
       { id: 1, name: 'Rope' },
       { id: 2, name: 'Lamp', about: 'By the door' },
     ],
+    people = false,
   ) {
     let folders: Folder[] = [folder('Attic', [2])];
     editFolders({
-      words,
+      words: { ...words, people },
       all,
       picture: (id) => Object.assign(document.createElement('img'), { alt: `picture ${id}` }),
       now: () => folders,
@@ -303,6 +304,31 @@ describe('the window for folders', () => {
     expect(textOf($('dialog li.rn-row'))).toBe('Attic2 things');
     choose('Shelf of Rope', '');
     expect(folders()).toEqual([folder('Attic', [2])]);
+  });
+
+  it('says that one was removed, with a way back that lies in the same window', () => {
+    // Another window below this one, as the list of friends is below the labels.
+    page('<dialog class="rn" open></dialog>');
+    const folders = window();
+    byName('Remove the folder Attic').click();
+    expect(folders()).toEqual([]);
+    const note = $('.rn-toast');
+    expect(textOf($('span', note))).toBe('Removed Attic');
+    expect(note.parentElement).toBe($$('dialog.rn')[1]);
+    byName('Undo').click();
+    expect(folders()).toEqual([folder('Attic', [2])]);
+    expect($$('dialog li.rn-row')).toHaveLength(1);
+    expect(document.activeElement).toBe(byName('Shelf name'));
+  });
+
+  it.each([
+    ['covers', 'about people', true],
+    ['does not cover', 'about anything else', false],
+  ])('%s the name in that message when the folders are %s', (_, __, people) => {
+    window([], people);
+    byName('Remove the folder Attic').click();
+    // Streamer mode covers what has this class.
+    expect($('.rn-toast').classList.contains('rn-about-person')).toBe(people);
   });
 
   it('shows the picture of each, and something below the name only where there is something', () => {

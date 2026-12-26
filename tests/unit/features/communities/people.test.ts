@@ -65,7 +65,7 @@ describe('finding a member', () => {
     await vi.waitFor(() => expect(answer()).toBe('Ann@annNot in this community'));
     roblox.routes['users /v1/usernames/users'] = { data: [] };
     await type('bob');
-    await vi.waitFor(() => expect(answer()).toBe('Nobody has this username'));
+    await vi.waitFor(() => expect(answer()).toBe('Nobody has this username.'));
   });
 
   it('does not ask about names that cannot be, and stops when it is closed', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { $, $$, byName, page, run, textOf } from '../../../support/feature.ts';
+import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
 
 const row = (name: string) => `<div class="trade-row"><span class="text-lead">${name}</span><i>Jan 1</i></div>`;
 const visible = () => $$('.trade-row:not([data-rn-out])').map((item) => textOf($('.text-lead', item)));
@@ -36,6 +36,24 @@ describe('trade search', () => {
     page('<div class="trades-header"><h1>Trades</h1></div>');
     await open(row('Ann'));
     await vi.waitFor(() => expect($('.trades-header + .rn-trades-bar > .rn-trade-search')).toBeDefined());
+  });
+
+  it.each([
+    ['together', true],
+    ['after it', false],
+  ])('comes before All trades, also for the Tab key, when its list is there %s', async (_, ready) => {
+    signIn(7);
+    page('<div class="trades-header"><h1>Trades</h1></div>');
+    const list = `<div class="col"><div id="trade-row-scroll-container">${row('Ann')}</div></div>`;
+    if (ready) page(list);
+    await run('tradeSearch', 'https://www.roblox.com/trades', {}, {}, ['tradeList']);
+    await vi.waitFor(() => byName('All trades'));
+    if (!ready) page(list);
+    await vi.waitFor(() => expect($$('.rn-trades-bar > *')).toHaveLength(2));
+    expect([...$('.rn-trades-bar').children].map((child) => child.className)).toEqual([
+      expect.stringContaining('rn-trade-search'),
+      expect.stringContaining('rn-trades-all'),
+    ]);
   });
 
   it('is not there without trades, until there is one', async () => {

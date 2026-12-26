@@ -1,6 +1,6 @@
 import { type Item, isLimited, priceOf } from '../../api/items.ts';
 import { currentUser, type Owned } from '../../api/users.ts';
-import { fill, h, keepIn } from '../../core/dom.ts';
+import { fill, focusBefore, h, keepIn } from '../../core/dom.ts';
 import { day, full, moment } from '../../core/format.ts';
 import { ApiError, together } from '../../core/http.ts';
 import { t } from '../../core/i18n.ts';
@@ -19,6 +19,8 @@ const FOR_CREATORS = new Set([3, 10, 13, 24, 38, 40, 62]);
 /** How many times 100 things of one kind are read. */
 const PAGES = 20;
 const STEP = 48;
+/** As many prices as Roblox answers in one request. */
+const ASKED = 100;
 
 interface Thing extends Owned {
   href: string;
@@ -68,6 +70,8 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
   const itemOf = ({ type, assetId }: Thing) => items.get(`${type} ${assetId}`);
   /** Whether Roblox has been asked what everything costs, with or without an answer. */
   let priced = false;
+  /** Whether it refused some of it. What it told is kept. */
+  let unpriced = false;
   let open = false;
   let text = '';
   /** A group of kinds, and one of them, or empty texts for all. */
@@ -100,7 +104,8 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
   const groups = h('div', { class: 'rn-chips', role: 'group', 'aria-label': t('kind') });
   const kinds = h('div', { class: 'rn-chips rn-chips-more', role: 'group', 'aria-label': t('kind') });
   const list = h('div');
-  const view = h('div', { class: 'rn rn-inventory', hidden: true }, numbers, groups, kinds, status, list);
+  const problem = h('div');
+  const view = h('div', { class: 'rn rn-inventory', hidden: true }, numbers, groups, kinds, status, problem, list);
 
   /** Tiles that were made before, so that nothing blinks while more is coming in. Each copy of a thing has its own. */
   const tiles = new Map<Thing, { entry: HTMLElement; numbers: HTMLElement }>();
@@ -171,7 +176,7 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
   /** A number that needs the prices. When Roblox does not tell them, it is left out. */
   const priceFact = (label: string, value: () => string | Node): Fact | null => {
     if (!priced) return { label, value: h('span', { class: 'rn-wait' }) };
-    return items.size > 0 ? { label, value: complete ? value() : h('span', {}, value(), '+') } : null;
+    return items.size > 0 ? { label, value: complete && !unpriced ? value() : h('span', {}, value(), '+') } : null;
   };
 
   const draw = () => {
@@ -216,9 +221,11 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
     );
     status.textContent = t('foundOf', full(shown.length), `${full(things.length)}${complete ? '' : '+'}`);
     keepIn(rows, shown.slice(0, limit).map(tile));
-    // Without the prices it is not known yet what is on sale.
-    const nothing = !priced && state !== 'any' ? skeleton(6, 'tile') : empty(t('nothingMatches'));
-    keepIn(list, [shown.length > 0 ? rows : nothing, ...(shown.length > limit ? [more] : [])]);
+    // Without the prices it is not known what is on sale: not yet, or not at all, as the message above says then.
+    const unknown = state !== 'any' && (!priced || unpriced);
+    const nothing = !unknown ? empty(t('nothingMatches')) : priced ? null : skeleton(6, 'tile');
+    const first = shown.length > 0 ? rows : nothing;
+    keepIn(list, [...(first ? [first] : []), ...(shown.length > limit ? [more] : [])]);
   };
   const change = (next: () => void) => {
     next();
@@ -226,6 +233,33 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
     limit = STEP;
     draw();
     void read();
+  };
+
+  /** Asks what things cost, as many at a time as Roblox answers for, and shows what each answer brought. */
+  const readPrices = async () => {
+    priced = unpriced = false;
+    fill(problem);
+    draw();
+    const missing = things.filter((thing) => !itemOf(thing));
+    const wanted = [...new Map(missing.map(({ assetId, type }) => [`${type} ${assetId}`, { id: assetId, type }])).values()];
+    try {
+      for (let from = 0; from < wanted.length; from += ASKED) {
+        const found = await api.items.many(wanted.slice(from, from + ASKED), signal);
+        for (const item of found) items.set(`${item.itemType} ${item.id}`, item);
+        draw();
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      unpriced = true;
+      const retry = () => {
+        // The button goes away, and the keyboard stays where it was.
+        if (problem.contains(document.activeElement)) focusBefore(problem);
+        void readPrices();
+      };
+      fill(problem, failure(error, retry));
+    }
+    priced = true;
+    draw();
   };
 
   /** Reads everything once, a kind at a time, and shows what is there so far. */
@@ -260,11 +294,7 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
           return;
         }
         // Prices make it better, but are not worth failing for.
-        const wanted = [...new Map(things.map(({ assetId, type }) => [`${type} ${assetId}`, { id: assetId, type }])).values()];
-        const found = await api.items.many(wanted, signal).catch(() => []);
-        for (const item of found) items.set(`${item.itemType} ${item.id}`, item);
-        priced = true;
-        draw();
+        await readPrices();
       } catch (error) {
         if (signal.aborted) return;
         // What was there so far goes, so that the next try does not count it again.
@@ -286,6 +316,12 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
     size: 'small',
     onClick: () => {
       open = !open;
+      // Left in the bar, what was looked for would seem to be a filter of Roblox's list, which it is not.
+      if (!open) {
+        text = group = kind = searched.value = '';
+        state = states.value = 'any';
+        limit = STEP;
+      }
       draw();
       if (open) void read();
     },
@@ -295,19 +331,23 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
   const near = () => {
     if (!failed) void read();
   };
+  const search = searchBox(t('inventorySearch'), (value) => change(() => (text = value.toLowerCase())));
+  const searched = search.querySelector('input') as HTMLInputElement;
+  const filter = select(
+    t('state'),
+    (['any', 'sale', 'off', 'limited'] as const).map((value) => ({ value, label: t(`state_${value}`) })),
+    state,
+    (value) => change(() => (state = value)),
+  );
+  const states = filter.querySelector('select') as HTMLSelectElement;
   const bar = h(
     'div',
     { class: 'rn rn-inventory-bar', onPointerenter: near, onFocusin: near },
     h(
       'div',
       { class: 'rn-toolbar' },
-      searchBox(t('inventorySearch'), (value) => change(() => (text = value.toLowerCase()))),
-      select(
-        t('state'),
-        (['any', 'sale', 'off', 'limited'] as const).map((value) => ({ value, label: t(`state_${value}`) })),
-        state,
-        (value) => change(() => (state = value)),
-      ),
+      search,
+      filter,
       select(
         t('sort'),
         (['newest', 'oldest', 'name', 'dearest'] as const).map((value) => ({ value, label: t(`sort_${value}`) })),

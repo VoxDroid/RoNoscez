@@ -95,13 +95,14 @@ describe('all trades', () => {
     expect(names()).toEqual(['Ann', 'Bob']);
     expect(note()).toBe('2 of 2+');
     const [first, second] = $$('dialog article');
-    expect($$('.rn-sides h3', first).map(textOf)).toEqual(['You gave', 'You got']);
+    // Words that also fit an offer that nobody has taken.
+    expect($$('.rn-sides h3', first).map(textOf)).toEqual(['Your side', 'Their side']);
     expect(listed(0, first as Element)).toEqual([['/catalog/100/item', 'Red Hat', 'Robux 100']]);
     expect(listed(1, first as Element)).toEqual([['/bundles/150/item', 'Crown', 'Robux 150']]);
     expect(textOf($$('.rn-sides > div', first)[1])).toContain('+ 101 Robux');
     // Shut until asked for, with a word for those who do not see the pictures.
     expect($<HTMLDetailsElement>('details', first).open).toBe(false);
-    expect(textOf($('summary', first))).toBe('+ 101 RobuxWhat was traded');
+    expect(textOf($('summary', first))).toBe('+ 101 RobuxItems in this trade');
     expect(textOf($('.rn-row-side small', first))).toBe('100 for 220 today');
     expect([...listed(0, second as Element), ...listed(1, second as Element)].map(([, name]) => name)).toEqual([
       'Sword',

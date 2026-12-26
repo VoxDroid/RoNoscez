@@ -256,5 +256,5 @@ export const tradeList: Run<'tradeList'> = async ({ api, signal, place, first })
     void read(false);
   };
   const start = button({ label: t('tradeList'), icon: 'search', size: 'small', onClick: open });
-  tradeBar(place, heading, h('div', { class: 'rn rn-pills rn-trades-all' }, start));
+  tradeBar(place, heading, h('div', { class: 'rn rn-pills rn-trades-all' }, start), 'append');
 };

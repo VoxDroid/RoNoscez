@@ -100,6 +100,22 @@ describe('what an amount of Robux is in money', () => {
     expect(worth(1000)).toBe('€5.00');
   });
 
+  it.each([
+    ['the chosen currency', '9.99', 'USD', PESOS, '$9.99'],
+    ['the chosen one without a price of Roblox', ' 1500 ', 'JPY', null, '¥1,500'],
+    ['the one of Roblox when none is chosen', '9.99', 'auto', PESOS, '₱9.99'],
+    ['no currency when none is known', '9.99', 'auto', null, '9.99'],
+  ])('writes a bare number that somebody wrote down in %s', (_, own, currency, price, text) => {
+    setWorth(worthOf(own, currency, price));
+    expect(worth(1000)).toBe(text);
+    expect(whyWorth()).toBe('At the price you set in the settings of RoNoscez');
+  });
+
+  it('writes a bare number with a currency like the other amounts of one', () => {
+    setWorth(worthOf('1000', 'USD', null));
+    expect([worth(-95), worth(2_000_000, true)]).toEqual(['-$95.00', '$2M']);
+  });
+
   it('counts by the pack that there is', () => {
     setWorth(worthOf('', 'auto', { code: 'USD', robux: 500, amount: 4.99 }));
     expect([worth(1000), whyWorth()]).toEqual(['$9.98', 'Roblox asks $4.99 for 500 Robux']);

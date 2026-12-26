@@ -135,7 +135,7 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
   const inSpan = () => everything().filter((thing) => NAMING.month(thing).startsWith(span));
 
   const summary = h('div', { class: 'rn-blocks' });
-  const chosen = h('p', { class: 'rn-note', role: 'status' });
+  const chosen = h('p', { class: 'rn-note rn-private', role: 'status' });
   const rows = h('div');
   const visible = () =>
     inSpan().filter(
@@ -270,7 +270,8 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
             bar(
               part,
               share,
-              { class: 'rn-share', title: plural('purchases', share.count) },
+              // A long name is cut short in the bar.
+              { class: 'rn-share', title: `${share.name}\n${plural('purchases', share.count)}` },
               part === 'where' &&
                 (share.universe > 0
                   ? picture(api.thumbnails.get('GameIcon', share.universe))
@@ -493,6 +494,8 @@ export const spending: Run<'spending'> = async ({ api, vault, signal, place, fir
       }
     } catch (error) {
       if (signal.aborted) return;
+      // Nothing is on its way any more.
+      body.querySelector(':scope > .rn-skeleton')?.remove();
       control(t('continue'), () => void read());
       if (error instanceof ApiError) body.prepend(failure(error));
       return;

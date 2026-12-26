@@ -151,6 +151,86 @@ describe('the owners of a limited item', () => {
     expect($$('.rn-item-owners [role=alert]')).toHaveLength(0);
   });
 
+  describe('for the keyboard', () => {
+    const press = (name: string) => {
+      byName(name).focus();
+      byName(name).click();
+    };
+    const start = async (routes: Record<string, unknown> = {}) => {
+      signIn();
+      page(PAGE);
+      await run('itemOwners', WHERE, { ...ROUTES, ...routes });
+      await vi.waitFor(() => byName(LOOK));
+      press(LOOK);
+    };
+    const links = () => $$('.rn-item-owners article a');
+    const pages = (answers: Record<string, object>) => ({
+      [OWNERS]: ({ url }: Call) => answers[url.searchParams.get('cursor') ?? 'first'],
+    });
+
+    it('goes on at the sort box after the first press, and at the first new owner after Read more', async () => {
+      await start();
+      expect(document.activeElement).toBe(byName('Sort'));
+      await vi.waitFor(() => expect(links()).toHaveLength(3));
+      expect(document.activeElement).toBe(byName('Sort'));
+      press('Read more');
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      await vi.waitFor(() => expect(links()).toHaveLength(4));
+      await vi.waitFor(() => expect(document.activeElement).toBe(links()[3]));
+      // The answer can be late: somebody who has scrolled on is not pulled back.
+      expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+      focus.mockRestore();
+    });
+
+    it('stays on Read more when nobody new shows it, and goes to the sort box at the end', async () => {
+      await start(
+        pages({
+          first: { data: [copy(1, 1)], nextPageCursor: 'p2' },
+          p2: { data: [copy(2, null)], nextPageCursor: 'p3' },
+          p3: { data: [copy(3, null)], nextPageCursor: null },
+        }),
+      );
+      await vi.waitFor(() => expect(links()).toHaveLength(1));
+      press('Read more');
+      await vi.waitFor(() => expect(note()).toContain('1 of 2'));
+      expect(document.activeElement).toBe(byName('Read more'));
+      byName('Read more').click();
+      await vi.waitFor(() => expect(note()).toContain('2 of 3'));
+      expect(document.activeElement).toBe(byName('Sort'));
+    });
+
+    it('goes to Try again after a failure, and on to the owners from there', async () => {
+      let broken = false;
+      await start({ [OWNERS]: (call: Call) => (broken ? status(500) : owners(call)) });
+      await vi.waitFor(() => expect(links()).toHaveLength(3));
+      broken = true;
+      press('Read more');
+      await vi.waitFor(() => expect(document.activeElement).toBe(byName('Try again')));
+      broken = false;
+      press('Try again');
+      await vi.waitFor(() => expect(document.activeElement).toBe(links()[3]));
+    });
+
+    it('stays on Read more after a failure that trying again cannot help', async () => {
+      let broken = false;
+      await start({ [OWNERS]: (call: Call) => (broken ? status(403) : owners(call)) });
+      await vi.waitFor(() => expect(links()).toHaveLength(3));
+      broken = true;
+      press('Read more');
+      await vi.waitFor(() => expect($$('.rn-item-owners [role=alert]')).toHaveLength(1));
+      expect(document.activeElement).toBe(byName('Read more'));
+    });
+
+    it('is left alone when it went somewhere else in the meantime', async () => {
+      await start();
+      await vi.waitFor(() => expect(links()).toHaveLength(3));
+      press('Read more');
+      byName('Sort').focus();
+      await vi.waitFor(() => expect(links()).toHaveLength(4));
+      expect(document.activeElement).toBe(byName('Sort'));
+    });
+  });
+
   it.each([
     ['an item that is not limited', WHERE, { [DETAILS]: limited() }, true],
     ['a limited item of another creator, which Roblox keeps to itself', WHERE, { [DETAILS]: limited('Collectible') }, true],

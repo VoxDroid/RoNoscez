@@ -450,6 +450,20 @@ describe('the panel beside the avatar', () => {
       expect(on()).toEqual([2, 4]);
     });
 
+    it('lists nothing as taken off that Roblox refused to put on', async () => {
+      await start();
+      press('Take off Thing 3');
+      obey();
+      await saved();
+      // A card of Roblox: a shirt takes the place of the one that is on, and then the save fails.
+      await change([...WORN.filter(({ id }) => id !== 1 && id !== 3), thing(20, 11)]);
+      expect(off()).toEqual([1, 3]);
+      await change(WORN.filter(({ id }) => id !== 3));
+      await saved();
+      expect(off()).toEqual([3]);
+      expect(rest()).toEqual([1, 6, 7]);
+    });
+
     it('never leads back to nothing when Roblox was only late', async () => {
       if (editor) editor.worn = [];
       await start();

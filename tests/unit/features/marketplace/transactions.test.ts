@@ -160,7 +160,7 @@ describe('all transactions', () => {
     expect(pressed()).toEqual(['Sales']);
     await vi.waitFor(() => expect(names()).toEqual(['Tower', 'Unknown', 'Seller']));
     chip('Community payouts');
-    await vi.waitFor(() => expect(textOf($(`${VIEW} .rn-empty`))).toBe('Nothing of this kind'));
+    await vi.waitFor(() => expect(textOf($(`${VIEW} .rn-empty`))).toBe('Nothing of this kind.'));
     expect([sums(), months()]).toEqual([[], []]);
     const calls = roblox.calls.length;
     chip('Sales');

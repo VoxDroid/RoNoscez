@@ -1,7 +1,7 @@
 import { PACKS, priceOfPacks } from '../../api/money.ts';
 import { h } from '../../core/dom.ts';
 import type { Run } from '../../core/runtime.ts';
-import { type Price, readRate, setWorth, whyWorth, worth, worthOf } from '../../core/worth.ts';
+import { isBare, isCurrency, type Price, readRate, setWorth, whyWorth, worth, worthOf } from '../../core/worth.ts';
 import { rewriteRobux } from '../../ui/robux.ts';
 import { isExact } from './balance.ts';
 
@@ -54,8 +54,11 @@ export const realMoney: Run<'realMoney'> = async ({ api, vault, options, signal,
   // On the page that sells Robux, it is there already.
   each(`[${PACKS}]`, (page) => learn(priceOfPacks(page.getAttribute(PACKS) as string)));
   const now = Date.now();
+  // What somebody wrote down is enough, unless it is a bare number that waits for the currency of Roblox.
+  const own = readRate(options.rate);
+  const enough = own !== null && (!isBare(own) || isCurrency(options.currency));
   // In a private window it would have to be asked on every page.
-  if (readRate(options.rate) || vault.price.frozen || Math.abs(now - at) < DAY) return;
+  if (enough || vault.price.frozen || Math.abs(now - at) < DAY) return;
   // Written down before asking, so that other tabs do not ask too, and after a failure it takes an hour.
   await vault.price.set({ at: now - DAY + HOUR, price: known });
   learn(await api.money.price(signal).catch(() => null));

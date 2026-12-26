@@ -10,7 +10,12 @@ const DAY = 86_400_000;
 const NOW = Date.parse('2026-01-10T12:00:00Z');
 const ASSET = 'https://www.roblox.com/catalog/100/Fine-Hat';
 const HISTORY = 'apis /marketplace-sales/v1/item/*/resale-data';
-const PAGE = '<div id="asset-resale-data-container"></div><div id="item-list-container-recommendations"></div>';
+/** The box of Roblox as it is: its chart, your copies and the resellers, and tabs for them in narrow windows. */
+const PAGE = `<div id="asset-resale-data-container"><ul class="nav-tabs"></ul><div class="tab-content">
+  <div id="price-chart" class="tab-pane">Price Chart</div>
+  <div id="item-details-limited-inventory-container" class="tab-pane active">Your Inventory</div>
+  <div id="resellers" class="tab-pane"><button type="button">Buy</button></div>
+</div></div><div id="item-list-container-recommendations"></div>`;
 
 const daysAgo = (days: number) => new Date(NOW - days * DAY).toISOString();
 const point = (days: number, value: number) => ({ date: daysAgo(days), value });
@@ -130,14 +135,26 @@ describe('deal', () => {
 });
 
 describe('price history', () => {
-  it('adds a chart under the place of the price chart of Roblox and hides that one', async () => {
+  it('adds its chart above the box of Roblox, so that the resellers in it stay right below', async () => {
     const { roblox, errors } = await show();
     const root = $('.rn-item-history');
-    expect($('#asset-resale-data-container').nextElementSibling).toBe(root);
+    expect($('#asset-resale-data-container').previousElementSibling).toBe(root.parentElement);
+    expect(root.parentElement?.classList.contains('rn-item-panels')).toBe(true);
     expect(root.classList.contains('rn-instead')).toBe(true);
+    expect($$('#price-chart, #resellers button')).toHaveLength(2);
     expect(textOf($('h2', root))).toBe('Price history');
     expect(roblox.to(HISTORY)[0]?.url.pathname).toBe('/marketplace-sales/v1/item/abc-123/resale-data');
     expect(errors).toEqual([]);
+  });
+
+  it('shares the column of the other parts, as the last one in it', async () => {
+    page(PAGE);
+    await run('itemHistory', ASSET, routes(), {}, ['itemFacts']);
+    await loaded();
+    await vi.waitFor(() => expect($$('.rn-item-facts')).toHaveLength(1));
+    expect($$('.rn-item-panels')).toHaveLength(1);
+    expect($('.rn-item-history').parentElement).toBe($('.rn-item-facts').parentElement);
+    expect([$('.rn-item-facts').style.order, $('.rn-item-history').style.order]).toEqual(['1', '4']);
   });
 
   it('starts with 90 days', async () => {

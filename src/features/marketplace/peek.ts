@@ -1,5 +1,5 @@
 import type { Item, ItemType, Market } from '../../api/items.ts';
-import { fullPriceOf, isLimited, lastOnSale, lastPrice, type Point, priceOf, saleEnd } from '../../api/items.ts';
+import { isLimited, lastOnSale, lastPrice, type Point, priceOf, saleEnd } from '../../api/items.ts';
 import { h } from '../../core/dom.ts';
 import { ago, day, full, percent, short, wholeDay } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
@@ -7,7 +7,6 @@ import type { Run } from '../../core/runtime.ts';
 import { type Fact, facts } from '../../ui/layout.ts';
 import { peek } from '../../ui/peek.ts';
 import { robux } from '../../ui/robux.ts';
-import { deal } from './history.ts';
 
 export interface ItemLink {
   link: HTMLAnchorElement;
@@ -67,15 +66,9 @@ export function saleFacts(item: Item, market: Market | null, onPage = false, dat
   ];
 }
 
-/** How the cheapest copy compares with what was paid of late. */
-export function averageFact(item: Item, average: number): Fact | null {
-  if (average <= 0) return null;
-  const difference = deal(fullPriceOf(item), average);
-  return {
-    label: t('averagePrice'),
-    value: robux(Math.round(average)),
-    hint: difference === null ? undefined : t(difference < 0 ? 'dealBelow' : 'dealAbove', percent(Math.abs(difference))),
-  };
+/** What was paid of late. How today compares is for Price history, which compares with the chosen period. */
+export function averageFact(average: number): Fact | null {
+  return average > 0 ? { label: t('averagePrice'), value: robux(Math.round(average)) } : null;
 }
 
 /** The last day on which somebody sold one, and for how much. The days are in order. Zero is how free ones were given out. */
@@ -122,7 +115,7 @@ export const itemPeek: Run<'itemPeek'> = ({ api, signal }) =>
             item.description && h('p', { class: 'rn-peek-about' }, item.description),
             facts(
               priceFact(item),
-              averageFact(item, average),
+              averageFact(average),
               lastSoldFact(prices),
               { label: t('favorites'), value: short(item.favoriteCount) },
               item.itemCreatedUtc === null ? null : { label: t('created'), value: ago(item.itemCreatedUtc) },

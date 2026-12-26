@@ -14,7 +14,7 @@ import { averageFact, lastSoldFact, saleFacts } from './peek.ts';
 
 export type ItemPage = Extract<Page, { kind: 'item' }>;
 
-/** Where Roblox puts its own price chart. It is there, but empty, for items without one. */
+/** The box of Roblox with its price chart, your copies and the resellers. It is there, but empty, for items without them. */
 export const ITEM_ANCHOR = '#asset-resale-data-container';
 
 /** Where Roblox writes the price, or that there is none. */
@@ -70,7 +70,7 @@ export const itemFacts: Run<'itemFacts'> = async ({ api, page, signal, place, fi
               ? { label: t('originalPrice'), value: robux(item.price) }
               : null,
             price === null || said ? null : { label: t('lastPrice'), value: price },
-            averageFact(item, average),
+            averageFact(average),
             lastSoldFact(prices),
             ...saleFacts(item, market, true, said),
             since === null ? null : { label: t('yoursSince'), value: ago(since), hint: moment(since) },

@@ -203,6 +203,15 @@ describe('at the price of Roblox', () => {
     expect(worths()).toEqual(['≈ $10.00']);
   });
 
+  it.each([
+    ['a chosen currency needs nothing from Roblox', { rate: '10', currency: 'USD' }, 0, '≈ $10.00'],
+    ['without one the currency of Roblox is asked for', { rate: '10' }, 1, '≈ ₱10.00'],
+  ])('writes a bare number in money: %s', async (_, options, times, text) => {
+    const { asked } = await look(answer, price('1,000'), options);
+    await vi.waitFor(() => expect(worths()).toEqual([text]));
+    expect(asked()).toBe(times);
+  });
+
   it('is read from the page that sells Robux when that is open', async () => {
     await chrome.storage.local.set({ price: { at: Date.now(), price: PESOS } });
     const { asked } = await look(answer, holder('700') + price('1,000'));

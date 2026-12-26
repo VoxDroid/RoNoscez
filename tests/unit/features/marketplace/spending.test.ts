@@ -205,9 +205,10 @@ describe('spending', () => {
       ['Most expensive', 'Robux 600'],
     ]);
     expect(bars('Where it went')).toEqual([
-      ['Marketplace', 'Robux 600', '60%', '1 purchase'],
-      ['Castle', 'Robux 300', '30%', '1 purchase'],
-      ['Tower', 'Robux 100', '10%', '1 purchase'],
+      // The hint has the name too, which the bar may cut short.
+      ['Marketplace', 'Robux 600', '60%', 'Marketplace\n1 purchase'],
+      ['Castle', 'Robux 300', '30%', 'Castle\n1 purchase'],
+      ['Tower', 'Robux 100', '10%', 'Tower\n1 purchase'],
     ]);
     expect(labels()).toEqual(['2023', '2024', '2025']);
     expect(columns().map((each) => [each.title, each.style.getPropertyValue('--rn-share'), each.disabled])).toEqual([
@@ -217,7 +218,7 @@ describe('spending', () => {
     ]);
     const meter = $('.rn-spending meter');
     expect([meter.getAttribute('min'), meter.getAttribute('max'), meter.getAttribute('value')]).toEqual(['0', '600', '600']);
-    expect(bars('By kind')).toEqual([['Item', 'Robux 1,000', '100%', '3 purchases']]);
+    expect(bars('By kind')).toEqual([['Item', 'Robux 1,000', '100%', 'Item\n3 purchases']]);
     expect(biggest()).toEqual(['Robux 600', 'Robux 300', 'Robux 100']);
     // An experience has its icon, what was bought elsewhere a sign.
     expect($$('.rn-share .rn-stand-in', block('Where it went'))).toHaveLength(1);
@@ -367,14 +368,23 @@ describe('spending', () => {
   it('can be paused before anything has arrived', async () => {
     let late: (value: unknown) => void = () => undefined;
     await addUp(paged({ '': new Promise((resolve) => (late = resolve)) }));
+    expect($$('.rn-spending .rn-skeleton')).toHaveLength(1);
     byName('Pause').click();
     await vi.waitFor(() => expect(control()).toEqual(['Continue']));
+    expect($$('.rn-spending .rn-skeleton')).toHaveLength(0);
     late(answer([sent(5, '2025-06-01T12:00:00Z')]));
     await pause(10);
     expect(facts()).toEqual([]);
     byName('Continue').click();
     await done();
     expect(inAll()[1]).toContain('1 purchase');
+  });
+
+  it('leaves no loading bars below the message after a failure', async () => {
+    await addUp(paged({ '': status(500) }));
+    await vi.waitFor(() => expect(alerts()).toEqual(['Something went wrong. Try again in a moment.']));
+    expect($$('.rn-spending .rn-skeleton')).toHaveLength(0);
+    expect(control()).toEqual(['Continue']);
   });
 
   it('counts one purchase in the singular', async () => {

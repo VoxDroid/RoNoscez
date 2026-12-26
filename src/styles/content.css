@@ -342,17 +342,22 @@
 .rn-item-panels {
   display: flex;
   flex-direction: column;
+  gap: 24px;
   margin: 24px 0;
 }
 
+.rn-item-panels:empty {
+  display: none;
+}
+
+/* Their order comes from the column, so the room between them does too. */
 .rn-item-panels > .rn-panel {
-  margin: 0 0 24px;
+  margin: 0;
 }
 
 @media (width < 1000px) {
   .rn-item-panels,
-  .rn.rn-item-history,
-  .rn-item-panels ~ .rn.rn-recent-items {
+  #item-list-container-recommendations ~ .rn.rn-recent-items {
     margin-inline: 9px;
   }
 
@@ -364,10 +369,6 @@
 /* Some of these numbers are long, and all of one has to be there to be copied by eye. */
 .rn .rn-number {
   grid-column: span 2;
-}
-
-.rn-item-panels > .rn-panel:last-child {
-  margin-bottom: 0;
 }
 
 /* Who owns it: one line until somebody asks. */
@@ -428,16 +429,11 @@
 
 .rn-trades-bar > .rn-trade-search {
   flex: 1 1 140px;
-  order: -1;
   min-width: 0;
 }
 
 .rn.rn-trades-bar > .rn-trade-search {
   padding: 0;
-}
-
-.rn.rn-trades-bar .rn-button {
-  height: 36px;
 }
 
 .rn .rn-trade-search .rn-note {
@@ -533,6 +529,8 @@
 
 .rn .rn-tile-name {
   unicode-bidi: plaintext;
+  /* On the side of its picture, whichever way its letters run. */
+  text-align: inherit;
   overflow: hidden;
   color: var(--rn-text);
   font-weight: 600;
@@ -877,6 +875,11 @@
 
 .rn-dialog[open] {
   display: flex;
+}
+
+/* A message in a small window would lie over what is typed next. */
+.rn-dialog:has(> .rn-toast) {
+  padding-bottom: 64px;
 }
 
 :is(.rn-dialog, .rn-palette)[open]::backdrop {
@@ -1396,7 +1399,14 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn .rn-chart-dates {
   display: flex;
   justify-content: space-between;
+  /* The line above runs from left to right in every language. */
+  direction: ltr;
   padding-top: 4px;
+}
+
+/* Each date is still written the way of its own letters. */
+.rn .rn-chart-dates > * {
+  unicode-bidi: plaintext;
 }
 
 /* In a narrow window the first and the last date are enough. */
@@ -2038,7 +2048,10 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn-instead ~ .game-badges-list,
 #game-instances:has(> .rn-servers.rn-instead) :is(#rbx-public-running-games, .rn-other-servers),
 #game-instances:has(> .rn-servers.rn-instead) > .section-content-off,
-#asset-resale-data-container:has(~ .rn-instead) {
+/* Only the chart of Roblox: your copies and the resellers stay. Behind a tab, as in narrow windows, it stays as well. */
+  .rn-item-panels:has(> .rn-instead)
+  ~ #asset-resale-data-container
+  #price-chart:not(.active) {
   display: none !important;
 }
 
@@ -2282,9 +2295,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     table.summary .amount-display,
     .rn-balance-after,
     .rn-private,
-    .rn-spending,
+    /* Only once something was read: what stands there before that is nobody's. */
+    .rn-spending:has(.rn-sum),
+    .rn-year:not(:hover, :focus-visible) > small,
     #nav-robux-balance,
-    .balance-label
+    /* The amount, and not the button of Roblox next to it. */
+    .balance-label:not(:has(> a)),
+    .balance-label > :not(a)
   ):not(:hover, :focus-visible, :has(:focus-visible)),
 [data-rn-streamer~="names"]
   :is(
@@ -2294,7 +2311,8 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     #profile-header-title-container-name,
     .stylistic-alts-username,
     .transactions-title-with-input > a,
-    [data-testid="friends-carousel-tile-labels"],
+    /* Not the words below the plus for adding friends. */
+    [data-testid="friends-carousel-tile-labels"]:not(.add-friends-icon-container ~ *),
     .friend-presence-info,
     .avatar-card-caption,
     #settings-container .setting-section > div:not(.container-header),
@@ -2312,9 +2330,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .rn-other-name,
     .rn-label,
     .rn-about-person > span,
-    .rn-palette [role="option"][href*="/users/"],
+    /* A person has a picture, and your own pages have a sign. */
+    .rn-palette [role="option"][href*="/users/"]:has(.rn-picture),
     .rn-people :is(.rn-row-text, .rn-select),
-    .rn-badges .rn-compare,
+    /* The button has a name in it only while somebody is compared. */
+    .rn-badges:has(.rn-other-name) .rn-compare,
     .rn-badges .rn-select:has([value="theirs"]),
     .rn-notes.rn-open:not(:focus-within),
     .rn-friends-playing .rn-faces > span:last-child,
@@ -2372,7 +2392,6 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn-finder .rn-search {
   flex: 1 1 220px;
   max-width: 320px;
-  height: 32px;
   border-radius: 16px;
 }
 
@@ -2896,9 +2915,6 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 .rn .rn-month > header {
-  position: sticky;
-  top: 40px;
-  z-index: 1;
   gap: 8px;
   margin-top: 16px;
   padding: 8px;
@@ -2908,9 +2924,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn .rn-month > header > h3 {
   margin: 0;
   font-size: 14px;
+  white-space: nowrap;
 }
 
+/* Where the money next to a sum does not fit, it goes below it, and both still end where all sums end. */
 .rn .rn-month > header > :last-child {
+  justify-content: end;
+  text-align: end;
   margin-inline-start: auto;
   color: var(--rn-text);
   font-weight: 600;
@@ -3225,9 +3245,8 @@ html:not([data-rn-inventory])
   gap: 8px;
 }
 
-.rn .rn-message-search .rn-search {
+.rn-message-search .rn-search {
   flex: 0 1 220px;
-  height: 32px;
 }
 
 [data-rn-unseen] {
@@ -3567,6 +3586,30 @@ html:not([data-rn-inventory])
   display: inline;
 }
 
+/* Next to Roblox's price it goes the way of Roblox's page, also when our language runs the other way. */
+[data-rn-dir] .rn-worth.rn {
+  direction: inherit;
+}
+
+/* Roblox writes some prices twice and shows one of them. */
+[style*="display: none"] + .rn-worth.rn {
+  display: none;
+}
+
+/* The price line of a card is cut where it ends, and an amount that is cut off would look like another one. */
+.item-card-price:has(> .rn-worth:not(:empty)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  height: auto;
+}
+
+/* The cards of a store float. One that is higher for its second line would leave a hole in the next row. */
+.hlist.store-cards:has(.rn-worth:not(:empty)) {
+  display: flex;
+  flex-wrap: wrap;
+}
+
 .rn.rn-watch-price {
   display: flex;
   flex-wrap: wrap;
@@ -3614,6 +3657,10 @@ html:not([data-rn-inventory])
   inset-block-start: 4px;
   inset-inline-end: 4px;
   opacity: 0;
+}
+
+.rn .rn-watched-item > .rn-watch-keep {
+  inset-inline-end: 40px;
 }
 
 .rn .rn-watched-item:is(:hover, :focus-within) > .rn-button {

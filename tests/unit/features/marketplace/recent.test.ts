@@ -230,6 +230,15 @@ describe('recently viewed', () => {
     expect($$('.rn-recent-items')).toHaveLength(0);
   });
 
+  it('takes the keyboard on to what comes next when it is cleared with it', async () => {
+    await save(entry(1));
+    await market();
+    page('<a href="/next" id="next">Next</a>');
+    byName('Clear').focus();
+    byName('Clear').click();
+    expect(document.activeElement).toBe($('#next'));
+  });
+
   it('is removed when turned off', async () => {
     await save(entry(1));
     await market();

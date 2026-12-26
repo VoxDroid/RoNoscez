@@ -5,11 +5,11 @@ import { stack } from '../../ui/stack.ts';
 type Place = (node: Element, where: Where, anchor: Element) => () => void;
 
 /** Where each panel stands above the chart of Roblox, whichever answer comes first. */
-export const ITEM_PLACE = { facts: 1, owners: 2, bundles: 3 } as const;
+export const ITEM_PLACE = { facts: 1, owners: 2, bundles: 3, history: 4 } as const;
 
 /** Puts a panel of an item page in its place, in one column that all of them share. */
-export function itemPanel(place: Place, anchor: Element, name: keyof typeof ITEM_PLACE, root: HTMLElement): void {
-  stack(place, 'before', anchor, 'rn-item-panels', ITEM_PLACE[name], root);
+export function itemPanel(place: Place, anchor: Element, name: keyof typeof ITEM_PLACE, root: HTMLElement): () => void {
+  return stack(place, 'before', anchor, 'rn-item-panels', ITEM_PLACE[name], root);
 }
 
 /**

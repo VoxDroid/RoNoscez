@@ -30,7 +30,7 @@ describe('saved outfits', () => {
     byName('Summer').click();
     await vi.waitFor(() => expect($$('dialog article').map(textOf)).toEqual(['HatRobux 40']));
     byName('Winter').click();
-    await vi.waitFor(() => expect(textOf($$('dialog').at(-1))).toContain('Nothing in here can be looked up'));
+    await vi.waitFor(() => expect(textOf($$('dialog').at(-1))).toContain('Nothing in here can be looked up.'));
     expect(errors).toEqual([]);
   });
 
@@ -44,6 +44,6 @@ describe('saved outfits', () => {
   it('says when there are none', async () => {
     await open({ [LIST]: { data: [] } });
     byName('Saved outfits').click();
-    await vi.waitFor(() => expect(textOf($('dialog .rn-empty'))).toBe('No saved outfits, or they are private'));
+    await vi.waitFor(() => expect(textOf($('dialog .rn-empty'))).toBe('No saved outfits, or they are private.'));
   });
 });
