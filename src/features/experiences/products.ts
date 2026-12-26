@@ -39,7 +39,7 @@ export const developerProducts: Run<'developerProducts'> = async (context) => {
     let text = '';
     const draw = () => {
       const visible = sortProducts(products, sort).filter(({ name }) => name.toLowerCase().includes(text));
-      fill(area, visible.length > 0 ? moreList(visible, row, 30, 'rn-rows') : empty(t('nothingMatches'), 'search'));
+      fill(area, visible.length > 0 ? moreList(visible, row, 30, 'rn-rows') : empty(t('nothingMatches')));
     };
     const sorts = (['cheapest', 'dearest', 'name'] as const).map((value) => ({ value, label: t(`sort_${value}`) }));
     const search = searchBox(t('searchProducts'), (value) => {

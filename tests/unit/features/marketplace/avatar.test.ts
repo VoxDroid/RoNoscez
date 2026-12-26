@@ -64,4 +64,16 @@ describe('avatar search', () => {
     expect(visible()).toHaveLength(3);
     expect($$('.rn')).toHaveLength(0);
   });
+
+  it('says that nothing matches where the cards are, below the heading of the list', async () => {
+    await open();
+    $('.tab-content').insertAdjacentHTML(
+      'beforeend',
+      '<div class="breadcrumb">Recent</div><div class="tab-pane active"></div><div class="tab-pane"></div>',
+    );
+    await search('zzz');
+    await vi.waitFor(() => expect($('.rn-avatar-none').hidden).toBe(false));
+    await vi.waitFor(() => expect($('.rn-avatar-none').previousElementSibling).toBe($('.breadcrumb')));
+    expect($('.rn-avatar-none').nextElementSibling).toBe($('.tab-pane.active'));
+  });
 });

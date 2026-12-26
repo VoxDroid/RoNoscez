@@ -16,7 +16,7 @@ export const avatarSearch: Run<'avatarSearch'> = async ({ signal, each, place, f
   const editor = await first('.tab-content.rbx-tab-content');
   const cards = new Set<HTMLElement>();
   const count = h('span', { class: 'rn-panel-detail', role: 'status' });
-  const nothing = h('div', { class: 'rn rn-avatar-none', hidden: true }, empty(t('nothingMatches'), 'search'));
+  const nothing = h('div', { class: 'rn rn-avatar-none', hidden: true }, empty(t('nothingMatches')));
   let text = '';
 
   const sift = (card: HTMLElement) => {
@@ -38,7 +38,8 @@ export const avatarSearch: Run<'avatarSearch'> = async ({ signal, each, place, f
   });
   const bar = h('div', { class: 'rn rn-toolbar rn-avatar-search' }, search, count);
   place(bar, 'prepend', editor);
-  place(nothing, 'after', bar);
+  // Where the cards are, below Roblox's heading of the list, which stands right before them.
+  void first('.tab-content.rbx-tab-content > .tab-pane').then((pane) => place(nothing, 'before', pane));
   each('#avatar-items-container .item-card', (card) => {
     cards.add(card);
     sift(card);
