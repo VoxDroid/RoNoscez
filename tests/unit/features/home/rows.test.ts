@@ -305,6 +305,56 @@ describe('the window while another tab changes the arrangement', () => {
     expect(document.activeElement).toBe(byName('Move Friends down'));
   });
 
+  /** A storage that answers later, as the one of a browser does, with whatever another tab saves right after. */
+  function slow(after: () => Promise<unknown> = async () => undefined) {
+    const set = chrome.storage.local.set.bind(chrome.storage.local);
+    const waiting: (() => Promise<unknown>)[] = [];
+    vi.spyOn(chrome.storage.local, 'set').mockImplementation(
+      (values) =>
+        new Promise<void>((done) =>
+          waiting.push(() =>
+            set(values)
+              // The other tab is quick enough to save before this tab hears that its own change is done.
+              .then(() => waiting.length === 0 && after())
+              .then(() => done()),
+          ),
+        ),
+    );
+    return async () => {
+      await waiting.shift()?.();
+      await frame();
+    };
+  }
+
+  it('does not jump back while what was pressed quickly is still being saved', async () => {
+    home();
+    await openDialog();
+    const arrive = slow();
+    byName('Move Friends down').click();
+    byName('Move Friends down').click();
+    const last = ['Continue', 'Recommended For You', 'Friends'];
+    await arrive();
+    expect(listed()).toEqual(last);
+    byName('Move Friends up').click();
+    expect(listed()).toEqual(['Continue', 'Friends', 'Recommended For You']);
+    await arrive();
+    await arrive();
+    expect(listed()).toEqual(['Continue', 'Friends', 'Recommended For You']);
+    expect((await stored())?.order).toEqual(['Continue', 'Friends', 'Recommended For You']);
+  });
+
+  it('follows another tab that saved while a change made here was on its way', async () => {
+    home();
+    await openDialog();
+    const theirs = { order: [], hidden: ['Continue'] };
+    const set = chrome.storage.local.set.bind(chrome.storage.local);
+    const arrive = slow(() => set({ rows: theirs }));
+    byName('Move Friends down').click();
+    await arrive();
+    await vi.waitFor(() => expect(checked()).toEqual(['true', 'false', 'true']));
+    expect(listed()).toEqual(['Friends', 'Continue', 'Recommended For You']);
+  });
+
   it('waits while a row is carried, and catches up when it is let go where it was', async () => {
     HTMLElement.prototype.setPointerCapture = () => undefined;
     home();

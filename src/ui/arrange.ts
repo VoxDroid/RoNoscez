@@ -151,6 +151,19 @@ export async function arranger({ cell, title, signal, parentNow, findRows, appli
     });
   };
 
+  /** How many changes made in the window are on their way into the storage. */
+  let saving = 0;
+  /** Takes over what the storage says. */
+  const hear = (next: Arrangement) => {
+    // Until the last one is there, it tells about moments that are over.
+    if (saving > 0) return;
+    // What comes back from a change made here is drawn already.
+    const elsewhere = JSON.stringify(next) !== JSON.stringify(saved);
+    saved = next;
+    soon();
+    if (elsewhere) refresh(true);
+  };
+
   const open = () => {
     const list = h('ul', { class: 'rn-rows rn-arranged' });
     let rows: Row[] = [];
@@ -173,7 +186,12 @@ export async function arranger({ cell, title, signal, parentNow, findRows, appli
     const save = (next: Arrangement) => {
       saved = next;
       apply();
-      void cell.set(next);
+      saving++;
+      void cell.set(next).finally(async () => {
+        saving--;
+        // Another tab may have changed something in the meantime.
+        hear(await cell.get());
+      });
     };
     const put = (from: number, to: number) => {
       names = moveName(names, from, to);
@@ -315,13 +333,7 @@ export async function arranger({ cell, title, signal, parentNow, findRows, appli
   };
 
   signal.addEventListener('abort', clear);
-  cell.onChange((next) => {
-    // What comes back from a change made here is drawn already.
-    const elsewhere = JSON.stringify(next) !== JSON.stringify(saved);
-    saved = next;
-    soon();
-    if (elsewhere) refresh(true);
-  }, signal);
+  cell.onChange(hear, signal);
   saved = await cell.get();
   return { soon, open };
 }
