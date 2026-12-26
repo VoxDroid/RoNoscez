@@ -23,6 +23,8 @@ const names: Record<Kind, () => string> = {
 /** How many at a time, and how often at most, Roblox is asked for more while somebody scrolls down. */
 const PAGE = 20;
 const MOST = 10;
+/** Roblox loads more when a scroll newly comes this near to the end of its list. */
+const NEAR_END = 100;
 
 const plain = (text: string | null) => String(text).replace(/\s+/g, ' ').trim();
 
@@ -56,6 +58,9 @@ export const noticeFilter: Run<'noticeFilter'> = ({ api, signal, watcher, each }
     let reading = false;
     /** The most lines that there were when more was asked for. */
     let most = 0;
+    /** How many lines there were when Roblox was last made to load older ones, and how often it was. */
+    let older = 0;
+    let nudged = 0;
     const chips = h('div', { class: 'rn rn-chips rn-notice-chips', role: 'group', 'aria-label': t('filter') });
     const made = new Map<Kind | null, HTMLButtonElement>();
     const chip = (kind: Kind | null, count: number): HTMLButtonElement => {
@@ -68,6 +73,7 @@ export const noticeFilter: Run<'noticeFilter'> = ({ api, signal, watcher, each }
             class: 'rn-chip',
             onClick: () => {
               chosen = kind;
+              older = 0;
               draw();
             },
           },
@@ -99,6 +105,19 @@ export const noticeFilter: Run<'noticeFilter'> = ({ api, signal, watcher, each }
       if (!signal.aborted) draw();
     };
 
+    /**
+     * Roblox loads older notifications only when somebody comes near the end of its list, and a list with two lines
+     * left cannot be scrolled. So it is told that the whole list is there, and then the short one, which looks like
+     * coming to its end. All of that happens before anything is painted.
+     */
+    const loadOlder = (scroller: Element, rows: readonly Element[]) => {
+      const left = rows.filter((row) => row.classList.contains('rn-filtered'));
+      for (const row of left) row.classList.remove('rn-filtered');
+      scroller.dispatchEvent(new Event('scroll'));
+      for (const row of left) row.classList.add('rn-filtered');
+      scroller.dispatchEvent(new Event('scroll'));
+    };
+
     const draw = () => {
       const list = stream.querySelector('.notification-stream-scroll > ul');
       if (!list) return;
@@ -122,6 +141,16 @@ export const noticeFilter: Run<'noticeFilter'> = ({ api, signal, watcher, each }
       }
       keepIn(chips, [chip(null, 0), ...present.map((kind) => chip(kind, counts(kind)))]);
       if (chips.nextElementSibling !== list) list.before(chips);
+      const scroller = list.parentElement as HTMLElement;
+      // A list that can be scrolled by less than that is near its end wherever it is, so no scroll there is news to
+      // Roblox. Not while the list is hidden, when it has no size at all.
+      const short = scroller.clientHeight > 0 && scroller.scrollHeight - scroller.clientHeight <= NEAR_END;
+      // Until there is enough to scroll or no more lines come, and no further than anything is read here.
+      if (chosen && short && rows.length > older && nudged < MOST) {
+        older = rows.length;
+        nudged++;
+        loadOlder(scroller, rows);
+      }
     };
 
     const watch = new MutationObserver(draw);

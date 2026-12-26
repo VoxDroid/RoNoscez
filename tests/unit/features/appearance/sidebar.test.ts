@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { around } from '../../../../src/features/appearance/sidebar.ts';
 import { $, $$, byName, page, run, signIn } from '../../../support/feature.ts';
 
@@ -74,6 +74,51 @@ describe('the menu on the left', () => {
   it('has it on pages that do not say who is signed in', async () => {
     await open({}, HTML, 0);
     await vi.waitFor(() => toggle());
+  });
+
+  describe('how many tiles fit', () => {
+    const frames = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 5)));
+    // The menu of the test before counts once more when it ends.
+    beforeEach(frames);
+    function counting() {
+      const resized = vi.fn();
+      addEventListener('resize', resized);
+      return { resized, done: () => removeEventListener('resize', resized) };
+    }
+
+    it.each([
+      [true, 'complete', 1],
+      [true, 'loading', 0],
+      [false, 'complete', 0],
+    ] as const)('is counted again when it starts (folded: %s, page: %s)', async (folded, state, times) => {
+      await chrome.storage.local.set({ view: { folded } });
+      vi.spyOn(document, 'readyState', 'get').mockReturnValue(state);
+      const { resized, done } = counting();
+      await open();
+      await vi.waitFor(() => toggle());
+      await frames();
+      await frames();
+      expect(resized).toHaveBeenCalledTimes(times);
+      done();
+    });
+
+    it.each([
+      [true, 1],
+      [false, 0],
+    ])('is counted again when it ends, without the marks (folded: %s)', async (folded, times) => {
+      await chrome.storage.local.set({ view: { folded } });
+      vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+      const { stop } = await open();
+      await vi.waitFor(() => toggle());
+      const marked: boolean[] = [];
+      const look = () => marked.push(html.hasAttribute('data-rn-folded'));
+      addEventListener('resize', look);
+      stop();
+      await frames();
+      await frames();
+      expect(marked).toEqual(Array(times).fill(false));
+      removeEventListener('resize', look);
+    });
   });
 
   it('follows another tab', async () => {

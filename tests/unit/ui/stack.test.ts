@@ -24,7 +24,7 @@ describe('a column that features share', () => {
     expect($$('.column')).toHaveLength(1);
     expect($('#anchor').previousElementSibling).toBe($('.column'));
     expect($('.column').className).toBe('rn rn-stack column');
-    expect(inside()).toEqual(['b:2', 'a:1']);
+    expect(inside()).toEqual(['a:1', 'b:2']);
   });
 
   it('stays where it is when another thing joins, so the keyboard stays in it', () => {
@@ -35,6 +35,32 @@ describe('a column that features share', () => {
     stack(feature(watcher).place, 'after', $('#anchor'), 'column', 2, make('b'));
     expect(move).not.toHaveBeenCalled();
     expect(inside()).toEqual(['a:1', 'b:2']);
+  });
+
+  it('has the things in the order of their numbers in the page too, without moving what is there', () => {
+    page('<main><p id="anchor"></p></main>');
+    const watcher = new Watcher(document);
+    stack(feature(watcher).place, 'after', $('#anchor'), 'column', 3, make('c'));
+    const button = document.createElement('button');
+    $('#c').append(button);
+    button.focus();
+    stack(feature(watcher).place, 'after', $('#anchor'), 'column', 1, make('a'));
+    // Somebody arranged the page, which changes the order on the screen and not the numbers.
+    $('#a').style.order = '9';
+    stack(feature(watcher).place, 'after', $('#anchor'), 'column', 2, make('b'));
+    expect($$('.column > *').map((child) => child.id)).toEqual(['a', 'b', 'c']);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('puts nothing into a shared column for a feature that has ended', () => {
+    page('<main><p id="anchor"></p></main>');
+    const watcher = new Watcher(document);
+    stack(feature(watcher).place, 'after', $('#anchor'), 'column', 2, make('b'));
+    const gone = feature(watcher);
+    const place = gone.place;
+    gone.stop();
+    stack(place, 'after', $('#anchor'), 'column', 1, make('a'));
+    expect(inside()).toEqual(['b:2']);
   });
 
   it('does not take a column of the same name from further in', () => {

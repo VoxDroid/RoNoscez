@@ -41,6 +41,11 @@ export const sideBar: Run<'sideBar'> = async ({ vault, options, signal, each, pl
   const markFolded = markRoot(FOLDED, () => (folded ? '' : null), signal);
   const toggle = button({ label: t('foldMenu'), icon: 'sidebar', kind: 'quiet', iconOnly: true, onClick: () => press() });
 
+  /**
+   * Roblox counts again how many tiles fit when the window changes, and only then. It can wait until the page has its
+   * new marks and everything moves.
+   */
+  const recount = () => requestAnimationFrame(() => setTimeout(() => dispatchEvent(new Event('resize'))));
   const show = () => {
     markFolded();
     for (const menu of document.querySelectorAll('.left-nav'))
@@ -51,8 +56,7 @@ export const sideBar: Run<'sideBar'> = async ({ vault, options, signal, each, pl
     if (next === folded) return;
     folded = next;
     slide(parts(), show);
-    // Roblox counts again how many tiles fit when the window changes. That can wait until everything moves.
-    requestAnimationFrame(() => setTimeout(() => dispatchEvent(new Event('resize'))));
+    recount();
   };
   const press = () => {
     change(!folded);
@@ -63,11 +67,14 @@ export const sideBar: Run<'sideBar'> = async ({ vault, options, signal, each, pl
   vault.view.onChange((view) => change(view.folded), signal);
   signal.addEventListener('abort', () => {
     for (const menu of document.querySelectorAll('.left-nav')) menu.removeAttribute(MENU);
+    if (folded) recount();
   });
   folded = (await vault.view.get()).folded;
   if (signal.aborted) return;
   each('.left-nav', show);
   show();
+  // Turned on while the page is open, with a folded menu. While a page loads, Roblox has not counted yet.
+  if (folded && document.readyState === 'complete') recount();
   each('#header .rbx-navbar-header .navbar-header', async (logo) => {
     // Roblox has this menu only for people who are signed in. Some pages say who that is, and there is no need to wait.
     if (!currentUser()) await first('.left-nav');

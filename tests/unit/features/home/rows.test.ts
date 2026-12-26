@@ -226,6 +226,157 @@ describe('the rows of RoNoscez', () => {
   });
 });
 
+describe('rows that something else keeps off the page', () => {
+  /** What the style sheet does, as far as it matters here. */
+  const styles = () =>
+    document.head.insertAdjacentHTML(
+      'beforeend',
+      '<style>.rn-row-off, .rn[hidden] { display: none !important } [data-gone] { display: none }</style>',
+    );
+  const own =
+    '<section class="rn" id="updates" data-rn-row="rn:updates" hidden style="--rn-place: 3"><h2>New updates</h2></section>';
+
+  it('are not offered in the window, but keep their place for later', async () => {
+    styles();
+    home(
+      `${row('friends', 'Friends (12)')}${row('recommended', 'Recommended For You', '', 'data-gone')}${own}${row('continue', 'Continue')}`,
+    );
+    await saveRows({ order: ['Friends', 'Recommended For You', 'rn:updates', 'Continue'], hidden: [] });
+    await openDialog();
+    expect(listed()).toEqual(['Friends', 'Continue']);
+    byName('Move Continue up').click();
+    expect(listed()).toEqual(['Continue', 'Friends']);
+    await vi.waitFor(async () =>
+      expect((await stored())?.order).toEqual(['Continue', 'Recommended For You', 'rn:updates', 'Friends']),
+    );
+  });
+
+  it('keep their switch when it is this window that left them out', async () => {
+    styles();
+    home();
+    await openDialog();
+    byName('Show Continue').click();
+    byName('Close').click();
+    byName('Arrange rows').click();
+    expect(listed()).toEqual(['Friends', 'Continue', 'Recommended For You']);
+    expect(byName('Show Continue').getAttribute('aria-checked')).toBe('false');
+    expect(off()).toEqual(['continue']);
+  });
+
+  it('are offered again once they are back, while the window is open', async () => {
+    styles();
+    home(THREE.replace('id="continue"', 'id="continue" data-gone'));
+    await openDialog();
+    expect(listed()).toEqual(['Friends', 'Recommended For You']);
+    $('#continue').removeAttribute('data-gone');
+    drawRow('late', 'Favorites');
+    await vi.waitFor(() => expect(listed()).toEqual(['Friends', 'Continue', 'Recommended For You', 'Favorites']));
+  });
+});
+
+describe('the window while another tab changes the arrangement', () => {
+  const checked = () => $$('dialog .rn-toggle').map((control) => control.getAttribute('aria-checked'));
+
+  it('follows it, and the keyboard stays on the same button of the same row', async () => {
+    home();
+    await openDialog();
+    byName('Move Friends down').focus();
+    await saveRows({ order: ['Recommended For You', 'Continue', 'Friends'], hidden: ['Continue'] });
+    expect(listed()).toEqual(['Recommended For You', 'Continue', 'Friends']);
+    expect(checked()).toEqual(['true', 'false', 'true']);
+    // Friends is last now, so only the other arrow can still be pressed.
+    expect(document.activeElement).toBe(byName('Move Friends up'));
+    byName('Show Friends').focus();
+    await saveRows({ order: [], hidden: [] });
+    expect(document.activeElement).toBe(byName('Show Friends'));
+    byName('Close').focus();
+    await saveRows({ order: ['Continue', 'Friends'], hidden: [] });
+    expect(document.activeElement).toBe(byName('Close'));
+    expect(listed()).toEqual(['Continue', 'Friends', 'Recommended For You']);
+  });
+
+  it('gives the keyboard to the first button left when its row is gone', async () => {
+    home();
+    await openDialog();
+    byName('Show Continue').focus();
+    $('#continue').remove();
+    await saveRows({ order: [], hidden: ['Friends'] });
+    expect(listed()).toEqual(['Friends', 'Recommended For You']);
+    expect(document.activeElement).toBe(byName('Move Friends down'));
+  });
+
+  /** A storage that answers later, as the one of a browser does, with whatever another tab saves right after. */
+  function slow(after: () => Promise<unknown> = async () => undefined) {
+    const set = chrome.storage.local.set.bind(chrome.storage.local);
+    const waiting: (() => Promise<unknown>)[] = [];
+    vi.spyOn(chrome.storage.local, 'set').mockImplementation(
+      (values) =>
+        new Promise<void>((done) =>
+          waiting.push(() =>
+            set(values)
+              // The other tab is quick enough to save before this tab hears that its own change is done.
+              .then(() => waiting.length === 0 && after())
+              .then(() => done()),
+          ),
+        ),
+    );
+    return async () => {
+      await waiting.shift()?.();
+      await frame();
+    };
+  }
+
+  it('does not jump back while what was pressed quickly is still being saved', async () => {
+    home();
+    await openDialog();
+    const arrive = slow();
+    byName('Move Friends down').click();
+    byName('Move Friends down').click();
+    const last = ['Continue', 'Recommended For You', 'Friends'];
+    await arrive();
+    expect(listed()).toEqual(last);
+    byName('Move Friends up').click();
+    expect(listed()).toEqual(['Continue', 'Friends', 'Recommended For You']);
+    await arrive();
+    await arrive();
+    expect(listed()).toEqual(['Continue', 'Friends', 'Recommended For You']);
+    expect((await stored())?.order).toEqual(['Continue', 'Friends', 'Recommended For You']);
+  });
+
+  it('follows another tab that saved while a change made here was on its way', async () => {
+    home();
+    await openDialog();
+    const theirs = { order: [], hidden: ['Continue'] };
+    const set = chrome.storage.local.set.bind(chrome.storage.local);
+    const arrive = slow(() => set({ rows: theirs }));
+    byName('Move Friends down').click();
+    await arrive();
+    await vi.waitFor(() => expect(checked()).toEqual(['true', 'false', 'true']));
+    expect(listed()).toEqual(['Friends', 'Continue', 'Recommended For You']);
+  });
+
+  it('waits while a row is carried, and catches up when it is let go where it was', async () => {
+    HTMLElement.prototype.setPointerCapture = () => undefined;
+    home();
+    await openDialog();
+    const held = $('dialog .rn-grip');
+    held.dispatchEvent(new PointerEvent('pointerdown', { button: 0, pointerId: 1, cancelable: true }));
+    await saveRows({ order: [], hidden: ['Continue'] });
+    expect(checked()).toEqual(['true', 'true', 'true']);
+    held.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+    expect(checked()).toEqual(['true', 'false', 'true']);
+  });
+
+  it('shows a row with a paid place again once ads are allowed', async () => {
+    home(row('friends', 'Friends') + row('ads', 'Standout', '<a href="/games/1/x?isAd=true">x</a>'));
+    await saveRows({ order: [], hidden: ['Standout'] });
+    const { vault } = await run('homeRows', HOME, {}, {}, ['hideAds']);
+    await vi.waitFor(() => expect(off()).toEqual(['ads']));
+    await vault.settings.update((saved) => ({ ...saved, hideAds: { on: false } }));
+    await vi.waitFor(() => expect(off()).toEqual([]));
+  });
+});
+
 describe('dragging a row', () => {
   const grip = (index: number) => $$('dialog .rn-grip')[index] as HTMLElement;
   const send = (target: Element, type: string, clientY: number, button = 0) =>

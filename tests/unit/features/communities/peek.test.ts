@@ -187,6 +187,23 @@ describe('the card about a community', () => {
     expect($$('.rn-peek')).toHaveLength(1);
   });
 
+  it.each(['game-creator', 'item-details-creator-container'])(
+    'keeps off what is under the line of the creator (.%s)',
+    async (line) => {
+      $('#content').innerHTML = `<div class="${line}">By <a href="/communities/7/Name">Name</a></div>`;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        if (this.matches('.rn-peek')) return new DOMRect(0, 0, 300, 200);
+        if (this.matches(`.${line}`)) return new DOMRect(600, 150, 200, 20);
+        return new DOMRect(620, 150, 40, 20);
+      });
+      await run('communityPeek', HOME, ROUTES);
+      hover($('#content a'));
+      await rest();
+      // Beside the whole line, so that its words stay to be read.
+      expect([$('.rn-peek').style.top, $('.rn-peek').style.left]).toEqual(['150px', '292px']);
+    },
+  );
+
   it('is not for your own list of communities, or for anything else', async () => {
     page(
       '<div id="content"><div class="groups-list-sidebar"><a id="mine" href="/communities/7/x">x</a></div><p id="text">x</p></div>',

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createVault, type Folder } from '../../../../src/core/vault.ts';
 import { AWAY } from '../../../../src/core/watch.ts';
-import { circleOf, labelOf, star as starOf } from '../../../../src/features/profiles/favorites.ts';
+import { circleOf, editLabels, labelOf, star as starOf } from '../../../../src/features/profiles/favorites.ts';
 import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { friendTile } from '../../../support/friend.ts';
 import { status } from '../../../support/roblox.ts';
@@ -498,7 +498,7 @@ describe('favorite friends on a profile', () => {
     const { roblox, errors } = await open();
     expect(textOf(star())).toBe('Favorite');
     expect(star().getAttribute('aria-pressed')).toBe('false');
-    expect(star().closest('.rn-group')?.parentElement?.className).toContain('rn-shelf');
+    expect(star().closest('.rn-shelf')?.className).toContain('rn-shelf');
     expect(roblox.to(STATUSES)[0]?.url.searchParams.get('userIds')).toBe('8');
     star().focus();
     star().click();
@@ -575,6 +575,29 @@ describe('labels', () => {
     expect(read(7)).toEqual(['L6', '0']);
     expect(read(99)).toBeNull();
     expect(labelOf([], 1)).toBeNull();
+  });
+
+  it('follows another tab in the window that makes them', async () => {
+    await keep({ labels: [label('Work', [2])] });
+    const running = await run('favoriteFriends', HOME);
+    editLabels(
+      running.api,
+      circleOf(running.vault, 7),
+      [{ id: 2, name: 'u2', displayName: 'Two' }],
+      new AbortController().signal,
+    );
+    const list = () => $$('dialog li.rn-row').map(textOf);
+    await vi.waitFor(() => expect(list()).toEqual(['Work1 friend']));
+    await keep({ labels: [label('Work', []), label('Club', [2])] });
+    expect(list()).toEqual(['Work0 friends', 'Club1 friend']);
+    expect($<HTMLSelectElement>('dialog select').value).toBe('Club');
+    // Two changes of its own, one right after the other: what comes back of the first one is old news.
+    byName('Remove the folder Work').click();
+    byName('Remove the folder Club').click();
+    expect(list()).toEqual([]);
+    await vi.waitFor(async () => expect((await mine())?.labels).toEqual([]));
+    expect(list()).toEqual([]);
+    expect($('.rn-toast').classList.contains('rn-about-person')).toBe(true);
   });
 
   /** A star as it is drawn in a list, once it knows whether it is on. */

@@ -74,7 +74,8 @@ export const lastOnline: Run<'lastOnline'> = async ({ api, vault, page, signal, 
     const { id } = page;
     const header = await first('.user-profile-header');
     if (!sighting(seen, me, id) && !(await api.users.isFriend(me, id, signal).catch(quietly))) return;
-    const slot = shelf(place, header);
+    const slot = h('span', { class: 'rn-slot' });
+    shelf(place, header, slot);
     const draw = () => {
       const person = sighting(seen, me, id);
       const now = person !== undefined && isOnline(seen, person, Date.now());

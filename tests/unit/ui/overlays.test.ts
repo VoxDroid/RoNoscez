@@ -332,6 +332,40 @@ describe('putNear', () => {
     style.mockRestore();
   });
 
+  describe('keeping off what is under the anchor', () => {
+    const near = (anchor: DOMRect, height: number, rtl = false) => {
+      const style = vi
+        .spyOn(globalThis, 'getComputedStyle')
+        .mockReturnValue({ direction: rtl ? 'rtl' : 'ltr' } as CSSStyleDeclaration);
+      const floating = h('div');
+      const link = h('a');
+      vi.spyOn(link, 'getBoundingClientRect').mockReturnValue(anchor);
+      vi.spyOn(floating, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, height));
+      putNear(floating, link, 8, false, true);
+      style.mockRestore();
+      return [floating.style.top, floating.style.left];
+    };
+
+    it('goes above when there is room for all that may still come', () => {
+      expect(near(new DOMRect(500, 400, 80, 20), 100)).toEqual(['292px', '500px']);
+    });
+
+    it('goes beside it where lines begin, at once, when there is not', () => {
+      expect(near(new DOMRect(500, 200, 80, 20), 100)).toEqual(['200px', '292px']);
+      expect(near(new DOMRect(500, 200, 80, 20), 300)).toEqual(['200px', '292px']);
+      expect(near(new DOMRect(500, 200, 80, 20), 100, true)).toEqual(['200px', '588px']);
+    });
+
+    it('goes above as far as it fits where there is no room beside it, and under it only as the last choice', () => {
+      expect(near(new DOMRect(100, 200, 80, 20), 100)).toEqual(['92px', '100px']);
+    });
+
+    it('starts at the edge where lines begin when it goes under, so that what is below the link stays free', () => {
+      expect(near(new DOMRect(100, 200, 80, 20), 300)).toEqual(['228px', '8px']);
+      expect(near(new DOMRect(900, 200, 80, 20), 300, true)).toEqual(['228px', '816px']);
+    });
+  });
+
   it('never leaves the window at the sides', () => {
     expect(place(new DOMRect(1000, 100, 20, 30), size)).toEqual(['134px', '816px']);
     expect(place(new DOMRect(-50, 100, 20, 30), size)).toEqual(['134px', '8px']);
@@ -360,6 +394,15 @@ describe('toast', () => {
     byName('More').click();
     expect(more).toHaveBeenCalledOnce();
     expect($$('.rn-toast')).toEqual([]);
+  });
+
+  it('stays as long with something else to do as with a way back', () => {
+    vi.useFakeTimers();
+    toast('hidden', 'check', undefined, undefined, { label: 'More', onClick: () => undefined });
+    vi.advanceTimersByTime(7999);
+    expect($$('.rn-toast')).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect($$('.rn-toast')).toHaveLength(0);
   });
 
   it('can be taken away before its time, and takes no other one with it', () => {
@@ -407,6 +450,36 @@ describe('toast', () => {
     vi.advanceTimersByTime(100);
     expect(region.textContent).toBe('first');
     expect($$('[role=status]')).toEqual([region]);
+  });
+
+  it('shows in the window on top when there are two', () => {
+    const below = openDialog('one', null, live());
+    const above = openDialog('two', null, live());
+    toast('hello');
+    expect($('.rn-toast').parentElement).toBe(above);
+    above.close();
+    toast('again');
+    expect($('.rn-toast').parentElement).toBe(below);
+  });
+
+  it('stays with its way back when its window is closed, and goes on to the window below', () => {
+    const below = openDialog('one', null, live());
+    const above = openDialog('two', null, live());
+    const undo = vi.fn();
+    toast('removed', 'check', undo);
+    above.close();
+    expect($('.rn-toast').parentElement).toBe(below);
+    below.close();
+    expect($('.rn-toast').parentElement).toBe(document.body);
+    byName('Undo').click();
+    expect(undo).toHaveBeenCalledOnce();
+  });
+
+  it('does not come back with a window once it is gone', () => {
+    const dialog = openDialog('x', null, live());
+    toast('hello')();
+    dialog.close();
+    expect($$('.rn-toast')).toEqual([]);
   });
 
   it('shows inside an open dialog, above the backdrop', () => {

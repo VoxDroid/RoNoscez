@@ -2,7 +2,7 @@ import * as fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { betweenPages, FADE } from '../../../../src/features/appearance/marks.ts';
 import { readableOn, themeRule } from '../../../../src/features/appearance/theme.ts';
-import { $, $$, page, run, signIn, textOf } from '../../../support/feature.ts';
+import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
 
 const html = () => document.documentElement;
 
@@ -46,6 +46,96 @@ describe('settings link', () => {
     expect(entry.getAttribute('role')).toBe('menuitem');
     entry.click();
     expect(send).toHaveBeenCalledExactlyOnceWith('ronoscez:settings');
+  });
+
+  describe('and the switch for streamer mode', () => {
+    const newer = `<div class="nav-foundation-menu" role="menu"><a role="menuitem" href="https://www.roblox.com/my/account">x</a></div>`;
+    const entry = () => byName('Streamer mode');
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+    const saved = async () => (await chrome.storage.local.get('settings'))['settings'] as Record<string, object> | undefined;
+
+    it('is not there for somebody who never used it', async () => {
+      page(MENU);
+      await run('settingsLink', '/home');
+      await settle();
+      expect(() => entry()).toThrow();
+    });
+
+    it('turns it on and off, says which it is, and stays after it was turned off', async () => {
+      await chrome.storage.local.set({ streamed: true });
+      page(MENU);
+      const { errors } = await run('settingsLink', '/home');
+      await vi.waitFor(() => expect(entry().getAttribute('aria-pressed')).toBe('false'));
+      expect(entry().querySelector('svg')).not.toBeNull();
+      entry().click();
+      await vi.waitFor(() => expect(entry().getAttribute('aria-pressed')).toBe('true'));
+      expect((await saved())?.['streamerMode']).toEqual({ on: true });
+      entry().click();
+      await vi.waitFor(() => expect(entry().getAttribute('aria-pressed')).toBe('false'));
+      expect((await saved())?.['streamerMode']).toBeUndefined();
+      expect($$('.rn-menu-entry').map(textOf)).toEqual(['RoNoscez settings', 'Streamer mode']);
+      expect(errors).toEqual([]);
+    });
+
+    it('is a box to tick in the newer menu, ticked while the mode is on', async () => {
+      page(newer);
+      await run('settingsLink', '/home', {}, {}, ['streamerMode']);
+      await vi.waitFor(() => expect(entry().getAttribute('aria-checked')).toBe('true'));
+      expect(entry().getAttribute('role')).toBe('menuitemcheckbox');
+      expect(entry().hasAttribute('aria-pressed')).toBe(false);
+    });
+
+    it('is there for who changed only what it covers', async () => {
+      // What is saved when the page starts, which the helper would otherwise write anew.
+      const save = chrome.storage.local.set.bind(chrome.storage.local);
+      vi.spyOn(chrome.storage.local, 'set').mockImplementation((values) => {
+        const { settings } = values as { settings?: object };
+        return save(settings ? { settings: { ...settings, streamerMode: { balance: false } } } : values);
+      });
+      page(MENU);
+      await run('settingsLink', '/home');
+      await vi.waitFor(() => expect(entry().getAttribute('aria-pressed')).toBe('false'));
+    });
+
+    it('comes as soon as the mode is turned on for the first time', async () => {
+      page(MENU);
+      const { vault } = await run('settingsLink', '/home');
+      await settle();
+      await vault.settings.update((all) => ({ ...all, streamerMode: { on: true } }));
+      await vi.waitFor(() => expect(entry().getAttribute('aria-pressed')).toBe('true'));
+      await vault.settings.update((all) => ({ ...all, streamerMode: { on: false } }));
+      expect(entry().getAttribute('aria-pressed')).toBe('false');
+      expect($$('.rn-menu-entry')).toHaveLength(2);
+    });
+
+    it('is remembered by the mode itself', async () => {
+      const { vault } = await run('streamerMode', '/home');
+      await vi.waitFor(async () => expect(await vault.streamed.get()).toBe(true));
+    });
+
+    it('comes to no menu after the end', async () => {
+      await chrome.storage.local.set({ streamed: true });
+      page(MENU);
+      const { stop } = await run('settingsLink', '/home');
+      stop();
+      await settle();
+      expect($$('.rn-menu-entry')).toHaveLength(0);
+    });
+
+    it('stands next to the other entries without pushing them about', async () => {
+      await chrome.storage.local.set({ streamed: true });
+      page(MENU);
+      const move = vi.spyOn($('#settings-popover-menu'), 'append');
+      await run('settingsLink', '/home', {}, {}, ['tidyPages']);
+      await vi.waitFor(() => entry());
+      // Something else changes in the page, and every entry is looked at.
+      for (let turn = 0; turn < 3; turn++) {
+        page('<p></p>');
+        await settle();
+      }
+      expect(move).toHaveBeenCalledTimes(3);
+      expect($$('#settings-popover-menu button').map(textOf)).toEqual(['Tidy this page', 'RoNoscez settings', 'Streamer mode']);
+    });
   });
 
   it('takes its entry away when it stops', async () => {

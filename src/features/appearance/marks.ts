@@ -15,7 +15,12 @@ function mark<I extends FeatureId>(attribute: string): (context: Context<I>) => 
 }
 
 export const declutter: Run<'declutter'> = mark('data-rn-declutter');
-export const streamerMode: Run<'streamerMode'> = mark('data-rn-streamer');
+const cover = mark<'streamerMode'>('data-rn-streamer');
+export const streamerMode: Run<'streamerMode'> = (context) => {
+  cover(context);
+  // Whoever has used it once finds its switch behind the gear from then on.
+  return context.vault.streamed.set(true);
+};
 export const motion: Run<'motion'> = mark('data-rn-motion');
 
 const shown = (selector: string) => (document.querySelector<HTMLElement>(selector)?.offsetHeight ?? 0) > 0;

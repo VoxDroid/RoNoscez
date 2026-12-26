@@ -15,6 +15,11 @@ interface PeekCard {
   link: HTMLAnchorElement;
   /** Something of Roblox that opens its own menu below. The window goes above it. */
   tile?: Element | undefined;
+  /**
+   * The line that the link is in, where what is under it matters more than the window, such as the Play button under
+   * the creator of a page. The window goes above the line or beside it.
+   */
+  aside?: Element | undefined;
 }
 
 /** Says what goes into the window, and after that, without anything, that it changed. */
@@ -69,7 +74,7 @@ export function peek<C extends PeekCard>({ find, draw, reach = false }: PeekOpti
     described = null;
   };
   const line = () => {
-    if (window) putNear(window, card.tile ?? card.link, 8, card.tile !== undefined);
+    if (window) putNear(window, card.aside ?? card.tile ?? card.link, 8, card.tile !== undefined, card.aside !== undefined);
   };
   const open = (content: Child, next: boolean) => {
     const { link } = card;

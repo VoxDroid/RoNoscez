@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Folder } from '../../../src/core/vault.ts';
-import { addFolder, editFolders, moveTo, removeFolder, turn } from '../../../src/ui/folders.ts';
+import { addFolder, editFolders, moveTo, removeFolder, restoreFolder, turn } from '../../../src/ui/folders.ts';
 import { $, $$, byName, choose, page, run, signIn, textOf } from '../../support/feature.ts';
 
 const folder = (name: string, ids: number[] = [], closed = false): Folder => ({ name, ids, closed });
@@ -23,6 +23,15 @@ describe('changes to folders', () => {
     expect(moveTo(1, 'B')(two)).toEqual([folder('A', [2]), folder('B', [1])]);
     expect(moveTo(1, 'A')(two)).toEqual([folder('A', [2, 1]), folder('B')]);
     expect(moveTo(1, '')(two)).toEqual([folder('A', [2]), folder('B')]);
+  });
+
+  it('brings a removed folder back to its place, with who has not gone elsewhere since', () => {
+    const back = restoreFolder(folder('B', [1, 2], true), 1);
+    expect(back([folder('A'), folder('C', [2])])).toEqual([folder('A'), folder('B', [1], true), folder('C', [2])]);
+    // Made again under the same name in the meantime, somewhere else.
+    expect(back([folder('A'), folder('C'), folder('B', [3])])).toEqual([folder('A'), folder('B', [3, 1, 2], true), folder('C')]);
+    const full = Array.from({ length: 50 }, (_, index) => folder(String(index)));
+    expect(back(full)).toBe(full);
   });
 
   it('removes and closes only the one that is meant', () => {
@@ -204,10 +213,81 @@ describe('the window for folders', () => {
       change: (change) => {
         folders = change(folders);
       },
+      watch: (changed, open) => {
+        elsewhere = (next) => {
+          if (open.aborted) return;
+          folders = next;
+          changed();
+        };
+      },
       signal: new AbortController().signal,
     });
     return () => folders;
   }
+  /** Another tab saved these folders. */
+  let elsewhere: (next: Folder[]) => void = () => undefined;
+  const list = () => $$('dialog li.rn-row').map(textOf);
+  const chosen = (name: string) => byName<HTMLSelectElement>(`Shelf of ${name}`).value;
+
+  it('follows another tab, without emptying the box or taking the focus', () => {
+    window();
+    const input = byName<HTMLInputElement>('Shelf name');
+    input.value = 'Cell';
+    input.focus();
+    const lamp = byName<HTMLSelectElement>('Shelf of Lamp');
+    elsewhere([folder('Attic'), folder('Barn', [2])]);
+    expect(list()).toEqual(['Attic0 things', 'Barn1 things']);
+    expect([chosen('Rope'), chosen('Lamp')]).toEqual(['', 'Barn']);
+    expect($$('option', lamp).map(textOf)).toEqual(['No shelf', 'Attic', 'Barn']);
+    expect(byName('Shelf of Lamp')).toBe(lamp);
+    expect(input.value).toBe('Cell');
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('keeps the keyboard on the cross of a folder, or gives it the box when that folder is gone', () => {
+    window();
+    const cross = () => byName('Remove the folder Attic');
+    cross().focus();
+    elsewhere([folder('Barn'), folder('Attic', [2])]);
+    expect(document.activeElement).toBe(cross());
+    elsewhere([folder('Barn')]);
+    expect(document.activeElement).toBe(byName('Shelf name'));
+  });
+
+  it('draws everything when the first folder comes or the last one goes', () => {
+    window();
+    elsewhere([]);
+    expect($$('dialog article')).toHaveLength(0);
+    elsewhere([folder('Barn', [1])]);
+    expect(chosen('Rope')).toBe('Barn');
+  });
+
+  it('leaves alone what has not changed, and stops listening once closed', () => {
+    const folders = window();
+    const item = $('dialog li.rn-row');
+    elsewhere([...folders()]);
+    expect($('dialog li.rn-row')).toBe(item);
+    byName('Close').click();
+    elsewhere([folder('Barn')]);
+    expect(folders()).toEqual([folder('Attic', [2])]);
+  });
+
+  it('offers to undo the removal of a folder, which brings it back with what was in it', () => {
+    const folders = window();
+    byName('Remove the folder Attic').click();
+    expect(folders()).toEqual([]);
+    const toast = $('.rn-toast');
+    expect(textOf($('span', toast))).toBe('Removed Attic');
+    expect(toast.classList.contains('rn-about-person')).toBe(false);
+    expect(toast.closest('dialog')).not.toBeNull();
+    byName('Undo', toast).focus();
+    byName('Undo', toast).click();
+    // The button is gone with its message.
+    expect(document.activeElement).toBe(byName('Shelf name'));
+    expect(folders()).toEqual([folder('Attic', [2])]);
+    expect(list()).toEqual(['Attic1 things']);
+    expect(chosen('Lamp')).toBe('Attic');
+  });
 
   it('speaks the words that it is given, whatever it is about', () => {
     const folders = window();

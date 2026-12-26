@@ -139,17 +139,34 @@ export function openMenu(anchor: HTMLElement, items: readonly MenuItem[], signal
   entries[0]?.focus({ preventScroll: true });
 }
 
-/** Places a floating element under its anchor, or above when there is no room or when that is asked for. */
-export function putNear(floating: HTMLElement, anchor: Element, gap = 4, above = false): void {
+/** About as tall as a window about a link gets when all answers are there. */
+const TALL = 360;
+
+/**
+ * Places a floating element under its anchor, or above when there is no room or when that is asked for. With `aside`,
+ * it keeps off what is under the anchor: it goes above, or beside it on the side where lines begin. Only when there is
+ * room for neither it goes under it, from the edge where lines begin.
+ */
+export function putNear(floating: HTMLElement, anchor: Element, gap = 4, above = false, aside = false): void {
   const edge = 8;
   const at = anchor.getBoundingClientRect();
   const { width, height } = floating.getBoundingClientRect();
   const under = at.bottom + gap;
   const over = at.top - gap - height;
-  const top = over > edge && (above || under + height > innerHeight - edge) ? over : under;
-  const start = getComputedStyle(floating).direction === 'rtl' ? at.right - width : at.left;
+  let top = over > edge && (above || under + height > innerHeight - edge) ? over : under;
+  const rtl = getComputedStyle(floating).direction === 'rtl';
+  let start = rtl ? at.right - width : at.left;
   // Without the scroll bar, which would lie on top of it.
   const { clientWidth } = document.documentElement;
+  if (aside) {
+    const beside = rtl ? at.right + gap : at.left - gap - width;
+    // With little room above, it goes beside at once, so that it does not jump there while the answers come.
+    const roomy = at.top - gap - Math.max(height, TALL) > edge;
+    if (!roomy && beside >= edge && beside + width <= clientWidth - edge) [top, start] = [at.top, beside];
+    else if (over > edge) top = over;
+    // From the edge, it leaves free what stands below the link and further on, such as Buy on a narrow page.
+    else [top, start] = [under, rtl ? clientWidth - width - edge : edge];
+  }
   const left = Math.max(edge, Math.min(start, clientWidth - width - edge));
   // Where there is room on neither side, all of it is still in the window.
   const inside = Math.max(edge, Math.min(top, innerHeight - height - edge));
@@ -177,7 +194,6 @@ export function toast(
   more?: More | false | null,
 ): () => void {
   current?.remove();
-  const host = document.querySelector('dialog.rn[open]') ?? document.body;
   const act = (label: string, onClick: () => void) =>
     button({
       label,
@@ -196,10 +212,22 @@ export function toast(
     (more || undo) && h('div', {}, more && act(more.label, more.onClick), undo && act(t('undo'), undo)),
   );
   current = note;
-  host.append(note);
-  setTimeout(() => leave(note), undo ? 8000 : 3200);
+  const host = putOnTop(note);
+  // What can be pressed needs time to be read and decided about.
+  setTimeout(() => leave(note), undo || more ? 8000 : 3200);
   announce(host, message);
   return () => note.remove();
+}
+
+/**
+ * Into the window on top, which is the last one that was opened: under it, nobody could read or press the message.
+ * When that window is closed, the message goes on to the next one, and its way back with it.
+ */
+function putOnTop(note: HTMLElement): Element {
+  const host = [...document.querySelectorAll('dialog.rn[open]')].at(-1) ?? document.body;
+  host.append(note);
+  if (host !== document.body) host.addEventListener('close', () => host.contains(note) && putOnTop(note), { once: true });
+  return host;
 }
 
 /** Screen readers only notice a change in a region that was there before. */

@@ -340,6 +340,13 @@ describe('folders of pinned experiences', () => {
     expect(names()).toEqual(['Pin 2']);
   });
 
+  it('follows another tab in the window that makes them', async () => {
+    await open([folder('Games', [2])]);
+    byName('Folders', $('.rn-pins')).click();
+    await saveElsewhere({ shelves: [folder('Later', [1, 2])] });
+    expect($$('dialog li.rn-row').map(textOf)).toEqual(['Later2 experiences']);
+  });
+
   it('does not go back to an earlier moment while it saves, and follows other tabs again after that', async () => {
     const { vault } = await open([]);
     // The storage takes its time.

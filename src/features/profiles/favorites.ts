@@ -48,6 +48,8 @@ const words = (): FolderWords => ({
 export function editLabels(api: Api, mine: MyCircle, friends: readonly Person[], signal: AbortSignal): void {
   void mine.get().then(({ labels }) => {
     let now = labels;
+    /** Changes made here that are not saved yet. */
+    let saving = 0;
     editFolders({
       words: words(),
       all: friends.map(({ id, name, displayName }) => ({ id, name: displayName, about: `@${name}` })),
@@ -55,8 +57,15 @@ export function editLabels(api: Api, mine: MyCircle, friends: readonly Person[],
       now: () => now,
       change: (change) => {
         now = change(now);
-        void mine.update((circle) => ({ labels: change(circle.labels) }));
+        saving++;
+        void mine.update((circle) => ({ labels: change(circle.labels) })).finally(() => saving--);
       },
+      watch: (changed, open) =>
+        mine.onChange((circle) => {
+          if (saving > 0) return;
+          now = circle.labels;
+          changed();
+        }, open),
       signal,
     });
   });

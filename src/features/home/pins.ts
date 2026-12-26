@@ -137,6 +137,7 @@ export const pins: Run<'pins'> = async ({ api, vault, options, page, signal, pla
                 take(await vault.shelves.get());
               });
             },
+            watch: (changed, open) => vault.shelves.onChange(changed, open),
             signal,
           }),
       }),

@@ -3,7 +3,7 @@ import { t } from '../core/i18n.ts';
 import { type Folder, LONGEST_NAME, MOST_FOLDERS } from '../core/vault.ts';
 import { button, select } from './controls.ts';
 import { moreList } from './layout.ts';
-import { openDialog } from './overlays.ts';
+import { openDialog, toast } from './overlays.ts';
 
 export type FolderChange = (folders: Folder[]) => Folder[];
 
@@ -19,6 +19,18 @@ export const removeFolder =
   (name: string): FolderChange =>
   (folders) =>
     folders.filter((folder) => folder.name !== name);
+
+/** Brings a removed folder back to its place. Who went into another folder since then stays there. */
+export const restoreFolder =
+  ({ name, ids, closed }: Folder, at: number): FolderChange =>
+  (folders) => {
+    const others = folders.filter((folder) => folder.name !== name);
+    if (others.length >= MOST_FOLDERS) return folders;
+    // One of the same name may have been made again in the meantime. It keeps what it has.
+    const again = folders.find((folder) => folder.name === name)?.ids ?? [];
+    const back = ids.filter((id) => !folders.some((folder) => folder.ids.includes(id)));
+    return others.toSpliced(at, 0, { name, ids: [...again, ...back], closed });
+  };
 
 /** Puts something in one folder and takes it out of all others. No name means no folder. */
 export const moveTo =
@@ -62,11 +74,13 @@ interface EditOptions {
   picture: (id: number) => HTMLElement;
   now: () => Folder[];
   change: (change: FolderChange) => void;
+  /** Says when the folders were changed from outside of this window, such as in another tab, until the signal ends. */
+  watch: (changed: () => void, signal: AbortSignal) => void;
   signal: AbortSignal;
 }
 
 /** Makes and removes folders, and says what goes where. */
-export function editFolders({ words, all, picture, now, change, signal }: EditOptions): void {
+export function editFolders({ words, all, picture, now, change, watch, signal }: EditOptions): void {
   const body = h('div', { class: words.people ? 'rn-people' : 'rn-folders' });
   const input = h('input', {
     type: 'text',
@@ -85,51 +99,95 @@ export function editFolders({ words, all, picture, now, change, signal }: EditOp
     draw();
     input.focus();
   };
-  const row = (member: Member) => {
-    const folders = now();
-    const mine = folders.find((folder) => folder.ids.includes(member.id))?.name ?? '';
-    const choices = [{ value: '', label: words.none }, ...folders.map(({ name }) => ({ value: name, label: name }))];
-    return h(
+  const choices = () => [{ value: '', label: words.none }, ...now().map(({ name }) => ({ value: name, label: name }))];
+  const mine = (id: number) => now().find((folder) => folder.ids.includes(id))?.name ?? '';
+  const row = (member: Member) =>
+    h(
       'article',
-      { class: 'rn-row' },
+      { class: 'rn-row', 'data-id': member.id },
       picture(member.id),
-      h('div', { class: 'rn-row-text' }, h('strong', {}, member.name), member.about && h('p', {}, member.about)),
-      select(words.of(member.name), choices, mine, (name) => {
+      h(
+        'div',
+        { class: 'rn-row-text' },
+        h('strong', { title: member.name }, member.name),
+        member.about && h('p', {}, member.about),
+      ),
+      select(words.of(member.name), choices(), mine(member.id), (name) => {
         change(moveTo(member.id, name));
         drawFolders();
       }),
     );
+  const remove = (name: string) => {
+    const at = now().findIndex((folder) => folder.name === name);
+    const removed = now()[at] as Folder;
+    change(removeFolder(name));
+    draw();
+    input.focus();
+    // One press loses who was in it, so there is a way back.
+    toast(
+      t('folderRemoved', name),
+      'check',
+      () => {
+        change(restoreFolder(removed, at));
+        draw();
+        input.focus();
+      },
+      words.people ? 'person' : undefined,
+    );
   };
   const list = h('ul', { class: 'rn-rows' });
-  const drawFolders = () =>
+  /** The folders as they are on the screen. */
+  let drawn = '';
+  const drawFolders = () => {
+    drawn = JSON.stringify(now());
     fill(
       list,
       now().map(({ name, ids }) =>
         h(
           'li',
           { class: 'rn-row' },
-          h('div', { class: 'rn-row-text' }, h('strong', {}, name), h('p', {}, words.count(ids.length))),
+          h('div', { class: 'rn-row-text' }, h('strong', { title: name }, name), h('p', {}, words.count(ids.length))),
           button({
             label: t('removeFolder', name),
             icon: 'close',
             kind: 'quiet',
             size: 'small',
             iconOnly: true,
-            onClick: () => {
-              change(removeFolder(name));
-              draw();
-              input.focus();
-            },
+            onClick: () => remove(name),
           }),
         ),
       ),
     );
+  };
   const draw = () => {
     drawFolders();
     fill(body, list, now().length > 0 && [h('h3', {}, words.members), moreList(all, row, 50, 'rn-rows')]);
   };
+  /** Brings the window up to date without emptying the box that somebody types in, or taking the focus. */
+  const follow = () => {
+    if (JSON.stringify(now()) === drawn) return;
+    const held = document.activeElement as HTMLElement;
+    const label = held.getAttribute('aria-label');
+    const members = body.querySelectorAll<HTMLElement>('article');
+    // With the first folder, and without the last one, everything below them comes or goes.
+    if (members.length === 0 || now().length === 0) draw();
+    else {
+      drawFolders();
+      // The lists themselves stay, and only get the folders that there are now.
+      for (const member of members) {
+        const chosen = member.querySelector('select') as HTMLSelectElement;
+        fill(
+          chosen,
+          choices().map(({ value, label }) => h('option', { value }, label)),
+        );
+        chosen.value = mine(Number(member.dataset['id']));
+      }
+    }
+    if (!held.isConnected)
+      ([...list.querySelectorAll('button')].find((other) => other.getAttribute('aria-label') === label) ?? input).focus();
+  };
   draw();
-  openDialog(
+  const dialog = openDialog(
     words.title,
     [
       h('p', { class: 'rn-note' }, words.about),
@@ -143,4 +201,7 @@ export function editFolders({ words, all, picture, now, change, signal }: EditOp
     ],
     signal,
   );
+  const open = new AbortController();
+  dialog.addEventListener('close', () => open.abort());
+  watch(follow, AbortSignal.any([signal, open.signal]));
 }
