@@ -2,13 +2,14 @@ import { currentUser, type Insight, type Person } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
 import { ago, day, full, moment } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
-import { type Present, type Sighting, sighting } from '../../core/online.ts';
+import { isOnline, noteMore, type Present, presentOf, type Sighting, sighting } from '../../core/online.ts';
 import type { Run } from '../../core/runtime.ts';
 import type { Folder } from '../../core/vault.ts';
 import { button, searchBox, select } from '../../ui/controls.ts';
 import { empty, loadInto, moreList } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
+import { stack } from '../../ui/stack.ts';
 import { circleOf, editLabels, labelOf, star } from './favorites.ts';
 
 type Sort = 'online' | 'name' | 'newest' | 'oldest' | 'account';
@@ -52,32 +53,40 @@ const FILTERS: Record<Show, (friend: Friend, favorites: readonly number[]) => bo
 
 /** All of your friends in one list, which can be searched, filtered and sorted by more than Roblox does. */
 export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, signal, place, first }) => {
-  const app = await first('#friends-web-app');
+  const title = await first('#friends-web-app h1.friends-title');
   const me = currentUser();
   const { id } = page as { id: number | null };
   if (!me || (id !== null && id !== me)) return;
 
   const mine = circleOf(vault, me);
   const load = async (here: AbortSignal): Promise<Friend[]> => {
-    const [ids, online, seen] = await Promise.all([
-      api.users.friends(me, here),
-      api.users.online(me, here).catch(() => []),
-      vault.seen.get(),
-    ]);
+    const [ids, online] = await Promise.all([api.users.friends(me, here), api.users.online(me, here).catch(() => [])]);
     ({ favorites, labels } = await mine.get());
     const present = new Map(online.map((friend) => [friend.id, friend]));
-    const [people, insights] = await Promise.all([
+    // Roblox leaves some out of that list while they play. What its icons go by is asked about everybody else.
+    const unlisted = ids.filter((friend) => !present.has(friend));
+    const [people, insights, others] = await Promise.all([
       api.users.people(ids, here),
       // Everything but the dates can be shown without these.
       Promise.all(ids.map(async (friend) => [friend, await api.users.insight(friend).catch(() => null)] as const)),
+      api.users.presences(unlisted, here).catch(() => []),
     ]);
+    for (const other of others) if (other.userPresenceType > 0) present.set(other.userId, presentOf(other));
+    // Cards and tags go by the record of Last online, so who is there goes into it. Without it the record is out of date.
+    const seen = isOn('lastOnline') ? await vault.seen.update((old) => noteMore(old, me, [...present.values()])) : null;
     const known = new Map(insights);
-    return people.map((person) => ({
-      ...person,
-      now: present.get(person.id) ?? null,
-      seen: sighting(seen, me, person.id) ?? null,
-      insight: known.get(person.id) ?? null,
-    }));
+    return people.map((person) => {
+      const last = seen && sighting(seen, me, person.id);
+      // Whoever the last look found is there, also when Roblox says nothing this time, as the cards say.
+      const noted =
+        seen && last && isOnline(seen, last, Date.now()) ? { id: person.id, game: last.game, placeId: last.placeId } : null;
+      return {
+        ...person,
+        now: present.get(person.id) ?? noted,
+        seen: last ?? null,
+        insight: known.get(person.id) ?? null,
+      };
+    });
   };
 
   const row = ({ id, name, displayName, now, seen, insight }: Friend, sort: Sort, here: AbortSignal) =>
@@ -114,6 +123,13 @@ export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, si
   let labels: Folder[] = [];
   const show = (friends: readonly Friend[], here: AbortSignal) => {
     const list = h('div');
+    // Only its words change, because screen readers do not read out a count that is new as a whole.
+    const count = h('p', { class: 'rn-note', role: 'status' });
+    /** What the search looks through. */
+    const wordsOf = ({ id, name, displayName }: Friend) => {
+      const label = isOn('favoriteFriends') ? labels.find((entry) => entry.ids.includes(id))?.name : undefined;
+      return [displayName, `@${name}`, label].join('\n').toLowerCase();
+    };
     let sort: Sort = 'online';
     let filter: Show = 'all';
     let text = '';
@@ -124,12 +140,14 @@ export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, si
       drawing = new AbortController();
       const now = AbortSignal.any([here, drawing.signal]);
       const visible = sortFriends(friends, sort).filter(
-        (friend) => FILTERS[filter](friend, favorites) && `${friend.displayName}\n@${friend.name}`.toLowerCase().includes(text),
+        (friend) => FILTERS[filter](friend, favorites) && wordsOf(friend).includes(text),
       );
+      count.textContent = t('foundOf', full(visible.length), full(friends.length));
       fill(
         list,
-        h('p', { class: 'rn-note', role: 'status' }, t('foundOf', full(visible.length), full(friends.length))),
-        visible.length > 0 ? moreList(visible, (friend) => row(friend, sort, now), 30, 'rn-rows') : empty(t('nothingMatches')),
+        visible.length > 0
+          ? moreList(visible, (friend) => row(friend, sort, now), 30, 'rn-rows')
+          : empty(t(friends.length > 0 ? 'nothingMatches' : 'noFriendsYet')),
       );
     };
     draw();
@@ -140,14 +158,17 @@ export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, si
       labels = next.labels;
       draw();
     }, here);
+    const search = searchBox(t('searchFriends'), (value) => {
+      text = value.toLowerCase();
+      draw();
+    });
+    // It was not there yet when the window opened.
+    queueMicrotask(() => search.querySelector('input')?.focus());
     return [
       h(
         'div',
         { class: 'rn-toolbar' },
-        searchBox(t('searchFriends'), (value) => {
-          text = value.toLowerCase();
-          draw();
-        }),
+        search,
         select(
           t('filter'),
           (['all', ...(isOn('favoriteFriends') ? (['favorites'] as const) : []), 'online', 'playing', 'mutual'] as const).map(
@@ -174,6 +195,7 @@ export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, si
         isOn('favoriteFriends') &&
           button({ label: t('labels'), icon: 'folder', size: 'small', onClick: () => editLabels(api, mine, friends, signal) }),
       ),
+      count,
       list,
     ];
   };
@@ -185,9 +207,11 @@ export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, si
     openDialog(t('friendList'), body, signal, 'rn-wide-dialog').addEventListener('close', () => closing.abort());
     void loadInto({ into: body, signal: here, load: () => load(here), show: (friends) => show(friends, here) });
   };
-  place(
-    h('div', { class: 'rn rn-pills rn-above' }, button({ label: t('friendList'), icon: 'users', size: 'small', onClick: open })),
-    'before',
-    app,
+  const opener = h(
+    'div',
+    { class: 'rn rn-pills' },
+    button({ label: t('friendList'), icon: 'users', size: 'small', onClick: open }),
   );
+  // Under the title, in one column with the changes of Friend changes, whichever of them comes first.
+  stack(place, 'after', title, 'rn-friends-top', 1, opener);
 };

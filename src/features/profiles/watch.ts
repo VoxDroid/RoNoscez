@@ -6,6 +6,7 @@ import type { Run } from '../../core/runtime.ts';
 import { promote } from '../../core/vault.ts';
 import { empty, moreList, panel, pill } from '../../ui/layout.ts';
 import { picture } from '../../ui/picture.ts';
+import { stack } from '../../ui/stack.ts';
 
 interface Friend {
   id: number;
@@ -108,5 +109,6 @@ export const friendWatch: Run<'friendWatch'> = async ({ api, vault, page, signal
       change.was === undefined && (change.gone ? pill(t('friendGone'), 'close') : pill(t('friendNew'), 'check')),
     );
   fill(body, changes.length > 0 ? moreList(changes, row, 6, 'rn-rows rn-two') : empty(t('noFriendChanges'), 'users'));
-  place(root, 'before', await first('#friends-web-app'));
+  // In one column with the button of All friends, which comes first.
+  stack(place, 'after', await first('#friends-web-app h1.friends-title'), 'rn-friends-top', 2, root);
 };

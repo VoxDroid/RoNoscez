@@ -9,7 +9,7 @@ const HOME = 'https://www.roblox.com/home';
 const LIST = 'friends /v1/users/7/friends/find';
 const NAMES = 'users /v1/users';
 const NOW = Date.parse('2026-06-15T12:00:00Z');
-const HTML = '<div id="friends-web-app"></div>';
+const HTML = '<div id="friends-web-app"><div class="container-header"><h1 class="friends-title">Friends</h1></div></div>';
 
 const find = (...ids: number[]) => ({ PageItems: ids.map((id) => ({ id })), NextCursor: null });
 const names = ({ body }: { body: { userIds: number[] } }) => ({
@@ -121,7 +121,10 @@ describe('friend watch', () => {
     await panelShown();
     expect(empty()).toBe('Nothing has changed yet. From now on, changes show up here when you visit.');
     expect(textOf($('.rn-friend-changes h2'))).toBe('Changes in your friends list');
-    expect($('.rn-friend-changes').nextElementSibling?.id).toBe('friends-web-app');
+    // After the title, in the column that the button of All friends shares.
+    expect($('h1').nextElementSibling).toBe($('.rn-friend-changes').parentElement);
+    expect($('.rn-friend-changes').parentElement?.className).toContain('rn-friends-top');
+    expect($('.rn-friend-changes').style.order).toBe('2');
     expect((await vault.friends.get())[0]).toEqual({
       userId: 7,
       at: NOW,

@@ -181,16 +181,20 @@ test('friends are listed, sorted and shown under the pointer, above the window',
     name: displayName.toLowerCase(),
     displayName,
   }));
-  const page = await visit('/users/friends', shell('<div id="friends-web-app">Roblox</div>', ME), {
-    'friends /v1/users/7/friends/find': { PageItems: people.map(({ id }) => ({ id })) },
-    'friends /v1/users/7/friends/online': { data: [{ id: 3 }] },
-    'friends /v1/users/3/friends/count': { count: 12 },
-    'friends /v1/users/3/followers/count': { count: 3400 },
-    'friends /v1/users/3/followings/count': { count: 1 },
-    'users /v1/users/3': { ...people[2], created: ISO },
-    'users /v1/users': { data: people },
-    'apis /profile-insights-api/v1/multiProfileInsights': { userInsights: [] },
-  });
+  const page = await visit(
+    '/users/friends',
+    shell('<div id="friends-web-app"><h1 class="friends-title">Friends</h1>Roblox</div>', ME),
+    {
+      'friends /v1/users/7/friends/find': { PageItems: people.map(({ id }) => ({ id })) },
+      'friends /v1/users/7/friends/online': { data: [{ id: 3 }] },
+      'friends /v1/users/3/friends/count': { count: 12 },
+      'friends /v1/users/3/followers/count': { count: 3400 },
+      'friends /v1/users/3/followings/count': { count: 1 },
+      'users /v1/users/3': { ...people[2], created: ISO },
+      'users /v1/users': { data: people },
+      'apis /profile-insights-api/v1/multiProfileInsights': { userInsights: [] },
+    },
+  );
   await page.getByRole('button', { name: 'All friends' }).click();
   const dialog = page.getByRole('dialog');
   const names = dialog.locator('.rn-person a');
