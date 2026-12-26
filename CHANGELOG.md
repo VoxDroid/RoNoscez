@@ -12,6 +12,9 @@ follow [Semantic Versioning](https://semver.org).
   prices that Roblox itself shows, on cards, passes and next to resellers.
 - **Hide by creator or by a word.** After hiding an experience, one press hides everything of its creator, also what they
   make later. Words in the settings hide every experience with one of them in its name.
+- **Hide ads**: sponsored experiences, rows and items are gone before you see them. It is off until you turn it on,
+  because Roblox's rules do not allow blocking ads.
+- _Friends are playing_, _New updates_ and the watched prices can be moved and hidden with **Arrange rows**.
 - **Friend requests** are filtered and sorted all together, not only the 18 on the page, and say when they were sent and
   how they came to you.
 - **People in search**: how old each account is, and how many friends you share.
@@ -36,6 +39,11 @@ follow [Semantic Versioning](https://semver.org).
 - Small windows stay clear of the scroll bar and inside of the screen.
 - <kbd>Tab</kbd> gets out of the empty search box of Roblox.
 - Streamer mode covers the list behind the bell.
+- Paid places that have no label are recognized as such.
+- Hidden words are found in large and small letters of every alphabet.
+- Lists with more than 300 people, such as a long friends list, have all of the names.
+- Passes that nobody can buy do not look free.
+- A backup with a price that makes no sense no longer stops _Real money_.
 
 [0.3.0]: https://github.com/VoxDroid/RoNoscez/compare/v0.2.0...0.3.0
 

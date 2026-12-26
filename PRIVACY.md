@@ -30,8 +30,8 @@ In your browser, in the extension's own storage. Websites cannot open it:
 | What you bought or sent, for how much, and to whom, and your user ID                          | only if you press _Add it all up_ in _Lifetime spending_                            |
 | Your friends list, and who joined or left it, or took another name                            | only if you turn on _Friend changes_                                                |
 
-One thing is kept elsewhere: what you are looking for in _Find in Charts_ stays in the
-tab, so that it is still there when you come back from an experience. Pages of
+One thing is kept elsewhere: what you are looking for in _Find in Charts_, and the words of a search in Roblox that you
+filter with it, stay in the tab, so that it is still there when you come back from an experience. Pages of
 Roblox can read it, and it is gone when you close the tab.
 
 On the settings page, _Your data_ shows most of it and deletes all of it. Removing
@@ -41,6 +41,7 @@ contains everything in this table, for every Roblox account that was used in thi
 In Firefox, RoNoscez does not run in private windows. In a private window of another
 browser, it does not add to the servers, the items, the experiences
 you opened, your spending, the friends list or the times friends were online. What you choose or write yourself is saved there too.
+_Real money_ does not look up the price of Robux there.
 
 If several people use the same browser profile, they share this data, also pinned
 experiences and watched prices. Only the
@@ -52,8 +53,8 @@ account, and on Roblox your spending is shown only while the account that it bel
 What RoNoscez draws in a page is part of that page, and scripts of the page can
 read a page. So Roblox could see, for example, your pins, your recently viewed
 items, your favorite friends and their labels, or a note while they are on the screen, just as with every extension that
-adds to a website. Which experiences and parts of pages you hide is part of every page,
-because that is how they are hidden. Nothing suggests that Roblox looks for them.
+adds to a website. Cards and parts of pages that you hide have a mark in the page, because that is how they are hidden. The words and
+creators that you chose are not written into it. Nothing suggests that Roblox looks for any of this.
 
 Notes get some extra care: they sit in a closed part of the page, so tools that
 copy what is in a page do not pick them up. That is no wall. A tool that logs key
@@ -81,11 +82,15 @@ notifications when you open the bell, and _Private server details_ the list of y
 private servers when you look at it. None of that is saved. Opening a message from a
 search marks it as read, as opening it in Roblox does.
 
+What you type in the quick search goes to Roblox's own searches for experiences, items, people and communities, and
+your friends list is read to find friends by a part of their name.
+
 What it asks for is listed in [Roblox services](docs/roblox-services.md). Nearly
 all of it is asked when you open a page or press something. Three questions are
 repeated: which of your friends are online, every two minutes while Roblox is
 open, where the friends on the screen are, every 30 seconds while you look at Home
-or your friends list, and how many people play an experience, every minute while its page is on the screen. Where the pages are in English, it also asks once a day, and on the page of your settings each time, which language your
+or your friends list, and how many people play an experience, every minute while its page is on the screen. Once a day it looks up what the creators that you
+hide have made since, and what Robux cost where you live while _Real money_ is on. Where the pages are in English, it also asks once a day, and on the page of your settings each time, which language your
 account is set to. If you turn on _Also look while Roblox is closed_, it is asked for as long as
 your browser runs, and Roblox may then show you as online. That
 choice counts for the whole browser profile: it looks for the friends of whoever

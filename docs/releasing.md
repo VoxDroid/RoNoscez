@@ -17,7 +17,7 @@ The texts, pictures and answers for the stores are in [store.md](store.md).
 
 - [ ] The balance at the top is exact.
 - [ ] The menu behind the gear has a RoNoscez entry.
-- [ ] Home: rows can be moved and hidden, ads stay.
+- [ ] Home: rows can be moved and hidden, ads stay. With _Hide ads_ they are gone, also on the page of an item.
 - [ ] An experience shows won badges with dates, owned passes, and "Your week".
 - [ ] The server list takes the place of Roblox's own and starts with close servers. Join one, then go back to it.
 - [ ] Quick join starts Roblox.

@@ -32,7 +32,7 @@ RoNoscez with more than it uses.
 
 **RoNoscez does not have every feature of the others.** Merging what RoValra,
 RoSeal, BTRoblox, ReBTRoblox, RoUtility, Roblox+ and Rotector have gives roughly
-330 features. By our own count of 26 December 2026, RoNoscez 0.3.0 has about 107 of
+330 features. By our own count of 26 December 2026, RoNoscez 0.3.0 has about 109 of
 them in full and 27 in part. About 100 are left out on purpose, and about 95 could be
 built the way RoNoscez works but were not. The count is a judgement, made by reading
 code and settings, so take it as give or take a tenth.
@@ -55,7 +55,7 @@ permission that RoNoscez does without:
 - **Community trading values** (Rolimons and similar). They need another host.
 - **3D previews, asset explorers and downloads.**
 - **Complete themes** and older layouts. RoNoscez changes colors only.
-- **Hiding ads** and sponsored experiences.
+- **Stopping requests** for ads and analytics. _Hide ads_ leaves ads out of the page only, and is off until you turn it on.
 
 ### Not there yet
 
@@ -141,13 +141,13 @@ On 11 December 2026 Roblox
 [reminded](https://devforum.roblox.com/t/a-reminder-about-third-party-apps-launchers-and-extensions/5027773)
 makers of extensions of its Terms of Use. How RoNoscez relates to them:
 
-| Not allowed                                                | RoNoscez                                                                                                                                                       |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Blocking ads or analytics                                  | Blocks nothing. Paid placements cannot be hidden, not even by hiding an experience or a row on Home.                                                           |
-| Spoofing device or system signals                          | Changes no request itself. In the avatar editor it lets Roblox's own editor keep up to ten accessories on, which that editor then saves. It can be turned off. |
-| Harvesting credentials or data around the privacy controls | Has no permission to read cookies, and shows only what Roblox shows you.                                                                                       |
-| Automating or running several clients                      | Joins a server only when you press a button.                                                                                                                   |
-| Replacing parts of the app, such as themes                 | Does not touch the app. **Colors changes the look of the website**, which the text does not mention. That is a grey area, so it is off until you turn it on.   |
+| Not allowed                                                | RoNoscez                                                                                                                                                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Blocking ads or analytics                                  | Blocks no request, and hides no ads on its own. **_Hide ads_ leaves them out of the page**, which these rules do not allow. That is why it is off until you turn it on, and says so. |
+| Spoofing device or system signals                          | Changes no request itself. In the avatar editor it lets Roblox's own editor keep up to ten accessories on, which that editor then saves. It can be turned off.                       |
+| Harvesting credentials or data around the privacy controls | Has no permission to read cookies, and shows only what Roblox shows you.                                                                                                             |
+| Automating or running several clients                      | Joins a server only when you press a button.                                                                                                                                         |
+| Replacing parts of the app, such as themes                 | Does not touch the app. **Colors changes the look of the website**, which the text does not mention. That is a grey area, so it is off until you turn it on.                         |
 
 Two honest remarks. Roblox names OAuth and Open Cloud as the supported ways to
 read user data; like every extension in this list, RoNoscez reads the same web

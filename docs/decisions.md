@@ -78,10 +78,14 @@ Where RoNoscez shows more than Roblox does (badges, servers), it takes the place
 of the original instead of repeating it below. Turning the feature off brings
 Roblox's version back at once.
 
-### 7. Paid placements stay
+### 7. Ads stay until you say otherwise
 
-Roblox forbids blocking ads. Hiding an experience or a row on Home therefore
-never hides paid placements, and there is no switch for it.
+Roblox forbids blocking ads. So RoNoscez hides none on its own: hiding an
+experience, a word, a part of a page or a row on Home leaves paid placements
+where they are. Since version 0.3.0 there is one switch for all of them, _Hide
+ads_. It is off, and says what Roblox's rules are before anybody turns it on. It
+only leaves them out of the page. Requests stay as they are, because stopping them
+would need another permission.
 
 ### 8. Settings store only what differs
 
