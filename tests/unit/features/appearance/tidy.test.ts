@@ -222,9 +222,18 @@ describe('tidy pages', () => {
     expect(textOf($('.rn-lead', dialog))).toBe('This page has no other parts that can be hidden.');
   });
 
-  it('leaves the rows of Home to the place that arranges them', async () => {
+  it('does not send anybody to a button on Home that is not there', async () => {
     content(section('Continue'));
     await run('tidyPages', '/home');
+    const dialog = open();
+    expect(labels(dialog)).toEqual(ALWAYS);
+    expect($$('.rn-group-title', dialog).map(textOf)).toEqual(['On every page']);
+    expect($$('.rn-lead', dialog)).toHaveLength(0);
+  });
+
+  it('leaves the rows of Home to the place that arranges them', async () => {
+    content(section('Continue'));
+    await run('tidyPages', '/home', {}, {}, ['homeRows']);
     const dialog = open();
     expect(labels(dialog)).toEqual(ALWAYS);
     expect(textOf($('.rn-lead', dialog))).toBe(
@@ -275,6 +284,15 @@ describe('tidy pages', () => {
     const dialog = open();
     expect(labels(dialog)).toEqual([...ALWAYS, 'Ads']);
     expect(byName('Show Ads and sponsored items', dialog).getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('brings a hidden part with an ad back once ads are allowed', async () => {
+    await chrome.storage.local.set({ tidy: { experience: ['Ads'] } });
+    content(section('Ads', '<div class="native-ad"></div>'));
+    const { vault } = await run('tidyPages', '/games/1/x', {}, {}, ['hideAds']);
+    await vi.waitFor(() => expect(tidied()).toEqual(['Ads']));
+    await vault.settings.update((saved) => ({ ...saved, hideAds: { on: false } }));
+    await vi.waitFor(() => expect(tidied()).toEqual([]));
   });
 
   it('brings a hidden part back when something paid for arrives in it', async () => {

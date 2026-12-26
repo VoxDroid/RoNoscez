@@ -186,16 +186,19 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
           ALWAYS.map((name) => line(EVERYWHERE, name, t(`tidy_${name}`))),
           ads(),
         ),
-        h('h3', { class: 'rn-group-title' }, t('onPagesLikeThis')),
-        where === 'home'
-          ? h('p', { class: 'rn-lead' }, t('tidyHome'))
-          : names.length > 0
-            ? h(
-                'ul',
-                { class: 'rn-rows' },
-                names.map((name) => line(where, name, name)),
-              )
-            : h('p', { class: 'rn-lead' }, t('tidyNothing')),
+        // The rows of Home are arranged with a button of their own, which is not there while that is off.
+        (where !== 'home' || isOn('homeRows')) && [
+          h('h3', { class: 'rn-group-title' }, t('onPagesLikeThis')),
+          where === 'home'
+            ? h('p', { class: 'rn-lead' }, t('tidyHome'))
+            : names.length > 0
+              ? h(
+                  'ul',
+                  { class: 'rn-rows' },
+                  names.map((name) => line(where, name, name)),
+                )
+              : h('p', { class: 'rn-lead' }, t('tidyNothing')),
+        ],
       ],
       signal,
     );
@@ -207,6 +210,8 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
   // What is paid for can arrive in a part that is already left out. Then that part has to come back.
   each(`${CONTENT} :is(${PAID})`, soon);
   onNavigate(soon, signal);
+  // What is paid for is left out only as long as ads are.
+  vault.settings.onChange(soon, signal);
   vault.tidy.onChange((next) => {
     saved = next;
     soon();

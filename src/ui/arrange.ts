@@ -59,6 +59,17 @@ export const piecesIn = (parent: Element): HTMLElement[] =>
   );
 const placeOf = (element: HTMLElement) => Number(element.style.getPropertyValue('--rn-place'));
 
+/** Whether something else than this arrangement takes it off the page, as when another setting hides it. */
+function elsewise(element: HTMLElement): boolean {
+  const off = element.classList.contains('rn-row-off');
+  element.classList.remove('rn-row-off');
+  const gone = getComputedStyle(element).display === 'none';
+  element.classList.toggle('rn-row-off', off);
+  return gone;
+}
+/** The rows to offer in the window: a switch for one that is not on the page anyway would do nothing that can be seen. */
+const offered = (rows: readonly Row[]) => rows.filter(({ element, also = [] }) => ![element, ...also].every(elsewise));
+
 export interface ArrangeOptions {
   cell: Cell<Arrangement>;
   title: string;
@@ -74,8 +85,8 @@ export interface ArrangeOptions {
 export async function arranger({ cell, title, signal, parentNow, findRows, applied }: ArrangeOptions) {
   let saved: Arrangement = { order: [], hidden: [] };
   let touched: HTMLElement[] = [];
-  /** Brings the open window up to date with rows that Roblox added since. */
-  let refresh: () => void = () => undefined;
+  /** Brings the open window up to date: with rows that Roblox added since, or as another tab left it when `changed`. */
+  let refresh: (changed?: boolean) => void = () => undefined;
 
   const clear = () => {
     for (const element of touched) {
@@ -142,14 +153,23 @@ export async function arranger({ cell, title, signal, parentNow, findRows, appli
 
   const open = () => {
     const list = h('ul', { class: 'rn-rows rn-arranged' });
-    const parent = parentNow();
-    let rows = parent ? findRows(parent) : [];
-    let known = new Map(rows.map((row) => [row.name, row]));
+    let rows: Row[] = [];
+    let known = new Map<string, Row>();
+    /** The names in the window, from the top. */
+    let names: string[] = [];
     const labelOf = (name: string) => (known.get(name) as Row).label;
-    let names = arrangeNames(
-      rows.map((row) => row.name),
-      saved.order,
-    );
+    const take = (found: Row[]) => {
+      rows = offered(found);
+      known = new Map(found.map((row) => [row.name, row]));
+      const shown = new Set(rows.map((row) => row.name));
+      // Sorted with all of them first, so that the window has the order that the page has.
+      names = arrangeNames(
+        found.map((row) => row.name),
+        saved.order,
+      ).filter((name) => shown.has(name));
+    };
+    const parent = parentNow();
+    take(parent ? findRows(parent) : []);
     const save = (next: Arrangement) => {
       saved = next;
       apply();
@@ -192,6 +212,8 @@ export async function arranger({ cell, title, signal, parentNow, findRows, appli
         item.classList.remove('rn-lifted');
         for (const other of items) other.style.removeProperty('translate');
         if (keep && to !== from) put(from, to);
+        // What another tab changed while the row was carried had to wait.
+        else refresh(true);
       };
       const follow = (now: PointerEvent) => {
         const way = now.clientY - top() - start;
@@ -271,26 +293,34 @@ export async function arranger({ cell, title, signal, parentNow, findRows, appli
       );
     };
     draw();
-    refresh = () => {
+    refresh = (changed = false) => {
       const now = parentNow();
       if (!list.isConnected || !now || list.classList.contains('rn-carrying')) return;
       const found = findRows(now);
-      if (found.every(({ name }) => known.has(name))) return;
-      rows = found;
-      known = new Map(rows.map((row) => [row.name, row]));
-      names = arrangeNames(
-        rows.map((row) => row.name),
-        saved.order,
-      );
+      if (!changed && offered(found).every(({ name }) => names.includes(name))) return;
+      // The keyboard stays with its row, on the same button.
+      const entry = [...list.children].findIndex((other) => other.contains(document.activeElement));
+      const buttonsOf = (at: number) => [...(list.children[at]?.querySelectorAll('button') ?? [])];
+      const held = buttonsOf(entry).indexOf(document.activeElement as HTMLButtonElement);
+      const name = names[entry] as string;
+      take(found);
       draw();
+      if (entry < 0) return;
+      const buttons = buttonsOf(names.indexOf(name));
+      // The row can be gone, and at the end of the list one of the arrows cannot be pressed.
+      const next = buttons[held]?.disabled ? buttons[1 - held] : buttons[held];
+      (next ?? list.querySelector<HTMLButtonElement>('button:not(:disabled)'))?.focus();
     };
     openDialog(title, [h('p', { class: 'rn-lead' }, t('arrangeAbout')), list, h('div', { class: 'rn-foot' }, original)], signal);
   };
 
   signal.addEventListener('abort', clear);
   cell.onChange((next) => {
+    // What comes back from a change made here is drawn already.
+    const elsewhere = JSON.stringify(next) !== JSON.stringify(saved);
     saved = next;
     soon();
+    if (elsewhere) refresh(true);
   }, signal);
   saved = await cell.get();
   return { soon, open };

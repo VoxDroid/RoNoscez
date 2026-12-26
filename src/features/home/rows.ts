@@ -84,6 +84,8 @@ export const homeRows: Run<'homeRows'> = async ({ vault, isOn, signal, each, pla
     findRows: (parent) => findRows(parent).map((row) => ({ ...row, paid: row.paid && !isOn('hideAds') })),
   });
   soon();
+  // A row with a paid place is left out only as long as ads are.
+  vault.settings.onChange(soon, signal);
   // Roblox adds rows while the page is scrolled.
   each(`#HomeContainer :is(${TITLES})`, soon);
   place(
