@@ -116,10 +116,12 @@ export const friendRequests: Run<'friendRequests'> = ({ api, signal, each, follo
   let everyone: Promise<Everyone> | null = null;
   let reading = new AbortController();
   const results = h('div');
+  // Only its words change, because screen readers do not read out a count that is new as a whole.
+  const count = h('p', { class: 'rn-note', role: 'status' });
   const show = ({ senders, complete }: Everyone) => {
     const visible = sortRequests(senders.filter(FILTERS[filter]), order);
+    count.textContent = plural('requestsFound', senders.length, full(visible.length));
     return [
-      h('p', { class: 'rn-note', role: 'status' }, plural('requestsFound', senders.length, full(visible.length))),
       !complete && h('p', { class: 'rn-note' }, t('requestsFirst', full(senders.length))),
       visible.length > 0 ? moreList(visible, row, 30, 'rn-rows') : empty(t('nothingMatches')),
     ];
@@ -134,6 +136,7 @@ export const friendRequests: Run<'friendRequests'> = ({ api, signal, each, follo
       reading.abort();
       reading = new AbortController();
       everyone = null;
+      count.textContent = '';
       fill(results);
       return;
     }
@@ -175,7 +178,13 @@ export const friendRequests: Run<'friendRequests'> = ({ api, signal, each, follo
       arrange();
     },
   );
-  const choice = h('div', { class: 'rn rn-request-filter' }, h('div', { class: 'rn-toolbar' }, filtering, sorting), results);
+  const choice = h(
+    'div',
+    { class: 'rn rn-request-filter' },
+    h('div', { class: 'rn-toolbar' }, filtering, sorting),
+    count,
+    results,
+  );
 
   let offered: Element | null = null;
   each('li.avatar-card', (card) => {

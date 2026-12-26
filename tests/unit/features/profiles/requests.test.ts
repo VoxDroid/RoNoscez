@@ -76,6 +76,24 @@ describe('where a request was sent', () => {
 });
 
 describe('friend requests', () => {
+  it('says each new count in the same place, so that it is read out, and nothing on the list of Roblox', async () => {
+    page(`<ul>${card(1)}</ul>`);
+    await run('friendRequests', WHERE, {
+      [REQUESTS]: waiting(request(1, '2026-06-14T12:00:00Z'), request(2, '2024-06-14T12:00:00Z')),
+      [NAMES]: people,
+    });
+    await vi.waitFor(() => expect($$('.rn-request-filter')).toHaveLength(1));
+    const count = $('.rn-request-filter [role=status].rn-note');
+    expect(textOf(count)).toBe('');
+    choose('Filter', 'week');
+    await vi.waitFor(() => expect(textOf(count)).toBe('1 of 2 requests'));
+    choose('Filter', 'year');
+    await vi.waitFor(() => expect(names()).toEqual(['Person 2']));
+    expect($$('.rn-request-filter [role=status].rn-note')).toEqual([count]);
+    choose('Filter', 'all');
+    expect(textOf(count)).toBe('');
+  });
+
   it('says how old each account is and whom you both know, with one question', async () => {
     page(`<ul>${card(1)}${card(2)}</ul>`);
     const { roblox, errors } = await run('friendRequests', WHERE, {

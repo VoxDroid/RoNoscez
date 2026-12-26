@@ -4,6 +4,7 @@ import { type Child, h } from '../../core/dom.ts';
 import { full } from '../../core/format.ts';
 import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
+import { worth } from '../../core/worth.ts';
 import { button } from '../../ui/controls.ts';
 import { facts, moreList, pill } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
@@ -38,7 +39,7 @@ export function priceList(api: Pick<Api, 'thumbnails'>, items: readonly Item[]):
     facts(
       { label: t('outfitTotal'), value: unavailable < items.length ? robux(total) : t('offSale') },
       { label: t('itemsWorn'), value: full(items.length) },
-      { label: t('notForSale'), value: full(unavailable) },
+      { label: t('offSale'), value: full(unavailable) },
     ),
     byKind(items).map(([kind, list]) => [
       kind && h('h3', {}, kind),
@@ -80,9 +81,17 @@ export const outfitValue: Run<'outfitValue'> = async ({ api, page, signal, place
     size: 'small',
     onClick: show,
   });
-  open.title =
+  const counted =
     unavailable > 0
       ? t('outfitHintSome', full(items.length - unavailable), full(items.length))
       : plural('outfitHint', items.length);
+  // Written again when it is about to be read: what Robux cost can arrive later, or be changed.
+  const hint = () => {
+    const cost = worth(total);
+    open.title = cost ? `${counted}\n≈ ${cost}` : counted;
+  };
+  open.addEventListener('pointerenter', hint);
+  open.addEventListener('focus', hint);
+  hint();
   place(h('div', { class: 'rn rn-outfit-price' }, open), 'after', heading);
 };

@@ -56,6 +56,12 @@ describe('notes', () => {
     expect(errors).toEqual([]);
   });
 
+  it('writes what is typed the way of its own language, whichever way the page goes', async () => {
+    await open();
+    add().click();
+    expect(getComputedStyle(box()).unicodeBidi).toBe('plaintext');
+  });
+
   it('is not part of what the page sees of itself', async () => {
     await open({ 'profile:42': 'secret' });
     expect($('.rn-notes').shadowRoot).toBeNull();
