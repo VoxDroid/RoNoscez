@@ -18,10 +18,14 @@ export const friendsOwn: Run<'friendsOwn'> = async ({ api, page, signal, place, 
   if (!me) return;
   const { body, actions } = ownersPanel(place, anchor, t('itemOwners'));
   const answer = h('div');
-  const part = h('div', { class: 'rn-friends-own', hidden: true }, h('h3', {}, t('friendsOwn')), answer);
+  const heading = h('h3', { tabindex: -1 }, t('friendsOwn'));
+  const part = h('div', { class: 'rn-friends-own', hidden: true }, heading, answer);
   const look = () => {
+    const held = document.activeElement === start;
     start.hidden = true;
     part.hidden = false;
+    // The button goes away, and the keyboard goes on at what it asked for.
+    if (held) heading.focus();
     askFriends({
       into: answer,
       api,

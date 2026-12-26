@@ -43,6 +43,19 @@ describe('friends who own an item', () => {
     expect(errors).toEqual([]);
   });
 
+  it('takes the keyboard to what was asked for, as the button goes away', async () => {
+    await open();
+    await vi.waitFor(() => byName('Check my friends'));
+    byName('Check my friends').focus();
+    byName('Check my friends').click();
+    expect(document.activeElement).toBe($('.rn-friends-own h3'));
+  });
+
+  it('leaves the keyboard where it is when the button did not have it', async () => {
+    await look();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('counts whom it cannot know about', async () => {
     await look({ [owns(4)]: () => status(404) });
     await vi.waitFor(() => expect(body()).toContain('2 friends keep this private.'));

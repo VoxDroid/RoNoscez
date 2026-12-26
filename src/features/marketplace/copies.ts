@@ -56,8 +56,10 @@ export const itemOwners: Run<'itemOwners'> = async ({ api, page, signal, place, 
     );
   };
 
-  const read = async () => {
+  const read = async (held = document.activeElement === more) => {
     const mine = turn;
+    /** What the keyboard goes on at, once this is read. */
+    let goOn: HTMLElement | null = null;
     const scope = AbortSignal.any([signal, mine.signal]);
     more.disabled = true;
     const waiting = skeleton(3);
@@ -76,17 +78,26 @@ export const itemOwners: Run<'itemOwners'> = async ({ api, page, signal, place, 
       const known = data.filter(shows);
       if (known.length > 0) {
         list.querySelector(':scope > .rn-empty')?.remove();
-        list.append(moreList(known, row, STEP, 'rn-rows rn-two'));
+        const added = moreList(known, row, STEP, 'rn-rows rn-two');
+        list.append(added);
+        goOn = added.querySelector('a');
       } else if (!list.hasChildNodes()) fill(list, empty(t('noOwners')));
     } catch (error) {
       if (scope.aborted) return;
       const problem = failure(error, () => {
+        const pressed = problem.contains(document.activeElement);
         problem.remove();
-        void read();
+        void read(pressed);
       });
       waiting.replaceWith(problem);
+      goOn = problem.querySelector('button');
     } finally {
-      if (turn === mine) more.disabled = false;
+      if (turn === mine) {
+        more.disabled = false;
+        // A button that is switched off loses the keyboard.
+        if (held && [more, document.body].includes(document.activeElement as HTMLButtonElement))
+          (goOn ?? (more.hidden ? (head.querySelector('select') as HTMLElement) : more)).focus();
+      }
     }
   };
 
@@ -119,9 +130,11 @@ export const itemOwners: Run<'itemOwners'> = async ({ api, page, signal, place, 
     icon: 'users',
     size: 'small',
     onClick: () => {
+      const held = document.activeElement === open;
       open.hidden = true;
       part.hidden = false;
       head.append(sorts);
+      if (held) sorts.querySelector('select')?.focus();
       start();
     },
   });
