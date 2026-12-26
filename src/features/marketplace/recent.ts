@@ -23,7 +23,8 @@ export const recentItems: Run<'recentItems'> = async ({ api, vault, page, signal
     // The row with the other items does not depend on this one.
     const item = await api.items.get(visiting.id, visiting.type, signal).catch(() => null);
     const entry = item && { id: visiting.id, type: visiting.type, name: item.name, at: Date.now() };
-    if (entry) await vault.items.update((saved) => promote(saved, entry, same(entry), KEPT));
+    // The row does not depend on it, so it comes also when this cannot be saved.
+    if (entry) await vault.items.update((saved) => promote(saved, entry, same(entry), KEPT)).catch(() => undefined);
   }
   const others = before.filter((entry) => !visiting || !same(visiting)(entry)).slice(0, 12);
   if (others.length === 0) return;

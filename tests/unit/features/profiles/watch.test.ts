@@ -308,6 +308,22 @@ describe('friend watch', () => {
     expect(errors).toEqual([]);
   });
 
+  it('shows what changed also when it cannot be saved', async () => {
+    await chrome.storage.local.set({ friends: [snapshot([1, 2])] });
+    const write = chrome.storage.local.set.bind(chrome.storage.local);
+    vi.spyOn(chrome.storage.local, 'set').mockImplementation((values) =>
+      'friends' in values ? Promise.reject(new Error('full')) : write(values),
+    );
+    const { errors } = await open(find(1, 3));
+    await panelShown();
+    expect(rows().map(([name, what]) => [name, what])).toEqual([
+      ['@old2', 'No longer friends'],
+      ['@user3', 'New friend'],
+      ['@old1 is now @user1', ''],
+    ]);
+    expect(errors).toEqual([]);
+  });
+
   it('takes the panel away when turned off', async () => {
     const { vault } = await open(find(1));
     await panelShown();

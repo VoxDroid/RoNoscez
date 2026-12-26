@@ -83,9 +83,10 @@ export const friendWatch: Run<'friendWatch'> = async ({ api, vault, page, signal
   // All of them, because a friend can take another name.
   const names = await api.users.names(ids, signal);
   const now = Date.now();
-  const all = await vault.friends.update((saved) =>
-    promote(saved, compare(mine(saved), userId, ids, names, now), (entry) => entry.userId === userId, ACCOUNTS),
-  );
+  const next = (saved: Snapshot[]) =>
+    promote(saved, compare(mine(saved), userId, ids, names, now), (entry) => entry.userId === userId, ACCOUNTS);
+  // What changed can be shown also when it cannot be saved. Then it is found again next time.
+  const all = await vault.friends.update(next).catch(async () => next(await vault.friends.get()));
   const { changes } = mine(all) as Snapshot;
   if (page.kind !== 'friends') return;
 
