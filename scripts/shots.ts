@@ -1,5 +1,5 @@
 /**
- * Takes the pictures of the README on Roblox itself, signed out.
+ * Takes the pictures of the README and the website on Roblox itself, signed out.
  * Usage: node scripts/shots.ts   (after a build)
  */
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -49,6 +49,16 @@ async function open(address: string, wait: (page: Page) => Locator): Promise<Pag
 }
 
 const settle = (page: Page) => page.waitForTimeout(1500);
+/** The same part once more as a narrow window has it, for the website on a phone. Nobody could read the wide one there. */
+async function small(page: Page, name: string, part: string, room: number): Promise<void> {
+  await page.setViewportSize({ width: 640, height: 800 });
+  await settle(page);
+  await lift(page.locator(part), room);
+  await settle(page);
+  await save(`${name}-small`, await page.screenshot());
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await settle(page);
+}
 /** Moves this part to the top, under the header of Roblox. */
 const lift = (locator: Locator, room: number) =>
   locator.first().evaluate((element, space) => scrollBy(0, element.getBoundingClientRect().top - space), room);
@@ -61,22 +71,27 @@ try {
   await page.locator('.rn-badges .rn-row img').first().waitFor({ timeout: 20_000 });
   await settle(page);
   await save('experience', await page.screenshot());
+  await small(page, 'experience', '.rn-experience-facts', 80);
 
   page = await open(`${game}#!/game-instances`, (at) => at.locator('.rn-servers .rn-row'));
   await lift(page.locator('.rn-servers'), 80);
   await settle(page);
   await save('servers', await page.screenshot());
+  await small(page, 'servers', '.rn-servers', 80);
+  await lift(page.locator('.rn-servers'), 80);
 
   await page.keyboard.press('Control+k');
   await page.locator('.rn-palette input').pressSequentially('tower', { delay: 40 });
   await page.getByRole('option').filter({ hasText: 'Tower' }).first().waitFor();
   await settle(page);
   await save('search', await page.screenshot());
+  await small(page, 'search', '.rn-palette', 60);
 
   page = await open('https://www.roblox.com/catalog/1365767/Valkyrie-Helm', (at) => at.locator('.rn-chart-line'));
   await lift(page.locator('.rn-item-history'), 90);
   await settle(page);
   await save('history', await page.screenshot());
+  await small(page, 'history', '.rn-item-history', 80);
 
   // The profile of the founder of Roblox, whose collection is public.
   page = await open('https://www.roblox.com/users/156/profile', (at) => at.getByRole('button', { name: /RAP/ }));

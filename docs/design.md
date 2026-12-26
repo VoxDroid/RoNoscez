@@ -80,5 +80,5 @@ Pages of Roblox keep Roblox's font.
 
 [`mark.svg`](../assets/icons/mark.svg) is the only source.
 `node scripts/art.ts` makes the icons of every size from it.
-`node scripts/shots.ts` takes the pictures for the README on roblox.com, signed
+`node scripts/shots.ts` takes the pictures for the README and the website on roblox.com, signed
 out.
