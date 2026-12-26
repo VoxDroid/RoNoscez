@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, shell, test } from './support.ts';
 
 const DETAILS = {
@@ -150,5 +151,73 @@ test('the names of months stay whole in a narrow window, and lie over no row', a
     return (box?.x ?? 0) + (box?.width ?? 0);
   };
   expect(Math.abs((await end('.rn-worth')) - (await end('.rn-amount')))).toBeLessThan(2);
+  expect(complaints).toEqual([]);
+});
+
+const HIDDEN = { streamerMode: { on: true } };
+const covered = (of: Locator) => expect(of).toHaveCSS('filter', 'blur(9px)');
+const readable = (of: Locator) => expect(of).toHaveCSS('filter', 'none');
+
+test('streamer mode covers what was spent, also below the search and above the years, and not the start', async ({
+  visit,
+  store,
+  complaints,
+}) => {
+  await store({ settings: HIDDEN });
+  const spent = {
+    created: '2025-05-01T12:00:00Z',
+    currency: { type: 'Robux', amount: -250 },
+    details: { id: 1, name: 'Fine Hat', type: 'Asset' },
+  };
+  const page = await visit(
+    '/transactions',
+    shell(
+      `<div class="user-transactions-container"><div class="container-header"></div>
+       <div class="balance-label icon-robux-container"><span>1,234</span><a href="/upgrade">Buy Robux</a></div></div>`,
+      { user: 7 },
+    ),
+    { 'apis /transaction-records/v1/users/7/transactions': { data: [spent] } },
+  );
+  await covered(page.locator('.balance-label > span'));
+  await readable(page.locator('.balance-label > a'));
+  await page.getByRole('tab', { name: 'Lifetime spending' }).click();
+  await readable(page.locator('.rn-spending'));
+  await readable(page.getByRole('button', { name: 'Add it all up' }));
+  await page.getByRole('button', { name: 'Add it all up' }).click();
+  await expect(page.locator('.rn-sum-total')).toBeVisible();
+  // Away from the button that was pressed, which took the keyboard along.
+  await page.mouse.click(1, 1);
+  await covered(page.locator('.rn-spending'));
+  // Whoever points at the search reads the words around it, and no amount.
+  await page.getByRole('searchbox').hover();
+  await readable(page.locator('.rn-spending'));
+  await covered(page.locator('.rn-spending .rn-note.rn-private'));
+  await covered(page.locator('.rn-year > small').first());
+  await page.getByRole('button', { name: /2025/ }).hover();
+  await readable(page.locator('.rn-year > small').first());
+  expect(complaints).toEqual([]);
+});
+
+test('streamer mode leaves readable what holds nothing private', async ({ visit, store, complaints }) => {
+  await store({ settings: HIDDEN });
+  const tile = (inside: string) => `<div class="friends-carousel-tile">${inside}</div>`;
+  const label = (words: string) => `<div data-testid="friends-carousel-tile-labels">${words}</div>`;
+  const page = await visit(
+    '/home',
+    shell(
+      `<div id="HomeContainer">${tile(`<div class="add-friends-icon-container">+</div>${label('Add Friends')}`)}
+       ${tile(`<div class="avatar"></div>${label('Somebody')}`)}</div>
+       <div class="rn-badges"><button type="button" class="rn-compare">Compare with a friend</button></div>`,
+      { user: 7 },
+    ),
+  );
+  const labels = page.locator('[data-testid="friends-carousel-tile-labels"]');
+  await readable(labels.first());
+  await covered(labels.last());
+  await readable(page.locator('.rn-compare'));
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('option', { name: /Profile|Friends|Inventory/ });
+  await expect(palette.first()).toBeVisible();
+  for (const own of await palette.all()) await readable(own);
   expect(complaints).toEqual([]);
 });

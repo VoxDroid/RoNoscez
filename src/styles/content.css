@@ -2258,9 +2258,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     table.summary .amount-display,
     .rn-balance-after,
     .rn-private,
-    .rn-spending,
+    /* Only once something was read: what stands there before that is nobody's. */
+    .rn-spending:has(.rn-sum),
+    .rn-year:not(:hover, :focus-visible) > small,
     #nav-robux-balance,
-    .balance-label
+    /* The amount, and not the button of Roblox next to it. */
+    .balance-label:not(:has(> a)),
+    .balance-label > :not(a)
   ):not(:hover, :focus-visible, :has(:focus-visible)),
 [data-rn-streamer~="names"]
   :is(
@@ -2270,7 +2274,8 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     #profile-header-title-container-name,
     .stylistic-alts-username,
     .transactions-title-with-input > a,
-    [data-testid="friends-carousel-tile-labels"],
+    /* Not the words below the plus for adding friends. */
+    [data-testid="friends-carousel-tile-labels"]:not(.add-friends-icon-container ~ *),
     .friend-presence-info,
     .avatar-card-caption,
     #settings-container .setting-section > div:not(.container-header),
@@ -2288,9 +2293,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .rn-other-name,
     .rn-label,
     .rn-about-person > span,
-    .rn-palette [role="option"][href*="/users/"],
+    /* A person has a picture, and your own pages have a sign. */
+    .rn-palette [role="option"][href*="/users/"]:has(.rn-picture),
     .rn-people :is(.rn-row-text, .rn-select),
-    .rn-badges .rn-compare,
+    /* The button has a name in it only while somebody is compared. */
+    .rn-badges:has(.rn-other-name) .rn-compare,
     .rn-badges .rn-select:has([value="theirs"]),
     .rn-notes.rn-open:not(:focus-within),
     .rn-friends-playing .rn-faces > span:last-child,
