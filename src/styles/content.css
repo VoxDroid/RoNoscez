@@ -2232,11 +2232,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 /* Declutter */
 
+/* The last one is the dot that stands for a number while the menu is folded. */
 [data-rn-declutter~="download"] :is(.download-app-nav-item, #download-the-app-container, .app-download-banner),
 [data-rn-declutter~="robux"]
   :is(#nav-robux-buy, .robux-menu-btn, a.buy-robux, #buy-robux-popover, a[role="menuitem"][href*="/upgrades/robux"]),
 [data-rn-declutter~="counts"] .left-nav nav .foundation-web-status-indicator,
-/* The dot that stands for a number while the menu is folded. */
 [data-rn-declutter~="counts"] [data-rn-menu] a > .size-1000::after {
   display: none !important;
 }

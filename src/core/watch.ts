@@ -106,10 +106,10 @@ export class Watcher {
    * and drops it. If the anchor itself was replaced, `selector` finds the new
    * one. It gives up after a few times, so it can never fight with the page.
    */
-  keep(node: Element, where: Where, anchor: Element, signal: AbortSignal, selector?: string): () => void {
+  keep(node: Element, where: Where, held: Element, signal: AbortSignal, selector?: string): () => void {
     if (signal.aborted) return () => undefined;
     // Whoever waited for an answer may hold a part that Roblox has drawn again since.
-    if (selector && !anchor.isConnected) anchor = (this.#root as ParentNode).querySelector(selector) ?? anchor;
+    const anchor = (selector && !held.isConnected && (this.#root as ParentNode).querySelector(selector)) || held;
     const remove = () => {
       signal.removeEventListener('abort', remove);
       this.#release(kept);

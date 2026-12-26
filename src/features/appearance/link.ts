@@ -2,8 +2,8 @@ import type { FeatureId } from '../../catalog.ts';
 import { h } from '../../core/dom.ts';
 import { t } from '../../core/i18n.ts';
 import type { Context, Run } from '../../core/runtime.ts';
-import { openSettings } from '../../core/settings-page.ts';
 import { Settings } from '../../core/settings.ts';
+import { openSettings } from '../../core/settings-page.ts';
 import { icon } from '../../ui/icons.ts';
 
 /**
@@ -28,7 +28,9 @@ export function gearEntry(
     return entry;
   };
 
-  each('#settings-popover-menu', (menu) => add(h('li', { class: 'rn-menu-item' }, link({ class: 'rbx-menu-item rn-menu-entry' })), menu));
+  each('#settings-popover-menu', (menu) =>
+    add(h('li', { class: 'rn-menu-item' }, link({ class: 'rbx-menu-item rn-menu-entry' })), menu),
+  );
   each('.nav-foundation-menu', (menu) => {
     // Robux and other things in the header have a menu of the same kind.
     if (menu.querySelector('a[href*="/my/account"]')) add(link({ class: 'rn rn-nav-entry', role: 'menuitem' }), menu);

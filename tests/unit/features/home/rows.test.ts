@@ -233,11 +233,14 @@ describe('rows that something else keeps off the page', () => {
       'beforeend',
       '<style>.rn-row-off, .rn[hidden] { display: none !important } [data-gone] { display: none }</style>',
     );
-  const own = '<section class="rn" id="updates" data-rn-row="rn:updates" hidden style="--rn-place: 3"><h2>New updates</h2></section>';
+  const own =
+    '<section class="rn" id="updates" data-rn-row="rn:updates" hidden style="--rn-place: 3"><h2>New updates</h2></section>';
 
   it('are not offered in the window, but keep their place for later', async () => {
     styles();
-    home(`${row('friends', 'Friends (12)')}${row('recommended', 'Recommended For You', '', 'data-gone')}${own}${row('continue', 'Continue')}`);
+    home(
+      `${row('friends', 'Friends (12)')}${row('recommended', 'Recommended For You', '', 'data-gone')}${own}${row('continue', 'Continue')}`,
+    );
     await saveRows({ order: ['Friends', 'Recommended For You', 'rn:updates', 'Continue'], hidden: [] });
     await openDialog();
     expect(listed()).toEqual(['Friends', 'Continue']);

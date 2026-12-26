@@ -334,7 +334,9 @@ describe('putNear', () => {
 
   describe('keeping off what is under the anchor', () => {
     const near = (anchor: DOMRect, height: number, rtl = false) => {
-      const style = vi.spyOn(globalThis, 'getComputedStyle').mockReturnValue({ direction: rtl ? 'rtl' : 'ltr' } as CSSStyleDeclaration);
+      const style = vi
+        .spyOn(globalThis, 'getComputedStyle')
+        .mockReturnValue({ direction: rtl ? 'rtl' : 'ltr' } as CSSStyleDeclaration);
       const floating = h('div');
       const link = h('a');
       vi.spyOn(link, 'getBoundingClientRect').mockReturnValue(anchor);

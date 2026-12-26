@@ -580,7 +580,12 @@ describe('labels', () => {
   it('follows another tab in the window that makes them', async () => {
     await keep({ labels: [label('Work', [2])] });
     const running = await run('favoriteFriends', HOME);
-    editLabels(running.api, circleOf(running.vault, 7), [{ id: 2, name: 'u2', displayName: 'Two' }], new AbortController().signal);
+    editLabels(
+      running.api,
+      circleOf(running.vault, 7),
+      [{ id: 2, name: 'u2', displayName: 'Two' }],
+      new AbortController().signal,
+    );
     const list = () => $$('dialog li.rn-row').map(textOf);
     await vi.waitFor(() => expect(list()).toEqual(['Work1 friend']));
     await keep({ labels: [label('Work', []), label('Club', [2])] });

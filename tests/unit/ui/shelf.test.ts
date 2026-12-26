@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { h } from '../../../src/core/dom.ts';
-import { Watcher } from '../../../src/core/watch.ts';
+import { Watcher, type Where } from '../../../src/core/watch.ts';
 import { at, shelf } from '../../../src/ui/shelf.ts';
 import { $, $$, page, run } from '../../support/feature.ts';
 
@@ -9,8 +9,8 @@ function feature(watcher: Watcher, selector?: string) {
   const controller = new AbortController();
   return {
     stop: () => controller.abort(),
-    place: (node: Element, where: 'end' | 'append', anchor: Element) =>
-      watcher.keep(node, where as never, anchor, controller.signal, anchor.matches('.header') ? selector : undefined),
+    place: (node: Element, where: Where, anchor: Element) =>
+      watcher.keep(node, where, anchor, controller.signal, anchor.matches('.header') ? selector : undefined),
   };
 }
 const part = (name: string, place?: Parameters<typeof at>[0]) => {
