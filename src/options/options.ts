@@ -42,11 +42,15 @@ const text = (key: string) => t(key as MessageKey);
 const DONE = { backupLoaded: () => t('backupLoaded'), eraseDone: () => t('eraseDone') };
 const isDone = (key: string | null): key is keyof typeof DONE => key !== null && Object.hasOwn(DONE, key);
 
+let forgetting: ReturnType<typeof setTimeout> | undefined;
+
 /**
  * Does something with all data, and says when it is done. If that brings
  * another language, the page starts over in the middle of it, and says it then.
  */
 async function sayDone(done: keyof typeof DONE, work: () => Promise<boolean>): Promise<boolean | null> {
+  // What was done a moment ago must not take this one along.
+  clearTimeout(forgetting);
   sessionStorage.setItem(SAY, done);
   const worked = await work().catch(() => {
     toast(t('error_server'), 'warning');
@@ -54,7 +58,7 @@ async function sayDone(done: keyof typeof DONE, work: () => Promise<boolean>): P
   });
   if (worked) toast(DONE[done](), 'check');
   // By then the page has started over, if it does.
-  setTimeout(() => sessionStorage.removeItem(SAY), worked ? 1000 : 0);
+  forgetting = setTimeout(() => sessionStorage.removeItem(SAY), worked ? 1000 : 0);
   return worked;
 }
 

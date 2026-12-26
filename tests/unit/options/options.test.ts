@@ -831,7 +831,12 @@ describe('backup', () => {
   it('says that it is done when the page had to start over for another language', async () => {
     await open('#privacy');
     const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined);
+    // A page that starts over never gets to forgetting it. This one goes on, and a slow computer takes longer than that.
+    const real = globalThis.setTimeout;
+    const forgets = vi.spyOn(globalThis, 'setTimeout');
+    forgets.mockImplementation(((work: () => void, ms = 0) => (ms === 1000 ? 0 : real(work, ms))) as typeof setTimeout);
     await load(good({ language: 'de' }));
+    forgets.mockRestore();
     expect(reload).toHaveBeenCalled();
     expect(sessionStorage.getItem('say')).toBe('backupLoaded');
     document.body.replaceChildren();
