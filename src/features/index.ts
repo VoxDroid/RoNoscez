@@ -58,6 +58,7 @@ import { sharedCommunities } from './profiles/communities.ts';
 import { connections } from './profiles/connections.ts';
 import { profileFacts } from './profiles/facts.ts';
 import { favoriteFriends } from './profiles/favorites.ts';
+import { peopleFound } from './profiles/found.ts';
 import { friendList } from './profiles/friends.ts';
 import { liveFriends } from './profiles/live.ts';
 import { messageSearch } from './profiles/messages.ts';
@@ -101,6 +102,7 @@ export const features: Features = {
   inventorySearch,
   friendsOwn,
   friendRequests,
+  peopleFound,
   sharedCommunities,
   developerProducts,
   badgeFacts,

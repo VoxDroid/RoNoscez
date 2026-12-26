@@ -6,6 +6,8 @@ export type Page =
   | { kind: 'profile'; id: number }
   /** Without an id it is the list of whoever is signed in. */
   | { kind: 'friends'; id: number | null }
+  /** The results of a search for people. Another name to look for is another page. */
+  | { kind: 'people'; keyword: string }
   | { kind: 'item'; id: number; type: 'Asset' | 'Bundle' }
   | { kind: 'marketplace' }
   | { kind: 'community'; id: number }
@@ -56,6 +58,7 @@ export function matchPage(url: string | URL): Page {
   const path = pathOf(url);
   const list = LIST.exec(path)?.[1];
   if (list) return { kind: 'charts', list };
+  if (/^\/search\/users\/?$/i.test(path)) return { kind: 'people', keyword: new URL(url).searchParams.get('keyword') ?? '' };
   for (const [pattern, build] of ROUTES) {
     const match = pattern.exec(path);
     if (!match) continue;

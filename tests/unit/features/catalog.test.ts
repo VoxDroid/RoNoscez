@@ -17,6 +17,7 @@ const KINDS = new Set<PageKind>(
     '/games/1/x',
     '/users/1/profile',
     '/users/friends',
+    '/search/users',
     '/catalog/1/x',
     '/catalog',
     '/communities/1/x',

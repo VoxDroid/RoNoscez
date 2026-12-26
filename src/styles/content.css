@@ -1543,6 +1543,12 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   line-height: 16px;
 }
 
+/* A search result is one link all over. The hint of a date needs to be in front of it. */
+.player-search-card .rn-stranger > [title] {
+  position: relative;
+  z-index: 1;
+}
+
 /* Words go on to the next line where the card is narrow, but not a count and what it counts. */
 .rn.rn-stranger > * {
   overflow: hidden;

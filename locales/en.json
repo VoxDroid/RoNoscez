@@ -699,6 +699,8 @@
   "f_sharedCommunities_about": "The communities that you and somebody else are both in, on their profile.",
   "f_friendRequests": "Friend requests",
   "f_friendRequests_about": "Shows on every friend request how old the account is, how many friends you share and when it was sent, and filters and sorts all of them.",
+  "f_peopleFound": "People in search",
+  "f_peopleFound_about": "When the account of each result was made, and how many friends you share, in a search for people.",
   "f_friendList": "All friends",
   "f_friendList_about": "Your whole friends list in one window: search, filter by who is online or playing, and sort by last online, by how long you have been friends or by age of the account.",
   "f_connections": "Followers",

@@ -182,6 +182,7 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
         [178, 118, 152, 42],
         ['faces', 3],
       ],
+      peopleFound: [[16, 394, 118, 26], ['field']],
       profileFacts: [
         [16, 172, 314, 50],
         ['facts', 3],
