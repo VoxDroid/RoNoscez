@@ -2275,7 +2275,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .rn-other-name,
     .rn-label,
     .rn-about-person > span,
-    .rn-palette [role="option"][href*="/users/"],
+    .rn-palette [role="option"][href*="/users/"]:not([data-arrowed] [aria-selected="true"]),
     .rn-people :is(.rn-row-text, .rn-select),
     .rn-badges .rn-compare,
     .rn-badges .rn-select:has([value="theirs"]),

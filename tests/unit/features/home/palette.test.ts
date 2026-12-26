@@ -46,7 +46,7 @@ function type(text: string): void {
 
 /** Starts the feature and opens the quick search. */
 async function open(routes: Record<string, unknown> = nothing) {
-  const running = await run('palette', HOME, routes);
+  const running = await run('palette', HOME, routes, {}, ['pins', 'recentItems']);
   press('k');
   await vi.waitFor(() => expect(options().length).toBeGreaterThan(0));
   return running;
@@ -607,5 +607,39 @@ describe("the Tab key in Roblox's own search", () => {
     expect(press('a', {}, search()).defaultPrevented).toBe(false);
     search().value = 'x';
     expect(tab().defaultPrevented).toBe(false);
+  });
+});
+
+describe('what is switched off, and what the keyboard is on', () => {
+  const PINS = [{ universeId: 1, placeId: 10, name: 'Zebra pinned' }];
+  const ITEMS_SEEN = [{ id: 2, type: 'Asset', name: 'Zebra item', at: 1 }];
+
+  it.each([
+    [
+      ['pins', 'recentItems'],
+      ['Pinned', 'Recently viewed'],
+    ],
+    [['pins'], ['Pinned']],
+    [['recentItems'], ['Recently viewed']],
+    [[], []],
+  ] as const)('lists of the own things only those of features that are on: %j', async (also, expected) => {
+    await saveElsewhere({ pins: PINS, items: ITEMS_SEEN });
+    await run('palette', HOME, nothing, {}, also);
+    press('k');
+    await vi.waitFor(() => expect(options().length).toBeGreaterThan(0));
+    type('zeb');
+    await vi.waitFor(() => expect(groups()).toEqual(expected));
+  });
+
+  it('marks the list once the arrow keys chose, which is what streamer mode uncovers by', async () => {
+    await open();
+    const list = $('.rn-palette-list');
+    expect(list.hasAttribute('data-arrowed')).toBe(false);
+    press('ArrowDown', {}, input());
+    expect([list.hasAttribute('data-arrowed'), selected()]).toEqual([true, 1]);
+    type('h');
+    await vi.waitFor(() => expect(list.hasAttribute('data-arrowed')).toBe(false));
+    press('ArrowUp', {}, input());
+    expect(list.hasAttribute('data-arrowed')).toBe(true);
   });
 });
