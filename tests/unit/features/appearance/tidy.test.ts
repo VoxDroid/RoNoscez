@@ -324,6 +324,35 @@ describe('tidy pages', () => {
     expect(errors).toEqual([]);
   });
 
+  it.each([
+    ['puts new words there', (title: Element) => (title.textContent = 'Your private servers')],
+    ['changes the words that are there', (title: Element) => ((title.firstChild as Text).data = 'Your private servers')],
+    ['changes a word deeper in', (title: Element) => (title.innerHTML = '<span>Your private servers</span>')],
+  ])('hides a part whose title gets its name later, when Roblox %s', async (_, rename) => {
+    await chrome.storage.local.set({ tidy: { experience: ['Your private servers'] } });
+    content(section('Private servers'));
+    const { stop } = await run('tidyPages', '/games/1/x');
+    await frame();
+    expect(tidied()).toEqual([]);
+    rename($('h2', part('Private servers')));
+    await vi.waitFor(() => expect(tidied()).toEqual(['Private servers']));
+    // And back, should Roblox call it something else after all.
+    $('h2', part('Private servers')).textContent = 'Servers';
+    await vi.waitFor(() => expect(tidied()).toEqual([]));
+    stop();
+    $('h2', part('Private servers')).textContent = 'Your private servers';
+    await frame();
+    expect(tidied()).toEqual([]);
+  });
+
+  it('does not watch the words of the titles that RoNoscez wrote', async () => {
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+    content(`${section('About')}<div class="rn"><h2 id="ours">Ours</h2></div>`);
+    await run('tidyPages', '/games/1/x');
+    const watched = observe.mock.calls.filter(([, options]) => options?.characterData).map(([title]) => title);
+    expect(watched).toEqual([$('h2', part('About'))]);
+  });
+
   it('does nothing more when it is turned off before the next picture', async () => {
     content(section('About'));
     const { vault, stop } = await run('tidyPages', '/games/1/x');

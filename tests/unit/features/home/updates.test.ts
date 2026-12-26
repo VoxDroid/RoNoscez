@@ -402,6 +402,32 @@ describe('taking the updates for seen', () => {
   const width = (pixels: number) => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(pixels);
   };
+  /** The browser says so when the width of what is watched changes, also from and to nothing while it is hidden. */
+  function sizes() {
+    const watched = new Map<Element, () => void>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        report: () => void;
+        constructor(report: () => void) {
+          this.report = report;
+        }
+        observe(target: Element) {
+          watched.set(target, this.report);
+        }
+        disconnect() {
+          for (const [target, report] of watched) if (report === this.report) watched.delete(target);
+        }
+      },
+    );
+    return {
+      watched,
+      change: (pixels: number) => {
+        width(pixels);
+        for (const report of watched.values()) report();
+      },
+    };
+  }
 
   it('shows one line at first, and the rest behind "Show more"', async () => {
     width(270);
@@ -419,16 +445,37 @@ describe('taking the updates for seen', () => {
     expect($$('.rn-updates .rn-wide')).toEqual([]);
   });
 
-  it('fills the line again when the window gets wider', async () => {
+  it('fills the line again when the row gets wider', async () => {
+    const { change } = sizes();
     width(130);
     await drawn([1, 2, 3, 5]);
     expect(names()).toHaveLength(1);
     const first = $('.rn-updates .rn-tile');
-    dispatchEvent(new Event('resize'));
+    change(130);
     expect($('.rn-updates .rn-tile')).toBe(first);
-    width(410);
-    dispatchEvent(new Event('resize'));
+    change(410);
     expect(names()).toHaveLength(3);
+  });
+
+  it('is one full line again when it is shown, after it was drawn while its row was hidden', async () => {
+    const { watched, change } = sizes();
+    width(270);
+    const { vault } = await drawn([1, 2, 3, 5]);
+    // The heading, whose height no drawing changes.
+    expect([...watched.keys()]).toEqual([$('.rn-updates .rn-panel-header')]);
+    // Hidden, the row has no width, and another setting draws it again.
+    width(0);
+    await vault.settings.update((saved) => ({ ...saved, theme: { on: true } }));
+    expect(names()).toHaveLength(4);
+    change(270);
+    expect(names()).toEqual(['Experience 2', 'Experience 1']);
+  });
+
+  it('watches the width no more once turned off', async () => {
+    const { watched } = sizes();
+    const { vault } = await drawn([1, 2]);
+    await vault.settings.update((saved) => ({ ...saved, freshUpdates: { on: false } }));
+    expect(watched.size).toBe(0);
   });
 
   it('leaves what is only pinned out while pins are switched off, also while Home is open', async () => {

@@ -20,12 +20,22 @@ export function readableOn(color: string): '#ffffff' | '#111216' {
  * including the parts that Roblox adds later.
  */
 export function themeRule({ accent, black }: { accent: string; black: boolean }): string {
+  const on = readableOn(accent);
   const colors = [
     `--color-action-emphasis-background:${accent}`,
-    `--color-action-emphasis-foreground:${readableOn(accent)}`,
+    `--color-action-emphasis-foreground:${on}`,
     `--color-system-emphasis:${accent}`,
+    // Behind quieter buttons, such as Join of a private server. Roblox's own words stay readable on a wash.
+    `--color-action-soft-emphasis-background:color-mix(in srgb,${accent} 35%,transparent)`,
   ];
-  const rules = [`body{${colors.map((entry) => `${entry}!important`).join(';')}}`];
+  // Some main buttons, as on the pages of communities, are not painted from tokens that could be changed.
+  const button = 'body .MuiButton-containedPrimary:not(.Mui-disabled)';
+  const wash = `color-mix(in srgb,${on} 12%,transparent)`;
+  const rules = [
+    `body{${colors.map((entry) => `${entry}!important`).join(';')}}`,
+    `${button}{background:${accent}!important;color:${on}!important}`,
+    `${button}:hover{background-image:linear-gradient(${wash},${wash})!important}`,
+  ];
   if (black) {
     const surfaces = [
       '--color-surface-0:#000',

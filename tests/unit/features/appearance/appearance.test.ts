@@ -442,13 +442,31 @@ describe('theme', () => {
 
   it('changes the accent tokens of Roblox, and nothing about the background', async () => {
     const { stop, errors } = await run('theme', '/home');
+    const wash = 'color-mix(in srgb,#ffffff 12%,transparent)';
     expect(style()).toBe(
       'body{--color-action-emphasis-background:#335fff!important;' +
-        '--color-action-emphasis-foreground:#ffffff!important;--color-system-emphasis:#335fff!important}',
+        '--color-action-emphasis-foreground:#ffffff!important;--color-system-emphasis:#335fff!important;' +
+        '--color-action-soft-emphasis-background:color-mix(in srgb,#335fff 35%,transparent)!important}' +
+        'body .MuiButton-containedPrimary:not(.Mui-disabled){background:#335fff!important;color:#ffffff!important}' +
+        `body .MuiButton-containedPrimary:not(.Mui-disabled):hover{background-image:linear-gradient(${wash},${wash})!important}`,
     );
     stop();
     expect(document.querySelector('style')).toBeNull();
     expect(errors).toEqual([]);
+  });
+
+  it('paints the main buttons that no token reaches, with words that can be read, and leaves those that are off', async () => {
+    await run('theme', '/home', {}, { accent: '#ffee00', black: false });
+    page(
+      '<button class="MuiButton-containedPrimary">Join</button><button class="MuiButton-containedPrimary Mui-disabled"></button>',
+    );
+    const [on, off] = $$('button').map((button) => getComputedStyle(button));
+    expect([on?.background, on?.color]).toEqual(['#ffee00', '#111216']);
+    expect([off?.background, off?.color]).not.toContain('#ffee00');
+    // Pointed at, it keeps its color, with a wash of the color of its words on top.
+    expect(style()).toContain(
+      ':not(.Mui-disabled):hover{background-image:linear-gradient(color-mix(in srgb,#111216 12%,transparent),',
+    );
   });
 
   it('makes dark mode black when asked to', async () => {

@@ -1519,14 +1519,31 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   border-radius: 20px 0 0;
 }
 
-/* Where Roblox makes its Play button narrow, the text gives way and not the arrow. */
+/* Where Roblox makes its Play button narrow, the words take a second line and the arrow stays in place. */
 .rn-split .rn-button:first-child > span {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
+  line-height: 16px;
+  text-align: center;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .rn-split .rn-button:last-child {
   border-radius: 0 0 20px;
+}
+
+/* In these windows Roblox's column is narrow while its menu is open, so the icon makes room for the words. */
+@media (1140px < width < 1280px) {
+  :root:not([data-rn-folded]) .rn-split .rn-button:first-child {
+    padding-inline: 12px 8px;
+  }
+
+  :root:not([data-rn-folded]) .rn-split .rn-button:first-child > .rn-icon {
+    display: none;
+  }
 }
 
 /* In these windows Roblox's Play button takes 60 percent, and no more is needed here than for the words. */
@@ -2166,6 +2183,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   display: none !important;
 }
 
+/* A wide window has no tabs, but Roblox leaves the chart marked as the one that was chosen. */
+@media (width >= 768px) {
+  .rn-item-panels:has(> .rn-instead) ~ #asset-resale-data-container #price-chart {
+    display: none !important;
+  }
+}
+
 /* Right above Roblox's own passes, one heading is enough for both. */
 .rn-passes + #rbx-game-passes > .container-header {
   display: none;
@@ -2342,6 +2366,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   position: relative;
   z-index: 1;
   margin-top: 16px;
+}
+
+/* In narrow windows Roblox's title is smaller and stands higher. */
+@media (width < 768px) {
+  .rn-arrange .rn-button {
+    margin-top: 8px;
+  }
 }
 
 /* An entry of the menu like the others: the classes of Roblox give it its size, and it folds by the same rules. */
@@ -3414,10 +3445,6 @@ html:not([data-rn-inventory])
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-.rn-message-search .rn-search {
-  flex: 0 1 220px;
 }
 
 [data-rn-unseen] {
