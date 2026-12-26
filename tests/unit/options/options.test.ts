@@ -248,7 +248,7 @@ describe('switches and options', () => {
       await open('#marketplace', { settings: { realMoney: { on: true } }, price: PESOS });
       const comes = () => textOf($(`#${rate().getAttribute('aria-describedby')}`));
       const list = byName<HTMLSelectElement>('Currency');
-      expect([list.value, textOf(list.options[0])]).toEqual(['auto', 'The one Roblox charges you in (PHP)']);
+      expect([list.value, textOf(list.options[0])]).toEqual(['auto', 'As on Roblox (PHP)']);
       expect([...list.options].map(textOf)).toContain('EUR · Euro');
       expect(comes()).toBe('1,000 Robux ≈ ₱680.00');
       list.value = 'JPY';

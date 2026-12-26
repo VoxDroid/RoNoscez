@@ -31,7 +31,7 @@ export function panel(title: string, id: string): Panel {
 }
 
 /** About as many letters as fit into a third of a small window. */
-const LONG = 14;
+const LONG = 13;
 
 export interface Fact {
   label: string;
@@ -43,7 +43,10 @@ export interface Fact {
 
 export function fact({ label, value, hint, icon: name }: Fact): HTMLElement {
   // Words that do not fit next to two others in a small window get the room of two.
-  const amount = value instanceof HTMLElement ? value.dataset['amount'] : undefined;
+  const amount =
+    value instanceof HTMLElement
+      ? (value.dataset['amount'] ?? value.querySelector<HTMLElement>('[data-amount]')?.dataset['amount'])
+      : undefined;
   // Figures are wider than most letters, and an amount has a coin before it.
   const long = amount === undefined ? typeof value === 'string' && value.length > LONG : full(Number(amount)).length > 9;
   return h(

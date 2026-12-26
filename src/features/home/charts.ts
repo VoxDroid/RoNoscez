@@ -193,7 +193,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
               change({ genres: genres.includes(genre) ? genres.filter((other) => other !== genre) : [...genres, genre] });
             },
           },
-          genre,
+          h('span', {}, genre),
           h('small'),
         );
       chip.setAttribute('aria-pressed', String(looking.genres.includes(genre)));

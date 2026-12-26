@@ -363,13 +363,31 @@ main > section {
 
 .options {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   margin-block: 10px 2px;
   margin-inline: 60px 0;
 }
 
 .options .line {
+  flex-wrap: wrap;
+  gap: 4px 16px;
   min-height: 34px;
+}
+
+/* The words keep some room, and a long list goes below them. */
+.options .line > span {
+  flex: 1 1 140px;
+}
+
+.options .line > .rn-select {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.options .rn-select select {
+  max-width: 100%;
+  text-overflow: ellipsis;
 }
 
 .rn .options .rn-toggle {
@@ -419,6 +437,7 @@ main > section {
 /* Words that hide experiences */
 .hiding {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 4px 0;
 }
@@ -438,6 +457,8 @@ main > section {
 .hiding .words {
   display: flex;
   flex-wrap: wrap;
+  overflow-y: auto;
+  max-height: 240px;
   gap: 6px;
   margin: 0;
   padding: 0;

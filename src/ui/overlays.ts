@@ -191,8 +191,7 @@ export function toast(
     { class: `rn rn-toast${about ? ' rn-about-person' : ''}` },
     icon(name),
     h('span', {}, message),
-    more && act(more.label, more.onClick),
-    undo && act(t('undo'), undo),
+    (more || undo) && h('div', {}, more && act(more.label, more.onClick), undo && act(t('undo'), undo)),
   );
   current = note;
   host.append(note);

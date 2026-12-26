@@ -1,5 +1,5 @@
 import * as fc from 'fast-check';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RATES } from '../../../src/core/rates.ts';
 import { CURRENCIES, type Price, readRate, setWorth, whyWorth, worth, worthOf } from '../../../src/core/worth.ts';
 
@@ -121,6 +121,21 @@ describe('what an amount of Robux is in money', () => {
     expect(worth(robux, true)).toBe(theirs);
     own('$10');
     expect(worth(robux, true)).toBe(mine);
+  });
+
+  it('writes thousands in full where a language has no short form for them', () => {
+    vi.stubGlobal('chrome', {
+      ...chrome,
+      i18n: { ...chrome.i18n, getUILanguage: () => 'de', getMessage: (key: string) => (key === 'language' ? 'de' : '') },
+    });
+    setWorth(worthOf('', 'auto', PESOS));
+    expect(worth(314_777, true)).toBe('214.048\u00a0₱');
+    expect(worth(9_000_000_000, true)).toBe('6,1\u00a0Mrd.\u00a0₱');
+  });
+
+  it('has no cents for a price of many thousands, also when they were written down', () => {
+    own('Rp 169.000,00');
+    expect([worth(95), worth(1000)]).toEqual(['Rp 16,055', 'Rp 169,000']);
   });
 
   it('has no cents where nobody uses them, or where a thousand Robux are very much', () => {

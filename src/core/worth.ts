@@ -78,7 +78,10 @@ export function inCurrency(code: string, thousand: number): (value: number, brie
   const cut = new Intl.NumberFormat(language(), { ...style, ...whole });
   return (value, brief) => {
     const size = brief ? Math.abs(value) : 0;
-    return (size >= THOUSANDS ? compact : size >= NO_CENTS ? cut : format).format(value);
+    if (size < NO_CENTS) return format.format(value);
+    const [whole, thousands] = [cut.format(value), compact.format(value)];
+    // Some languages have no short form for thousands.
+    return size >= THOUSANDS && thousands.length < whole.length ? thousands : whole;
   };
 }
 
@@ -94,7 +97,8 @@ export function worthOf(own: string, currency: string, price: Price | null): Wor
       const sign = robux < 0 ? '-' : '';
       const value = (Math.abs(robux) / 1000) * rate.amount;
       const size = brief ? value : 0;
-      const written = size >= THOUSANDS ? short(value) : money(value, size >= NO_CENTS ? 0 : rate.digits);
+      const digits = size >= NO_CENTS || rate.amount >= 10_000 ? 0 : rate.digits;
+      const written = size >= THOUSANDS ? short(Math.round(value)) : money(value, digits);
       return `${sign}${rate.before}${written}${rate.after}`;
     };
     return { write, why: t('worthHint') };

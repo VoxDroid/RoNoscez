@@ -1055,7 +1055,7 @@
   padding: 0;
 }
 
-:is(.rn-peek, .rn-peek-in) .rn-long {
+:is(.rn-peek, .rn-peek-in, .rn-sum) .rn-long {
   grid-column: span 2;
 }
 
@@ -2310,6 +2310,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 .rn .rn-chip > span {
+  min-width: 0;
   max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2320,7 +2321,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 .rn .rn-chip[data-none]:not([aria-pressed="true"]) {
-  opacity: 0.72;
+  opacity: 0.82;
 }
 
 .rn .rn-chip:active {
@@ -2624,19 +2625,19 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 /* Many years in little room: the amounts are in the hint, and not every year is written. */
-@container (width < 40px) {
+@container (width < 32px) {
   .rn .rn-year > small {
     visibility: hidden;
   }
 }
 
-@container (width < 32px) {
+@container (width < 28px) {
   .rn .rn-year:nth-child(even) > span:last-child {
     visibility: hidden;
   }
 }
 
-@container (width < 17px) {
+@container (width < 15px) {
   .rn .rn-year:not(:nth-child(4n + 1)) > span:last-child {
     visibility: hidden;
   }
@@ -3062,7 +3063,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
   .rn :is(.rn-servers, .rn-places) .rn-row-text,
   .rn:is(.rn-servers, .rn-places) .rn-row-text {
-    flex: 1 1 100%;
+    flex: 1 1 150px;
+  }
+
+  /* So that the buttons are at the end of every row. */
+  .rn.rn-servers .rn-tags {
+    flex: 1 1 auto;
+    justify-content: flex-start;
   }
 
   .rn .rn-tab {
@@ -3198,6 +3205,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   margin: 8px 0;
   color: var(--rn-soft);
   font-size: 13px;
+}
+
+/* A number never leaves its coin. */
+.rn .rn-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 /* An amount and its day: next to each other, or below each other, but neither ever breaks. */
@@ -3348,14 +3362,26 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   font-weight: 600;
 }
 
-/* A line of its own on a card, which gets shorter when there is no room for all of it. */
+/* On the picture of a card, because the cards of Roblox have no room for another line. */
+:is(.game-card-thumb-container, .featured-game-icon-container):has(> .rn-week) {
+  position: relative;
+}
+
 .rn.rn-week {
-  display: block;
+  position: absolute;
+  z-index: 1;
+  inset-block-end: 6px;
+  inset-inline-start: 6px;
   overflow: hidden;
-  color: var(--rn-faint);
-  font-size: 12px;
-  font-weight: 500;
+  max-width: calc(100% - 12px);
+  padding: 2px 6px;
+  border-radius: 6px 0;
+  background: rgb(17 18 20 / 78%);
+  color: #f7f7f8;
+  font-size: 11px;
+  font-weight: 600;
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
+  pointer-events: none;
 }

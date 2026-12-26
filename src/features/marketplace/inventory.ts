@@ -154,7 +154,12 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
       .map(([name, count]) => {
         const chip =
           known.get(name) ??
-          h('button', { type: 'button', class: 'rn-chip', 'data-name': name, onClick: () => choose(name) }, name, h('small'));
+          h(
+            'button',
+            { type: 'button', class: 'rn-chip', 'data-name': name, onClick: () => choose(name) },
+            h('span', {}, name),
+            h('small'),
+          );
         chip.setAttribute('aria-pressed', String(name === chosen));
         chip.toggleAttribute('data-none', count === 0);
         (chip.lastChild as HTMLElement).textContent = full(count);

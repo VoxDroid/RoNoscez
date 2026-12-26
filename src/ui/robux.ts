@@ -10,9 +10,13 @@ function write(element: HTMLElement, amount: number, compact: boolean): void {
   element.title = [t('robuxAmount', full(amount)), cost && `≈ ${cost}`].filter(Boolean).join('\n');
   fill(
     element,
-    icon('coin', 16),
-    h('span', { class: 'rn-hidden' }, 'Robux '),
-    compact ? short(amount) : full(amount),
+    h(
+      'span',
+      { class: 'rn-amount' },
+      icon('coin', 16),
+      h('span', { class: 'rn-hidden' }, 'Robux '),
+      compact ? short(amount) : full(amount),
+    ),
     cost && !compact && h('small', { class: 'rn-worth' }, `≈ ${cost}`),
   );
 }
