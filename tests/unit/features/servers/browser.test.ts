@@ -126,6 +126,25 @@ describe('server browser', () => {
     expect(rows()[1]?.querySelector('.rn-inside')).toBeNull();
   });
 
+  it('has room for six of them, and counts the other friends', async () => {
+    const friends = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        id: index + 1,
+        displayName: `F${index + 1}`,
+        playerToken: `T${index + 1}`,
+      }));
+    await ready({
+      [LIST]: pages([
+        server('one', { playerTokens: ['A', 'B', 'C'], players: friends(4) }),
+        server('two', { playerTokens: ['A'], players: friends(8) }),
+      ]),
+    });
+    const inside = (index: number) => [...(rows()[index]?.querySelector('.rn-inside')?.children ?? [])] as HTMLElement[];
+    expect(inside(0).map((face) => face.tagName)).toEqual(['A', 'A', 'A', 'A', 'SPAN', 'SPAN']);
+    expect(inside(1).map((face) => face.tagName)).toEqual(['A', 'A', 'A', 'A', 'A', 'A', 'SMALL']);
+    expect([textOf(inside(1)[6]), inside(1)[6]?.title]).toEqual(['+2', 'F7\nF8']);
+  });
+
   it('lists servers with the best connection first and says what is wrong with them', async () => {
     const { errors, roblox } = await ready({
       [LIST]: {

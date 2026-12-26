@@ -148,7 +148,9 @@ export function putNear(floating: HTMLElement, anchor: Element, gap = 4, above =
   const over = at.top - gap - height;
   const top = over > edge && (above || under + height > innerHeight - edge) ? over : under;
   const start = getComputedStyle(floating).direction === 'rtl' ? at.right - width : at.left;
-  const left = Math.max(edge, Math.min(start, innerWidth - width - edge));
+  // Without the scroll bar, which would lie on top of it.
+  const { clientWidth } = document.documentElement;
+  const left = Math.max(edge, Math.min(start, clientWidth - width - edge));
   floating.style.top = `${Math.round(top)}px`;
   floating.style.left = `${Math.round(left)}px`;
 }

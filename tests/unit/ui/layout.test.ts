@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { h } from '../../../src/core/dom.ts';
+import { type Child, h } from '../../../src/core/dom.ts';
 import { ApiError, type ApiFailure } from '../../../src/core/http.ts';
 import { empty, fact, facts, failure, loadInto, moreList, panel, pill, skeleton } from '../../../src/ui/layout.ts';
+import { robux } from '../../../src/ui/robux.ts';
 import { $, $$, byName, textOf } from '../../support/feature.ts';
 
 const HOSTILE = '<img src=x onerror=alert(1)>';
@@ -41,8 +42,15 @@ describe('facts', () => {
   });
 
   it('can be empty', () => {
-    expect(facts().outerHTML).toBe('<dl class="rn-facts"></dl>');
+    expect(facts().outerHTML).toBe('<dl class="rn-facts" lang="en-US"></dl>');
     expect(facts(null, null).children).toHaveLength(0);
+  });
+
+  it('gives what is long the room of two', () => {
+    const long = (value: Child) => fact({ label: 'l', value }).classList.contains('rn-long');
+    expect([long('10 months ago'), long('59 minutes ago!')]).toEqual([false, true]);
+    expect([long(robux(1_000_000)), long(robux(10_000_000))]).toEqual([false, true]);
+    expect([long(12_345_678_901), long(h('b', {}, 'something very long'))]).toEqual([false, false]);
   });
 
   it('takes a node as a value', () => {

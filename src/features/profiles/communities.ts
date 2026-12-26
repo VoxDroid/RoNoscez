@@ -28,7 +28,8 @@ export const sharedCommunities: Run<'sharedCommunities'> = async ({ api, page, s
         'div',
         { class: 'rn-row-text' },
         h('a', { href: `/communities/${community.id}/community` }, community.name),
-        h('p', {}, `${community.role} · ${plural('members', community.memberCount)}`),
+        // A role can be in a language that goes the other way.
+        h('p', {}, h('bdi', {}, community.role), ' · ', h('bdi', {}, plural('members', community.memberCount))),
       ),
     );
   const show = () => openDialog(t('sharedCommunities'), moreList(shared, row, 20, 'rn-rows'), signal);

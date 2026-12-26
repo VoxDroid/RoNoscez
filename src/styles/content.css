@@ -62,9 +62,11 @@
 .rn .rn-fact dt {
   display: flex;
   align-items: center;
+  align-self: start;
   gap: 4px;
   color: var(--rn-faint);
   font-size: 12px;
+  hyphens: auto;
 }
 
 .rn .rn-fact dd {
@@ -139,6 +141,11 @@
   color: var(--rn-faint);
   font-size: 11px;
   font-weight: 400;
+}
+
+/* It takes no room, so that the row stays as high as it was. A label below it has to know. */
+.friends-carousel-tile .rn-last-online:not(:empty) ~ .rn-friend-marks {
+  margin-top: 16px;
 }
 
 .rn-group {
@@ -230,7 +237,10 @@
 .rn .rn-robux {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  /* Money goes below the amount when there is no room. A number itself never breaks. */
+  max-width: 100%;
   white-space: nowrap;
   color: var(--rn-text);
   font-weight: 600;
@@ -318,7 +328,8 @@
 }
 
 @media (width < 1000px) {
-  .rn-item-panels {
+  .rn-item-panels,
+  .rn.rn-item-history {
     margin-inline: 9px;
   }
 
@@ -527,7 +538,8 @@
   color: var(--rn-text);
 }
 
-.rn .rn-faces {
+.rn .rn-tile-numbers.rn-faces {
+  flex-wrap: nowrap;
   gap: 0;
 }
 
@@ -570,6 +582,9 @@
 
 .rn .rn-inside {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
   margin: 4px 0 6px;
 }
 
@@ -591,8 +606,14 @@
   box-shadow: 0 0 0 2px var(--rn-good);
 }
 
+/* How many more there are. */
+.rn .rn-inside > small {
+  margin-inline: 8px 0;
+  color: var(--rn-faint);
+}
+
 /* Close enough to recognize somebody. */
-.rn .rn-inside > :is(:hover, :focus-visible) {
+.rn .rn-inside > :is(a, span):is(:hover, :focus-visible) {
   z-index: 1;
   scale: 2.4;
 }
@@ -867,9 +888,15 @@
 }
 
 .rn-dialog > header h2 {
+  min-width: 0;
   color: var(--rn-text);
   font-size: 20px;
   font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.rn-dialog > header > .rn-button {
+  flex: none;
 }
 
 .rn .rn-dialog-body,
@@ -945,7 +972,7 @@
   inset: auto;
   margin: 0;
   z-index: 1200;
-  width: 300px;
+  width: 324px;
   padding: 14px;
   border: 1px solid var(--rn-line);
   border-radius: 12px;
@@ -953,6 +980,7 @@
   box-shadow: var(--rn-shadow);
   overflow: hidden;
   overflow-wrap: anywhere;
+  hyphens: auto;
   pointer-events: none;
   animation: rn-rise 140ms var(--rn-ease);
 }
@@ -999,10 +1027,14 @@
 .rn-peek > .rn-peek-about {
   display: -webkit-box;
   overflow: hidden;
-  margin-top: -4px;
+  margin-top: 4px;
   color: var(--rn-soft);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.rn-peek > p + .rn-peek-about {
+  margin-top: -4px;
 }
 
 /* They are drawn again with every answer, and would flicker. The window itself comes in softly. */
@@ -1012,7 +1044,7 @@
 }
 
 .rn-peek .rn-facts {
-  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px 8px;
   margin: 0;
   border-radius: 0;
@@ -1075,6 +1107,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     min-width: 0;
   }
 
+  /* A long name gets shorter, and not the words of Roblox next to it. */
+  > ul > li:last-child:not(:first-child) {
+    flex-shrink: 0;
+  }
+
   .friend-tile-dropdown-button {
     height: 36px;
     padding: 0 12px;
@@ -1124,7 +1161,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 .rn-peek-in .rn-facts {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px 8px;
   margin: 0;
   border-radius: 0;
@@ -1212,6 +1249,14 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   white-space: nowrap;
 }
 
+.rn-palette [role="option"] small {
+  flex: 0 1 auto;
+  overflow: hidden;
+  max-width: 50%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .rn-palette [role="option"]:hover {
   background: var(--rn-hover);
 }
@@ -1221,8 +1266,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 .rn .rn-palette-note {
-  padding: 14px 10px;
   color: var(--rn-faint);
+}
+
+.rn .rn-palette-note:not(:empty) {
+  padding: 14px 10px;
 }
 
 /* Charts */
@@ -2151,7 +2199,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .friend-tile-dropdown-button,
     .rn-peek-person,
     .profile-header-details-owner-name,
-    .rn-friend-tile,
+    .rn-friend-tile > a:last-child,
     .rn-friend-marks,
     .rn-other,
     .rn-other-name,
@@ -2201,6 +2249,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 .rn.rn-finder {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin: 12px 10px 20px;
 }
@@ -2271,7 +2320,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 .rn .rn-chip[data-none]:not([aria-pressed="true"]) {
-  opacity: 0.5;
+  opacity: 0.72;
 }
 
 .rn .rn-chip:active {
@@ -2410,6 +2459,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 .rn .rn-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   border-bottom: 1px solid var(--rn-line);
 }
@@ -2421,6 +2471,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   color: var(--rn-soft);
   font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 120ms;
 }
@@ -2501,7 +2552,8 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn .rn-sum-total {
   display: block;
   margin: 2px 0 4px;
-  font-size: 40px;
+  /* A sum of many figures gets smaller instead of leaving its box. */
+  font-size: clamp(24px, 10vw, 40px);
   font-weight: 800;
   line-height: 1.15;
 }
@@ -2512,7 +2564,8 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 .rn .rn-sum .rn-facts {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 8px;
   margin: 20px 0 0;
   border-radius: 0;
   background: none;
@@ -2561,11 +2614,32 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   align-items: center;
   justify-content: end;
   gap: 4px;
+  container-type: inline-size;
   min-width: 0;
   max-width: 72px;
   height: 100%;
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+/* Many years in little room: the amounts are in the hint, and not every year is written. */
+@container (width < 40px) {
+  .rn .rn-year > small {
+    visibility: hidden;
+  }
+}
+
+@container (width < 32px) {
+  .rn .rn-year:nth-child(even) > span:last-child {
+    visibility: hidden;
+  }
+}
+
+@container (width < 17px) {
+  .rn .rn-year:not(:nth-child(4n + 1)) > span:last-child {
+    visibility: hidden;
+  }
 }
 
 .rn .rn-year:disabled {
@@ -2875,6 +2949,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 .rn.rn-inventory {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 32px;
 }
@@ -2976,6 +3051,34 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 /* In a narrow window, what there is to say about a person goes below the name. */
 @media (width < 560px) {
+  /* The names are what somebody looks for here. */
+  .rn .rn-glimpse {
+    display: none;
+  }
+
+  :is(.rn-servers, .rn-places) .rn-row {
+    flex-wrap: wrap;
+  }
+
+  .rn :is(.rn-servers, .rn-places) .rn-row-text,
+  .rn:is(.rn-servers, .rn-places) .rn-row-text {
+    flex: 1 1 100%;
+  }
+
+  .rn .rn-tab {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  /* Here only the short numbers of Roblox fit next to its words. */
+  .user-profile-header .rn-same {
+    display: none !important;
+  }
+
+  .user-profile-header span.rn-replaced:not(.rn) {
+    display: inline !important;
+  }
+
   .rn .rn-row.rn-person {
     flex-wrap: wrap;
   }
@@ -2984,7 +3087,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     order: 1;
     flex-basis: 100%;
     max-width: none;
-    align-items: flex-start;
+    justify-items: start;
     padding-inline-start: 60px;
     text-align: start;
   }
@@ -3186,6 +3289,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.rn .rn-next-event > a {
+  min-width: 0;
 }
 
 .rn.rn-balance-after {

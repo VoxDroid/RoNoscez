@@ -431,6 +431,7 @@
   overflow: hidden;
   color: var(--rn-faint);
   font-size: 12px;
+  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -521,6 +522,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  width: max-content;
   max-width: min(480px, calc(100vw - 32px));
   padding: 10px 16px;
   border: 1px solid var(--rn-line);

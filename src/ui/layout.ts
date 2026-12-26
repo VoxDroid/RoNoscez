@@ -1,6 +1,7 @@
 import { type Child, fill, h } from '../core/dom.ts';
+import { full } from '../core/format.ts';
 import { ApiError } from '../core/http.ts';
-import { type MessageKey, t } from '../core/i18n.ts';
+import { language, type MessageKey, t } from '../core/i18n.ts';
 import { button } from './controls.ts';
 import { eye } from './eye.ts';
 import { type IconName, icon } from './icons.ts';
@@ -30,7 +31,7 @@ export function panel(title: string, id: string): Panel {
 }
 
 /** About as many letters as fit into a third of a small window. */
-const LONG = 13;
+const LONG = 14;
 
 export interface Fact {
   label: string;
@@ -42,7 +43,9 @@ export interface Fact {
 
 export function fact({ label, value, hint, icon: name }: Fact): HTMLElement {
   // Words that do not fit next to two others in a small window get the room of two.
-  const long = typeof value === 'string' && value.length > LONG;
+  const amount = value instanceof HTMLElement ? value.dataset['amount'] : undefined;
+  // Figures are wider than most letters, and an amount has a coin before it.
+  const long = amount === undefined ? typeof value === 'string' && value.length > LONG : full(Number(amount)).length > 9;
   return h(
     'div',
     { class: long ? 'rn-fact rn-long' : 'rn-fact', title: hint },
@@ -54,7 +57,8 @@ export function fact({ label, value, hint, icon: name }: Fact): HTMLElement {
 export function facts(...entries: (Fact | null)[]): HTMLElement {
   return h(
     'dl',
-    { class: 'rn-facts' },
+    // The browser breaks long words by the rules of their language.
+    { class: 'rn-facts', lang: language() },
     entries.map((entry) => entry && fact(entry)),
   );
 }

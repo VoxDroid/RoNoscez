@@ -114,7 +114,11 @@ export const itemPeek: Run<'itemPeek'> = ({ api, signal }) =>
         const draw = () =>
           show([
             h('strong', {}, item.name),
-            h('p', {}, [t('by', item.creatorName), item.taxonomy[0]?.taxonomyName].filter(Boolean).join(' · ')),
+            h(
+              'p',
+              {},
+              [item.creatorName && t('by', item.creatorName), item.taxonomy[0]?.taxonomyName].filter(Boolean).join(' · '),
+            ),
             item.description && h('p', { class: 'rn-peek-about' }, item.description),
             facts(
               priceFact(item),

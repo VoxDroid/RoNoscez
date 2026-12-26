@@ -94,7 +94,7 @@ describe('all transactions', () => {
     await vi.waitFor(() => expect(names()).toEqual(['Hat', '=Evil']));
     expect([note(), sums()]).toEqual(['2 of 2+', ['Went out Robux 60+']]);
     expect(months()).toEqual([['June 2025', '2+', 'Robux -60']]);
-    expect($$(`${VIEW} article small`).map(textOf)[1]).toContain('Pending');
+    expect($$(`${VIEW} article small`).map(textOf)).toEqual(['Jun 1, 2025', 'Jun 1, 2025', 'Pending']);
     byName('Read more').click();
     await vi.waitFor(() => expect(names()).toEqual(['Hat', '=Evil', 'Shoes']));
     expect([note(), sums()]).toEqual(['3 of 3', ['Went out Robux 65']]);

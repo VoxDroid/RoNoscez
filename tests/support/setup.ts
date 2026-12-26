@@ -36,6 +36,8 @@ beforeEach(() => {
   Object.defineProperty(Event.prototype, 'isTrusted', { value: true, configurable: true, writable: true });
   vi.stubGlobal('chrome', fakeChrome());
   vi.stubGlobal('IntersectionObserver', FakeIntersections);
+  // The made-up browser lays nothing out. Without a scroll bar, the page is as wide as the window.
+  Object.defineProperty(document.documentElement, 'clientWidth', { get: () => innerWidth, configurable: true });
   FakeIntersections.visible = true;
   // Nothing moves in the made-up browser.
   Element.prototype.getAnimations = () => [];

@@ -119,7 +119,8 @@ export const transactions: Run<'transactions'> = async ({ api, signal, place, fi
                   entry.currency.type === 'Tickets'
                     ? h('span', {}, plural('ticketsAmount', Math.abs(entry.currency.amount)))
                     : h('span', { class: entry.currency.amount > 0 && 'rn-good' }, robux(entry.currency.amount)),
-                  h('small', { title: moment(entry.created) }, day(entry.created), entry.isPending && ` · ${t('pending')}`),
+                  h('small', { title: moment(entry.created) }, day(entry.created)),
+                  entry.isPending && h('small', {}, t('pending')),
                 ]),
               !pile.complete,
             )

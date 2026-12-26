@@ -14,6 +14,9 @@ import { experienceMeta } from '../experiences/meta.ts';
 import { byPing, nearest, type Prefer, room, SLOW_FPS } from './pick.ts';
 import { joinAndRemember } from './remember.ts';
 
+/** As many as Roblox shows in its own list, and one more. */
+const MOST_FACES = 6;
+
 const STEP = 12;
 
 export function pingLevel(ping: number): 'good' | 'fair' | 'poor' {
@@ -50,20 +53,38 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
     }),
   ];
 
-  /** Friends come first, with their name and profile. The others are only a face. */
+  /** Friends come first, with their name and profile. The others are only a face, and there is room for a few. */
   const faces = ({ players, playerTokens }: Server) => {
     const known = new Set(players.map((player) => player.playerToken));
+    const more = players.length - MOST_FACES;
     return [
-      ...players.map((player) =>
-        h(
-          'a',
-          { href: `/users/${player.id}/profile`, title: player.displayName, 'aria-label': player.displayName },
-          picture(api.thumbnails.get('AvatarHeadShot', player.id), 'round'),
+      ...players
+        .slice(0, MOST_FACES)
+        .map((player) =>
+          h(
+            'a',
+            { href: `/users/${player.id}/profile`, title: player.displayName, 'aria-label': player.displayName },
+            picture(api.thumbnails.get('AvatarHeadShot', player.id), 'round'),
+          ),
         ),
-      ),
       ...playerTokens
         .filter((token) => !known.has(token))
+        .slice(0, Math.max(0, MOST_FACES - players.length))
         .map((token) => h('span', { title: t('unnamedPlayer') }, picture(api.thumbnails.player(token), 'round'))),
+      ...(more > 0
+        ? [
+            h(
+              'small',
+              {
+                title: players
+                  .slice(MOST_FACES)
+                  .map((player) => player.displayName)
+                  .join('\n'),
+              },
+              `+${full(more)}`,
+            ),
+          ]
+        : []),
     ];
   };
 
