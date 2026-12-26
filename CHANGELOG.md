@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), and versions
 follow [Semantic Versioning](https://semver.org).
 
-## [0.2.0] - not released yet
+## [0.2.0] - 2026-12-26
 
 ### Added
 
@@ -58,7 +58,11 @@ follow [Semantic Versioning](https://semver.org).
 - _Do not keep these_ on the welcome page covers everything that RoNoscez notes by itself. Whoever chose it before is not
   asked again: new notes stay off for them.
 
-[0.2.0]: https://github.com/VoxDroid/RoNoscez/compare/v0.1.0...0.2.0
+Not tried with a real account yet: the window in which a trade is made, _Also look while
+Roblox is closed_, and a signed-in page of Roblox in another language than English. No
+native speaker has read the translations. Edge, Brave and Opera were not tried either.
+
+[0.2.0]: https://github.com/VoxDroid/RoNoscez/releases/tag/v0.2.0
 
 ## [0.1.0] - 2026-12-25
 
