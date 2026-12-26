@@ -739,15 +739,41 @@ describe('users', () => {
     expect(await api.users.week()).toEqual(new Map([[1, 200]]));
   });
 
-  it('looks up names a hundred at a time', async () => {
+  it('looks up the names of many people where Roblox gives more of them, two hundred at a time', async () => {
+    const profile = (userId: number) => ({
+      userId,
+      names: { username: `u${userId}`, displayName: `U${userId}` },
+      isDeleted: false,
+    });
     const { api, roblox } = setup({
+      'apis /user-profile-api/v1/user/profiles/get-profiles': (call: Call) => ({
+        profileDetails: (call.body as { userIds: number[] }).userIds.map((userId) => {
+          if (userId === 5) return { userId, names: { username: null, displayName: null } };
+          if (userId === 6) return { userId, names: { username: 'only', displayName: null } };
+          const lost = { userId, names: { username: 'Account Deleted', displayName: 'Account Deleted' }, isDeleted: true };
+          return userId > 200 ? lost : profile(userId);
+        }),
+      }),
       'users /v1/users': (call: Call) => ({
-        data: (call.body as { userIds: number[] }).userIds.map((id) => ({ id, name: `u${id}` })),
+        data: (call.body as { userIds: number[] }).userIds.map((id) => ({ id, name: `was${id}` })),
       }),
     });
-    const names = await api.users.names(Array.from({ length: 150 }, (_, index) => index + 1));
-    expect(names.size).toBe(150);
-    expect(names.get(150)).toBe('u150');
-    expect(roblox.calls).toHaveLength(2);
+    const people = await api.users.people(Array.from({ length: 350 }, (_, index) => index + 1));
+    // Nobody has the number 5.
+    expect(people).toHaveLength(349);
+    expect(people.slice(3, 5)).toEqual([
+      { id: 4, name: 'u4', displayName: 'U4' },
+      { id: 6, name: 'only', displayName: 'only' },
+    ]);
+    // Everybody whose account is deleted keeps the name, and is not somebody called "Account Deleted".
+    expect(people.at(-1)).toEqual({ id: 350, name: 'was350', displayName: 'was350' });
+    expect(roblox.calls.map((call) => (call.body as { userIds: number[] }).userIds.length)).toEqual([200, 150, 100, 50]);
+    expect(roblox.calls[0]?.body).toMatchObject({ fields: ['names.username', 'names.displayName', 'isDeleted'] });
+  });
+
+  it('asks once about up to a hundred people', async () => {
+    const { api, roblox } = setup({ 'users /v1/users': { data: [{ id: 1, name: 'a' }] } });
+    expect(await api.users.names(Array.from({ length: 100 }, (_, index) => index + 1))).toEqual(new Map([[1, 'a']]));
+    expect(roblox.calls).toHaveLength(1);
   });
 });

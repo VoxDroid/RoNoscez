@@ -350,7 +350,31 @@ export function users(http: Http) {
       return new Map((await this.people(userIds, signal)).map((person) => [person.id, person.name]));
     },
 
+    /**
+     * Roblox stops giving names after about three hundred people. The service behind its own lists gives more of them,
+     * but has no name for a deleted account, so those are asked for here.
+     */
     async people(userIds: number[], signal?: AbortSignal): Promise<Person[]> {
+      if (userIds.length <= 100) return this.named(userIds, signal);
+      const found: Person[] = [];
+      const deleted: number[] = [];
+      const names = obj({ username: or(str, ''), displayName: or(str, '') });
+      const shape = obj({ profileDetails: some(obj({ userId: id, names, isDeleted: or(bool, false) })) });
+      const fields = ['names.username', 'names.displayName', 'isDeleted'];
+      // For more than two hundred at a time it answers with nobody.
+      for (let start = 0; start < userIds.length; start += 200) {
+        const body = { userIds: userIds.slice(start, start + 200), fields };
+        const address = url('apis', '/user-profile-api/v1/user/profiles/get-profiles');
+        for (const { userId, names, isDeleted } of (await http.post(address, body, shape, { signal })).profileDetails) {
+          if (isDeleted) deleted.push(userId);
+          else if (names.username)
+            found.push({ id: userId, name: names.username, displayName: names.displayName || names.username });
+        }
+      }
+      return [...found, ...(await this.named(deleted, signal))];
+    },
+
+    async named(userIds: number[], signal?: AbortSignal): Promise<Person[]> {
       const found: Person[] = [];
       const shape = obj({ data: some(obj({ id, name: str, displayName: or(str, '') })) });
       for (let start = 0; start < userIds.length; start += 100) {

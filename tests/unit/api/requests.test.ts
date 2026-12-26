@@ -247,12 +247,9 @@ it.each([...READS.map(([name, , , ask]) => [name, ask] as const), ...POSTS])(
   },
 );
 
-it('looks up names in groups of at most a hundred, banned people too', async () => {
+it('looks up the names of a hundred people at once, banned people too', async () => {
   const { api, roblox } = setup();
-  const ids = Array.from({ length: 200 }, (_, index) => index + 1);
+  const ids = Array.from({ length: 100 }, (_, index) => index + 1);
   await api.users.names(ids);
-  expect(roblox.calls.map((call) => call.body)).toEqual([
-    { userIds: ids.slice(0, 100), excludeBannedUsers: false },
-    { userIds: ids.slice(100), excludeBannedUsers: false },
-  ]);
+  expect(roblox.calls.map((call) => call.body)).toEqual([{ userIds: ids, excludeBannedUsers: false }]);
 });
