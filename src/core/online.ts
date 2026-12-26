@@ -59,9 +59,16 @@ export const presentOf = ({ userId, rootPlaceId: placeId, lastLocation }: Presen
   game: (placeId && lastLocation) || null,
 });
 
-/** Adds who else is there to what the last look found. */
-export const noteMore = (seen: Seen, userId: number, present: readonly Present[]): Seen =>
-  seen.userId === userId ? note(seen, userId, present, seen.at) : seen;
+/**
+ * Adds who else is there to what the last look found. When that look is old, or
+ * none has worked yet, they were seen now and not then.
+ */
+export function noteMore(seen: Seen, userId: number, present: readonly Present[]): Seen {
+  if (seen.userId !== userId) return seen;
+  const now = Date.now();
+  // The time of the look stays, because not everybody was asked about.
+  return { ...note(seen, userId, present, now - seen.at < 2 * EVERY ? seen.at : now), at: seen.at };
+}
 
 /** Whether somebody was there when Roblox was last asked, and that was a moment ago. */
 export function isOnline(seen: Seen, { at }: Sighting, now: number): boolean {

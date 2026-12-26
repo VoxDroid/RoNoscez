@@ -7,6 +7,7 @@ import { button } from '../../ui/controls.ts';
 import { moreList } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
+import { stack } from '../../ui/stack.ts';
 
 /** The communities that have not let you in yet. Roblox shows this nowhere. */
 export const pendingCommunities: Run<'pendingCommunities'> = async ({ api, signal, place, first }) => {
@@ -28,5 +29,7 @@ export const pendingCommunities: Run<'pendingCommunities'> = async ({ api, signa
       ),
     );
   const show = () => openDialog(label, moreList(waiting, row, 20, 'rn-rows'), signal);
-  place(h('div', { class: 'rn rn-waiting' }, button({ label, icon: 'clock', size: 'small', onClick: show })), 'after', search);
+  const open = h('div', { class: 'rn rn-waiting' }, button({ label, icon: 'clock', size: 'small', onClick: show }));
+  // Below the sorting of Your communities, which shares this column.
+  stack(place, 'after', search, 'rn-communities-tools', 2, open);
 };

@@ -42,6 +42,23 @@ describe('the ranks of a community', () => {
     expect(meters.map((meter) => meter.classList.contains('rn-off-scale'))).toEqual([false, false, true]);
   });
 
+  it('keeps a huge rank on the scale when the others have only a handful of people', async () => {
+    await open({ [ROLES]: { roles: [role('Member', 1, 500), role('Admin', 100, 0), role('Owner', 255, 1)] } }, 0);
+    await vi.waitFor(() => byName('3 ranks').click());
+    const meters = $$<HTMLMeterElement>('dialog meter');
+    expect(meters.map((meter) => meter.getAttribute('max'))).toEqual(['500', '500', '500']);
+    expect(meters.map((meter) => meter.classList.contains('rn-off-scale'))).toEqual([false, false, false]);
+  });
+
+  it.each([
+    [10, '10'],
+    [9, '500'],
+  ])('lets a rank with %i people set the scale of %s', async (next, max) => {
+    await open({ [ROLES]: { roles: [role('Member', 1, 500), role('Owner', 255, next)] } }, 0);
+    await vi.waitFor(() => byName('2 ranks').click());
+    expect($<HTMLMeterElement>('dialog meter').getAttribute('max')).toBe(max);
+  });
+
   it('keeps the base role when it is the only one', async () => {
     await open({ [ROLES]: { roles: [role('Member', 1, undefined, true)] } }, 0);
     await vi.waitFor(() => byName('1 rank').click());

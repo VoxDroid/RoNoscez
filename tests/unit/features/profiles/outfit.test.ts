@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Item } from '../../../../src/api/items.ts';
+import { setWorth } from '../../../../src/core/worth.ts';
 import { byKind, outfitCost } from '../../../../src/features/profiles/outfit.ts';
 import { $, $$, byName, page, run, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
@@ -109,7 +110,7 @@ describe('outfit price', () => {
     expect(facts()).toEqual([
       ['Costs today', 'Robux 1,250'],
       ['Items', '5'],
-      ['Not for sale', '2'],
+      ['Off sale', '2'],
     ]);
     expect(rows()).toEqual([
       ['Limited', 'Robux 1,000'],
@@ -130,6 +131,20 @@ describe('outfit price', () => {
     expect($$('dialog h3').map(textOf)).toEqual(['Hats', 'Gear']);
     expect(rows().map(([name]) => name)).toEqual(['Crown', 'Cap', 'Sword', 'Odd']);
     expect($$('dialog ul.rn-rows')).toHaveLength(3);
+  });
+
+  it('says in its hint what that is in money, also when this is known only later', async () => {
+    await ready();
+    const hint = 'Price of the items that are for sale, 3 of 5';
+    expect(button().title).toBe(hint);
+    for (const reading of ['pointerenter', 'focus']) {
+      setWorth({ write: (amount) => `${reading} ${amount / 100}`, why: '' });
+      button().dispatchEvent(new Event(reading));
+      expect(button().title).toBe(`${hint}\n≈ ${reading} 12.5`);
+    }
+    setWorth(null);
+    button().dispatchEvent(new Event('focus'));
+    expect(button().title).toBe(hint);
   });
 
   it('counts one item as one', async () => {

@@ -553,17 +553,90 @@ describe('favorite friends on a profile', () => {
     expect(errors).toEqual([]);
   });
 
-  it('is removed when turned off', async () => {
+  it('looks like the buttons beside it', async () => {
     await open();
+    expect(star().classList.contains('rn-standard')).toBe(true);
+  });
+
+  const choiceOfLabel = () => document.querySelector<HTMLButtonElement>('.user-profile-header [aria-haspopup=menu]');
+  const entries = () => $$('.rn-menu [role=menuitem]');
+  const entry = (name: string) => entries().find((item) => textOf(item) === name) as HTMLElement;
+  const checked = () =>
+    entries()
+      .filter((item) => item.querySelector('.rn-icon'))
+      .map(textOf);
+
+  it('has no button for a label while none was made', async () => {
+    await open();
+    expect(choiceOfLabel()).toBeNull();
+    await keep({ labels: [label('School', [])] });
+    expect(textOf(choiceOfLabel())).toBe('Labels');
+    expect(choiceOfLabel()?.getAttribute('aria-expanded')).toBe('false');
+    await keep({ labels: [] });
+    expect(choiceOfLabel()).toBeNull();
+  });
+
+  it('gives and takes a label with a press on it, and keeps the keyboard there', async () => {
+    await keep({ labels: [label('School', []), label('Clan', [8])] });
+    const { errors } = await open();
+    const press = () => choiceOfLabel() as HTMLButtonElement;
+    expect([textOf(press()), press().getAttribute('aria-label')]).toEqual(['Clan', 'Labels: Clan']);
+    // Before the star, among the buttons.
+    expect(press().closest('.rn-slot')?.getAttribute('style')).toBe(star().closest('.rn-slot')?.getAttribute('style'));
+    press().focus();
+    press().click();
+    expect(entries().map(textOf)).toEqual(['School', 'Clan', 'No label']);
+    expect(checked()).toEqual(['Clan']);
+    entry('School').click();
+    await vi.waitFor(() => expect(textOf(press())).toBe('School'));
+    expect(document.activeElement).toBe(press());
+    expect((await mine())?.labels).toEqual([label('School', [8]), label('Clan', [])]);
+
+    press().click();
+    expect(checked()).toEqual(['School']);
+    entry('No label').click();
+    await vi.waitFor(() => expect(textOf(press())).toBe('Labels'));
+    expect(press().getAttribute('aria-label')).toBeNull();
+    expect((await mine())?.labels).toEqual([label('School', []), label('Clan', [])]);
+    press().click();
+    expect(checked()).toEqual(['No label']);
+    expect(errors).toEqual([]);
+  });
+
+  it('is removed when turned off', async () => {
+    await keep({ labels: [label('School', [8])] });
+    await open();
+    choiceOfLabel()?.click();
     await turnOff();
+    await vi.waitFor(() => expect($$('.rn-menu')).toEqual([]));
     expect($$('.rn')).toEqual([]);
     expect(textOf($('.user-profile-header'))).toBe('Bob');
     expect(() => byName('Favorite')).toThrow();
   });
 });
 
+describe('the names of labels while streamer mode is on', () => {
+  it('are marked in the menu as names of people, and the way out of a label is not', async () => {
+    await keep({ labels: [label('School', [8]), label('Clan', [])] });
+    signIn(7);
+    page('<div class="user-profile-header"><h1>Bob</h1></div>');
+    await run('favoriteFriends', PROFILE, routes());
+    const control = await vi.waitFor(() => $<HTMLButtonElement>('.user-profile-header [aria-haspopup=menu]'));
+    control.click();
+    const marked = () => $$('.rn-menu [role=menuitem]').map((item) => item.classList.contains('rn-about-person'));
+    expect(marked()).toEqual([true, true, false]);
+    // Only a button with a label on it gets shorter.
+    expect(control.classList.contains('rn-label-button')).toBe(true);
+  });
+});
+
 describe('labels', () => {
   const labels = Array.from({ length: 8 }, (_, index) => label(`L${index}`, [index + 1]));
+
+  it('can be read in full by pointing at it, when it is cut off', () => {
+    const long = 'A name that is far too long for the card of a friend on Home';
+    expect(labelOf([label(long, [1])], 1)?.title).toBe(long);
+  });
 
   it('says the first one that somebody has, in its color, and starts over after six', () => {
     const read = (id: number) => {

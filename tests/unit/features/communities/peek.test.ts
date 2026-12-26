@@ -57,6 +57,16 @@ function late() {
 }
 
 describe('the card about a community', () => {
+  it('marks its heading as one about a place, whose name streamer mode leaves readable', async () => {
+    const community = late();
+    await look({ [GROUP]: community.route });
+    // Also while only what the page shows is there.
+    expect($('.rn-peek-person').classList.contains('rn-peek-place')).toBe(true);
+    community.answer(ROUTES[GROUP]);
+    await vi.waitFor(() => expect(textOf($('.rn-peek-person p'))).toBe('By Ann'));
+    expect($('.rn-peek-person').classList.contains('rn-peek-place')).toBe(true);
+  });
+
   it('says who has it, what it is about and what it made', async () => {
     const { errors, roblox } = await look();
     expect(textOf($('.rn-peek-person strong'))).toBe('Builders');

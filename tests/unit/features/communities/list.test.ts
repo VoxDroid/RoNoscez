@@ -27,9 +27,14 @@ async function open(html = HTML, me = 7) {
 describe('the list of your communities', () => {
   it('shows your role and keeps the order of Roblox at first', async () => {
     const { errors } = await open();
-    await vi.waitFor(() => expect(roles()).toEqual(['· Member', '· Owner', '· Fan', '', '']));
+    await vi.waitFor(() => expect(roles()).toEqual(['• Member', '• Owner', '• Fan', '', '']));
+    // A long role is cut off, so all of it is in the hint.
+    expect($('.rn-role').title).toBe('Member');
     expect(orders()).toEqual(['', '', '', '', '']);
-    expect($('.groups-list-search').nextElementSibling?.className).toContain('rn-communities-sort');
+    // In a column after the search, where the sorting is first.
+    const sorting = $('.rn-communities-sort');
+    expect($('.groups-list-search').nextElementSibling).toBe(sorting.parentElement);
+    expect([sorting.parentElement?.className, sorting.style.order]).toEqual(['rn rn-stack rn-communities-tools', '1']);
     expect(errors).toEqual([]);
   });
 
@@ -86,6 +91,60 @@ describe('the list of your communities', () => {
     byName('Folders').click();
     await vault.folders.set([{ name: 'Elsewhere', ids: [2], closed: false }]);
     expect($$('dialog li.rn-row').map(textOf)).toEqual(['Elsewhere1 community']);
+  });
+
+  it('has nothing to sort or to file for somebody who is in no community', async () => {
+    signIn(7);
+    page(HTML);
+    const { roblox, errors } = await run('communityList', WHERE, { [MINE]: { data: [] } });
+    await vi.waitFor(() => expect(roblox.calls).toHaveLength(1));
+    await settle();
+    expect($$('.rn, .rn-column')).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  it('keeps Requests waiting below the sorting, whichever of the two answers first', async () => {
+    const data = [{ id: 5, name: 'Club', memberCount: 12 }];
+    const late = () => {
+      let answer: (value: unknown) => void = () => undefined;
+      const route = () => new Promise((resolve) => (answer = resolve));
+      return { route, answer: (value: unknown) => answer(value) };
+    };
+    const roles = late();
+    signIn(7);
+    page(HTML);
+    const { vault } = await run('communityList', WHERE, { [MINE]: roles.route, 'groups /v1/user/groups/pending': { data } }, {}, [
+      'pendingCommunities',
+    ]);
+    await vi.waitFor(() => byName('1 request waiting'));
+    roles.answer(ROUTES[MINE]);
+    await vi.waitFor(() => byName('Sort'));
+    const inOrder = () =>
+      $$('.rn-communities-tools > *')
+        .sort((a, b) => Number(a.style.order) - Number(b.style.order))
+        .map((part) => part.className);
+    const expected = ['rn rn-toolbar rn-communities-sort', 'rn rn-waiting'];
+    expect(inOrder()).toEqual(expected);
+    // Switched off and on, it comes back to the same place.
+    for (const on of [false, true]) await vault.settings.update((saved) => ({ ...saved, pendingCommunities: { on } }));
+    await vi.waitFor(() => expect(inOrder()).toEqual(expected));
+    expect($$('.rn-communities-tools')).toHaveLength(1);
+  });
+
+  it('lists them by name in the window for folders, also when the list is sorted otherwise', async () => {
+    const named = (id: number, name: string, memberCount: number) => ({
+      group: { id, name, memberCount },
+      role: { name: 'Fan' },
+    });
+    signIn(7);
+    page(HTML);
+    await run('communityList', WHERE, { [MINE]: { data: [named(1, 'Zoo', 9), named(2, 'ant', 1), named(3, 'Moon', 500)] } });
+    await vi.waitFor(() => byName('Sort'));
+    choose('Sort', 'members');
+    byName('Folders').click();
+    byName<HTMLInputElement>('Name of a new folder').value = 'A';
+    byName('Add').click();
+    expect($$('dialog article strong').map(textOf)).toEqual(['ant', 'Moon', 'Zoo']);
   });
 
   it('adds nothing when signed out', async () => {

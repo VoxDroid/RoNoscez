@@ -10,6 +10,7 @@ const seconds = (date: string) => ({ seconds: Date.parse(date) / 1000 });
 const since = (date: string) => ({ friendshipAgeInsight: { friendsSinceDateTime: seconds(date) } });
 const made = (date: string) => ({ accountCreationDateInsight: { accountCreatedDateTime: seconds(date) } });
 const mutual = { mutualFriendInsight: { mutualFriends: { 5: { username: 'x', displayName: 'X' } } } };
+const HTML = '<div id="friends-web-app"><div class="container-header"><h1 class="friends-title">Friends</h1></div></div>';
 const ROUTES = {
   'friends /v1/users/7/friends/find': { PageItems: [1, 2, 3, 4].map((id) => ({ id })) },
   'friends /v1/users/7/friends/online': {
@@ -32,18 +33,40 @@ const ROUTES = {
   },
 };
 
-async function open(where = WHERE, routes = {}, me = 7) {
+async function open(where = WHERE, routes = {}, me = 7, also: Parameters<typeof run>[4] = []) {
   if (me) signIn(me);
-  page('<div id="friends-web-app"></div>');
-  return run('friendList', where, { ...ROUTES, ...routes });
+  page(HTML);
+  return run('friendList', where, { ...ROUTES, ...routes }, {}, also);
 }
+/** A record of Last online that was just written, so that nobody looks again while a test runs. */
+const record = (people: Record<string, Record<string, unknown>>, at = Date.now()) =>
+  chrome.storage.local.set({ seen: { userId: 7, at, asked: Date.now(), people } });
+const PRESENCES = 'presence /v1/presence/users';
+const playing = (userId: number, lastLocation: string, userPresenceType = 2) => ({
+  userId,
+  userPresenceType,
+  lastLocation,
+  rootPlaceId: userPresenceType === 2 ? 60 : null,
+});
+const list = async () => {
+  await vi.waitFor(() => byName('All friends').click());
+  await vi.waitFor(() => expect($$('dialog .rn-row-text a').length).toBeGreaterThan(0));
+};
+const sides = () =>
+  Object.fromEntries($$('dialog .rn-person').map((row) => [textOf($('a', row)), textOf($('.rn-row-side', row))]));
+const search = async (value: string) => {
+  const input = byName<HTMLInputElement>('Search friends');
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+  await new Promise((resolve) => setTimeout(resolve, 150));
+};
 const names = () => $$('dialog .rn-row-text a').map(textOf);
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 describe('all friends', () => {
   it('shows who is there, when the others last were, and since when you are friends', async () => {
-    await chrome.storage.local.set({ seen: { userId: 7, at: 1, people: { '7:1': { at: Date.now() - 3 * 3_600_000 } } } });
-    const { roblox, errors } = await open();
+    await record({ '7:1': { at: Date.now() - 3 * 3_600_000 } });
+    const { roblox, errors } = await open(WHERE, {}, 7, ['lastOnline']);
     await vi.waitFor(() => byName('All friends'));
     expect(roblox.calls).toHaveLength(0);
     byName('All friends').click();
@@ -146,6 +169,121 @@ describe('all friends', () => {
   });
 });
 
+describe('who is there, the same everywhere', () => {
+  const HOUR = 3_600_000;
+  const kept = async () => (await chrome.storage.local.get('seen'))['seen'] as { at: number; people: Record<string, unknown> };
+
+  it('counts whom Roblox leaves out of its list of who is online while they play', async () => {
+    const { roblox, errors } = await open(WHERE, { [PRESENCES]: { userPresences: [playing(1, 'Maze'), playing(4, '', 0)] } });
+    await list();
+    expect(sides()['Dora']).toBe('MazeFriends since Jan 2, 2020');
+    expect(sides()['Ann']).toBe('');
+    // Only those that the list does not have.
+    expect(roblox.to(PRESENCES).map((call) => call.body)).toEqual([{ userIds: [1, 4] }]);
+    choose('Filter', 'playing');
+    expect(names()).toEqual(['Carl', 'Dora']);
+    expect(errors).toEqual([]);
+  });
+
+  it('writes who is there into the record of Last online, which cards and tags go by', async () => {
+    const at = Date.now() - 30_000;
+    await record({ '7:1': { at: at - 9 * HOUR } }, at);
+    await open(WHERE, { [PRESENCES]: { userPresences: [playing(4, 'Maze')] } }, 7, ['lastOnline']);
+    await list();
+    const { people, at: looked } = await kept();
+    expect(looked).toBe(at);
+    expect(people['7:2']).toEqual({ at, game: 'Tower', placeId: 50 });
+    expect(people['7:3']).toEqual({ at, game: null, placeId: null });
+    expect(people['7:4']).toEqual({ at, game: 'Maze', placeId: 60 });
+  });
+
+  it('counts whom the last look found, also when Roblox says nothing about them now', async () => {
+    const at = Date.now() - 30_000;
+    await record({ '7:1': { at, game: 'Maze', placeId: 60 }, '7:4': { at, game: null, placeId: null } }, at);
+    await open(WHERE, {}, 7, ['lastOnline']);
+    await list();
+    expect(sides()['Dora']).toBe('MazeFriends since Jan 2, 2020');
+    expect(sides()['Ann']).toBe('Online now');
+    choose('Filter', 'playing');
+    expect(names()).toEqual(['Carl', 'Dora']);
+  });
+
+  it('does not count somebody as there when Roblox now says that they are offline', async () => {
+    const at = Date.now() - 90_000;
+    await record({ '7:1': { at, game: 'Maze', placeId: 60 } }, at);
+    await open(WHERE, { [PRESENCES]: { userPresences: [playing(1, 'Offline', 0)] } }, 7, ['lastOnline']);
+    await list();
+    expect(sides()['Dora']).toBe('Last online 2 minutes agoFriends since Jan 2, 2020');
+    choose('Filter', 'playing');
+    expect(names()).toEqual(['Carl']);
+  });
+
+  it.each([
+    ['none has worked yet', 0],
+    ['it is hours old', 5 * HOUR],
+  ])('writes down who is there as seen now when %s', async (_, ago) => {
+    const before = Date.now();
+    await record({}, ago && before - ago);
+    await open(WHERE, { [PRESENCES]: { userPresences: [playing(4, 'Maze')] } }, 7, ['lastOnline']);
+    await list();
+    const { people } = await kept();
+    expect((people['7:4'] as { at: number }).at).toBeGreaterThanOrEqual(before);
+  });
+
+  it('says nothing from the record while Last online is off, and leaves it as it is', async () => {
+    const at = Date.now() - 30_000;
+    const old = { '7:1': { at, game: 'Maze', placeId: 60 }, '7:4': { at: at - 900 * HOUR, game: null, placeId: null } };
+    await record(old, at);
+    await open();
+    await list();
+    expect(sides()['Dora']).toBe('Friends since Jan 2, 2020');
+    expect(sides()['Ann']).toBe('');
+    // Those who are there, and everybody else by name: an old time decides nothing.
+    expect(names()).toEqual(['Bob', 'Carl', 'Ann', 'Dora']);
+    expect((await kept()).people).toEqual(old);
+  });
+});
+
+describe('the list of all friends for the keyboard and screen readers', () => {
+  it('puts the keyboard into the search field', async () => {
+    await open();
+    await list();
+    expect(document.activeElement).toBe(byName('Search friends'));
+  });
+
+  it('says the new count in the same place, so that it is read out', async () => {
+    await open();
+    await list();
+    const count = $('dialog [role=status].rn-note');
+    expect(textOf(count)).toBe('4 of 4');
+    await search('bo');
+    expect(textOf(count)).toBe('1 of 4');
+    expect($('dialog [role=status].rn-note')).toBe(count);
+  });
+
+  it('says that nobody is in the list of friends, and not that a search found nothing', async () => {
+    await open(WHERE, { 'friends /v1/users/7/friends/find': { PageItems: [] } });
+    await vi.waitFor(() => byName('All friends').click());
+    await vi.waitFor(() => expect(textOf($('dialog .rn-empty'))).toBe('Nobody is in your friends list.'));
+  });
+});
+
+describe('the place of the button', () => {
+  it('is after the title of the page, and above the changes of Friend changes, however they are switched', async () => {
+    const { vault } = await open(WHERE, {}, 7, ['friendWatch']);
+    const column = () => $$('.rn-friends-top > *').sort((a, b) => Number(a.style.order) - Number(b.style.order));
+    const parts = () => column().map((part) => textOf(part.querySelector('h2') ?? part));
+    const both = ['All friends', 'Changes in your friends list'];
+    await vi.waitFor(() => expect(parts()).toEqual(both));
+    expect($('h1').nextElementSibling?.className).toContain('rn-friends-top');
+    const turn = (on: boolean) => vault.settings.update((saved) => ({ ...saved, friendList: { on } }));
+    await turn(false);
+    await turn(true);
+    await vi.waitFor(() => expect(parts()).toEqual(both));
+    expect($$('.rn-friends-top')).toHaveLength(1);
+  });
+});
+
 describe('favorites and labels among all friends', () => {
   const PICTURES = {
     'thumbnails /v1/batch': (call: { body: unknown }) => ({
@@ -176,7 +314,7 @@ describe('favorites and labels among all friends', () => {
 
   async function openList() {
     signIn(7);
-    page('<div id="friends-web-app"></div>');
+    page(HTML);
     const running = await run('friendList', WHERE, { ...ROUTES, ...PICTURES }, {}, ['favoriteFriends']);
     await vi.waitFor(() => byName('All friends').click());
     await vi.waitFor(() => expect(friendNames()).toHaveLength(4));
@@ -200,10 +338,32 @@ describe('favorites and labels among all friends', () => {
     await vi.waitFor(() => expect(['Ann', 'Bob', 'Carl', 'Dora'].map(starred)).toEqual(['false', 'true', 'false', 'true']));
     expect(['Ann', 'Bob', 'Carl', 'Dora'].map(labelOn)).toEqual(['', '', 'School', 'School']);
     expect(star('Dora').getAttribute('aria-label')).toBe('Favorite: Dora');
+    // The hint would write the name that streamer mode covers next to it.
+    expect(star('Dora').title).toBe('Favorite');
     choose('Filter', 'favorites');
     expect(friendNames()).toEqual(['Bob', 'Dora']);
     expect(textOf($('dialog [role=status].rn-note'))).toBe('2 of 4');
     expect(errors).toEqual([]);
+  });
+
+  it('finds friends by their label too', async () => {
+    await save({ labels: [label('School', [1, 2]), label('Clan', [3])] });
+    await openList();
+    await search('schoo');
+    expect(friendNames()).toEqual(['Carl', 'Dora']);
+    await search('clan');
+    expect(friendNames()).toEqual(['Bob']);
+    // A label that is given while the list is searched counts at once.
+    await save({ labels: [label('Clan', [3, 4])] });
+    await vi.waitFor(() => expect(friendNames()).toEqual(['Bob', 'Ann']));
+  });
+
+  it('does not search labels that are not shown', async () => {
+    await save({ labels: [label('School', [1])] });
+    await open();
+    await list();
+    await search('school');
+    expect(names()).toEqual([]);
   });
 
   it('keeps a row whose star is taken away until something else is chosen, so that it can be put back', async () => {
@@ -289,7 +449,7 @@ describe('favorites and labels among all friends', () => {
   it('stops listening when the list is closed', async () => {
     const changes = (chrome.storage.local as unknown as FakeStorage).onChanged;
     signIn(7);
-    page('<div id="friends-web-app"></div>');
+    page(HTML);
     await run('friendList', WHERE, { ...ROUTES, ...PICTURES }, {}, ['favoriteFriends']);
     await vi.waitFor(() => byName('All friends'));
     await settle();

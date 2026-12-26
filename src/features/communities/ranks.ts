@@ -10,6 +10,8 @@ import { at, shelf } from '../../ui/shelf.ts';
 
 /** A bar that is this many times longer than the next one is left off the scale. */
 const MUCH = 4;
+/** So few people are nothing to compare the others with. */
+const FEW = 10;
 /** Anything smaller would be written as 0%. */
 const TINY = 0.0005;
 
@@ -28,7 +30,7 @@ export const communityRanks: Run<'communityRanks'> = async ({ api, page, signal,
   const counts = ranks.map((rank) => rank.memberCount).sort((a, b) => b - a);
   const [largest, next] = [counts[0] as number, counts[1] ?? 0];
   // The rank that everybody starts in can be so large that no other bar would show. Then the next one sets the scale.
-  const most = Math.max(1, next > 0 && largest > next * MUCH ? next : largest);
+  const most = Math.max(1, next >= FEW && largest > next * MUCH ? next : largest);
   const total = Math.max(
     1,
     ranks.reduce((sum, rank) => sum + rank.memberCount, 0),
