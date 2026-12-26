@@ -1,7 +1,7 @@
 import { h } from '../../core/dom.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
-import { arranger, type Row } from '../../ui/arrange.ts';
+import { arranger, piecesIn, type Row } from '../../ui/arrange.ts';
 import { button } from '../../ui/controls.ts';
 import { isPaid } from './card.ts';
 
@@ -34,7 +34,15 @@ const withoutCount = (text: string) => text.trim().replace(/\s*\([\d.,+]+\)$/, '
 
 export function findRows(parent: Element): Row[] {
   const rows = new Map<string, Row>();
-  for (const element of parent.children) {
+  const picturesIn = (element: Element) => () =>
+    [...element.querySelectorAll<HTMLImageElement>('img[src^="https:"]')].slice(0, 3).map((image) => image.src);
+  for (const element of piecesIn(parent)) {
+    const own = element.dataset['rnRow'];
+    if (own) {
+      const label = String(element.querySelector('h2')?.textContent);
+      rows.set(own, { name: own, label, pictures: picturesIn(element), element, paid: false });
+      continue;
+    }
     const title = titlesIn(element)[0];
     const name = title && withoutCount(title.textContent);
     if (!name) continue;
@@ -45,7 +53,7 @@ export function findRows(parent: Element): Row[] {
       rows.delete(name);
       rows.set(name, {
         ...before,
-        element: element as HTMLElement,
+        element,
         also: [...(before.also ?? []), before.element],
         paid: before.paid || isPaid(element),
       });
@@ -56,8 +64,8 @@ export function findRows(parent: Element): Row[] {
       name,
       label,
       about: rest.join(' '),
-      pictures: () => [...element.querySelectorAll<HTMLImageElement>('img[src^="https:"]')].slice(0, 3).map((image) => image.src),
-      element: element as HTMLElement,
+      pictures: picturesIn(element),
+      element,
       paid: isPaid(element),
     });
   }

@@ -2200,6 +2200,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   display: none !important;
 }
 
+/* The rows of RoNoscez are arranged among those of Roblox, and not as one box. */
+.rn-home-rows > .rn.rn-home-panels {
+  display: contents;
+}
+
 /* Declutter */
 
 [data-rn-declutter~="download"] :is(.download-app-nav-item, #download-the-app-container, .app-download-banner),

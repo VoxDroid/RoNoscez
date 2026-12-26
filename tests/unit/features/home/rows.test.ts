@@ -195,6 +195,37 @@ describe('what RoNoscez adds below a row', () => {
   });
 });
 
+describe('the rows of RoNoscez', () => {
+  const own = (id: string, title: string, place: number) =>
+    `<section class="rn" id="${id}" data-rn-row="rn:${id}" style="order: ${place}; --rn-place: ${place}"><h2>${title}</h2></section>`;
+  // The box has them in the order in which Roblox answered.
+  const box = `<div class="rn rn-stack rn-home-panels">${own('updates', 'New updates', 3)}${own('playing', 'Friends are playing', 1)}</div>`;
+  const page3 = `${row('friends', 'Friends (12)')}${box}${row('continue', 'Continue')}`;
+  const order = (id: string) => Number($(`#${id}`).style.order);
+
+  it('are arranged one by one, among those of Roblox', async () => {
+    home(page3);
+    await openDialog();
+    expect(listed()).toEqual(['Friends', 'Friends are playing', 'New updates', 'Continue']);
+    byName('Move New updates down').click();
+    const places = ['friends', 'playing', 'continue', 'updates'].map(order);
+    expect(places).toEqual([...places].sort((x, y) => x - y));
+    expect(new Set(places).size).toBe(4);
+    // In every language it is the same row.
+    await vi.waitFor(async () => expect((await stored())?.order).toEqual(['Friends', 'rn:playing', 'Continue', 'rn:updates']));
+  });
+
+  it('can be left out, and go back to where they were', async () => {
+    home(page3);
+    await openDialog();
+    byName('Show New updates').click();
+    expect(off()).toEqual(['updates']);
+    byName('Back to Roblox’s order').click();
+    expect(off()).toEqual([]);
+    expect([order('playing'), order('updates')]).toEqual([1, 3]);
+  });
+});
+
 describe('dragging a row', () => {
   const grip = (index: number) => $$('dialog .rn-grip')[index] as HTMLElement;
   const send = (target: Element, type: string, clientY: number, button = 0) =>

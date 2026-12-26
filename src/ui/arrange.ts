@@ -50,6 +50,15 @@ export function mergeOrder(names: readonly string[], order: readonly string[]): 
   return [...merged, ...rest];
 }
 
+/** What can be arranged in a page: what Roblox put there, and each of the rows that RoNoscez keeps together in one box. */
+export const piecesIn = (parent: Element): HTMLElement[] =>
+  ([...parent.children] as HTMLElement[]).flatMap((child) =>
+    child.querySelector(':scope > [data-rn-row]')
+      ? ([...child.children] as HTMLElement[]).sort((a, b) => placeOf(a) - placeOf(b))
+      : [child],
+  );
+const placeOf = (element: HTMLElement) => Number(element.style.getPropertyValue('--rn-place'));
+
 export interface ArrangeOptions {
   cell: Cell<Arrangement>;
   title: string;
@@ -68,7 +77,7 @@ export async function arranger({ cell, title, signal, parentNow, findRows, appli
 
   const clear = () => {
     for (const element of touched) {
-      element.style.removeProperty('order');
+      element.style.order = element.style.getPropertyValue('--rn-place');
       element.classList.remove('rn-row-off', 'rn-home-rows', 'rn-row-again');
     }
     touched = [];
@@ -86,7 +95,7 @@ export async function arranger({ cell, title, signal, parentNow, findRows, appli
       rows.map((row) => row.name),
       saved.order,
     );
-    const children = [...parent.children] as HTMLElement[];
+    const children = piecesIn(parent);
     const places = rows.map((row) => row.element).sort((a, b) => children.indexOf(a) - children.indexOf(b));
     const slots = new Map(places.map((place, index) => [place, byName.get(arranged[index] as string)]));
     parent.classList.add('rn-home-rows');
@@ -111,7 +120,8 @@ export async function arranger({ cell, title, signal, parentNow, findRows, appli
     const parts = new Set(rows.flatMap(({ also = [] }) => also));
     let above: HTMLElement | null = null;
     for (const child of children) {
-      if (!child.matches('.rn')) above = slots.has(child) || parts.has(child) ? child : null;
+      if (slots.has(child) || parts.has(child)) above = child;
+      else if (!child.matches('.rn')) above = null;
       else if (above) child.style.order = above.style.order;
     }
     applied?.();

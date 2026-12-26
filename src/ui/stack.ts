@@ -10,6 +10,8 @@ type Place = (node: Element, where: Where, anchor: Element) => () => void;
 export function stack(place: Place, where: Where, anchor: Element, name: string, order: number, root: HTMLElement): () => void {
   const column = anchor.parentElement?.querySelector(`:scope > .${name}`) ?? h('div', { class: `rn rn-stack ${name}` });
   root.style.order = String(order);
+  // Where it goes back to, when somebody arranged the page and wants the original order again.
+  root.style.setProperty('--rn-place', String(order));
   place(column, where, anchor);
   return place(root, 'append', column);
 }

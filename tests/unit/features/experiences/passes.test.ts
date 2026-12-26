@@ -106,6 +106,15 @@ describe('experience passes', () => {
     expect(facts()[1]).toEqual(['You own', owned]);
   });
 
+  it('does not make passes that nobody can buy look free', async () => {
+    signIn();
+    await ready([1, 2].map((id) => pass(id, 'Old', null, { isForSale: false, isOwned: true })));
+    expect(facts()).toEqual([
+      ['All passes', 'Not for sale'],
+      ['You own', '2'],
+    ]);
+  });
+
   it('knows nothing about what a signed out visitor owns', async () => {
     await ready();
     expect(facts()).toEqual([['All passes', 'Robux 1,600']]);

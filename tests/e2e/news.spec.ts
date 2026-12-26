@@ -161,7 +161,7 @@ test('a price is watched on the page of an item, and Home says when it fell', as
 test('prices are in money once somebody says what Robux cost', async ({ visit, settings, complaints }) => {
   await settings.getByRole('link', { name: 'Marketplace' }).click();
   await settings.getByRole('switch', { name: 'Real money' }).press('Enter');
-  const rate = settings.getByRole('textbox', { name: 'What 1,000 Robux cost you' });
+  const rate = settings.getByRole('textbox', { name: 'Your own price for 1,000 Robux' });
   await rate.fill('€10');
   await rate.press('Tab');
   const page = await visit('/catalog/100/Fine-Hat', shell(ITEM, ME), {

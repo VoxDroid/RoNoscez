@@ -80,8 +80,10 @@ export const experiencePasses: Run<'experiencePasses'> = async (context) => {
       /** Without all of them, this is only the least that it can be. */
       const least = (amount: number) => (complete ? robux(amount) : h('span', {}, robux(amount), '+'));
       fill(actions, button({ label: t('seeAll'), size: 'small', onClick: () => list(passes) }));
+      // Whoever owns passes sees them also when none is sold. "0 Robux" would say that they are free.
+      const sold = passes.some((pass) => pass.isForSale);
       return facts(
-        { label: t('allPassesCost'), value: least(sum.all) },
+        { label: t('allPassesCost'), value: sold ? least(sum.all) : t('notForSale') },
         // One that is no longer sold has no price, and "0 Robux" would look like none.
         currentUser()
           ? {
@@ -89,7 +91,7 @@ export const experiencePasses: Run<'experiencePasses'> = async (context) => {
               value: sum.owned === 0 && mine > 0 ? `${full(mine)}${complete ? '' : '+'}` : least(sum.owned),
             }
           : null,
-        currentUser() ? { label: t('passesLeft'), value: least(sum.left) } : null,
+        sold && currentUser() ? { label: t('passesLeft'), value: least(sum.left) } : null,
       );
     },
   });
