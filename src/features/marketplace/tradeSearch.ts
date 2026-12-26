@@ -31,7 +31,8 @@ export const tradeSearch: Run<'tradeSearch'> = async ({ signal, each, place, fir
   const bar = h('div', { class: 'rn rn-trade-search' }, search, status);
   bar.hidden = true;
   const heading = document.querySelector('.trades-header');
-  if (heading) tradeBar(place, heading, bar);
+  // Before the button for all trades, also for the Tab key.
+  if (heading) tradeBar(place, heading, bar, 'prepend');
   else place(bar, 'before', list);
   each('#trade-row-scroll-container .trade-row', sift);
   const tabs = new MutationObserver(sift);

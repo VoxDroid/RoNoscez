@@ -424,7 +424,6 @@
 
 .rn-trades-bar > .rn-trade-search {
   flex: 1 1 140px;
-  order: -1;
   min-width: 0;
 }
 
