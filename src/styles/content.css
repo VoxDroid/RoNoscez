@@ -1468,13 +1468,34 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   padding: 12px 0 0;
 }
 
-/* On a line of its own, with the cards of Roblox below it. */
+/* On a line of its own, with the cards of Roblox or our list below it. */
 .rn.rn-request-filter {
-  display: flex;
-  align-items: center;
-  gap: 14px;
   clear: both;
-  padding: 0 0 12px;
+}
+
+/*
+ * Roblox floats these cards, and with what is said on them they are not all as high. A taller one would leave a hole
+ * beside it, so the cards stand in rows, each as high as its tallest.
+ */
+.rn-request-filter ~ .avatar-cards:has(.accept-friend) {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.rn-request-filter ~ .avatar-cards:has(.accept-friend) > li {
+  display: flex;
+  flex-direction: column;
+  float: none;
+}
+
+.rn-request-filter ~ .avatar-cards:has(.accept-friend) > li > .avatar-card-container {
+  flex: 1;
+}
+
+/* While all requests are in a list of ours, the page of them that Roblox shows and its buttons make room. */
+.rn-request-filter.rn-own-list ~ .avatar-cards:has(.accept-friend),
+.friends-content:has(> .rn-own-list ~ .avatar-cards .accept-friend) ~ .pager-holder {
+  display: none !important;
 }
 
 .rn.rn-trade-search {
@@ -1513,13 +1534,24 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   overflow-wrap: anywhere;
 }
 
-.rn.rn-request {
+.rn.rn-stranger {
   display: flex;
   flex-wrap: wrap;
   gap: 0 8px;
   color: var(--rn-faint);
   font-size: 12px;
   line-height: 16px;
+}
+
+/* Words go on to the next line where the card is narrow, but not a count and what it counts. */
+.rn.rn-stranger > * {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+.rn.rn-stranger > strong {
+  white-space: nowrap;
 }
 
 .rn .rn-warn {
@@ -3574,7 +3606,7 @@ html:not([data-rn-inventory])
 }
 
 /* Roblox writes this number on some cards itself. */
-.avatar-card:has(.mutual-friends-tooltip-label) .rn-request > strong {
+.avatar-card:has(.mutual-friends-tooltip-label) .rn-stranger > strong {
   display: none;
 }
 

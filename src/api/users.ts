@@ -1,9 +1,9 @@
 import { Batch } from '../core/batch.ts';
 import type { Http } from '../core/http.ts';
 import type { Present } from '../core/online.ts';
-import { arr, bool, date, type Infer, id, map, num, obj, or, record, some, str } from '../core/schema.ts';
+import { arr, bool, date, type Infer, id, map, num, obj, oneOf, or, record, some, str } from '../core/schema.ts';
 import type { ItemType } from './items.ts';
-import { allPages, HOUR, MINUTE, pageOf, url } from './shared.ts';
+import { allPages, HOUR, MINUTE, type PageOf, pageOf, url } from './shared.ts';
 
 const user = obj({ id, name: str, displayName: str, created: date, isBanned: or(bool, false) });
 
@@ -29,6 +29,24 @@ const collectible = obj({
 });
 
 const worn = obj({ id, name: str, assetType: obj({ name: str }) });
+
+/** The ways in which a request can come to you that need a word of their own. */
+const ORIGINS = ['UserProfile', 'PlayerSearch', 'FriendRecommendations', 'UserCommunities'] as const;
+export type Origin = (typeof ORIGINS)[number];
+
+const request = obj({
+  id,
+  friendRequest: obj({ sentAt: date, originSourceType: or(oneOf(...ORIGINS), null) }),
+  mutualFriendsList: or(some(str), []),
+});
+
+/** A friend request that you have not answered. Roblox leaves the names out of it. */
+export interface FriendRequest {
+  id: number;
+  sent: number;
+  origin: Origin | null;
+  mutual: number;
+}
 
 export interface Person {
   id: number;
@@ -166,6 +184,21 @@ export function users(http: Http) {
         return { data: page.PageItems, next: page.NextCursor || null };
       }, 30);
       return list.data.map((friend) => friend.id).filter((friend) => friend > 0);
+    },
+
+    /** A hundred of the requests that wait for your answer. Roblox does not keep them in the order of time. */
+    async requests(cursor: string | null, signal?: AbortSignal): Promise<PageOf<FriendRequest>> {
+      const address = url('friends', '/v1/my/friends/requests', { limit: 100, cursor });
+      const { data, next } = await http.get(address, pageOf(request), { ttl: MINUTE, signal });
+      return {
+        data: data.map(({ id, friendRequest, mutualFriendsList }) => ({
+          id,
+          sent: friendRequest.sentAt,
+          origin: friendRequest.originSourceType,
+          mutual: mutualFriendsList.length,
+        })),
+        next,
+      };
     },
 
     /** Friends who are online right now, and what they are playing. */

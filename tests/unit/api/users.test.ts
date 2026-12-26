@@ -243,3 +243,31 @@ it('asks where people are a hundred at a time, and skips what it cannot read', a
   expect(roblox.calls.map((call) => (call.body as { userIds: number[] }).userIds.length)).toEqual([100, 1]);
   expect(await api.users.presences([])).toEqual([]);
 });
+
+it('reads the requests that wait for an answer, and skips what is odd about them', async () => {
+  const sentAt = '2026-01-02T03:04:05Z';
+  const { api, asked } = setup({
+    'friends /v1/my/friends/requests': {
+      data: [
+        { id: 1, friendRequest: { sentAt, originSourceType: 'UserProfile' }, mutualFriendsList: ['Ann', 'Bo'] },
+        { id: 2, friendRequest: { sentAt, originSourceType: 'QrCode' } },
+        { id: 3, friendRequest: { sentAt: 'soon' } },
+        { id: -1, friendRequest: { sentAt } },
+      ],
+      nextPageCursor: 'more',
+    },
+  });
+  const sent = Date.parse(sentAt);
+  expect(await api.users.requests(null)).toEqual({
+    data: [
+      { id: 1, sent, origin: 'UserProfile', mutual: 2 },
+      { id: 2, sent, origin: null, mutual: 0 },
+    ],
+    next: 'more',
+  });
+  await api.users.requests('more');
+  expect(asked()).toEqual([
+    'GET https://friends.roblox.com/v1/my/friends/requests?limit=100',
+    'GET https://friends.roblox.com/v1/my/friends/requests?limit=100&cursor=more',
+  ]);
+});

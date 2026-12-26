@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
-import { allPages, pageOf, url } from '../../../src/api/shared.ts';
+import { allPages, lookUp, pageOf, url } from '../../../src/api/shared.ts';
 import { num } from '../../../src/core/schema.ts';
 
 describe('url', () => {
@@ -55,5 +55,45 @@ describe('allPages', () => {
   it('stops at the limit when a list goes round in a circle', async () => {
     const load = vi.fn(async (cursor: string | null) => ({ data: [1], next: cursor === 'a' ? 'b' : 'a' }));
     expect(await allPages(load, 5)).toEqual({ data: [1, 1, 1, 1, 1], complete: false });
+  });
+});
+
+describe('lookUp', () => {
+  const book = (pages: number) =>
+    vi.fn(async (cursor: string | null) => {
+      const page = Number(cursor ?? 0);
+      return { data: [{ id: page * 2 + 1 }, { id: page * 2 + 2 }], next: page + 1 < pages ? String(page + 1) : null };
+    });
+
+  it('reads only as far as it takes, once for everyone who asks', async () => {
+    const load = book(5);
+    const find = lookUp(load);
+    expect(await Promise.all([find(1, 9), find(2, 9), find(4, 9)])).toEqual([{ id: 1 }, { id: 2 }, { id: 4 }]);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(await find(3, 9)).toEqual({ id: 3 });
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up at the limit and at the end', async () => {
+    const load = book(3);
+    const find = lookUp(load);
+    expect(await find(99, 2)).toBeNull();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(await find(99, 9)).toBeNull();
+    expect(await find(99, 9)).toBeNull();
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not run forever when a list points at itself', async () => {
+    const load = vi.fn(async () => ({ data: [{ id: 1 }], next: 'same' }));
+    expect(await lookUp(load)(2, 9)).toBeNull();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again after a failure', async () => {
+    const load = book(1).mockRejectedValueOnce(new Error('busy'));
+    const find = lookUp(load);
+    await expect(find(1, 9)).rejects.toThrow('busy');
+    expect(await find(1, 9)).toEqual({ id: 1 });
   });
 });

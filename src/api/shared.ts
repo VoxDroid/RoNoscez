@@ -43,6 +43,35 @@ export async function allPages<T>(
   return { data, complete: false };
 }
 
+/**
+ * Finds one entry of a long list, and reads only as many pages as that takes. Whoever asks while a page is on its way
+ * waits for the same one.
+ */
+export function lookUp<T extends { id: number }>(load: (cursor: string | null) => Promise<PageOf<T>>) {
+  const found = new Map<number, T>();
+  let cursor: string | null = null;
+  let pages = 0;
+  let over = false;
+  let reading: Promise<void> | null = null;
+  const more = async () => {
+    const { data, next } = await load(cursor);
+    pages++;
+    for (const entry of data) found.set(entry.id, entry);
+    // The same page again would never end.
+    over = !next || next === cursor;
+    cursor = next;
+  };
+  return async (id: number, most: number): Promise<T | null> => {
+    while (!found.has(id) && !over && pages < most) {
+      reading ??= more().finally(() => {
+        reading = null;
+      });
+      await reading;
+    }
+    return found.get(id) ?? null;
+  };
+}
+
 /** Some services ask for the number of a session, but do not use it for what they answer. */
 export const SESSION = '00000000-0000-4000-8000-000000000000';
 
