@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HIDING } from '../../../../src/features/home/hidden.ts';
+import { unwanted } from '../../../../src/core/hiding.ts';
+import { createVault } from '../../../../src/core/vault.ts';
+import { emptied, HIDING } from '../../../../src/features/home/hidden.ts';
+import type { FakeStorage } from '../../../support/chrome.ts';
 import { $, $$, page, run } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 import { addCard, saveElsewhere } from './fixtures.ts';
@@ -7,6 +10,7 @@ import { addCard, saveElsewhere } from './fixtures.ts';
 const HOME = 'https://www.roblox.com/home';
 
 /** The ids of the cards that are hidden on this page. */
+const WRITTEN = HIDING + emptied('Everything here is hidden');
 const gone = () => $$(HIDING.slice(0, HIDING.indexOf('{'))).map((element) => element.id);
 
 const link = (placeId: number) => `<a href="https://www.roblox.com/games/${placeId}/Name">x</a>`;
@@ -89,7 +93,7 @@ describe('what is hidden', () => {
     await hide(words(word));
     expect(gone()).toEqual(['other']);
     // What somebody typed is nowhere in the page.
-    expect(style()[0]?.textContent).toBe(HIDING);
+    expect(style()[0]?.textContent).toBe(WRITTEN);
   });
 
   // Marks around or next to a nested card need selectors that happy-dom does not know: see tests/e2e/rules.spec.ts.
@@ -100,7 +104,7 @@ describe('hidden experiences', () => {
     addCard(20, 'One');
     addCard(30, 'Two');
     await hide({ hidden: [entry(20)] });
-    expect(style()[0]?.textContent).toBe(HIDING);
+    expect(style()[0]?.textContent).toBe(WRITTEN);
     expect(gone()).toContain('card-20');
     expect(gone()).not.toContain('card-30');
   });
@@ -174,7 +178,7 @@ describe('hidden experiences', () => {
   it('works on pages that have no body content yet', async () => {
     await saveElsewhere({ hidden: [entry(20)] });
     await run('hiddenExperiences', 'https://www.roblox.com/charts');
-    await vi.waitFor(() => expect($('style').textContent).toBe(HIDING));
+    await vi.waitFor(() => expect($('style').textContent).toBe(WRITTEN));
   });
 
   describe('of a creator', () => {
@@ -225,5 +229,99 @@ describe('hidden experiences', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
       expect(roblox.calls.map(({ url }) => url.pathname.split('/')[3])).toEqual(['5', '4', '3']);
     });
+  });
+});
+
+describe('cards of other kinds, and lists with nothing left', () => {
+  const favorite = (id: string, placeId: number, name: string) =>
+    `<li class="list-item item-card place-item" id="${id}"><a class="item-card-link" href="/games/${placeId}/Name"><div class="item-card-name" title="${name}">${name}</div></a></li>`;
+
+  it('include the places among favorites, by their address and by a word, but no private server', async () => {
+    page(
+      favorite('a', 20, 'Tower') +
+        favorite('b', 30, 'Kite run') +
+        favorite('c', 40, 'Cafe') +
+        `<li class="item-card" id="server"><a href="/games/20#!/game-instances"><div class="item-card-name" title="Kite">Kite</div></a></li>`,
+    );
+    await hide({ hidden: [entry(20)], ...words('kite') });
+    expect(gone()).toEqual(['a', 'b']);
+  });
+
+  const card = (placeId: number, name: string, more = '') =>
+    `<li class="game-card ${more}"><a href="/games/${placeId}/Name"><div class="game-card-name" title="${name}">${name}</div></a></li>`;
+  /** The lists that say that everything in them is hidden. */
+  const said = () => $$(emptied('x').split('::after')[0] as string).map((list) => list.id);
+
+  // By their addresses only: the made-up browser gets names inside :has() wrong. See tests/e2e/rules.spec.ts for those.
+  it('say why nothing is under their heading, only when every card in them is hidden', async () => {
+    page(
+      `<ul class="hlist" id="all">${card(20, 'One')}${card(30, 'Kite')}</ul>` +
+        `<div class="game-grid" id="grid">${card(20, 'One')}</div>` +
+        `<div class="css-1-carouselContainer" id="carousel">${card(30, 'Kite')}</div>` +
+        `<ul class="hlist" id="some">${card(20, 'One')}${card(50, 'Stays')}</ul>` +
+        `<ul class="hlist" id="paid">${card(20, 'One')}${card(30, 'Kite', 'sponsored')}</ul>` +
+        `<ul class="hlist" id="none">${card(50, 'Stays')}</ul>` +
+        // Pinned experiences stay in sight, so their row has nothing to explain.
+        `<ul class="hlist" id="pins"><li><a href="/games/20/Name">One</a></li></ul>`,
+    );
+    await hide({ hidden: [entry(20), entry(30)] });
+    expect(said()).toEqual(['all', 'grid', 'carousel']);
+  });
+
+  it('has the words as text in the style, whatever is in them', () => {
+    expect(emptied('a "quote" \\ back')).toContain('::after{content:"a \\"quote\\" \\\\ back";');
+  });
+});
+
+describe('the switch of another feature', () => {
+  it('is followed by every list of RoNoscez without loading the page again', async () => {
+    const vault = createVault((chrome.storage.local as unknown as FakeStorage).area);
+    await vault.hidden.set([entry(20)]);
+    await vault.settings.set({ hiddenExperiences: { on: false } });
+    const controller = new AbortController();
+    let on = false;
+    const told: number[][] = [];
+    const first = await unwanted(
+      vault,
+      () => on,
+      controller.signal,
+      (now) => told.push(now.places),
+    );
+    expect(first.places).toEqual([]);
+    // Nothing to tell while it stays off.
+    await vault.hidden.set([entry(20), entry(30)]);
+    await vault.settings.set({ hiddenExperiences: { on: false }, pins: { on: false } });
+    expect(told).toEqual([]);
+    on = true;
+    await vault.settings.set({});
+    expect(told).toEqual([[20, 30]]);
+    // Another switch changes nothing here.
+    await vault.settings.set({ pins: { on: false } });
+    expect(told).toHaveLength(1);
+    on = false;
+    await vault.settings.set({});
+    expect(told).toEqual([[20, 30], []]);
+    controller.abort();
+    on = true;
+    await vault.settings.set({ pins: { on: false } });
+    expect(told).toHaveLength(2);
+  });
+
+  it('is told nothing while the feature that asked is ending in the same change', async () => {
+    const vault = createVault((chrome.storage.local as unknown as FakeStorage).area);
+    const controller = new AbortController();
+    const told: unknown[] = [];
+    let on = false;
+    // As the runtime does, which hears of the change first.
+    vault.settings.onChange(() => controller.abort(), new AbortController().signal);
+    await unwanted(
+      vault,
+      () => on,
+      controller.signal,
+      (now) => told.push(now),
+    );
+    on = true;
+    await vault.settings.set({ pins: { on: false } });
+    expect(told).toEqual([]);
   });
 });

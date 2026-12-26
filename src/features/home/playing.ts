@@ -89,10 +89,15 @@ export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, isOn, 
     );
   };
 
-  const rules = await unwanted(vault, isOn('hiddenExperiences'), signal, (next) => {
-    wanted = wantedBy(next);
-    void draw(latest).catch(() => undefined);
-  });
+  const rules = await unwanted(
+    vault,
+    () => isOn('hiddenExperiences'),
+    signal,
+    (next) => {
+      wanted = wantedBy(next);
+      void draw(latest).catch(() => undefined);
+    },
+  );
   wanted = wantedBy(rules);
   const seen = noted(await vault.seen.get(), me);
   homePanel(place, anchor, 'friends', root);

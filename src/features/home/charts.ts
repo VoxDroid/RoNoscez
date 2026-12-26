@@ -440,10 +440,15 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
     wanted = wantedBy(now);
     sift();
   };
-  const now = await unwanted(vault, isOn('hiddenExperiences'), signal, (next) => {
-    hide(next);
-    void draw();
-  });
+  const now = await unwanted(
+    vault,
+    () => isOn('hiddenExperiences'),
+    signal,
+    (next) => {
+      hide(next);
+      void draw();
+    },
+  );
   if (signal.aborted) return;
   hide(now);
   drawControls();

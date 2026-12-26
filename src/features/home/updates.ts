@@ -37,10 +37,15 @@ export const freshUpdates: Run<'freshUpdates'> = async (context) => {
     api.experiences.played(signal).catch(() => []),
     vault.pins.get(),
     vault.visits.get(),
-    unwanted(vault, isOn('hiddenExperiences'), signal, (next) => {
-      wanted = wantedBy(next);
-      redraw();
-    }).then((now) => {
+    unwanted(
+      vault,
+      () => isOn('hiddenExperiences'),
+      signal,
+      (next) => {
+        wanted = wantedBy(next);
+        redraw();
+      },
+    ).then((now) => {
       // Taken at once: until the others have answered, it can change again.
       wanted = wantedBy(now);
     }),
