@@ -5,7 +5,9 @@ import { full } from '../core/format.ts';
 import { hideWord, unhideMaker, unhideWord } from '../core/hiding.ts';
 import { language, type MessageKey, plural, t } from '../core/i18n.ts';
 import { direction } from '../core/language.ts';
+import type { PageKind } from '../core/router.ts';
 import { LONGEST_TEXT, type OptionValue, Settings } from '../core/settings.ts';
+import { ASK_PAGE } from '../core/settings-page.ts';
 import { forSettings, readTexts, speakIn } from '../core/speech.ts';
 import { createVault, eraseVault, exportVault, importVault, LONGEST_WORD, type Rules, type Vault } from '../core/vault.ts';
 import { AUTOMATIC, CURRENCIES, type Price, readRate, worthOf } from '../core/worth.ts';
@@ -93,6 +95,20 @@ function inTab(label: string, view: View): HTMLElement {
   const link = linkButton({ label, size: 'small', href: `/options.html#${view}` });
   link.target = '_blank';
   return link;
+}
+
+/**
+ * The section with most of what runs on the page behind the toolbar window.
+ * Nothing where that is no page of Roblox, or nothing runs there in particular.
+ */
+async function sectionBehind(): Promise<Section | undefined> {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const kind: PageKind = await chrome.tabs.sendMessage(tab?.id as number, ASK_PAGE);
+  const here = FEATURE_IDS.map((id) => CATALOG[id]).filter(({ pages }) => pages !== 'all' && pages.includes(kind));
+  const count = (section: Section) => here.filter((spec) => spec.section === section).length;
+  // Of two with as many, the later one: an inventory is more for the Marketplace than for private servers.
+  const most = SECTIONS.toReversed().sort((a, b) => count(b) - count(a))[0] as Section;
+  return count(most) > 0 ? most : undefined;
 }
 
 /** What the two controls of _Real money_ share. */
@@ -547,6 +563,8 @@ async function data(
 
 /** Draws the settings into the page. The toolbar window shows the same thing, only narrower. */
 export async function start(root: HTMLElement): Promise<void> {
+  // The toolbar window opens at the section for the page behind it. That is asked for at once and never waited for.
+  const behind = location.search === '?popup' && !location.hash ? sectionBehind().catch(() => undefined) : undefined;
   const vault = createVault(chrome.storage.local, { failed: () => toast(t('notSaved'), 'warning') });
   const spoken = await speakIn(await forSettings(vault), readTexts);
   const settings = await new Settings(vault.settings).load();
@@ -744,6 +762,12 @@ export async function start(root: HTMLElement): Promise<void> {
   );
   fill(root, top, main, said);
   await draw();
+  void behind?.then((section) => {
+    // Not when somebody is at something already.
+    if (!section || location.hash || query || main.contains(document.activeElement)) return;
+    history.replaceState(null, '', `#${section}`);
+    void draw();
+  });
   /** The menu gets a line of its own when it does not fit next to the search, and the page starts below that. */
   const adjust = () => {
     const { classList, style } = document.body;

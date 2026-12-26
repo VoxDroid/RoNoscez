@@ -563,6 +563,81 @@ describe('what is no feature but is looked for all the same', () => {
   });
 });
 
+describe('the toolbar window', () => {
+  /** The tab behind the window, and what its page answers. */
+  function behind(answer: () => Promise<unknown>) {
+    const query = vi.fn(async () => [{ id: 7 }]);
+    const sendMessage = vi.fn(answer);
+    Object.assign(chrome.tabs, { query, sendMessage });
+    return { query, sendMessage };
+  }
+
+  it.each([
+    ['item', 'Marketplace'],
+    ['marketplace', 'Marketplace'],
+    ['profile', 'People'],
+    ['friends', 'People'],
+    ['home', 'Finding things'],
+    ['charts', 'Finding things'],
+    ['experience', 'Experiences'],
+    ['community', 'Communities'],
+    // As much for servers as for the Marketplace.
+    ['inventory', 'Marketplace'],
+    // Nothing is for this page in particular.
+    ['other', 'Experiences'],
+  ])('opens at the section for the page behind it: %s', async (kind, section) => {
+    const { query, sendMessage } = behind(async () => kind);
+    await open('', {}, '?popup');
+    await settle();
+    expect(heading()).toBe(section);
+    expect(current()).toEqual([section]);
+    expect(query).toHaveBeenCalledExactlyOnceWith({ active: true, currentWindow: true });
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith(7, 'ronoscez:page');
+  });
+
+  it('opens as ever when the tab is no page of Roblox, or there is none', async () => {
+    behind(async () => Promise.reject(new Error('Receiving end does not exist.')));
+    await open('', {}, '?popup');
+    await settle();
+    expect(heading()).toBe('Experiences');
+    Object.assign(chrome.tabs, { query: async () => [] });
+    await open('', {}, '?popup');
+    await settle();
+    expect(heading()).toBe('Experiences');
+  });
+
+  it('keeps the section that its address names', async () => {
+    const { query } = behind(async () => 'item');
+    await open('#servers', {}, '?popup');
+    await settle();
+    expect(heading()).toBe('Servers');
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('asks nobody in a tab', async () => {
+    const { query } = behind(async () => 'item');
+    await open();
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['chose a section', async () => go('#servers'), 'Servers'],
+    ['is on a switch', async () => byName('Badges').focus(), 'Experiences'],
+    ['is searching', async () => search('badge'), undefined],
+  ])('does not wait for the answer, and leaves alone whoever %s before it', async (_, act, section) => {
+    let answer: (kind: string) => void = () => undefined;
+    behind(() => new Promise((resolve) => (answer = resolve)));
+    await open('', {}, '?popup');
+    expect(heading()).toBe('Experiences');
+    await act();
+    const before = $('main').firstElementChild;
+    answer('item');
+    await settle();
+    expect($('main').firstElementChild).toBe(before);
+    expect(document.querySelector('main h2')?.textContent).toBe(section);
+  });
+});
+
 describe('another section', () => {
   it('starts at its top, also in the toolbar window where the body scrolls', async () => {
     await open('#servers');

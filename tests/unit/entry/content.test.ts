@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FEATURE_IDS, type FeatureId } from '../../../src/catalog.ts';
 import type { Context } from '../../../src/core/runtime.ts';
+import type { FakeChrome } from '../../support/chrome.ts';
 import { $, $$, page } from '../../support/feature.ts';
 import { FakeRoblox, status } from '../../support/roblox.ts';
 import { textFiles } from '../../support/texts.ts';
@@ -52,6 +53,17 @@ describe('the content script', () => {
     look();
     expect($$('.rn-toast')).toHaveLength(toasts);
     if (toasts) expect($('.rn-toast').textContent).toContain('RoNoscez is installed twice.');
+  });
+
+  it('tells the toolbar window what kind of page this is, and nothing else', async () => {
+    history.replaceState(null, '', '/catalog/12/Hat');
+    await load({});
+    const { onMessage } = chrome.runtime as unknown as FakeChrome['runtime'];
+    const answer = vi.fn();
+    onMessage.ask('something else', answer);
+    expect(answer).not.toHaveBeenCalled();
+    onMessage.ask('ronoscez:page', answer);
+    expect(answer).toHaveBeenCalledExactlyOnceWith('item');
   });
 
   it('gives each feature the page that the address names', async () => {
