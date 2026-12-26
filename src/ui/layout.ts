@@ -150,14 +150,35 @@ export function moreList<T>(
   const more = button({ label: t('showMore'), onClick: () => grow(step) });
   more.classList.add('rn-wide');
   const root = h('div', {}, list, more);
-  const grow = (count: number) => {
+  const tiles = list.classList.contains('rn-tiles');
+  const add = (count: number) => {
     const next = entries.slice(shown, shown + count).map((entry) => h('li', {}, row(entry)));
     shown += next.length;
     list.append(...next);
     if (shown >= entries.length) more.remove();
+  };
+  /**
+   * While there is more to come, tiles stand in full lines, so that the list does not look as if it ended. There is
+   * always a line more than `seen` tiles: a line that is too short for that is filled up.
+   */
+  const wholeLines = (seen: number) => {
+    const tracks = getComputedStyle(list).gridTemplateColumns;
+    // Out of the page or out of sight, there are no columns to count.
+    if (!tracks.endsWith('px')) return;
+    const columns = tracks.split(' ').length;
+    add(seen + columns - shown);
+    const whole = more.parentNode ? shown - (shown % columns) : shown;
+    for (const [index, item] of [...list.children].entries()) (item as HTMLElement).hidden = index >= whole;
+  };
+  const grow = (count: number) => {
+    const seen = [...list.children].filter((item) => !(item as HTMLElement).hidden).length;
+    add(count);
+    if (tiles) wholeLines(seen);
     // Keyboard users carry on at the first new row instead of losing their place.
-    if (shown > next.length) next[0]?.querySelector<HTMLElement>('a, button')?.focus();
+    if (seen > 0) list.children[seen]?.querySelector<HTMLElement>('a, button')?.focus();
   };
   grow(start);
+  // The button is as wide as the list, and hiding tiles does not change it. The number in a line follows the width.
+  if (tiles && more.parentNode) new ResizeObserver(() => wholeLines(0)).observe(more);
   return root;
 }
