@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { h } from '../../../../src/core/dom.ts';
+import { Watcher, type Where } from '../../../../src/core/watch.ts';
+import { ownersPanel } from '../../../../src/features/marketplace/panels.ts';
 import { $, $$, byName, choose, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { type Call, status } from '../../../support/roblox.ts';
 
@@ -101,6 +104,23 @@ describe('the owners of a limited item', () => {
     expect($('.rn-item-panels > .rn-ownership').style.order).toBe('2');
     stop();
     expect($$('.rn')).toHaveLength(0);
+  });
+
+  it('stays one panel when Roblox drew what it stands by again in the meantime', async () => {
+    page(PAGE);
+    const watcher = new Watcher(document);
+    const { signal } = new AbortController();
+    const chart = '#asset-resale-data-container';
+    const place = (node: Element, where: Where, anchor: Element) =>
+      watcher.keep(node, where, anchor, signal, anchor.matches(chart) ? chart : undefined);
+    const anchor = $(chart);
+    ownersPanel(place, anchor, 'Owners');
+    anchor.replaceWith(h('div', { id: 'asset-resale-data-container' }));
+    await vi.waitFor(() => expect($(chart).previousElementSibling).toBe($('.rn-item-panels')));
+    // Who waited for an answer still holds the old one.
+    ownersPanel(place, anchor, 'Owners');
+    expect($$('.rn-ownership')).toHaveLength(1);
+    expect($(chart).previousElementSibling).toBe($('.rn-item-panels'));
   });
 
   it('starts at the other end when asked, and says when nobody shows it', async () => {

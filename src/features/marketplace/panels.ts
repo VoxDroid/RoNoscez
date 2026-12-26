@@ -19,6 +19,8 @@ export function itemPanel(place: Place, anchor: Element, name: keyof typeof ITEM
 export function ownersPanel(place: Place, anchor: Element, title: string): Pick<Panel, 'body' | 'actions'> {
   const root =
     anchor.parentElement?.querySelector<HTMLElement>(':scope > .rn-item-panels > .rn-ownership') ??
+    // As in stack(): an anchor that Roblox has drawn again since has nothing beside it.
+    (anchor.isConnected ? null : document.querySelector<HTMLElement>('.rn-ownership')) ??
     panel(title, 'ownership').root;
   itemPanel(place, anchor, 'owners', root);
   return {

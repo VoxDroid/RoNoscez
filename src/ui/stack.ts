@@ -20,7 +20,11 @@ export function inOrder(place: Place, box: Element, part: HTMLElement, number: (
  * its number, so it is the same whichever answer of Roblox comes first.
  */
 export function stack(place: Place, where: Where, anchor: Element, name: string, order: number, root: HTMLElement): () => void {
-  const column = anchor.parentElement?.querySelector(`:scope > .${name}`) ?? h('div', { class: `rn rn-stack ${name}` });
+  // An anchor that Roblox has drawn again since has no column any more: the one there is has moved to the new one.
+  const column =
+    anchor.parentElement?.querySelector(`:scope > .${name}`) ??
+    (anchor.isConnected ? null : document.querySelector(`.${name}`)) ??
+    h('div', { class: `rn rn-stack ${name}` });
   root.style.order = String(order);
   // Where it goes back to, when somebody arranged the page and wants the original order again.
   root.style.setProperty('--rn-place', String(order));
