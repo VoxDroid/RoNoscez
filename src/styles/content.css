@@ -3496,7 +3496,8 @@ html:not([data-rn-inventory])
 @media (width < 480px) {
   .rn.rn-servers .rn-two .rn-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    /* The last column stays as wide as Join, so that it is the same in every row. */
+    grid-template-columns: minmax(124px, 1fr) auto min-content;
     gap: 4px 8px;
   }
 
@@ -3507,6 +3508,10 @@ html:not([data-rn-inventory])
   .rn.rn-servers .rn-two .rn-tags {
     grid-column: 2 / -1;
     justify-content: flex-end;
+  }
+
+  .rn.rn-servers .rn-two .rn-row > .rn-button {
+    justify-self: end;
   }
 }
 
@@ -3740,6 +3745,10 @@ html:not([data-rn-inventory])
 
 .rn.rn-about-panels > * {
   margin-block: 0;
+}
+
+.rn.rn-about-panels .rn-facts {
+  margin-bottom: 0;
 }
 
 .rn.rn-about-panels:has(> .rn-events) {
