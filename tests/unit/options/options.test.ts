@@ -798,9 +798,9 @@ describe('your data', () => {
     const listed = entries(title);
     byName(`Remove ${label}`).click();
     await vi.waitFor(() => expect(entries(title)).toEqual(listed.filter((entry) => entry !== label)));
-    // It can be a name, which streamer mode covers like the list.
     expect(textOf($('.rn-toast > span'))).toBe(said);
-    expect($('.rn-toast').classList.contains('rn-about-person')).toBe(true);
+    // A name is covered in streamer mode, like the list. Of a note, nothing is said that would have to be.
+    expect($('.rn-toast').classList.contains('rn-about-person')).toBe(key !== 'note:community:7');
     undo();
     await vi.waitFor(() => expect(entries(title)).toEqual(listed));
     expect(stored()[key]).toEqual(before);

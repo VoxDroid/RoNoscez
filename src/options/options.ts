@@ -372,6 +372,8 @@ interface Entry {
   shown?: Child;
   /** What is called removed afterwards, where the label is too much to say again. */
   name?: string;
+  /** That names nobody and nothing, so streamer mode has nothing to cover. */
+  unnamed?: boolean;
   remove: () => Promise<Back>;
 }
 
@@ -379,7 +381,7 @@ function saved(title: string, about: string, entries: readonly Entry[], redraw: 
   const list = h(
     'ul',
     { class: 'entries' },
-    entries.map(({ label, shown = label, name = label, remove }) =>
+    entries.map(({ label, shown = label, name = label, unnamed, remove }) =>
       h(
         'li',
         {},
@@ -397,7 +399,8 @@ function saved(title: string, about: string, entries: readonly Entry[], redraw: 
             const back = await remove().catch(() => undefined);
             await redraw();
             // The keyboard goes back to what comes back.
-            if (back) removed(name, back, () => redraw().then(() => all()[index]?.focus()), 'person');
+            const then = () => redraw().then(() => all()[index]?.focus());
+            if (back) removed(name, back, then, unnamed ? undefined : 'person');
             // The button is gone, so carry on at the next one instead of at the top of the page.
             (all()[index] ?? all().at(-1) ?? document.querySelector<HTMLElement>('nav [aria-current]'))?.focus();
           },
@@ -496,6 +499,7 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
       // Only the number is known, so it leads to where that can be seen.
       shown: [h('a', { href, target: '_blank', rel: 'noopener' }, who), `: ${note}`],
       name: t('note'),
+      unnamed: true,
       remove: async () => {
         const cell = vault.note(about);
         const before = await cell.get();
@@ -781,15 +785,15 @@ export async function start(root: HTMLElement): Promise<void> {
     }
     const { version } = chrome.runtime.getManifest();
     // The version leads to what is new in it, wherever a language puts it in the sentence.
-    const [start, end] = t('about', '\n').split('\n');
+    const [before, after] = t('about', '\n').split('\n');
     const notes = `${SOURCE}/releases/tag/v${version}`;
     (main.querySelector('.cards') ?? main).append(
       h(
         'p',
         { class: 'colophon' },
-        start,
+        before,
         h('a', { href: notes, target: '_blank', rel: 'noopener' }, version),
-        end,
+        after,
         ' ',
         h('a', { href: PRIVACY, target: '_blank', rel: 'noopener' }, t('privacyPolicy')),
         ' · ',
