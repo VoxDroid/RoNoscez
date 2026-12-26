@@ -22,6 +22,15 @@
   line-height: 1.2;
 }
 
+/* The small text stands on the same line as the heading, and both in the middle of the buttons. */
+.rn .rn-panel-header > :is(h2, .rn-panel-detail) {
+  align-self: baseline;
+}
+
+.rn .rn-panel-header > h2 {
+  padding-block: calc(16px - 0.6em);
+}
+
 .rn .rn-panel-detail {
   color: var(--rn-faint);
 }
@@ -255,7 +264,7 @@
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0 4px;
+  gap: 0 8px;
   /* Money goes below the amount when there is no room. A number itself never breaks. */
   max-width: 100%;
   white-space: nowrap;
@@ -1078,6 +1087,11 @@
 
 .rn-peek .rn-fact {
   padding: 0;
+}
+
+/* What comes later fills the gaps that wide ones leave. */
+:is(.rn-peek, .rn-peek-in, .rn-sum) .rn-facts {
+  grid-auto-flow: dense;
 }
 
 :is(.rn-peek, .rn-peek-in, .rn-sum) .rn-long {
@@ -3511,6 +3525,11 @@ html:not([data-rn-inventory])
   white-space: nowrap;
 }
 
+/* The gap of the amount is enough, and below it both start at the same place. */
+.rn-robux > .rn-worth {
+  margin: 0;
+}
+
 /* Only where there is room for it and somebody is looking for a price. Elsewhere it is in the hint. */
 /* Next to Roblox's price, which floats and is taller: in the middle of it. */
 .price-row-container .rn-worth.rn {
@@ -3541,12 +3560,10 @@ html:not([data-rn-inventory])
   gap: 4px;
 }
 
-/* An amount and its day: next to each other, or below each other, but neither ever breaks. */
+/* The day stands below the amount, whether money is written after that or not. */
 .rn .rn-dated {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 8px;
+  display: grid;
+  justify-items: start;
 }
 
 .rn .rn-dated > small {
