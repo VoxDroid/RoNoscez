@@ -2905,8 +2905,9 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn-shapes > span {
   height: 20px;
   border-radius: 8px;
-  background: linear-gradient(100deg, var(--rn-fill) 30%, var(--rn-fill-strong) 50%, var(--rn-fill) 70%) 0 / 300% 100%;
-  animation: rn-shimmer 1.6s linear infinite;
+  background: var(--rn-fill-strong);
+  /* Only see-through: moving a background made the browser paint them again in every frame of a page that is loading. */
+  animation: rn-pulse 1.2s ease-in-out infinite alternate;
 }
 
 .rn-shapes > span:first-child {
@@ -2941,16 +2942,6 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 .rn-shapes-rows > span:not(:first-child) {
   height: 56px;
-}
-
-@keyframes rn-shimmer {
-  from {
-    background-position: 100% 0;
-  }
-
-  to {
-    background-position: 0 0;
-  }
 }
 
 /* While it is there, the dots of Roblox say the same thing twice. */

@@ -15,7 +15,7 @@ adds a better server list, badge dates, price history, quick search and
 - **Safe for your account.** It only reads. The one thing that you can change with
   it is what your avatar wears, and Roblox's own editor saves that. It cannot buy,
   trade, send or unfriend.
-- **Fast.** About 275 kB on a page and no framework. The only things it repeats
+- **Fast.** About 310 kB on a page (104 kB compressed) and no framework. The only things it repeats
   are small questions: every two minutes which friends are online, every 30 seconds where
   the friends on your screen are, and every minute how many people play the experience
   you are looking at.
