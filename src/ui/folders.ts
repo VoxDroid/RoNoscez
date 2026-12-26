@@ -1,7 +1,7 @@
 import { fill, h } from '../core/dom.ts';
 import { t } from '../core/i18n.ts';
 import { type Folder, LONGEST_NAME, MOST_FOLDERS } from '../core/vault.ts';
-import { button, select } from './controls.ts';
+import { button, onceButton, select } from './controls.ts';
 import { moreList } from './layout.ts';
 import { openDialog, toast } from './overlays.ts';
 
@@ -147,7 +147,7 @@ export function editFolders({ words, all, picture, now, change, watch, signal }:
           'li',
           { class: 'rn-row' },
           h('div', { class: 'rn-row-text' }, h('strong', { title: name }, name), h('p', {}, words.count(ids.length))),
-          button({
+          onceButton({
             label: t('removeFolder', name),
             icon: 'close',
             kind: 'quiet',

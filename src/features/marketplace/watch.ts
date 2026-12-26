@@ -4,7 +4,7 @@ import { day } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { MOST_WATCHED, promote, type Watched } from '../../core/vault.ts';
-import { button } from '../../ui/controls.ts';
+import { button, onceButton } from '../../ui/controls.ts';
 import { type IconName, icon } from '../../ui/icons.ts';
 import { moreList, panel } from '../../ui/layout.ts';
 import { toast } from '../../ui/overlays.ts';
@@ -107,7 +107,7 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
     });
   };
   const corner = (name: 'keep' | 'stop', label: string, sign: IconName, onClick: () => void) => {
-    const control = button({ label, icon: sign, size: 'small', iconOnly: true, onClick });
+    const control = onceButton({ label, icon: sign, size: 'small', iconOnly: true, onClick });
     control.classList.add(`rn-watch-${name}`);
     return control;
   };
@@ -149,7 +149,7 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
     const open = Math.max(STEP, tiles().length);
     fill(
       body,
-      moreList(rows, ({ entry, item, change }) => tile(entry, item, change), open, 'rn-tiles'),
+      moreList(rows, ({ entry, item, change }) => tile(entry, item, change), STEP, 'rn-tiles', open),
     );
     if (at < 0) return;
     const next = tiles()

@@ -698,6 +698,10 @@ describe('words that hide experiences', () => {
     byName('Remove BRAINROT').click();
     expect(document.activeElement).toBe(field());
     await vi.waitFor(() => expect(words()).toEqual(['By Maker']));
+    // The second half of a double click would take what moved under the pointer.
+    byName('Remove By Maker').dispatchEvent(new MouseEvent('click', { detail: 2, bubbles: true }));
+    await settle();
+    expect(words()).toEqual(['By Maker']);
     byName('Remove By Maker').click();
     await vi.waitFor(() => expect(words()).toEqual([]));
   });
@@ -822,6 +826,21 @@ describe('your data', () => {
     expect(stored()[key]).toEqual(before);
     // The keyboard goes back to it.
     await vi.waitFor(() => expect(document.activeElement).toBe(byName(`Remove ${label}`)));
+  });
+
+  const press = (name: string, detail: number) => byName(name).dispatchEvent(new MouseEvent('click', { detail, bubbles: true }));
+
+  it('takes only one entry for a double click on its cross, or a key that is held down', async () => {
+    await open('#privacy', kept());
+    press('Remove “tycoon”', 1);
+    await vi.waitFor(() => expect(entries('Hidden experiences')).not.toContain('“tycoon”'));
+    const listed = entries('Hidden experiences');
+    // The second half of the click lands on the cross that moved there.
+    press('Remove “obby”', 2);
+    await settle();
+    expect(entries('Hidden experiences')).toEqual(listed);
+    const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, cancelable: true });
+    expect(byName('Remove “obby”').dispatchEvent(held)).toBe(false);
   });
 
   it('does not put a note back over one that was written since', async () => {

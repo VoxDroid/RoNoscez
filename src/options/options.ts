@@ -20,7 +20,7 @@ import {
   type Vault,
 } from '../core/vault.ts';
 import { AUTOMATIC, CURRENCIES, type Price, readRate, worthOf } from '../core/worth.ts';
-import { button, linkButton, searchBox, select, toggle } from '../ui/controls.ts';
+import { button, linkButton, onceButton, searchBox, select, toggle } from '../ui/controls.ts';
 import { download } from '../ui/download.ts';
 import { eye } from '../ui/eye.ts';
 import { type IconName, icon } from '../ui/icons.ts';
@@ -238,7 +238,7 @@ function hidingRules(vault: Vault): HTMLElement {
       'li',
       { class: 'word' },
       h('span', {}, label),
-      button({
+      onceButton({
         label: t('remove', label),
         icon: 'close',
         kind: 'quiet',
@@ -399,7 +399,7 @@ function saved(title: string, about: string, entries: readonly Entry[], redraw: 
         'li',
         {},
         h('span', {}, shown),
-        button({
+        onceButton({
           label: t('remove', label),
           icon: 'close',
           kind: 'quiet',

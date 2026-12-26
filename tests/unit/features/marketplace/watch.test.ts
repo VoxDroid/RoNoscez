@@ -446,6 +446,47 @@ describe('watched prices on Home and in the Marketplace', () => {
     expect(names()).toHaveLength(12);
   });
 
+  describe('a double click, or a key that is held down,', () => {
+    const press = (element: Element, detail: number) => element.dispatchEvent(new MouseEvent('click', { detail, bubbles: true }));
+
+    it('stops watching only one', async () => {
+      await save(watched(1, 5), watched(2, 5), watched(3, 5));
+      await open(MARKET, { 'Asset:1': 5, 'Asset:2': 5, 'Asset:3': 5 });
+      press(byName('Stop watching Item 1'), 1);
+      await vi.waitFor(() => expect(names()).toEqual(['Item 2', 'Item 3']));
+      // The second half of the click lands on the cross that moved there.
+      const next = byName('Stop watching Item 2');
+      press(next, 2);
+      await pause();
+      expect(names()).toEqual(['Item 2', 'Item 3']);
+      expect(next.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, cancelable: true }))).toBe(false);
+    });
+
+    it('takes the news of only one as read', async () => {
+      await save(watched(1, 500), watched(2, 500));
+      await open(HOME, { 'Asset:1': 400, 'Asset:2': 400 });
+      press(byName('Keep watching Item 1 from this price'), 1);
+      await vi.waitFor(() => expect(names()).toEqual(['Item 2']));
+      press(byName('Keep watching Item 2 from this price'), 2);
+      await pause();
+      expect(names()).toEqual(['Item 2']);
+      expect((await stored()).map(({ price }) => price)).toEqual([400, 500]);
+    });
+  });
+
+  it('shows six more than are open after one was taken off', async () => {
+    const many = Array.from({ length: 40 }, (_, index) => index + 1);
+    await save(...many.map((id) => watched(id, 5)));
+    await open(MARKET, Object.fromEntries(many.map((id) => [`Asset:${id}`, 5])));
+    byName('Show more').click();
+    byName('Show more').click();
+    expect(names()).toHaveLength(18);
+    byName('Stop watching Item 1').click();
+    await vi.waitFor(() => expect(names()[0]).toBe('Item 2'));
+    byName('Show more').click();
+    expect(names()).toHaveLength(24);
+  });
+
   describe('for the keyboard, after a press on a cross', () => {
     const three = async () => {
       await save(watched(1, 5), watched(2, 5), watched(3, 5));
