@@ -42,6 +42,10 @@ follow [Semantic Versioning](https://semver.org).
 - In Firefox, saving something from a page no longer says that it could not be saved, and _Last online_, _Recently viewed
   items_ and _New updates_ work there.
 - RoNoscez says so when it is installed twice, which happens when a new version is loaded from another folder.
+- Friends whom Roblox's list of who is online leaves out for a while are no longer shown as gone while they play.
+- The price history of an item compares its full price, so a membership no longer makes everything look like a bargain, and a
+  price that never changed is one straight line.
+- _Lifetime spending_ says the sum of a year again after you press it, and what everything comes to in money.
 - Communities that you own come first when they are sorted by rank, and no experience that you hide is in _Quick search_.
 - With more than about 1,000 badges, the dates on which you won them no longer stay away.
 - When Roblox refuses its list of servers, what is there instead is no longer crooked.
