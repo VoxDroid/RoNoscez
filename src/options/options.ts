@@ -677,6 +677,25 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
   );
 }
 
+/** Notes where somebody is in Your data, and gives the way back there once it is drawn anew. */
+function place(main: HTMLElement): () => void {
+  const blocks = () => [...main.querySelectorAll('.setting, .colophon')];
+  const called = (control: Element) => control.getAttribute('aria-label') ?? control.textContent;
+  const scrolled = blocks().map((block) => block.querySelector('.entries')?.scrollTop);
+  const held = document.activeElement as Element;
+  const at = blocks().findIndex((block) => block.contains(held));
+  const name = called(held);
+  return () => {
+    const now = blocks();
+    for (const [index, block] of now.entries()) {
+      const list = block.querySelector('.entries');
+      if (list) list.scrollTop = scrolled[index] ?? 0;
+    }
+    const controls = [...(now[at]?.querySelectorAll<HTMLElement>('a, button, select') ?? [])];
+    controls.find((control) => called(control) === name)?.focus({ preventScroll: true });
+  };
+}
+
 /** Draws the settings into the page. The toolbar window shows the same thing, only narrower. */
 export async function start(root: HTMLElement): Promise<void> {
   // The toolbar window opens at the section for the page behind it. That is asked for at once and never waited for.
@@ -753,7 +772,13 @@ export async function start(root: HTMLElement): Promise<void> {
     classList.toggle('streamer', settings.on('streamerMode'));
   };
   let turn = 0;
+  /** Whether something was saved since the page was last drawn. */
+  let stale = false;
+  chrome.storage.local.onChanged.addListener(() => {
+    stale = true;
+  });
   const draw = async (): Promise<void> => {
+    stale = false;
     mark();
     const mine = ++turn;
     const view = current();
@@ -817,9 +842,12 @@ export async function start(root: HTMLElement): Promise<void> {
   const refresh = async () => {
     if (!query && current() === 'privacy') await draw();
   };
-  // What was saved while this tab was away. Not at every save, or the list would keep fading in.
+  // What was saved while this tab was away. Not at every save, or the list would keep fading in. And not
+  // for nothing: whoever followed a link from a list carries on where they were.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void refresh();
+    if (document.visibilityState !== 'visible' || !stale || query || current() !== 'privacy') return;
+    const back = place(main);
+    void draw().then(back);
   });
 
   const chosen = await vault.language.get();

@@ -1067,6 +1067,66 @@ describe('your data', () => {
     expect(field.isConnected).toBe(true);
   });
 
+  describe('on the way back to Your data', () => {
+    const back = () => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const notes = { 'note:profile:5': 'one', 'note:profile:6': 'two' };
+    const link = (who: string) => $$<HTMLAnchorElement>('.entries a').find((one) => textOf(one) === who) as HTMLElement;
+    const list = () => $('.entries', setting('Private notes'));
+
+    it('leaves everything as it is when nothing was saved meanwhile', async () => {
+      await open('#privacy', notes);
+      const followed = link('Person 6');
+      followed.focus();
+      back();
+      await settle();
+      expect(followed.isConnected).toBe(true);
+      expect(document.activeElement).toBe(followed);
+    });
+
+    it.each([
+      ['a link', () => link('Person 6'), () => link('Person 6')],
+      ['a cross', () => byName('Remove Person 6: two'), () => byName('Remove Person 6: two')],
+      ['a link below the lists', () => byName('Source code'), () => byName('Source code')],
+      ['the language', () => byName('Language'), () => byName('Language')],
+    ])('keeps the place of each list and the keyboard on %s', async (_, held, again) => {
+      await open('#privacy', notes);
+      list().scrollTop = 90;
+      const before = held();
+      before.focus();
+      await chrome.storage.local.set({ pins: [experience(1, 'Meanwhile')] });
+      // happy-dom leaves the focus on what is taken out and put in again. A browser does not.
+      before.blur();
+      before.focus();
+      back();
+      await vi.waitFor(() => expect(entries('Pinned experiences')).toEqual(['Meanwhile']));
+      await settle();
+      expect(list().scrollTop).toBe(90);
+      expect(document.activeElement).toBe(again());
+    });
+
+    it('goes to the top of the list when what had the keyboard is gone', async () => {
+      await open('#privacy', notes);
+      link('Person 6').focus();
+      await chrome.storage.local.remove('note:profile:6');
+      back();
+      await vi.waitFor(() => expect(document.activeElement).toBe($('main h2')));
+    });
+
+    it('draws nothing anew once it has shown what was saved', async () => {
+      await open('#privacy', notes);
+      await chrome.storage.local.set({ pins: [experience(1, 'Meanwhile')] });
+      back();
+      await vi.waitFor(() => expect(entries('Pinned experiences')).toEqual(['Meanwhile']));
+      const shown = $('main').firstElementChild;
+      back();
+      await settle();
+      expect($('main').firstElementChild).toBe(shown);
+    });
+  });
+
   it('keeps the keyboard in the list when what was pressed is gone', async () => {
     await open('#privacy', seed());
     const start = byName('Start over');
