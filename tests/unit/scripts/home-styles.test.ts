@@ -18,6 +18,28 @@ describe('the looks of the search in messages', () => {
   });
 });
 
+describe('names that run the other way than RoNoscez does', () => {
+  /** A hover window, the one in Roblox's menu of a friend, a chip and a result of the quick search. */
+  const NAMED = `<div class="rn rn-peek"><strong></strong><div class="rn-peek-from"><div><strong></strong></div></div>
+      <p class="rn-peek-about"></p><p class="rn-peek-presence"><span><small></small></span></p></div>
+    <div class="rn rn-peek-in"><div class="rn-peek-person"><div><strong></strong><p></p></div></div></div>
+    <div class="rn rn-chips"><button class="rn-chip"><span></span></button></div>
+    <dialog class="rn rn-palette"><div class="rn-palette-list"><a role="option"><span></span><small></small></a></div></dialog>`;
+  const parts = () => [...document.querySelectorAll('strong, p, small, .rn-chip > span, [role=option] > span')];
+
+  it.each([
+    ['rtl', 'right'],
+    ['ltr', 'left'],
+    [null, 'left'],
+  ])('run their own way and stay on the side that RoNoscez starts from (%s)', (turned, side) => {
+    document.body.innerHTML = NAMED;
+    if (turned) document.body.dataset['rnDir'] = turned;
+    const found = parts().map((part) => [getComputedStyle(part).unicodeBidi, getComputedStyle(part).textAlign]);
+    delete document.body.dataset['rnDir'];
+    expect(found).toEqual(Array(10).fill(['plaintext', side]));
+  });
+});
+
 /** The made-up browser does not know which window a rule is meant for, so these rules are read as they are written. */
 const written = sheets.replace(/\s+/g, ' ');
 
