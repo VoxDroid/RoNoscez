@@ -75,7 +75,14 @@ const YOUR_DATA = [
   'data_notes',
   'data_history',
   'data_spent',
+  'data_hidden',
+  'data_watched',
+  'data_people',
+  'data_layout',
+  'data_friends',
+  'data_seen',
   'backup',
+  'reset',
   'erase',
 ] as const satisfies readonly MessageKey[];
 
@@ -247,6 +254,8 @@ function feature(settings: Settings, id: FeatureId, map: Sketch, cost: Cost, mor
   const press = () => {
     const on = flip.getAttribute('aria-checked') !== 'true';
     flip.setAttribute('aria-checked', String(on));
+    // As after a press on the switch, or the page takes its own change for one from elsewhere and draws all anew.
+    flip.focus({ preventScroll: true });
     change(on);
   };
   const point = () => {
@@ -566,8 +575,16 @@ export async function start(root: HTMLElement): Promise<void> {
     h('a', { href: `#${view}`, onClick: () => query && leaveSearch() }, icon(ICONS[view]), text(`section_${view}`)),
   );
   /** Everything that is written on a setting. */
-  const words = (id: FeatureId) =>
-    [`f_${id}`, `f_${id}_about`, ...Object.keys(CATALOG[id].options).map((key) => `f_${id}_o_${key}`)].map(text).join(' ');
+  const words = (id: FeatureId) => {
+    const options = Object.entries(CATALOG[id].options).flatMap(([key, spec]) => [
+      key,
+      ...(spec.type === 'choice' ? spec.values.map((value) => `${key}_${value}`) : []),
+    ]);
+    const keys = [`f_${id}`, `f_${id}_about`, ...options.map((option) => `f_${id}_o_${option}`)];
+    // The field for words is no option, and has words of its own.
+    if (id === 'hiddenExperiences') keys.push('hiddenWord');
+    return keys.map(text).join(' ');
+  };
   const fits = (words: string) => words.toLocaleLowerCase(spoken).includes(query);
   let turn = 0;
   const draw = async (): Promise<void> => {
@@ -584,6 +601,8 @@ export async function start(root: HTMLElement): Promise<void> {
       // What is saved, backups and deleting are no features, and people look for them all the same.
       const data =
         fits(YOUR_DATA.map((key) => t(key)).join(' ')) && linkButton({ label: t('section_privacy'), href: '#privacy' });
+      // On Your data itself the address stays the same, and nothing else would end the search.
+      if (data) data.addEventListener('click', leaveSearch);
       fill(
         main,
         data && h('div', { class: 'elsewhere' }, data),

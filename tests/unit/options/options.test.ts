@@ -339,6 +339,24 @@ describe('switches and options', () => {
     });
   });
 
+  it.each([
+    ['the words next to a switch', () => $('.line > div', setting('Peek'))],
+    ['its part of the picture', () => $('.sketch [data-feature=cardPeek]')],
+  ])('keeps a half-typed word when %s are pressed', async (_, what) => {
+    await open('#home');
+    const field = byName<HTMLInputElement>('A word in the name');
+    field.focus();
+    field.value = 'tycoon simul';
+    // A press on what takes no focus leaves it on the page as a whole.
+    field.blur();
+    what().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await vi.waitFor(() => expect(stored()['settings']).toEqual({ cardPeek: { on: false } }));
+    await settle();
+    expect(field.isConnected).toBe(true);
+    expect(field.value).toBe('tycoon simul');
+    expect(document.activeElement).toBe(byName('Peek'));
+  });
+
   it.each(['rubbish', 42, [1], { theme: 'on' }, { theme: { on: 'yes', accent: 'red}body{}' } }])(
     'falls back to the defaults when the saved settings are %j',
     async (value) => {
@@ -391,6 +409,17 @@ describe('search', () => {
     await open();
     await search('remember the servers');
     expect(titles()).toEqual(['Better server list', 'Quick join']);
+  });
+
+  it.each([
+    ['fewest players', ['Better server list']],
+    ['quiet server', ['Quick join']],
+    ['best connection', ['Better server list', 'Quick join']],
+    ['word in the name', ['Hidden experiences']],
+  ])('finds "%s", which is written on a setting', async (words, found) => {
+    await open();
+    await search(words);
+    expect(titles()).toEqual(found);
   });
 
   it('says that nothing matches, with the words as they were typed', async () => {
@@ -453,13 +482,26 @@ describe('what is no feature but is looked for all the same', () => {
   const elsewhere = () => $$<HTMLAnchorElement>('main .elsewhere a');
   const empty = () => $$('main .rn-empty');
 
-  it.each(['backup', 'delete everything', 'spending', 'YOUR DATA'])('offers the way to your data for "%s"', async (words) => {
+  it.each([
+    'backup',
+    'delete everything',
+    'spending',
+    'YOUR DATA',
+    'start over',
+    'watched',
+    'favorite friends and labels',
+    'folders and order',
+    'friends list',
+    'last online',
+    'hidden experiences',
+  ])('offers the way to your data for "%s"', async (words) => {
     await open('#servers');
     await search(words);
     expect(elsewhere().map((link) => [textOf(link), link.getAttribute('href')])).toEqual([['Your data', '#privacy']]);
     expect(empty()).toEqual([]);
     // Those who do not see it hear the same, and not that there is nothing.
-    expect(textOf($('[role=status].rn-hidden'))).toBe(titles().length > 0 ? '1 setting found' : 'Your data');
+    const found = titles().length;
+    expect(textOf($('[role=status].rn-hidden'))).toBe(found ? `${found} setting${found > 1 ? 's' : ''} found` : 'Your data');
   });
 
   it('offers it above the settings that fit too', async () => {
@@ -470,6 +512,16 @@ describe('what is no feature but is looked for all the same', () => {
     expect($('main').firstElementChild?.className).toBe('elsewhere');
     await go('#privacy');
     expect(heading()).toBe('Your data');
+  });
+
+  it('leads out of the search also from your data itself, where the address stays the same', async () => {
+    await open('#privacy');
+    await search('backup');
+    elsewhere()[0]?.click();
+    await settle();
+    expect(byName<HTMLInputElement>('Search settings').value).toBe('');
+    expect(heading()).toBe('Your data');
+    expect(elsewhere()).toEqual([]);
   });
 
   it('does not offer it for other words', async () => {
