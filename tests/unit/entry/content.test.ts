@@ -26,6 +26,8 @@ afterEach(() => {
   vi.stubGlobal('chrome', { ...chrome, runtime: {} });
   document.dispatchEvent(new Event('visibilitychange'));
   vi.doUnmock('../../../src/features/index.ts');
+  // Left there on purpose when the script leaves, so the next test would still see it.
+  document.documentElement.removeAttribute('data-rn-streamer');
 });
 
 describe('the content script', () => {
@@ -140,6 +142,18 @@ describe('the content script', () => {
     $('.rn-unsaved').classList.remove('rn-unsaved');
     document.dispatchEvent(new Event('visibilitychange'));
     expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [true, 'balance names alerts'],
+    [false, null],
+  ])('keeps what streamer mode covers when it leaves after an update (on: %s)', async (on, covered) => {
+    await load(undefined, { declutter: { on: true }, streamerMode: { on } });
+    const marks = () => ['data-rn-declutter', 'data-rn-streamer'].map((name) => document.documentElement.getAttribute(name));
+    await vi.waitFor(() => expect(marks()).toEqual(['download robux', covered]));
+    vi.stubGlobal('chrome', { ...chrome, runtime: {} });
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(marks()).toEqual([null, covered]);
   });
 
   it('says so when something could not be saved', async () => {
@@ -325,6 +339,24 @@ describe('the content script', () => {
       await chrome.storage.local.set({ language: '' });
       await vi.waitFor(() => expect(said).toEqual(['Close', 'Schließen', 'Close']));
       expect(gone).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps what streamer mode covers while the texts of the other language are on their way', async () => {
+      await chrome.storage.local.set(kept('de', GERMAN));
+      await load(undefined, { streamerMode: { on: true, balance: false } });
+      await vi.waitFor(() => expect(html.getAttribute('data-rn-streamer')).toBe('names alerts'));
+      // The new start reads the settings last, and here it never gets them.
+      const read = chrome.storage.local.get.bind(chrome.storage.local);
+      const waiting = vi.fn();
+      vi.spyOn(chrome.storage.local, 'get').mockImplementation(((key: string) => {
+        if (key !== 'settings') return read(key);
+        waiting();
+        return new Promise(() => undefined);
+      }) as never);
+      await chrome.storage.local.set({ language: 'de' });
+      await vi.waitFor(() => expect(waiting).toHaveBeenCalled());
+      expect(html.getAttribute('data-rn-streamer')).toBe('names alerts');
+      vi.restoreAllMocks();
     });
 
     it('does not miss a second choice while the texts of the first one are on their way', async () => {

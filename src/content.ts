@@ -34,6 +34,17 @@ function warnOfTwo(signal: AbortSignal): void {
 /** What says on a page who is signed in: on older pages, on newer ones, and in the header of all of them. */
 const SIGNED_IN = 'meta[name="user-data"], html[data-user], #header .age-bracket-label a';
 
+/**
+ * Ends everything that was started. What streamer mode covers stays covered, though: nobody chose this moment to show
+ * it, as after an update of the extension, or before another language is there.
+ */
+function end(life: AbortController): void {
+  const root = document.documentElement;
+  const covered = root.getAttribute('data-rn-streamer');
+  life.abort();
+  if (covered !== null) root.setAttribute('data-rn-streamer', covered);
+}
+
 async function start(): Promise<void> {
   const life = new AbortController();
   const { signal } = life;
@@ -62,7 +73,7 @@ async function start(): Promise<void> {
     if (words) toast(copyFirst, 'warning');
     else if (!told) toast(updated, 'refresh');
     told = true;
-    if (!words && !document.activeElement?.closest('.rn')) life.abort();
+    if (!words && !document.activeElement?.closest('.rn')) end(life);
     return true;
   };
   failed = () => {
@@ -95,7 +106,7 @@ async function start(): Promise<void> {
   const changed = async () => {
     const next = await forPage(vault);
     if (next === language || unsaved() || signal.aborted) return;
-    life.abort();
+    end(life);
     await start();
   };
   for (const cell of [vault.language, vault.account]) cell.onChange(() => void changed(), signal);
