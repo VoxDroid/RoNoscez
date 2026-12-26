@@ -56,6 +56,18 @@ describe('the looks of the parts about people', () => {
     );
   });
 
+  it('lets the button of a long label on a profile get as narrow as its row', () => {
+    document.body.innerHTML = `<div class="rn rn-pills rn-shelf"><span class="rn-slot">
+      <button class="rn-button rn-label-button"></button></span></div>`;
+    const { flexShrink, minWidth } = looks('button');
+    expect([flexShrink, minWidth]).toEqual(['1', '0']);
+  });
+
+  it('uncovers a label and a name in a menu when the keyboard is on their button', () => {
+    expect(written).toContain('.rn-label:not(:focus-visible > *),');
+    expect(written).toContain('.rn-about-person > span:not(:focus-visible > *),');
+  });
+
   it('covers only the owner in the window about a community while streamer mode is on', () => {
     expect(written).toContain('.rn-peek-person:not(.rn-peek-place), .rn-peek-place p,');
   });

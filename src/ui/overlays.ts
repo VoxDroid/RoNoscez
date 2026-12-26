@@ -57,6 +57,8 @@ export interface MenuItem {
   label: string;
   detail?: string;
   icon?: IconName;
+  /** For the name of a person, or what one calls them, which streamer mode covers. */
+  about?: 'person';
   onSelect: () => void;
 }
 
@@ -81,6 +83,7 @@ export function openMenu(anchor: HTMLElement, items: readonly MenuItem[], signal
       'button',
       {
         type: 'button',
+        class: item.about === 'person' && 'rn-about-person',
         role: 'menuitem',
         tabindex: -1,
         onClick: () => {

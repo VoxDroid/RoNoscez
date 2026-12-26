@@ -83,6 +83,7 @@ function labelButton(mine: MyCircle, id: number, labels: readonly Folder[], sign
         control,
         [...labels.map(({ name }) => name), ''].map((name) => ({
           label: name || t('noLabel'),
+          ...(name && { about: 'person' as const }),
           ...(name === current && { icon: 'check' as const }),
           onSelect: () => void mine.update((circle) => ({ labels: moveTo(id, name)(circle.labels) })),
         })),
@@ -94,6 +95,7 @@ function labelButton(mine: MyCircle, id: number, labels: readonly Folder[], sign
   if (current) {
     // Only the label is shown, so what the button is has to be said.
     control.setAttribute('aria-label', `${t('labels')}: ${current}`);
+    control.classList.add('rn-label-button');
     fill(control, labelOf(labels, id));
   }
   return control;

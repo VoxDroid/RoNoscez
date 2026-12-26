@@ -615,6 +615,21 @@ describe('favorite friends on a profile', () => {
   });
 });
 
+describe('the names of labels while streamer mode is on', () => {
+  it('are marked in the menu as names of people, and the way out of a label is not', async () => {
+    await keep({ labels: [label('School', [8]), label('Clan', [])] });
+    signIn(7);
+    page('<div class="user-profile-header"><h1>Bob</h1></div>');
+    await run('favoriteFriends', PROFILE, routes());
+    const control = await vi.waitFor(() => $<HTMLButtonElement>('.user-profile-header [aria-haspopup=menu]'));
+    control.click();
+    const marked = () => $$('.rn-menu [role=menuitem]').map((item) => item.classList.contains('rn-about-person'));
+    expect(marked()).toEqual([true, true, false]);
+    // Only a button with a label on it gets shorter.
+    expect(control.classList.contains('rn-label-button')).toBe(true);
+  });
+});
+
 describe('labels', () => {
   const labels = Array.from({ length: 8 }, (_, index) => label(`L${index}`, [index + 1]));
 

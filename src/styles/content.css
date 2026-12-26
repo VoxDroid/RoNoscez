@@ -2297,8 +2297,8 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .rn-message-who,
     .rn-other,
     .rn-other-name,
-    .rn-label,
-    .rn-about-person > span,
+    .rn-label:not(:focus-visible > *),
+    .rn-about-person > span:not(:focus-visible > *),
     .rn-palette [role="option"][href*="/users/"],
     .rn-people :is(.rn-row-text, .rn-select),
     .rn-badges .rn-compare,
@@ -2334,6 +2334,12 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn.rn-shelf .rn-slot:not(:empty) {
   display: inline-flex;
   max-width: 100%;
+}
+
+/* A long label is cut off inside its button, instead of making the page wider. */
+.rn.rn-shelf .rn-label-button {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 /* The search gets as narrow as its place, not as wide as its field likes to be. */
