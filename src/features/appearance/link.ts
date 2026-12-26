@@ -48,9 +48,16 @@ async function streamerSwitch(context: Context<'settingsLink'>): Promise<void> {
   let entry: HTMLElement | undefined;
   const draw = () =>
     entry?.setAttribute(entry.getAttribute('role') === 'menuitemcheckbox' ? 'aria-checked' : 'aria-pressed', String(on));
-  const flip = async () => {
-    const settings = await new Settings(vault.settings).load();
-    await settings.set('streamerMode', 'on', !settings.on('streamerMode'));
+  // One after the other, so that two quick presses end where they began.
+  let last: Promise<unknown> = Promise.resolve();
+  const flip = () => {
+    last = last
+      .then(async () => {
+        const settings = await new Settings(vault.settings).load();
+        await settings.set('streamerMode', 'on', !settings.on('streamerMode'));
+      })
+      // What could not be saved says so by itself, and the next press still counts.
+      .catch(() => undefined);
   };
   const add = () => {
     if (added) return;
@@ -58,7 +65,7 @@ async function streamerSwitch(context: Context<'settingsLink'>): Promise<void> {
     gearEntry(
       context,
       t('f_streamerMode'),
-      () => void flip(),
+      flip,
       (made) => {
         if (made.hasAttribute('role')) made.setAttribute('role', 'menuitemcheckbox');
         made.append(icon('check', 16));

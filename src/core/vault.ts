@@ -300,8 +300,8 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
       { folded: false, communities: 'name', shelf: '' },
       chosen,
     ),
-    /** Whether streamer mode was ever on. Then its switch is in the menu behind the gear. */
-    streamed: new Cell(area, 'streamed', bool, false, chosen),
+    /** Whether streamer mode was ever on. Then its switch is in the menu behind the gear. Written on every page, so without a message. */
+    streamed: new Cell(area, 'streamed', bool, false),
     /** The language of the texts, if somebody chose one here. Otherwise it is the one of Roblox. */
     language: new Cell(area, 'language', name, '', chosen),
     /** The language in the settings of the account, for those that Roblox does not show its pages in. */
