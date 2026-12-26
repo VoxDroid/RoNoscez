@@ -1521,7 +1521,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 /* Roblox's pages have no margin of their own in narrow windows, and give their titles one. */
 @media (width < 1000px) {
-  #HomeContainer > .rn-pins {
+  #HomeContainer > :is(.rn-pins, .rn-arrange) {
     margin-inline: 15px;
   }
 
@@ -3311,6 +3311,11 @@ html:not([data-rn-inventory])
 .rn.rn-stack {
   display: flex;
   flex-direction: column;
+}
+
+/* The rows of Roblox have their distance below, and none above. In a column the margins do not fall together. */
+.rn-home-panels > .rn-panel {
+  margin: 0 0 40px;
 }
 
 .rn.rn-market-panels {
