@@ -237,7 +237,7 @@ export const palette: Run<'palette'> = (context) => {
                       result.picture[0] === 'AvatarHeadShot' ? 'round' : 'square',
                     )
                   : icon(result.icon),
-                h('span', {}, result.title),
+                h('span', { title: result.title }, result.title),
                 h('small', {}, result.detail),
               );
               options.push(option);

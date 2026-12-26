@@ -31,9 +31,9 @@
   padding-block: calc(16px - 0.6em);
 }
 
-/* In narrow windows Roblox makes its own headings smaller, on an item and on the tabs About and Store. */
+/* In narrow windows Roblox makes its own headings smaller, on an item, on the tabs About and Store and among friends. */
 @media (width < 768px) {
-  :is(#about, #store, #item-details-container) .rn-panel-header h2 {
+  :is(#about, #store, #item-details-container, .rn-friend-changes) .rn-panel-header h2 {
     font-size: 16px;
   }
 }
@@ -1096,6 +1096,7 @@
 
 .rn .rn-peek-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 }
@@ -1107,6 +1108,11 @@
 
 .rn-peek > strong {
   font-size: 16px;
+}
+
+/* Where nothing stands between them, as long as the rest is on its way. */
+.rn-peek > strong + .rn-facts {
+  margin-top: 10px;
 }
 
 .rn-peek > p {

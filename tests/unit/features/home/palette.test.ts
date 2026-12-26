@@ -166,6 +166,8 @@ describe('quick search', () => {
     await open();
     expect(titles()).toHaveLength(13);
     expect(options()[4]?.getAttribute('href')).toBe('/users/7/profile');
+    // A name that is cut off can be read in its hint.
+    expect(options().map((option) => $(':scope > span:not(.rn-picture)', option).title)).toEqual(titles());
   });
 
   it.each([

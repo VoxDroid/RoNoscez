@@ -112,6 +112,8 @@ describe('outfit price', () => {
       ['Items', '5'],
       ['Off sale', '2'],
     ]);
+    // A name that is cut off can be read in its hint.
+    expect($$<HTMLAnchorElement>('dialog article a').every((link) => link.title === link.textContent)).toBe(true);
     expect(rows()).toEqual([
       ['Limited', 'Robux 1,000'],
       ['Cheap', 'Robux 250'],

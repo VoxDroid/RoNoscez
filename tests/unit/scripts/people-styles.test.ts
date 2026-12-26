@@ -45,6 +45,20 @@ describe('the looks of the parts about people', () => {
     expect(looks('.rn-communities-tools').marginBottom).toBe('12px');
   });
 
+  it('gives a long button of a window about a link a line of its own instead of cutting both', () => {
+    document.body.innerHTML = '<div class="rn rn-peek"><div class="rn-peek-actions"></div></div>';
+    expect(looks('.rn-peek-actions').flexWrap).toBe('wrap');
+  });
+
+  it('keeps the facts of such a window clear of its title while nothing stands between them', () => {
+    document.body.innerHTML = '<div class="rn rn-peek"><strong>Name</strong><dl class="rn-facts"></dl></div>';
+    expect(looks('.rn-facts').marginTop).toBe('10px');
+  });
+
+  it('writes the heading of the friend changes as small as that of Roblox beside it in narrow windows', () => {
+    expect(written).toContain(':is(#about, #store, #item-details-container, .rn-friend-changes) .rn-panel-header h2');
+  });
+
   it('keeps a menu with fifty labels inside the window', () => {
     document.body.innerHTML = '<div class="rn rn-menu"><button><span>School</span></button></div>';
     expect([looks('.rn-menu').overflowY, looks('.rn-menu span').marginInlineStart]).toEqual(['auto', '32px']);
