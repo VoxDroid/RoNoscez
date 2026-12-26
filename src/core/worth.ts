@@ -11,6 +11,9 @@ interface Rate {
   digits: number;
 }
 
+/** Whether somebody wrote only a number, without saying of which currency. */
+export const isBare = ({ before, after }: Rate): boolean => !`${before}${after}`.trim();
+
 /** Currencies of which one has a thousand parts, by the names that people write. */
 const THOUSANDTHS = /(?<!\p{L})(?:KWD|KD|BHD|BD|OMR|JOD|JD|TND|DT|IQD|LYD|LD)(?!\p{L})/iu;
 
@@ -89,11 +92,16 @@ export function inCurrency(code: string, thousand: number): (value: number, brie
 /**
  * What Robux are in money: at the price that somebody wrote down, or else at
  * the one of Roblox, in its currency or in another one. Null when none is known.
+ * A bare number that was written down is in the chosen currency, or else in the
+ * one of Roblox, because an amount without any would read like Robux.
  */
 export function worthOf(own: string, currency: string, price: Price | null): Worth | null {
   const rate = readRate(own);
   if (rate) {
+    const code = isBare(rate) && (isCurrency(currency) ? currency : price?.code);
+    const shop = code ? inCurrency(code, rate.amount) : null;
     const write = (robux: number, brief?: boolean) => {
+      if (shop) return shop((robux / 1000) * rate.amount, brief);
       // The sign goes before the currency as well: "-₱61.60".
       const sign = robux < 0 ? '-' : '';
       const value = (Math.abs(robux) / 1000) * rate.amount;
