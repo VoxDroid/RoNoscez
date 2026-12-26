@@ -157,7 +157,8 @@ export function putNear(floating: HTMLElement, anchor: Element, gap = 4, above =
   const under = at.bottom + gap;
   const over = at.top - gap - height;
   let top = over > edge && (above || under + height > innerHeight - edge) ? over : under;
-  const rtl = getComputedStyle(floating).direction === 'rtl';
+  // Keeping off the page goes by where its lines begin. Ours can run the other way, as in Arabic on a page that does not.
+  const rtl = getComputedStyle(aside ? anchor : floating).direction === 'rtl';
   let start = rtl ? at.right - width : at.left;
   // Without the scroll bar, which would lie on top of it.
   const { clientWidth } = document.documentElement;

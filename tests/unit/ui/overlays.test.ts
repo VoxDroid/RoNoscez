@@ -356,6 +356,20 @@ describe('putNear', () => {
       expect(near(new DOMRect(500, 200, 80, 20), 100, true)).toEqual(['200px', '588px']);
     });
 
+    it('goes by the direction of the page, not of the window, which can run the other way', () => {
+      const floating = h('div');
+      const link = h('a');
+      vi.spyOn(globalThis, 'getComputedStyle').mockImplementation(
+        (element) => ({ direction: element === floating ? 'rtl' : 'ltr' }) as CSSStyleDeclaration,
+      );
+      vi.spyOn(link, 'getBoundingClientRect').mockReturnValue(new DOMRect(900, 200, 80, 20));
+      vi.spyOn(floating, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 300));
+      putNear(floating, link, 8, false, true);
+      // Beside the link on the free side of the page, not under it on what comes next.
+      expect([floating.style.top, floating.style.left]).toEqual(['200px', '692px']);
+      vi.restoreAllMocks();
+    });
+
     it('goes above as far as it fits where there is no room beside it, and under it only as the last choice', () => {
       expect(near(new DOMRect(100, 200, 80, 20), 100)).toEqual(['92px', '100px']);
     });
