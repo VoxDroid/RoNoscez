@@ -448,6 +448,7 @@
   "notSaved": "Nie udało się tego zapisać. Wczytaj stronę ponownie i spróbuj jeszcze raz.",
   "orphaned": "RoNoscez został zaktualizowany lub wyłączony. Wczytaj tę stronę ponownie, aby dalej z niego korzystać.",
   "orphanedNote": "RoNoscez został zaktualizowany i nie może już zapisać twojej notatki. Skopiuj ją, a potem wczytaj tę stronę ponownie.",
+  "twice": "RoNoscez jest zainstalowany dwa razy. Najpierw zapisz swoje dane do pliku w ustawieniach tej kopii, która je ma, a dopiero potem usuń drugą.",
   "note": "Prywatna notatka",
   "notePlaceholder": "Zostaje w tej przeglądarce. RoNoscez nigdzie jej nie wysyła.",
 

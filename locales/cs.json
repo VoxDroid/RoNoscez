@@ -428,6 +428,7 @@
   "notSaved": "Nepodařilo se to uložit. Načti stránku znovu a zkus to ještě jednou.",
   "orphaned": "RoNoscez se aktualizoval nebo byl vypnut. Chceš-li pokračovat, načti tuto stránku znovu.",
   "orphanedNote": "RoNoscez se aktualizoval a tvou poznámku už neuloží. Zkopíruj ji a pak tuto stránku načti znovu.",
+  "twice": "RoNoscez je nainstalovaný dvakrát. Nejdřív ulož svoje data do souboru v nastavení té kopie, ve které jsou, a teprve pak odeber tu druhou.",
   "note": "Soukromá poznámka",
   "notePlaceholder": "Zůstane v tomto prohlížeči. RoNoscez ji nikam neposílá.",
 

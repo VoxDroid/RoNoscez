@@ -395,6 +395,7 @@
   "notSaved": "Bu kaydedilemedi. Sayfayı yeniden yükleyip tekrar dene.",
   "orphaned": "RoNoscez güncellendi veya kapatıldı. Kullanmaya devam etmek için bu sayfayı yeniden yükle.",
   "orphanedNote": "RoNoscez güncellendi ve artık notunu kaydedemiyor. Notu kopyala, sonra bu sayfayı yeniden yükle.",
+  "twice": "RoNoscez iki kez yüklü. Önce verilerin bulunduğu kopyanın ayarlarından verilerini dosya olarak kaydet, sonra diğerini kaldır.",
   "note": "Özel not",
   "notePlaceholder": "Bu tarayıcıda kalır. RoNoscez onu hiçbir yere göndermez.",
   "friendChanges": "Arkadaş listendeki değişiklikler",

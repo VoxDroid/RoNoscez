@@ -395,6 +395,7 @@
   "notSaved": "Das konnte nicht gespeichert werden. Lade die Seite neu und versuch es noch einmal.",
   "orphaned": "RoNoscez wurde aktualisiert oder ausgeschaltet. Lade diese Seite neu, um damit weiterzumachen.",
   "orphanedNote": "RoNoscez wurde aktualisiert und kann deine Notiz nicht mehr speichern. Kopiere sie und lade dann diese Seite neu.",
+  "twice": "RoNoscez ist doppelt installiert. Speichere deine Daten in den Einstellungen der Kopie, die sie hat, als Datei, bevor du die andere entfernst.",
   "note": "Private Notiz",
   "notePlaceholder": "Bleibt in diesem Browser. RoNoscez schickt das nirgendwohin.",
   "friendChanges": "Änderungen in deiner Freundesliste",

@@ -408,6 +408,7 @@
   "notSaved": "Impossibile salvare. Ricarica la pagina e riprova.",
   "orphaned": "RoNoscez è stato aggiornato o disattivato. Ricarica questa pagina per continuare a usarlo.",
   "orphanedNote": "RoNoscez è stato aggiornato e non può più salvare la tua nota. Copiala, poi ricarica questa pagina.",
+  "twice": "RoNoscez è installato due volte. Prima salva i tuoi dati in un file dalle impostazioni della copia che li ha, poi rimuovi l’altra.",
   "note": "Nota privata",
   "notePlaceholder": "Resta in questo browser. RoNoscez non la invia mai da nessuna parte.",
 

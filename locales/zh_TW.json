@@ -388,6 +388,7 @@
   "notSaved": "無法儲存。請重新載入頁面後再試一次。",
   "orphaned": "RoNoscez 已更新或已停用。請重新載入此頁面以繼續使用。",
   "orphanedNote": "RoNoscez 已更新，無法再儲存你的備註。請先複製備註，再重新載入此頁面。",
+  "twice": "RoNoscez 安裝了兩份。請先在有資料的那一份的設定中將資料儲存成檔案，再移除另一份。",
   "note": "私人備註",
   "notePlaceholder": "僅保存在這個瀏覽器中。RoNoscez 絕不會將它傳送到任何地方。",
 

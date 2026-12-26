@@ -395,6 +395,7 @@
   "notSaved": "Det kunne ikke gemmes. Indlæs siden igen, og prøv en gang til.",
   "orphaned": "RoNoscez er blevet opdateret eller slået fra. Indlæs siden igen for at fortsætte med det.",
   "orphanedNote": "RoNoscez er blevet opdateret og kan ikke gemme din note længere. Kopiér den, og indlæs så siden igen.",
+  "twice": "RoNoscez er installeret to gange. Gem først dine data som en fil i indstillingerne til den kopi, der har dem, og fjern så den anden.",
   "note": "Privat note",
   "notePlaceholder": "Bliver i denne browser. RoNoscez sender den aldrig nogen steder hen.",
   "friendChanges": "Ændringer på din venneliste",

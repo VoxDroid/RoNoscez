@@ -375,6 +375,7 @@
   "notSaved": "Ini tidak bisa disimpan. Muat ulang halaman dan coba lagi.",
   "orphaned": "RoNoscez sudah di-update atau dimatikan. Muat ulang halaman ini untuk lanjut memakainya.",
   "orphanedNote": "RoNoscez sudah di-update dan tidak bisa menyimpan catatanmu lagi. Salin catatannya, lalu muat ulang halaman ini.",
+  "twice": "RoNoscez terpasang dua kali. Simpan dulu datamu ke file di pengaturan salinan yang berisi data itu, baru hapus yang satunya.",
   "note": "Catatan pribadi",
   "notePlaceholder": "Tetap di browser ini. RoNoscez tidak pernah mengirimnya ke mana pun.",
   "friendChanges": "Perubahan di daftar temanmu",

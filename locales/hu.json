@@ -408,6 +408,7 @@
   "notSaved": "Ezt nem sikerült menteni. Töltsd újra az oldalt, és próbáld meg ismét.",
   "orphaned": "A RoNoscez frissült, vagy kikapcsolták. A folytatáshoz töltsd be újra ezt az oldalt.",
   "orphanedNote": "A RoNoscez frissült, és már nem tudja menteni a jegyzetedet. Másold ki, majd töltsd be újra ezt az oldalt.",
+  "twice": "A RoNoscez kétszer van telepítve. Először mentsd fájlba az adataidat annak a példánynak a beállításaiban, amelyikben megvannak, és csak utána távolítsd el a másikat.",
   "note": "Privát jegyzet",
   "notePlaceholder": "Ebben a böngészőben marad. A RoNoscez sehova nem küldi el.",
 

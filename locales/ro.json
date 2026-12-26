@@ -415,6 +415,7 @@
   "notSaved": "Nu s-a putut salva. Reîncarcă pagina și încearcă din nou.",
   "orphaned": "RoNoscez a fost actualizat sau dezactivat. Încarcă din nou pagina ca să-l folosești în continuare.",
   "orphanedNote": "RoNoscez a fost actualizat și nu îți mai poate salva notița. Copiaz-o, apoi încarcă din nou pagina.",
+  "twice": "RoNoscez este instalat de două ori. Mai întâi salvează datele într-un fișier din setările copiei care le are, apoi elimină cealaltă copie.",
   "note": "Notiță privată",
   "notePlaceholder": "Rămâne în acest browser. RoNoscez nu o trimite niciodată nicăieri.",
   "friendChanges": "Schimbări în lista ta de prieteni",

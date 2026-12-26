@@ -395,6 +395,7 @@
   "notSaved": "Tätä ei voitu tallentaa. Lataa sivu uudelleen ja yritä uudestaan.",
   "orphaned": "RoNoscez päivitettiin tai poistettiin käytöstä. Lataa tämä sivu uudelleen, niin voit jatkaa sen käyttöä.",
   "orphanedNote": "RoNoscez päivitettiin eikä voi enää tallentaa muistiinpanoasi. Kopioi se ja lataa sitten tämä sivu uudelleen.",
+  "twice": "RoNoscez on asennettu kahdesti. Tallenna ensin tietosi tiedostoon sen kopion asetuksista, jossa ne ovat, ja poista vasta sitten toinen.",
   "note": "Yksityinen muistiinpano",
   "notePlaceholder": "Pysyy tässä selaimessa. RoNoscez ei koskaan lähetä sitä minnekään.",
   "friendChanges": "Muutokset kaverilistassasi",

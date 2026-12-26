@@ -388,6 +388,7 @@
   "notSaved": "Không thể lưu. Hãy tải lại trang và thử lại.",
   "orphaned": "RoNoscez đã được cập nhật hoặc bị tắt. Hãy tải lại trang này để tiếp tục dùng.",
   "orphanedNote": "RoNoscez đã được cập nhật nên không lưu được ghi chú của bạn nữa. Hãy sao chép ghi chú, rồi tải lại trang này.",
+  "twice": "RoNoscez đang được cài hai bản. Trước tiên, hãy lưu dữ liệu ra tệp trong phần cài đặt của bản có dữ liệu, rồi mới xóa bản còn lại.",
   "note": "Ghi chú riêng",
   "notePlaceholder": "Chỉ lưu trong trình duyệt này. RoNoscez không bao giờ gửi đi đâu.",
 

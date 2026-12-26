@@ -408,6 +408,7 @@
   "notSaved": "No se pudo guardar. Vuelve a cargar la página e inténtalo de nuevo.",
   "orphaned": "RoNoscez se actualizó o se desactivó. Vuelve a cargar esta página para seguir usándolo.",
   "orphanedNote": "RoNoscez se actualizó y ya no puede guardar tu nota. Cópiala y luego vuelve a cargar esta página.",
+  "twice": "RoNoscez está instalado dos veces. Primero guarda tus datos en un archivo desde la configuración de la copia que los tiene y después quita la otra.",
   "note": "Nota privada",
   "notePlaceholder": "Se queda en este navegador. RoNoscez nunca la envía a ningún sitio.",
 

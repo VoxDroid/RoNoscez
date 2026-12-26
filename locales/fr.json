@@ -395,6 +395,7 @@
   "notSaved": "L’enregistrement a échoué. Recharge la page et réessaie.",
   "orphaned": "RoNoscez a été mis à jour ou désactivé. Recharge cette page pour continuer à l’utiliser.",
   "orphanedNote": "RoNoscez a été mis à jour et ne peut plus enregistrer ta note. Copie-la, puis recharge cette page.",
+  "twice": "RoNoscez est installé deux fois. Enregistre d’abord tes données dans un fichier depuis les paramètres de la copie qui les contient, puis supprime l’autre.",
   "note": "Note privée",
   "notePlaceholder": "Reste dans ce navigateur. RoNoscez ne l’envoie jamais nulle part.",
   "friendChanges": "Changements dans ta liste d’amis",

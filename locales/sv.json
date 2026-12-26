@@ -395,6 +395,7 @@
   "notSaved": "Det gick inte att spara. Ladda om sidan och försök igen.",
   "orphaned": "RoNoscez har uppdaterats eller stängts av. Ladda om sidan för att fortsätta med det.",
   "orphanedNote": "RoNoscez har uppdaterats och kan inte spara din anteckning längre. Kopiera den och ladda sedan om sidan.",
+  "twice": "RoNoscez är installerat två gånger. Spara först dina data som en fil i inställningarna för den kopia som har dem och ta sedan bort den andra.",
   "note": "Privat anteckning",
   "notePlaceholder": "Stannar i den här webbläsaren. RoNoscez skickar den aldrig någonstans.",
   "friendChanges": "Ändringar i din vänlista",

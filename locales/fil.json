@@ -395,6 +395,7 @@
   "notSaved": "Hindi ito na-save. I-reload ang page at subukan ulit.",
   "orphaned": "Na-update o na-off ang RoNoscez. I-load ulit ang page na ito para magamit pa ito.",
   "orphanedNote": "Na-update ang RoNoscez at hindi na nito mase-save ang note mo. I-copy mo ito, saka i-load ulit ang page na ito.",
+  "twice": "Dalawang beses naka-install ang RoNoscez. I-save muna ang data mo bilang file sa settings ng kopyang may data, saka alisin ang isa pang kopya.",
   "note": "Private note",
   "notePlaceholder": "Nasa browser na ito lang. Hindi ito kailanman ipinapadala ng RoNoscez kahit saan.",
   "friendChanges": "Mga pagbabago sa friends list mo",

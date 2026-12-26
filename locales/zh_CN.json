@@ -388,6 +388,7 @@
   "notSaved": "保存失败。请重新加载页面后再试。",
   "orphaned": "RoNoscez 已更新或已停用。请重新加载此页面后继续使用。",
   "orphanedNote": "RoNoscez 已更新，无法再保存你的备注。请先复制备注，再重新加载此页面。",
+  "twice": "RoNoscez 安装了两份。请先在存有数据的那一份的设置里把数据保存到文件，再移除另一份。",
   "note": "私人备注",
   "notePlaceholder": "仅保存在此浏览器中。RoNoscez 绝不会把它发送到任何地方。",
 

@@ -395,6 +395,7 @@
   "notSaved": "Dette kunne ikke lagres. Last inn siden på nytt og prøv igjen.",
   "orphaned": "RoNoscez ble oppdatert eller slått av. Last inn denne siden på nytt for å fortsette å bruke det.",
   "orphanedNote": "RoNoscez ble oppdatert og kan ikke lagre notatet ditt lenger. Kopier det, og last deretter inn siden på nytt.",
+  "twice": "RoNoscez er installert to ganger. Lagre først dataene dine som en fil i innstillingene til den kopien som har dem, og fjern så den andre.",
   "note": "Privat notat",
   "notePlaceholder": "Blir i denne nettleseren. RoNoscez sender det aldri noe sted.",
   "friendChanges": "Endringer i vennelisten din",
