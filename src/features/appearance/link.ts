@@ -65,17 +65,12 @@ async function streamerSwitch(context: Context<'settingsLink'>): Promise<void> {
   const add = () => {
     if (added) return;
     added = true;
-    gearEntry(
-      context,
-      t('f_streamerMode'),
-      flip,
-      (made) => {
-        if (made.hasAttribute('role')) made.setAttribute('role', 'menuitemcheckbox');
-        made.append(icon('check', 16));
-        entry = made;
-        draw();
-      },
-    );
+    gearEntry(context, t('f_streamerMode'), flip, (made) => {
+      if (made.hasAttribute('role')) made.setAttribute('role', 'menuitemcheckbox');
+      made.append(icon('check', 16));
+      entry = made;
+      draw();
+    });
   };
   vault.settings.onChange((saved) => {
     on = saved['streamerMode']?.['on'] === true;
