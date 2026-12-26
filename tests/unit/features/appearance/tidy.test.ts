@@ -7,7 +7,7 @@ const section = (title: string, more = '') => `<div class="section" data-of="${t
 const content = (html: string) => page(`${MENU}<div id="content">${html}</div><footer id="footer-container"></footer>`);
 const part = (title: string) => $(`[data-of="${title}"]`);
 const tidied = () => $$('.rn-tidied').map((element) => element.dataset['of']);
-const ALWAYS = ['Links at the bottom of the page', 'Recommendations'];
+const ALWAYS = ['Links at the bottom of the page', 'Recommendations', 'Ads and sponsored items'];
 const saved = async () => (await chrome.storage.local.get('tidy'))['tidy'];
 const frame = () => new Promise((resolve) => setTimeout(resolve, 40));
 const names = (html: string) => {
@@ -142,7 +142,7 @@ describe('tidy pages', () => {
     return $<HTMLDialogElement>('dialog');
   };
   const labels = (dialog: Element) => $$('.rn-row strong', dialog).map(textOf);
-  const now = (dialog: Element) => $$('.rn-row p', dialog).map(textOf);
+  const now = (dialog: Element) => $$('.rn-row strong + p', dialog).map(textOf);
   const everywhere = () => document.documentElement.getAttribute('data-rn-tidy');
 
   it('offers the parts of the page in the menu behind the gear, and hides what is turned off', async () => {
@@ -151,11 +151,11 @@ describe('tidy pages', () => {
     const dialog = open();
     expect(labels(dialog)).toEqual([...ALWAYS, 'About', 'Recommended']);
     expect($$('.rn-group-title', dialog).map(textOf)).toEqual(['On every page', 'On pages like this one']);
-    expect(now(dialog)).toEqual(['Shown', 'Shown', 'Shown', 'Shown']);
+    expect(now(dialog)).toEqual(['Shown', 'Shown', 'Shown', 'Shown', 'Shown']);
 
     byName('Show Recommended', dialog).click();
     expect(tidied()).toEqual(['Recommended']);
-    expect(now(dialog)).toEqual(['Shown', 'Shown', 'Shown', 'Hidden']);
+    expect(now(dialog)).toEqual(['Shown', 'Shown', 'Shown', 'Shown', 'Hidden']);
     await vi.waitFor(async () => expect(await saved()).toEqual({ experience: ['Recommended'] }));
 
     byName('Show About', dialog).click();
@@ -239,6 +239,28 @@ describe('tidy pages', () => {
     await frame();
     expect(tidied()).toEqual([]);
     expect(labels(open())).toEqual(ALWAYS);
+  });
+
+  it('has the switch for ads, which is the one of the settings', async () => {
+    content(section('Ads', '<div class="native-ad"></div>'));
+    const { vault } = await run('tidyPages', '/games/1/x');
+    const ads = byName('Show Ads and sponsored items', open());
+    expect(ads.getAttribute('aria-checked')).toBe('true');
+    expect(textOf(ads.closest('li') as Element)).toContain('Roblox’s rules do not allow blocking ads.');
+    ads.click();
+    await vi.waitFor(async () => expect((await vault.settings.get())['hideAds']).toEqual({ on: true }));
+    ads.click();
+    await vi.waitFor(async () => expect((await vault.settings.get())['hideAds']).toBeUndefined());
+  });
+
+  it('offers and hides parts with ads too when somebody hides ads', async () => {
+    await chrome.storage.local.set({ tidy: { experience: ['Ads'] } });
+    content(section('Ads', '<div class="native-ad"></div>'));
+    await run('tidyPages', '/games/1/x', {}, {}, ['hideAds']);
+    await vi.waitFor(() => expect(tidied()).toEqual(['Ads']));
+    const dialog = open();
+    expect(labels(dialog)).toEqual([...ALWAYS, 'Ads']);
+    expect(byName('Show Ads and sponsored items', dialog).getAttribute('aria-checked')).toBe('false');
   });
 
   it('brings a hidden part back when something paid for arrives in it', async () => {

@@ -153,7 +153,7 @@ function hidingRules(vault: Vault): HTMLElement {
     'aria-label': t('hiddenWord'),
     placeholder: t('hiddenWord'),
     autocomplete: 'off',
-    onKeydown: (event: KeyboardEvent) => event.key === 'Enter' && add(),
+    onKeydown: (event: KeyboardEvent) => event.key === 'Enter' && !event.isComposing && add(),
   });
   const add = () => {
     void hideWord(vault, input.value);

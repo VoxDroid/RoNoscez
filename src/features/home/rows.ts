@@ -73,14 +73,15 @@ export function findRows(parent: Element): Row[] {
 }
 
 /** Puts the rows of Home in your order and leaves out the ones you never use. */
-export const homeRows: Run<'homeRows'> = async ({ vault, signal, each, place, first }) => {
+export const homeRows: Run<'homeRows'> = async ({ vault, isOn, signal, each, place, first }) => {
   const anchor = await first('#HomeContainer');
   const { soon, open } = await arranger({
     cell: vault.rows,
     title: t('arrangeHome'),
     signal,
     parentNow: () => rowsParent(document.querySelector('#HomeContainer') ?? anchor) as HTMLElement,
-    findRows,
+    // Whoever hides ads anyway can leave out the rows that have some, too.
+    findRows: (parent) => findRows(parent).map((row) => ({ ...row, paid: row.paid && !isOn('hideAds') })),
   });
   soon();
   // Roblox adds rows while the page is scrolled.

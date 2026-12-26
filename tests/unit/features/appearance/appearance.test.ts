@@ -57,6 +57,15 @@ describe('settings link', () => {
   });
 });
 
+describe('ads', () => {
+  it('are left out by a mark on the page for as long as it is on', async () => {
+    const { stop } = await run('hideAds', 'https://www.roblox.com/home');
+    expect(document.documentElement.hasAttribute('data-rn-no-ads')).toBe(true);
+    stop();
+    expect(document.documentElement.hasAttribute('data-rn-no-ads')).toBe(false);
+  });
+});
+
 describe('declutter and streamer mode', () => {
   it.each([
     ['declutter', 'data-rn-declutter', 'download robux'],

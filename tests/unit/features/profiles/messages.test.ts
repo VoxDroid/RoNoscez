@@ -172,6 +172,19 @@ describe('the search in messages', () => {
     expect(note()).toBe('2 of 3');
   });
 
+  it('shows a message once when a new one moved it on while this was reading', async () => {
+    const last = FIRST[1];
+    await start({
+      [INBOX]: (call: Call) => ({
+        ...paged(call),
+        ...(call.url.searchParams.get('pageNumber') === '1' && { collection: [last, ...SECOND] }),
+      }),
+    });
+    type('a');
+    await vi.waitFor(() => expect(found()).toEqual(['Sam', 'Roblox', 'Robin']));
+    expect(note()).toBe('3 of 3');
+  });
+
   it('reads at most fifty pages', async () => {
     const { roblox } = await start({
       [INBOX]: (call: Call) => ({

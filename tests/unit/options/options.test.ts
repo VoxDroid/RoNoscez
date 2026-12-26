@@ -494,6 +494,9 @@ describe('words that hide experiences', () => {
     expect(field().maxLength).toBe(50);
     await vi.waitFor(() => expect(words()).toEqual(['By Maker']));
     field().value = '  Brainrot ';
+    // Enter also ends a word in Japanese, Chinese and Korean, before it is finished.
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+    expect(field().value).not.toBe('');
     field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     await vi.waitFor(() => expect(words()).toEqual(['Brainrot', 'By Maker']));
     expect(field().value).toBe('');
@@ -619,7 +622,7 @@ describe('your data', () => {
     expect(stored()['spent']).toBeUndefined();
   });
 
-  const watched = (id: number, type: 'Asset' | 'Bundle', name: string) => ({ id, type, name, price: 5, at: 1 });
+  const watched = (id: number, type: 'Asset' | 'Bundle', name: string) => ({ id, type, name, price: 5, at: 1, full: true });
 
   it('lists the watched prices, and stops watching only the one that was pressed', async () => {
     await open('#privacy', { watched: [watched(1, 'Asset', 'Hat'), watched(1, 'Bundle', 'Head'), watched(2, 'Asset', HOSTILE)] });

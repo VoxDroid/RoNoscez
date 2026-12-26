@@ -4,7 +4,11 @@ import type { Happening } from '../api/experiences.ts';
 const stamp = (time: number) => new Date(time).toISOString().replace(/[-:]|\.\d+/g, '');
 
 /** What has a meaning in this kind of file is written with a backslash before it. */
-const plain = (text: string) => text.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
+const plain = (text: string) =>
+  text
+    .replace(/[\\;,]/g, '\\$&')
+    .replace(/\r\n?|\n/g, '\\n')
+    .replace(/\p{Cc}/gu, '');
 
 /** No line may be longer than 75 bytes. The rest goes on in the next one, after a space. */
 function folded(line: string): string {

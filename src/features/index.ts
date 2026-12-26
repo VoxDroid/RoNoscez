@@ -1,4 +1,5 @@
 import type { Features } from '../core/runtime.ts';
+import { hideAds } from './appearance/ads.ts';
 import { headStart } from './appearance/ahead.ts';
 import { settingsLink } from './appearance/link.ts';
 import { declutter, motion, streamerMode } from './appearance/marks.ts';
@@ -112,6 +113,7 @@ export const features: Features = {
   cardPeek,
   communityFacts,
   declutter,
+  hideAds,
   exactRobux,
   experienceBadges,
   experienceFacts,

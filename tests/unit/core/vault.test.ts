@@ -282,8 +282,20 @@ describe('limits', () => {
   });
 });
 
+it.each([
+  ['EU', 1000, 9],
+  ['eur', 1000, 9],
+  ['EUR', 0, 9],
+  ['EUR', 1000, -1],
+])('forgets a price of Robux that makes no sense, so that Roblox is asked again: %s, %s for %s', async (code, robux, amount) => {
+  storage.values = { price: { at: 5, price: { code, robux, amount } } };
+  expect(await vault.price.get()).toEqual({ at: 0, price: null });
+  storage.values = { price: { at: 5, price: { code: 'EUR', robux: 1000, amount: 9.99 } } };
+  expect(await vault.price.get()).toEqual({ at: 5, price: { code: 'EUR', robux: 1000, amount: 9.99 } });
+});
+
 describe('followed prices, visits, favorites and labels', () => {
-  const watched = (id: number) => ({ id, type: 'Asset' as const, name: 'Hat', price: 5, at: 1 });
+  const watched = (id: number) => ({ id, type: 'Asset' as const, name: 'Hat', price: 5, at: 1, full: true });
 
   it('keeps five hundred prices, a favorite for every friend that one can have, and fifty labels or folders', async () => {
     const many = <T>(count: number, make: (id: number) => T) => Array.from({ length: count }, (_, index) => make(index + 1));
@@ -385,7 +397,7 @@ describe('backup', () => {
     await vault.note('profile:1').set('Good trader');
     await vault.settings.set({ theme: { on: true, accent: '#ff0000' } });
     await vault.friends.set([{ userId: 7, at: 5, named: true, friends: [{ id: 1, name: 'a' }], changes: [] }]);
-    await vault.watched.set([{ id: 1, type: 'Asset', name: 'Hat', price: null, at: 5 }]);
+    await vault.watched.set([{ id: 1, type: 'Asset', name: 'Hat', price: null, at: 5, full: true }]);
     await vault.visits.set({ '200': 5 });
     await vault.shelves.set([{ name: 'Obbies', ids: [200], closed: true }]);
     await vault.circles.set({

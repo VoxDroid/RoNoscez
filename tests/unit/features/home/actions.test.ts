@@ -305,7 +305,7 @@ describe('card buttons', () => {
     };
 
     it('can be hidden right after one of them, and comes back with Undo', async () => {
-      const games = [4, 9].map((visits) => ({ rootPlace: { id: visits * 10 }, placeVisits: visits }));
+      const games = [9, 4].map((id) => ({ rootPlace: { id: id * 10 } }));
       const roblox = await hideOne({ data: games });
       expect(roblox.to(MADE)).toEqual([]);
       byName('Hide all by Maker').click();

@@ -1,4 +1,3 @@
-import { hidingRule } from '../../src/features/home/hidden.ts';
 import { expect, newShell, shell, test } from './support.ts';
 
 const link = '<a href="https://www.roblox.com/games/20/x">x</a>';
@@ -18,7 +17,27 @@ test('hides cards of hidden experiences but never a paid one', async ({ visit, s
   await expect(page.locator('#outer')).toBeHidden();
   await expect(page.locator('#inner')).toBeHidden();
   for (const id of ['paid-around', 'paid-beside', 'paid-inside', 'other']) await expect(page.locator(`#${id}`)).toBeVisible();
-  expect(hidingRule({ places: [20], words: [] })).toContain('display:none');
+});
+
+test('leaves out ads only when somebody asks for it, and nothing else', async ({ visit, store }) => {
+  const tile = (id: string, ad: boolean, more = '') =>
+    `<li class="list-item game-card" id="${id}"><a class="game-card-link" href="/games/9/x?isAd=${ad}">x</a>${more}</li>`;
+  const page = await visit(
+    '/home',
+    shell(`
+      <div class="game-sort-carousel-wrapper" id="mixed"><ul>${tile('plain', false)}${tile('quiet', true)}
+        ${tile('labelled', false, '<div class="game-card-info sponsored-footer"><span class="info-label sponsored-ad-label">Sponsored</span></div>')}</ul></div>
+      <div class="game-sort-carousel-wrapper" id="paid"><h2>Row</h2><ul>${tile('all', true)}</ul></div>
+      <div class="container-list sponsored-layer recommendations-container" id="populated-sponsored-catalog-items"><h2>Sponsored</h2></div>
+      <div class="container-list recommendations-container" id="recommended"><h2>Recommended</h2></div>`),
+  );
+  const ads = ['quiet', 'labelled', 'paid', 'populated-sponsored-catalog-items'];
+  for (const id of [...ads, 'plain', 'mixed', 'recommended']) await expect(page.locator(`#${id}`)).toBeVisible();
+  await store({ settings: { hideAds: { on: true } } });
+  for (const id of ads) await expect(page.locator(`#${id}`)).toBeHidden();
+  for (const id of ['plain', 'mixed', 'recommended']) await expect(page.locator(`#${id}`)).toBeVisible();
+  await store({ settings: {} });
+  for (const id of ads) await expect(page.locator(`#${id}`)).toBeVisible();
 });
 
 test('tidies up only what was chosen, and undoes it at once', async ({ visit, store }) => {

@@ -3,6 +3,7 @@ import { t } from '../../core/i18n.ts';
 import { markRoot } from '../../core/root.ts';
 import { matchPage, onNavigate, pathOf } from '../../core/router.ts';
 import type { Run } from '../../core/runtime.ts';
+import { Settings } from '../../core/settings.ts';
 import { CONTENT } from '../../core/skeleton.ts';
 import { LONGEST_NAME } from '../../core/vault.ts';
 import { saysSponsored } from '../../core/words.ts';
@@ -44,10 +45,10 @@ const isHead = (element: Element, title: Element): boolean =>
 /**
  * The parts of a page that have a title, by that title. Roblox either puts a
  * title and what belongs to it into one element, or lets it follow, up to the
- * next line that looks like this one. The title of the page itself, and what
- * somebody paid for, are not among them.
+ * next line that looks like this one. The title of the page itself is not among
+ * them, and what somebody paid for only if `ads` are not wanted anyway.
  */
-export function partsOf(content: Element): Map<string, HTMLElement[]> {
+export function partsOf(content: Element, ads = false): Map<string, HTMLElement[]> {
   const parts = new Map<string, HTMLElement[]>();
   const titles = [...content.querySelectorAll<HTMLElement>(TITLES)].filter(own);
   // The first big title is the one of the page. Roblox has more of them, for parts such as "Recommendations".
@@ -78,7 +79,7 @@ export function partsOf(content: Element): Map<string, HTMLElement[]> {
     }
     const alone = part.length === 1 && isHead(first, title);
     if (!name || alone || parts.has(name) || saysSponsored(name)) continue;
-    if (part.some((element) => isPaid(element) || element.matches(FRAME) || element.querySelector(FRAME))) continue;
+    if (part.some((element) => (!ads && isPaid(element)) || element.matches(FRAME) || element.querySelector(FRAME))) continue;
     parts.set(name, part);
     taken.push(...part);
   }
@@ -87,7 +88,7 @@ export function partsOf(content: Element): Map<string, HTMLElement[]> {
 
 /** Leaves out the parts of Roblox's pages that somebody does not want to see. */
 export const tidyPages: Run<'tidyPages'> = async (context) => {
-  const { vault, signal, each } = context;
+  const { vault, signal, each, isOn } = context;
   let saved: Record<string, string[]> = {};
   let touched: HTMLElement[] = [];
   const hidden = (where: string) => saved[where] ?? [];
@@ -100,7 +101,7 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
     const names = hidden(placeName(location.href));
     const content = document.querySelector(CONTENT);
     if (names.length === 0 || !content) return;
-    for (const [name, part] of partsOf(content)) {
+    for (const [name, part] of partsOf(content, isOn('hideAds'))) {
       if (!names.includes(name)) continue;
       for (const element of part) element.classList.add('rn-tidied');
       touched.push(...part);
@@ -122,7 +123,7 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
     // Home has more to it: its rows also have an order.
     const seen = ([, part]: [string, HTMLElement[]]) =>
       part.some((element) => element.matches('.rn-tidied') || element.getClientRects().length > 0);
-    const names = where === 'home' || !content ? [] : [...partsOf(content)].filter(seen).map(([name]) => name);
+    const names = where === 'home' || !content ? [] : [...partsOf(content, isOn('hideAds'))].filter(seen).map(([name]) => name);
     const change = (at: string, name: string, on: boolean) => {
       const others = hidden(at).filter((other) => other !== name);
       const next = { [at]: on ? others : [...others, name] };
@@ -148,6 +149,25 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
         }),
       );
     };
+    /** The same switch as in the settings, seen from the other side: here, "on" means that they are shown. */
+    const ads = () => {
+      const shown = !isOn('hideAds');
+      const now = h('p');
+      const say = (on: boolean) => {
+        now.textContent = t(on ? 'partShown' : 'partHidden');
+      };
+      say(shown);
+      const flip = async (on: boolean) => {
+        say(on);
+        await (await new Settings(vault.settings).load()).set('hideAds', 'on', !on);
+      };
+      return h(
+        'li',
+        { class: 'rn-row' },
+        h('div', { class: 'rn-row-text' }, h('strong', {}, t('tidy_ads')), now, h('p', {}, t('adsRule'))),
+        toggle(t('showRow', t('tidy_ads')), shown, (on) => void flip(on)),
+      );
+    };
     openDialog(
       t('tidyPage'),
       [
@@ -156,6 +176,7 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
           'ul',
           { class: 'rn-rows' },
           ALWAYS.map((name) => line(EVERYWHERE, name, t(`tidy_${name}`))),
+          ads(),
         ),
         h('h3', { class: 'rn-group-title' }, t('onPagesLikeThis')),
         where === 'home'

@@ -1,7 +1,7 @@
 import { LONGEST_NAME } from '../../core/vault.ts';
 
-/** Paid places, as Roblox marks them. */
-export const PAID = '[class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i]';
+/** Paid places, as Roblox marks them. Some have no label, and only their address says so. */
+export const PAID = '[class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i], a[href*="isAd=true" i]';
 
 export interface Card {
   link: HTMLAnchorElement;

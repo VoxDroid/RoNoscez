@@ -1,5 +1,5 @@
 import type { Api } from '../api/index.ts';
-import { LONGEST_WORD, type Maker, MOST_MAKERS, MOST_WORDS, promote, type Rules, type Vault } from './vault.ts';
+import { LONGEST_WORD, type Maker, MOST_MAKERS, MOST_PLACES, MOST_WORDS, promote, type Rules, type Vault } from './vault.ts';
 
 export interface Named {
   placeId: number;
@@ -14,10 +14,14 @@ export interface Unwanted {
 
 const NOTHING: Unwanted = { places: [], words: [] };
 
+/** The same letters in one form. In Greek, a small sigma is another one at the end of a word. */
+const plain = (text: string) => text.normalize('NFC').toLowerCase().replaceAll('ς', 'σ');
+
 /** Whether a name has one of the words in it, large or small. */
 export const hasWord = (name: string, words: readonly string[]): boolean => {
-  const text = name.toLowerCase();
-  return words.some((word) => text.includes(word.toLowerCase()));
+  if (words.length === 0 || !name) return false;
+  const text = plain(name);
+  return words.some((word) => text.includes(plain(word)));
 };
 
 const together = (hidden: readonly { placeId: number }[], { words, makers }: Rules): Unwanted => ({
@@ -54,16 +58,43 @@ export function wantedBy({ places, words }: Unwanted): (entry: Named) => boolean
 export const sameMaker = (one: Pick<Maker, 'id' | 'type'>) => (other: Pick<Maker, 'id' | 'type'>) =>
   one.id === other.id && one.type === other.type;
 
-/** Writes down what a creator has made by now. */
-export const learnPlaces = (vault: Vault, maker: Maker, places: number[]) =>
+/** Creators make new experiences now and then. */
+const DAY = 24 * 60 * 60_000;
+/** How many creators are asked about on one page, so that nothing that somebody is waiting for has to wait too. */
+const AT_ONCE = 3;
+
+/**
+ * The creators whose latest experiences are to be looked up now, those that waited longest first. That is written
+ * down before Roblox is asked, so other tabs leave them alone, and one that is gone is not asked about all day.
+ */
+export async function claimMakers(vault: Vault): Promise<Maker[]> {
+  const now = Date.now();
+  const due = ({ makers }: Rules) =>
+    makers
+      .filter(({ at }) => Math.abs(now - at) >= DAY)
+      .sort((a, b) => a.at - b.at)
+      .slice(0, AT_ONCE);
+  if (due(await vault.rules.get()).length === 0) return [];
+  let mine: Maker[] = [];
+  await vault.rules.update((rules) => {
+    mine = due(rules);
+    return { ...rules, makers: rules.makers.map((maker) => (mine.includes(maker) ? { ...maker, at: now } : maker)) };
+  });
+  return mine;
+}
+
+/** Adds what a creator has made of late to what is known. */
+export const learnPlaces = (vault: Vault, maker: Maker, latest: number[]) =>
   vault.rules.update((rules) => ({
     ...rules,
-    makers: rules.makers.map((other) => (sameMaker(maker)(other) ? { ...other, places, at: Date.now() } : other)),
+    makers: rules.makers.map((other) =>
+      sameMaker(maker)(other) ? { ...other, places: [...new Set([...latest, ...other.places])].slice(0, MOST_PLACES) } : other,
+    ),
   }));
 
 /** Hides everything of a creator, from now on too. */
 export async function hideMaker(api: Pick<Api, 'experiences'>, vault: Vault, { id, type, name }: Omit<Maker, 'places' | 'at'>) {
-  const places = await api.experiences.madeBy({ id, type });
+  const places = await (await api.experiences.madeBy({ id, type })).slice(0, MOST_PLACES);
   const maker = { id, type, name, places, at: Date.now() };
   await vault.rules.update((rules) => ({ ...rules, makers: promote(rules.makers, maker, sameMaker(maker), MOST_MAKERS) }));
 }

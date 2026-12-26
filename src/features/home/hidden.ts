@@ -1,6 +1,6 @@
 import type { Api } from '../../api/index.ts';
 import { h } from '../../core/dom.ts';
-import { hideMaker, learnPlaces, type Unwanted, unhideMaker, unwanted } from '../../core/hiding.ts';
+import { claimMakers, hasWord, hideMaker, learnPlaces, type Unwanted, unhideMaker, unwanted } from '../../core/hiding.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import type { Vault } from '../../core/vault.ts';
@@ -8,25 +8,22 @@ import { toast } from '../../ui/overlays.ts';
 import { PAID } from './card.ts';
 
 const CARDS = '.game-card, .game-tile, .grid-tile, .hover-game-tile, [data-testid="wide-game-tile"], [data-testid="game-tile"]';
-/** Where a card has the whole name of its experience. */
-const NAMES = ['.game-card-name', '.game-name-title', '[data-testid="game-tile-game-title"]', 'a[href*="/games/"]'];
-/** Creators make new ones now and then. */
-const DAY = 24 * 60 * 60_000;
+/** Where a card has the link to its experience, or the whole name of it. */
+const NAMES = 'a[href*="/games/"], .game-card-name, .game-name-title, [data-testid="game-tile-game-title"]';
+const MARK = 'data-rn-unwanted';
 
+// Cards are nested, so what says that a card is paid for can be on, inside or around the part with the mark, or next to it.
+const paid = `:is(${PAID}),:is(${PAID}) *,:has(${PAID}),:is(${CARDS}):has(${PAID}) *`;
 /**
- * Hides cards with a style rule instead of touching them. Roblox reuses card
- * elements while scrolling, and a rule keeps being right when it does. Paid
- * places stay visible, because Roblox's rules forbid hiding them.
+ * Hides the card around a mark. Paid places stay visible, because they have a
+ * switch of their own.
  */
-export function hidingRule({ places, words }: Unwanted): string {
-  if (places.length + words.length === 0) return '';
-  // Communities link to them without a name.
-  const links = places.map((id) => `a:is([href*="/games/${id}/"],[href*="/games/${id}?"],[href$="/games/${id}"])`);
-  // What somebody typed is text, and can never end the rule.
-  const names = words.map((word) => `:is(${NAMES.join(',')})[title*="${CSS.escape(word)}" i]`);
-  // Cards are nested, so the mark can be on, inside or around the part that matches, or next to it.
-  const paid = `:is(${PAID}),:is(${PAID}) *,:has(${PAID}),:is(${CARDS}):has(${PAID}) *`;
-  return `:is(${CARDS}):has(:is(${[...links, ...names].join(',')})):not(${paid}){display:none!important}`;
+export const HIDING = `:is(${CARDS}):has([${MARK}]):not(${paid}){display:none!important}`;
+
+/** Whether this link or name belongs to an experience that somebody does not want to see. */
+function isUnwanted(element: Element, places: ReadonlySet<number>, words: readonly string[]): boolean {
+  const place = /\/games\/(\d+)(?:[/?#]|$)/.exec(element.getAttribute('href') ?? '');
+  return (place !== null && places.has(Number(place[1]))) || hasWord(element.getAttribute('title') ?? '', words);
 }
 
 type Creator = { id: number; type: 'User' | 'Group'; name: string };
@@ -41,18 +38,40 @@ export const offerMaker = (api: Api, vault: Vault, maker: Creator) => ({
     ),
 });
 
-export const hiddenExperiences: Run<'hiddenExperiences'> = async ({ api, vault, signal, place }) => {
-  const style = h('style');
-  const draw = (now: Unwanted) => {
-    style.textContent = hidingRule(now);
+/**
+ * Marks links and names, and lets one style rule hide the cards around them.
+ * What is hidden is never written into the page, and the rule stays as small
+ * as it is with thousands of experiences.
+ */
+export const hiddenExperiences: Run<'hiddenExperiences'> = async ({ api, vault, signal, each, place }) => {
+  let places: ReadonlySet<number> = new Set();
+  let words: readonly string[] = [];
+  const look = (element: Element) => {
+    const gone = isUnwanted(element, places, words);
+    if (element.hasAttribute(MARK) !== gone) element.toggleAttribute(MARK, gone);
   };
-  draw(await unwanted(vault, true, signal, draw));
+  const lookAgain = (now: Unwanted) => {
+    places = new Set(now.places);
+    words = now.words;
+    for (const element of document.querySelectorAll(NAMES)) look(element);
+  };
+  const now = await unwanted(vault, true, signal, lookAgain);
   if (signal.aborted) return;
-  place(style, 'append', document.documentElement);
-  const { makers } = await vault.rules.get();
-  for (const maker of makers.filter(({ at }) => Math.abs(Date.now() - at) >= DAY)) {
-    const places = await api.experiences.madeBy(maker, signal).catch(() => null);
+  place(h('style', {}, HIDING), 'append', document.documentElement);
+  lookAgain(now);
+  each(NAMES, look);
+  // While somebody scrolls, Roblox gives the same card to another experience.
+  const reused = new MutationObserver((changes) => {
+    for (const { target } of changes) if ((target as Element).matches(NAMES)) look(target as Element);
+  });
+  reused.observe(document, { subtree: true, attributes: true, attributeFilter: ['href', 'title'] });
+  signal.addEventListener('abort', () => {
+    reused.disconnect();
+    for (const element of document.querySelectorAll(`[${MARK}]`)) element.removeAttribute(MARK);
+  });
+  for (const maker of await claimMakers(vault)) {
     // When Roblox does not answer, what is known stays.
-    if (places) await learnPlaces(vault, maker, places);
+    const latest = await api.experiences.madeBy(maker, 1, signal).catch(() => []);
+    if (latest.length > 0) await learnPlaces(vault, maker, latest);
   }
 };

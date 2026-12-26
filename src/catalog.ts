@@ -156,6 +156,7 @@ const catalog = {
     },
   },
   tidyPages: { section: 'appearance', pages: 'all', on: true, options: {} },
+  hideAds: { section: 'appearance', pages: 'all', on: false, options: {} },
   declutter: {
     section: 'appearance',
     pages: 'all',

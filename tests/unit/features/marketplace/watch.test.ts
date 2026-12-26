@@ -25,6 +25,7 @@ const watched = (id: number, price: number | null, extra: Partial<Watched> = {})
   id,
   type: 'Asset',
   name: `Item ${id}`,
+  full: true,
   price,
   at: Date.parse('2026-01-02T12:00:00Z'),
   ...extra,
@@ -102,7 +103,7 @@ describe('watching a price, on the page of an item', () => {
     expect(button().getAttribute('aria-pressed')).toBe('true');
     expect(toast()).toBe('You will see here, on Home and in the Marketplace when the price of Fine Hat changes.');
     const [saved] = await stored();
-    expect({ ...saved, at: 0 }).toEqual({ id: 100, type: 'Asset', name: 'Fine Hat', price: 250, at: 0 });
+    expect({ ...saved, at: 0 }).toEqual({ id: 100, type: 'Asset', name: 'Fine Hat', price: 250, at: 0, full: true });
     // The time of the press; waiting moves the made-up clock on a little.
     expect((saved?.at as number) - NOW).toBeLessThan(5000);
 
@@ -138,6 +139,18 @@ describe('watching a price, on the page of an item', () => {
     expect(textOf(button())).toBe('Watching the price');
     expect(was()).toBe(text);
     if (text) expect($('.rn-was').title).toBe('Jan 2, 2026');
+  });
+
+  it.each([
+    ['full price', { full: true }, 100, { price: 100, discountInformation: { originalPrice: 125 } }, 'WasRobux 100'],
+    ['full price', { full: true }, 100, { price: 80, discountInformation: { originalPrice: 100 } }, ''],
+    // From before 0.3.0: what was paid then, next to what is paid now.
+    ['paid price', { full: false }, 90, { price: 90, discountInformation: { originalPrice: 100 } }, ''],
+    ['paid price', { full: false }, 90, { price: 80, discountInformation: { originalPrice: 100 } }, 'WasRobux 90'],
+  ])('compares a %s only with one of its kind', async (_, kind, before, now, text) => {
+    await save(watched(100, before, kind));
+    await open(costing(250, now));
+    expect(was()).toBe(text);
   });
 
   it('tells an asset and a bundle with the same number apart', async () => {

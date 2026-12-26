@@ -143,7 +143,9 @@ export const messageSearch: Run<'messageSearch'> = async ({ api, signal, first }
     try {
       while (pages < PAGES && (total === null || pages < total)) {
         const answer = await api.messages.inbox(pages, scope);
-        read.push(...answer.collection.map(prepare));
+        // One that arrives while this reads moves the others on, to where they are read again.
+        const known = new Set(read.map(({ id }) => id));
+        read.push(...answer.collection.filter(({ id }) => !known.has(id)).map(prepare));
         total = answer.totalPages;
         pages++;
         render();

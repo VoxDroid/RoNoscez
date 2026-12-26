@@ -2403,7 +2403,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 /* Somebody paid for a place in a row, so a row like that stays. */
 [data-rn-finding]
   :is(.games-list-container, .game-sort-detail-grid-container, .game-sort-detail-container .game-grid):not(
-    :has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i])
+    :has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i], a[href*="isAd=true" i])
   ) {
   display: none;
 }
@@ -2411,7 +2411,10 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 /* Between the results of a search, places that somebody paid for stay as well. */
 [data-rn-finding]
   .search-game-grid
-  > li:not([class*="sponsored" i], :has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i])) {
+  > li:not(
+    [class*="sponsored" i],
+    :has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i], a[href*="isAd=true" i])
+  ) {
   display: none;
 }
 
@@ -2994,13 +2997,45 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .recommendations-container:not(.sponsored-layer),
     #about .games-detail.container-list,
     [data-testid="home-page-game-grid"]
-  ):not(:has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i])) {
+  ):not(:has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i], a[href*="isAd=true" i])) {
   display: none !important;
 }
 
 /* Roblox keeps this room free for the links. */
 [data-rn-tidy~="footer"] body {
   margin-bottom: 0 !important;
+}
+
+/* What somebody paid Roblox to show, if it is not wanted */
+
+[data-rn-no-ads]
+  :is(
+    .sponsored-layer,
+    .sponsored-item-card,
+    .ads-container,
+    [id*="sponsored-catalog-items"],
+    [class*="native-ad" i],
+    iframe[src*="/user-sponsorship/"]
+  ),
+[data-rn-no-ads]
+  :is(
+    li.list-item,
+    .game-card,
+    .game-tile,
+    .grid-tile,
+    .hover-game-tile,
+    [data-testid="wide-game-tile"],
+    [data-testid="game-tile"]
+  ):has(a[href*="isAd=true" i], .sponsored-ad-label, [data-testid*="sponsored" i]),
+[data-rn-no-ads][data-rn-tidy~="recommended"]
+  :is(
+    #item-list-container-recommendations,
+    .recommendations-container,
+    #about .games-detail.container-list,
+    [data-testid="home-page-game-grid"]
+  ),
+[data-rn-no-ads] .game-sort-carousel-wrapper:has(a[href*="isAd=true" i]):not(:has(a[href*="isAd=false" i])) {
+  display: none !important;
 }
 
 /* Everything in an inventory, in the place of one kind at a time */

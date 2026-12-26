@@ -449,6 +449,17 @@ describe('arrange Home', () => {
     await vi.waitFor(async () => expect(await stored()).toEqual({ order: [], hidden: ['Friends'] }));
   });
 
+  it('can hide a row with ads for somebody who hides ads anyway', async () => {
+    home(row('friends', 'Friends') + row('ads', 'Standout', '<a href="/games/1/x?isAd=true">x</a>'));
+    await saveRows({ order: [], hidden: ['Standout'] });
+    const first = await start();
+    await frame();
+    expect(off()).toEqual([]);
+    first.stop();
+    await run('homeRows', HOME, {}, {}, ['hideAds']);
+    await vi.waitFor(() => expect(off()).toEqual(['ads']));
+  });
+
   it('waits calmly while Roblox has taken Home away', async () => {
     home();
     const { errors } = await start();

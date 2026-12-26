@@ -28,6 +28,8 @@ it('takes a title as text, so that it can never add a line of its own', () => {
   const title = 'a;b,c\\d\r\nATTENDEE:x';
   expect(lines(title)[8]).toBe('SUMMARY:a\\;b\\,c\\\\d\\nATTENDEE:x');
   expect(lines(title)).toHaveLength(14);
+  // Some programs take a single one of these for a new line, too.
+  expect(lines('a\rATTENDEE:x\u0000\u0007')[8]).toBe('SUMMARY:a\\nATTENDEE:x');
 });
 
 it('folds long lines by their bytes, and never inside a letter', () => {

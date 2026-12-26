@@ -149,7 +149,8 @@ export type Folder = Infer<typeof folder>;
 export const MOST_FOLDERS = 50;
 
 /** An item whose price somebody wants to follow, with what it cost then. Null when it was not for sale. */
-const watched = obj({ id, type: oneOf('Asset', 'Bundle'), name, price: maybe(num), at: num });
+/** `full` says that it is the price without a membership. Before 0.3.0, it was what somebody would have paid. */
+const watched = obj({ id, type: oneOf('Asset', 'Bundle'), name, price: maybe(num), at: num, full: or(bool, false) });
 export type Watched = Infer<typeof watched>;
 export const MOST_WATCHED = 500;
 /** As many as Roblox lets anybody have. */
@@ -214,17 +215,25 @@ const named = <T>(entry: Parser<T>, most = MOST_NAMES) =>
   );
 
 export const LONGEST_WORD = 50;
-export const MOST_WORDS = 100;
+export const MOST_WORDS = 300;
 export const MOST_MAKERS = 100;
-/** How many experiences of one creator are hidden. Those with the most visits come first. */
-export const MOST_PLACES = 50;
+/** How many experiences of one creator are hidden. The newest come first. */
+export const MOST_PLACES = 500;
 /** Somebody whose experiences are all hidden, with the ones that they had when Roblox was last asked. */
 const maker = obj({ id, type: oneOf('User', 'Group'), name, places: few(id, MOST_PLACES), at: num });
 export type Maker = Infer<typeof maker>;
-const rules = obj({ words: few(upTo(LONGEST_WORD), MOST_WORDS), makers: few(maker, MOST_MAKERS) });
+/** An empty word is in every name. */
+const words = map(few(upTo(LONGEST_WORD), MOST_WORDS), (all) => all.filter((word) => word.trim()));
+const rules = obj({ words, makers: few(maker, MOST_MAKERS) });
 export type Rules = Infer<typeof rules>;
 
-const price = obj({ at: num, price: maybe(obj({ code: name, robux: num, amount: num })) });
+const NO_PRICE = { at: 0, price: null };
+const pack = obj({ code: str, robux: num, amount: num });
+/** Without a price that makes sense, Roblox is asked again. */
+const price = map(obj({ at: num, price: or(pack, null) }), (known) => {
+  const { code, robux, amount } = known.price ?? { code: '', robux: 0, amount: 0 };
+  return /^[A-Z]{3}$/.test(code) && robux > 0 && amount > 0 ? known : NO_PRICE;
+});
 
 const LONGEST_OPTION = 40;
 const MOST_OPTIONS = 20;
@@ -278,7 +287,7 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
     /** The language in the settings of the account, for those that Roblox does not show its pages in. */
     account: new Cell(area, 'account', obj({ userId: maybe(id), language: name, at: num }), UNASKED, aside),
     /** What Roblox asks for Robux where this browser is, looked up once a day. */
-    price: new Cell(area, 'price', price, { at: 0, price: null }, aside),
+    price: new Cell(area, 'price', price, NO_PRICE, aside),
     /** What Roblox was last spoken in, for the settings page: that one cannot see it. */
     spoken: new Cell(area, 'spoken', name, '', aside),
     /** One entry for each account that was used in this browser. */

@@ -364,8 +364,12 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
         ['tiles', 2],
       ],
       tidyPages: [
-        [361, 352, 183, 116],
-        ['lines', 5],
+        [361, 352, 183, 54],
+        ['lines', 2],
+      ],
+      hideAds: [
+        [361, 414, 183, 54],
+        ['tiles', 3],
       ],
       theme: [
         [16, 484, 256, 100],

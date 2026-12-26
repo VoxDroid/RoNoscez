@@ -26,9 +26,10 @@ export function changeOf(before: number | null, now: number | null): Change {
   return now < before ? 'cheaper' : 'dearer';
 }
 
+type Saved = Pick<Watched, 'price' | 'full'>;
 /** What somebody pays can also change with their membership, and that says nothing about the price. */
-const changeIn = (before: number | null, item: Item): Change =>
-  before === priceOf(item) ? null : changeOf(before, fullPriceOf(item));
+const nowOf = ({ full }: Saved, item: Item) => (full ? fullPriceOf(item) : priceOf(item));
+const changeIn = (entry: Saved, item: Item): Change => changeOf(entry.price, nowOf(entry, item));
 
 const keyOf = ({ id, type }: { id: number; type: ItemType }) => `${type}:${id}`;
 const linkOf = ({ id, type }: { id: number; type: ItemType }) => `/${type === 'Asset' ? 'catalog' : 'bundles'}/${id}/item`;
@@ -42,7 +43,7 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
     const same = (other: Watched) => other.id === id && other.type === type;
     const slot = h('div', { class: 'rn rn-watch-price' });
     const flip = async () => {
-      const entry = { id, type, name: item.name, price: fullPriceOf(item), at: Date.now() };
+      const entry = { id, type, name: item.name, price: fullPriceOf(item), at: Date.now(), full: true };
       const list = await vault.watched.update((saved) =>
         saved.some(same) ? saved.filter((other) => !same(other)) : promote(saved, entry, same, MOST_WATCHED),
       );
@@ -59,7 +60,7 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
         onClick: () => void flip(),
       });
       control.setAttribute('aria-pressed', String(entry !== undefined));
-      const before = entry && changeIn(entry.price, item) !== null;
+      const before = entry && changeIn(entry, item) !== null;
       fill(
         slot,
         control,
@@ -96,7 +97,7 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
         h('span', { class: 'rn-tile-name' }, entry.name),
         change !== 'gone' && h('span', { class: 'rn-tile-numbers' }, now === null ? t('offSale') : priceText(now)),
         change &&
-          h('span', { class: `rn-change rn-${change}`, title: day(entry.at) }, words(change, entry.price, fullPriceOf(item))),
+          h('span', { class: `rn-change rn-${change}`, title: day(entry.at) }, words(change, entry.price, nowOf(entry, item))),
       ),
       button({
         label: t('watchStop', entry.name),
@@ -112,7 +113,7 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
       const item = known.get(keyOf(entry));
       // One that Roblox does not know any more says nothing about its price.
       if (!item) return [];
-      const change = changeIn(entry.price, item);
+      const change = changeIn(entry, item);
       return change || !home ? [{ entry, item, change }] : [];
     });
     // What changed is what somebody is waiting for.
