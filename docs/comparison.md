@@ -6,19 +6,19 @@ wrong or out of date, please open an issue.
 
 ## At a glance
 
-|                                                            | Users (Chrome) | Permissions besides `storage`                                    | Hosts besides Roblox | Paid parts | Code                                                                           |
-| ---------------------------------------------------------- | -------------: | ---------------------------------------------------------------- | -------------------- | ---------- | ------------------------------------------------------------------------------ |
-| **RoNoscez**                                               |            new | alarms; optional `friends.roblox.com`                            | none                 | none       | open, GPL-3.0                                                                  |
-| [BTRoblox](https://github.com/AntiBoomz/BTRoblox)          |             4M | request rules, menus, scripting                                  | none                 | none       | public, no license file                                                        |
-| [RoPro](https://ropro.io/)                                 |             2M | request rules, notifications, alarms ¹                           | own server           | yes        | closed                                                                         |
-| [Roblox+](https://github.com/roblox-plus/extension)        |             1M | alarms, push messages, notifications                             | own server           | yes        | open; no longer maintained                                                     |
-| [RoGold](https://rogold.live/)                             |           700K | request rules, notifications, alarms, menus ²                    | own server           | yes        | closed                                                                         |
-| [RoValra](https://github.com/NotValra/RoValra)             |           300K | request rules, scripting; optional cookies and more              | own server           | cosmetic   | open, GPL-3.0                                                                  |
-| [RoSeal](https://github.com/RoSeal-Extension/RoSeal)       |     about 200K | request rules, web requests, alarms; optional cookies and more   | own server           | none       | open, AGPL-3.0; [discontinued](https://www.roseal.live/discontinuation-notice) |
-| [RoQoL](https://roqol.io/)                                 |           100K | request rules, cookies, notifications, scripting, web requests ¹ | own server           | yes        | closed                                                                         |
-| BetterBLOX                                                 |           100K | request rules, cookies, tabs, notifications and more ²           | own server           | yes        | closed                                                                         |
-| [ReBTRoblox](https://github.com/nrmu9/ReBTRoblox)          |             6K | menus, scripting, web requests                                   | none                 | none       | public, no license file                                                        |
-| [RoUtility](https://github.com/reqonn/routility-extension) |             1K | request rules, scripting, notifications, alarms, menus           | own server           | none found | open, MIT                                                                      |
+|                                                            | Users (Chrome) | Permissions besides `storage`                                        | Hosts besides Roblox | Paid parts | Code                                                                           |
+| ---------------------------------------------------------- | -------------: | -------------------------------------------------------------------- | -------------------- | ---------- | ------------------------------------------------------------------------------ |
+| **RoNoscez**                                               |            new | alarms; optional `friends.roblox.com`                                | none                 | none       | open, GPL-3.0                                                                  |
+| [BTRoblox](https://github.com/AntiBoomz/BTRoblox)          |             4M | request rules, menus, scripting                                      | none                 | none       | public, no license file                                                        |
+| [RoPro](https://ropro.io/)                                 |             2M | request rules, notifications, alarms ¹                               | own server           | yes        | closed                                                                         |
+| [Roblox+](https://github.com/roblox-plus/extension)        |             1M | alarms, push messages, notifications                                 | own server           | yes        | open; no longer maintained                                                     |
+| [RoGold](https://rogold.live/)                             |           700K | request rules, notifications, alarms, menus ²                        | own server           | yes        | closed                                                                         |
+| [RoValra](https://github.com/NotValra/RoValra)             |           300K | request rules, scripting; optional cookies and more                  | own server           | cosmetic   | open, GPL-3.0                                                                  |
+| [RoSeal](https://github.com/RoSeal-Extension/RoSeal)       |     about 200K | request rules, web requests, alarms; optional cookies and more       | own server           | none       | open, AGPL-3.0; [discontinued](https://www.roseal.live/discontinuation-notice) |
+| [RoQoL](https://roqol.io/)                                 |           100K | request rules, cookies, notifications, scripting, web requests ¹     | own server           | yes        | closed                                                                         |
+| BetterBLOX                                                 |           100K | request rules, cookies, tabs, notifications and more ²               | own server           | yes        | closed                                                                         |
+| [ReBTRoblox](https://github.com/nrmu9/ReBTRoblox)          |             6K | menus, scripting, web requests                                       | none                 | none       | public, no license file                                                        |
+| [RoUtility](https://github.com/insane/routility-extension) |             1K | request rules, web requests, scripting, notifications, alarms, menus | own server           | none found | open, MIT                                                                      |
 
 ¹ According to chrome-stats.com. ² According to the Firefox store. "Request
 rules" is `declarativeNetRequest`, which lets an extension change or block what
@@ -32,11 +32,10 @@ RoNoscez with more than it uses.
 
 **RoNoscez does not have every feature of the others.** Merging what RoValra,
 RoSeal, BTRoblox, ReBTRoblox, RoUtility, Roblox+ and Rotector have gives roughly
-285 features. By our own count RoNoscez 0.1.0 had 55 of them in full and 18 in part.
-Of the other 212, about 75 are left out on purpose, and about 137 could be built the
-way RoNoscez works but were not. Version 0.2.0 adds about a dozen of those, and has not
-been counted anew. The count is a judgement, made by reading code and settings, so
-take it as give or take a tenth.
+330 features. By our own count of 26 December 2026, RoNoscez 0.3.0 has about 107 of
+them in full and 27 in part. About 100 are left out on purpose, and about 95 could be
+built the way RoNoscez works but were not. The count is a judgement, made by reading
+code and settings, so take it as give or take a tenth.
 
 ### Left out on purpose
 
@@ -75,7 +74,7 @@ changing the browser's identification to `Roblox/WinInet`. You can see this in
 the public code of
 [RoValra](https://github.com/NotValra/RoValra/blob/f374fee/src/background/background.js#L178),
 [RoSeal](https://github.com/RoSeal-Extension/RoSeal/blob/2870555/scripts/build/constants.ts#L159),
-[RoUtility](https://github.com/reqonn/routility-extension/blob/5d653e3/rules.json#L11),
+[RoUtility](https://github.com/insane/routility-extension/blob/2f59a29/rules/rules.json#L11),
 [BTRoblox](https://github.com/AntiBoomz/BTRoblox/blob/7f0cc7a/js/feat/serverdetails.js#L323) and
 [ReBTRoblox](https://github.com/nrmu9/ReBTRoblox/blob/be20171/src/platform/netRules.ts#L13).
 Since December 2026 Roblox names
