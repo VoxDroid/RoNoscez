@@ -1,9 +1,11 @@
 import type { Happening } from '../../api/experiences.ts';
+import { calendarFile } from '../../core/calendar.ts';
 import { fill, h } from '../../core/dom.ts';
 import { ago, day, moment } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { button } from '../../ui/controls.ts';
+import { download } from '../../ui/download.ts';
 import { icon } from '../../ui/icons.ts';
 import { moreList } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
@@ -15,6 +17,22 @@ const REFRESH = 30_000;
 export function nextEvent(ahead: readonly Happening[], now: number): Happening | null {
   return ahead.filter((event) => event.end > now).sort((a, b) => a.start - b.start)[0] ?? null;
 }
+
+/** Puts an event into the calendar of the computer. Reminding somebody by itself would need another permission. */
+const save = (event: Happening) =>
+  button({
+    label: t('toCalendar'),
+    kind: 'quiet',
+    size: 'small',
+    onClick: () => download(`${fileName(event.title)}.ics`, calendarFile(event, Date.now()), 'text/calendar'),
+  });
+
+/** What every system allows in the name of a file. */
+const fileName = (title: string) =>
+  title
+    .replace(/[^\p{L}\p{N} _-]/gu, '')
+    .trim()
+    .slice(0, 60) || 'event';
 
 const linkTo = (event: Happening) => h('a', { href: `/events/${event.id}` }, event.title);
 
@@ -40,7 +58,7 @@ export const experienceEvents: Run<'experienceEvents'> = async (context) => {
     time.textContent = running ? t('eventNow') : t('eventNext', ago(event.start));
     time.title = moment(running ? event.end : event.start);
     // The link stays the same for as long as the event does, so nobody who is on it loses their place.
-    if (event !== shown) fill(next, icon('calendar', 16), time, linkTo(event));
+    if (event !== shown) fill(next, icon('calendar', 16), time, linkTo(event), save(event));
     shown = event;
   };
   draw();

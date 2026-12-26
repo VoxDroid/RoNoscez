@@ -13,6 +13,8 @@ const item = obj({
   creatorType: or(oneOf('User', 'Group'), 'User'),
   creatorTargetId: or(num, 0),
   price: maybe(num),
+  /** Roblox takes what a membership saves off the price already. This is what it was before. */
+  discountInformation: or(obj({ originalPrice: or(num, 0) }), null),
   lowestResalePrice: or(num, 0),
   favoriteCount: or(num, 0),
   isOffSale: or(bool, false),
@@ -98,6 +100,12 @@ export function priceOf(entry: Item): number | null {
   const fresh = entry.isOffSale || soldOut ? null : entry.price;
   // While new copies are left, owners sell theirs next to them, mostly for more.
   return used === null || fresh === null ? (used ?? fresh) : Math.min(used, fresh);
+}
+
+/** The price for everybody, so that a membership that starts or ends looks like no change of the price. */
+export function fullPriceOf(entry: Item): number | null {
+  const before = entry.discountInformation?.originalPrice ?? 0;
+  return priceOf(before > 0 ? { ...entry, price: before } : entry);
 }
 
 export function items(http: Http) {

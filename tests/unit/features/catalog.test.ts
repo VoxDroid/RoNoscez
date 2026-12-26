@@ -36,6 +36,7 @@ const options = FEATURE_IDS.flatMap((id) =>
 /** A value the option accepts that is not its default. */
 function other(spec: OptionSpec): string | boolean {
   if (spec.type === 'toggle') return !spec.default;
+  if (spec.type === 'currency') return 'EUR';
   if (spec.type === 'choice') return spec.values.find((value) => value !== spec.default) as string;
   return spec.default === '#000000' ? '#ffffff' : '#000000';
 }

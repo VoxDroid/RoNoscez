@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import { matches, pages } from '../../../../src/features/home/palette.ts';
-import { $, $$, run, signIn, textOf } from '../../../support/feature.ts';
+import { $, $$, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 import { follows, saveElsewhere } from './fixtures.ts';
 
@@ -15,7 +15,13 @@ const found = (...names: string[]) => ({
     { contents: names.map((name, index) => ({ universeId: index + 1, rootPlaceId: index + 100, name, playerCount: index })) },
   ],
 });
-const nothing = { [GAMES]: { searchResults: [] }, [USERS]: { data: [] }, [GROUPS]: { data: [] } };
+const ITEMS = 'catalog /v1/search/items/details';
+const nothing = {
+  [GAMES]: { searchResults: [] },
+  [USERS]: { data: [] },
+  [GROUPS]: { data: [] },
+  [ITEMS]: { data: [] },
+};
 
 const SIGNED_OUT = ['Home', 'Charts', 'Marketplace', 'Communities', 'RoNoscez settings'];
 
@@ -393,6 +399,65 @@ describe('quick search', () => {
     expect(errors).toEqual([]);
   });
 
+  it('finds items of the Marketplace, of both kinds', async () => {
+    const data = [
+      { id: 5, itemType: 'Asset', name: 'Fine Hat', creatorName: 'Maker' },
+      { id: 6, itemType: 'Bundle', name: 'Hat Man' },
+    ];
+    await open({ ...nothing, [ITEMS]: { data } });
+    type('hat');
+    await vi.waitFor(() => expect(titles()).toEqual(['Fine Hat', 'Hat Man']));
+    expect(groups()).toEqual(['Marketplace']);
+    expect(details()).toEqual(['By Maker', '']);
+    expect(options().map((option) => option.getAttribute('href'))).toEqual(['/catalog/5/item', '/bundles/6/item']);
+  });
+
+  describe('friends', () => {
+    const FIND = 'friends /v1/users/7/friends/find';
+    const PEOPLE = 'users /v1/users';
+    const friends = {
+      ...nothing,
+      [FIND]: { PageItems: [{ id: 8 }, { id: 9 }], NextCursor: null },
+      [PEOPLE]: {
+        data: [
+          { id: 8, name: 'kitefan', displayName: 'Bob' },
+          { id: 9, name: 'ann_k', displayName: 'Annabel' },
+        ],
+      },
+    };
+
+    it('are found by any part of both names, and read only once', async () => {
+      signIn(7);
+      const { roblox } = await open(friends);
+      expect(roblox.to(FIND)).toHaveLength(0);
+      type('nabe');
+      await vi.waitFor(() => expect(titles()).toEqual(['Annabel']));
+      expect([groups(), details()]).toEqual([['Friends'], ['@ann_k']]);
+      type('itef');
+      await vi.waitFor(() => expect(titles()).toEqual(['Bob']));
+      expect(roblox.to(FIND)).toHaveLength(1);
+    });
+
+    it('are not there a second time when the name is exactly theirs', async () => {
+      signIn(7);
+      await open({ ...friends, [USERS]: { data: [{ id: 8, name: 'kitefan', displayName: 'Bob' }] } });
+      type('kitefan');
+      await vi.waitFor(() => expect(titles()).toEqual(['Bob']));
+      expect(groups()).toEqual(['Friends']);
+    });
+
+    it('are asked for again after Roblox was busy', async () => {
+      signIn(7);
+      let busy = true;
+      await open({ ...friends, [FIND]: () => (busy ? status(400) : friends[FIND]) });
+      type('anna');
+      await vi.waitFor(() => expect(note()).toBe('Something went wrong. Try again in a moment.'));
+      busy = false;
+      type('annab');
+      await vi.waitFor(() => expect(titles()).toEqual(['Annabel']));
+    });
+  });
+
   it('skips a broken entry in a good list', async () => {
     const broken = {
       searchResults: [{ contents: [{ name: 'No ids' }, ...(found('Kite').searchResults[0]?.contents ?? [])] }, {}],
@@ -406,7 +471,7 @@ describe('quick search', () => {
     ['finds nothing', nothing, 'Nothing found for “qqq”.'],
     [
       'fails altogether',
-      { [GAMES]: status(500), [USERS]: status(500), [GROUPS]: 'nonsense' },
+      { [GAMES]: status(500), [USERS]: status(500), [GROUPS]: 'nonsense', [ITEMS]: status(500) },
       'Something went wrong. Try again in a moment.',
     ],
   ])('says so when the search %s', async (_, routes, message) => {
@@ -490,5 +555,32 @@ describe('quick search', () => {
     expect($$('dialog')).toHaveLength(0);
     expect(roblox.to(GAMES)).toHaveLength(wait > 160 ? 1 : 0);
     expect(errors).toEqual([]);
+  });
+});
+
+describe("the Tab key in Roblox's own search", () => {
+  const header = '<a href="/home" id="before">Home</a><input id="navbar-search-input"><button id="after">Bell</button>';
+  const search = () => $<HTMLInputElement>('#navbar-search-input');
+  const tab = (more: KeyboardEventInit = {}, on: EventTarget = search()) => press('Tab', more, on);
+
+  it('goes on to what comes after it, or back, while nothing is typed', async () => {
+    page(header);
+    await run('palette', HOME, nothing);
+    search().focus();
+    expect(tab().defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('after');
+    search().focus();
+    tab({ shiftKey: true });
+    expect(document.activeElement?.id).toBe('before');
+  });
+
+  it('is left alone while something is typed, for other keys and in other fields', async () => {
+    page(`${header}<input id="other">`);
+    await run('palette', HOME, nothing);
+    expect(tab({}, $('#other')).defaultPrevented).toBe(false);
+    expect(tab({}, $('#after')).defaultPrevented).toBe(false);
+    expect(press('a', {}, search()).defaultPrevented).toBe(false);
+    search().value = 'x';
+    expect(tab().defaultPrevented).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { type Item, type ItemType, priceOf } from '../../api/items.ts';
+import { fullPriceOf, type Item, type ItemType, priceOf } from '../../api/items.ts';
 import { type Child, fill, focusAfter, h } from '../../core/dom.ts';
 import { day } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
@@ -26,6 +26,10 @@ export function changeOf(before: number | null, now: number | null): Change {
   return now < before ? 'cheaper' : 'dearer';
 }
 
+/** What somebody pays can also change with their membership, and that says nothing about the price. */
+const changeIn = (before: number | null, item: Item): Change =>
+  before === priceOf(item) ? null : changeOf(before, fullPriceOf(item));
+
 const keyOf = ({ id, type }: { id: number; type: ItemType }) => `${type}:${id}`;
 const linkOf = ({ id, type }: { id: number; type: ItemType }) => `/${type === 'Asset' ? 'catalog' : 'bundles'}/${id}/item`;
 
@@ -38,7 +42,7 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
     const same = (other: Watched) => other.id === id && other.type === type;
     const slot = h('div', { class: 'rn rn-watch-price' });
     const flip = async () => {
-      const entry = { id, type, name: item.name, price: priceOf(item), at: Date.now() };
+      const entry = { id, type, name: item.name, price: fullPriceOf(item), at: Date.now() };
       const list = await vault.watched.update((saved) =>
         saved.some(same) ? saved.filter((other) => !same(other)) : promote(saved, entry, same, MOST_WATCHED),
       );
@@ -55,7 +59,7 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
         onClick: () => void flip(),
       });
       control.setAttribute('aria-pressed', String(entry !== undefined));
-      const before = entry && changeOf(entry.price, priceOf(item)) !== null;
+      const before = entry && changeIn(entry.price, item) !== null;
       fill(
         slot,
         control,
@@ -80,8 +84,9 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
   const { root, body } = panel(t('watchedItems'), 'watched');
   root.hidden = true;
   const known = new Map<string, Item>();
-  const tile = (entry: Watched, now: number | null, change: Change) =>
-    h(
+  const tile = (entry: Watched, item: Item, change: Change) => {
+    const now = priceOf(item);
+    return h(
       'div',
       { class: 'rn-watched-item' },
       h(
@@ -90,7 +95,8 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
         picture(api.thumbnails.get(entry.type === 'Asset' ? 'Asset' : 'BundleThumbnail', entry.id)),
         h('span', { class: 'rn-tile-name' }, entry.name),
         change !== 'gone' && h('span', { class: 'rn-tile-numbers' }, now === null ? t('offSale') : priceText(now)),
-        change && h('span', { class: `rn-change rn-${change}`, title: day(entry.at) }, words(change, entry.price, now)),
+        change &&
+          h('span', { class: `rn-change rn-${change}`, title: day(entry.at) }, words(change, entry.price, fullPriceOf(item))),
       ),
       button({
         label: t('watchStop', entry.name),
@@ -100,14 +106,14 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
         onClick: () => void vault.watched.update((saved) => saved.filter((other) => keyOf(other) !== keyOf(entry))),
       }),
     );
+  };
   const draw = (list: readonly Watched[]) => {
     const rows = list.flatMap((entry) => {
       const item = known.get(keyOf(entry));
       // One that Roblox does not know any more says nothing about its price.
       if (!item) return [];
-      const now = priceOf(item);
-      const change = changeOf(entry.price, now);
-      return change || !home ? [{ entry, now, change }] : [];
+      const change = changeIn(entry.price, item);
+      return change || !home ? [{ entry, item, change }] : [];
     });
     // What changed is what somebody is waiting for.
     rows.sort((a, b) => Number(!a.change) - Number(!b.change));
@@ -121,7 +127,7 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
     const open = Math.max(STEP, body.querySelectorAll('.rn-watched-item').length);
     fill(
       body,
-      moreList(rows, ({ entry, now, change }) => tile(entry, now, change), open, 'rn-tiles'),
+      moreList(rows, ({ entry, item, change }) => tile(entry, item, change), open, 'rn-tiles'),
     );
     if (at >= 0 && rows.length === 0) focusAfter(root);
     else if (at >= 0)

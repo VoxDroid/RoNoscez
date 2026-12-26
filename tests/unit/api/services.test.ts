@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type Item, isLimited, priceOf } from '../../../src/api/items.ts';
+import { fullPriceOf, type Item, isLimited, priceOf } from '../../../src/api/items.ts';
 import { currentUser } from '../../../src/api/users.ts';
 import { h } from '../../../src/core/dom.ts';
 import { type Call, FakeRoblox, fakeApi } from '../../support/roblox.ts';
@@ -152,6 +152,7 @@ describe('items', () => {
       creatorType: 'User',
       creatorTargetId: 0,
       price: null,
+      discountInformation: null,
       lowestResalePrice: 0,
       favoriteCount: 0,
       isOffSale: false,
@@ -308,6 +309,34 @@ describe('search', () => {
     expect((await api.search.user('roblox'))?.id).toBe(1);
     expect(roblox.calls[1]?.body).toEqual({ usernames: ['roblox'], excludeBannedUsers: false });
     expect(await api.search.communities('r')).toEqual([{ id: 7, name: 'R', memberCount: 0 }]);
+  });
+
+  it('finds items by a part of their name', async () => {
+    const hat = { id: 5, itemType: 'Asset', name: 'Hat', creatorName: 'Maker' };
+    const { api, roblox } = setup({
+      'catalog /v1/search/items/details': {
+        data: [hat, { id: 6, itemType: 'Bundle', name: 'Knight' }, { id: 7, itemType: 'Odd' }],
+      },
+    });
+    expect(await api.search.items('h&t')).toEqual([hat, { id: 6, itemType: 'Bundle', name: 'Knight', creatorName: '' }]);
+    expect(query(roblox.calls[0])).toEqual({ Category: '1', Keyword: 'h&t', Limit: '10' });
+  });
+
+  it('knows the price before what a membership saves', () => {
+    const entry = (change: Partial<Item>) =>
+      ({
+        itemRestrictions: [],
+        lowestResalePrice: 0,
+        isOffSale: false,
+        price: 76,
+        discountInformation: null,
+        ...change,
+      }) as unknown as Item;
+    const plus = { discountInformation: { originalPrice: 95 } };
+    expect([priceOf(entry(plus)), fullPriceOf(entry(plus))]).toEqual([76, 95]);
+    expect(fullPriceOf(entry({ discountInformation: { originalPrice: 0 } }))).toBe(76);
+    expect(fullPriceOf(entry({}))).toBe(76);
+    expect(fullPriceOf(entry({ ...plus, isOffSale: true }))).toBeNull();
   });
 
   it('has null for a name nobody has', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { append, fill, focusAfter, h, safeUrl, sideways, svg } from '../../../src/core/dom.ts';
+import { append, fill, focusAfter, focusBefore, h, safeUrl, sideways, svg } from '../../../src/core/dom.ts';
 
 describe('h', () => {
   it('builds elements with attributes, listeners and children', () => {
@@ -118,6 +118,14 @@ describe('where the focus goes when something goes away', () => {
     (document.getElementById('stuck') as HTMLElement).focus = () => undefined;
     focusAfter(gone);
     expect(at()).toBe('next');
+  });
+
+  it('can go back too, to the closest one, and never around it or to one that Tab leaves out', () => {
+    const gone = page(
+      '<button id="far">f</button><button id="close">c</button><button id="out" tabindex="-1">o</button><a id="around" href="/x"><i id="gone"></i></a>',
+    );
+    focusBefore(gone);
+    expect(at()).toBe('close');
   });
 
   it('stays where it is when nothing comes after', () => {

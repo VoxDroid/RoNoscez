@@ -32,6 +32,7 @@ import { pins } from './home/pins.ts';
 import { friendsPlaying } from './home/playing.ts';
 import { homeRows } from './home/rows.ts';
 import { freshUpdates } from './home/updates.ts';
+import { weekPlayed } from './home/week.ts';
 import { balanceAfter } from './marketplace/after.ts';
 import { avatarSearch } from './marketplace/avatar.ts';
 import { exactRobux } from './marketplace/balance.ts';
@@ -41,6 +42,7 @@ import { itemFacts } from './marketplace/facts.ts';
 import { itemHistory } from './marketplace/history.ts';
 import { inventorySearch } from './marketplace/inventory.ts';
 import { friendsOwn } from './marketplace/owners.ts';
+import { robuxPacks } from './marketplace/packs.ts';
 import { itemPeek } from './marketplace/peek.ts';
 import { recentItems } from './marketplace/recent.ts';
 import { spending } from './marketplace/spending.ts';
@@ -137,6 +139,8 @@ export const features: Features = {
   freshUpdates,
   favoriteFriends,
   liveFriends,
+  weekPlayed,
+  robuxPacks,
   priceWatch,
   balanceAfter,
   realMoney,

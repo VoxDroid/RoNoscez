@@ -690,6 +690,25 @@ describe('one long list, such as Continue', () => {
 
   const settle = () => vi.advanceTimersByTimeAsync(SETTLED + 100);
 
+  describe('what a search of Roblox has found', () => {
+    const SEARCH = 'https://www.roblox.com/discover/?Keyword=tower';
+    const result = (id: number, name: string, more = '') =>
+      `<li class="list-item ${more}" id="${id}"><a class="game-card-link" href="https://www.roblox.com/games/${id * 10}/x?universeId=${id}"><div class="game-card-name">${name}</div></a></li>`;
+    const results = `<div class="game-search-feed-container"><div class="search-game-grid">${result(1, 'Obby Tower')}${result(2, 'Cafe Tower')}${result(3, 'Paid Tower', 'sponsored')}</div></div>`;
+
+    it('can be filtered like a list, and leaves out paid ones', async () => {
+      page(results);
+      const { errors } = await run('chartFinder', SEARCH, listRoutes());
+      await rest();
+      expect($('.game-search-feed-container').previousElementSibling?.previousElementSibling?.matches('.rn-finder')).toBe(true);
+      expect(box().placeholder).toBe('Find in this list');
+      await type('cafe');
+      expect(names()).toEqual(['Cafe Tower']);
+      expect(note()).toBe('1 of 2 experiences');
+      expect(errors).toEqual([]);
+    });
+  });
+
   it('is under its heading, and leaves the list of Roblox alone until something is asked', async () => {
     const { roblox, errors } = await openList();
     expect($('.game-sort-detail-container > h1').nextElementSibling?.matches('.rn-finder')).toBe(true);

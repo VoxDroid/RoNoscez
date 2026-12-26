@@ -61,6 +61,7 @@ const packs = obj({
     obj({
       products: some(
         obj({
+          productId: or(str, ''),
           robuxAmount: count,
           price: obj({ amount: obj({ currencyCode: str, units: or(count, 0), nanos: or(num, 0) }) }),
         }),
@@ -72,27 +73,37 @@ const packs = obj({
 /** Where the page that sells Robux keeps what it sells. */
 export const PACKS = 'data-buy-robux-page';
 
-/**
- * What Robux cost somebody, from what the page that sells them says about its
- * packs. The one closest to 1,000 Robux stands for all of them.
- */
-export function priceOfPacks(text: string): Price | null {
+export interface Pack extends Price {
+  id: string;
+}
+
+/** Every pack that the page sells, with its price. */
+export function packsOf(text: string): Pack[] {
   let found: Infer<typeof packs>;
   try {
     found = packs(JSON.parse(text));
   } catch {
-    return null;
+    return [];
   }
-  const prices = found.sections
+  return found.sections
     .flatMap(({ products }) => products)
-    .map(({ robuxAmount, price: { amount } }) => ({
+    .map(({ productId, robuxAmount, price: { amount } }) => ({
+      id: productId,
       code: amount.currencyCode,
       robux: robuxAmount,
       amount: amount.units + amount.nanos / 1e9,
     }))
     .filter(({ code, robux, amount }) => /^[A-Z]{3}$/.test(code) && robux > 0 && amount > 0);
+}
+
+/**
+ * What Robux cost somebody, from what the page that sells them says about its
+ * packs. The one closest to 1,000 Robux stands for all of them.
+ */
+export function priceOfPacks(text: string): Price | null {
   const distance = ({ robux }: Price) => Math.abs(Math.log(robux / 1000));
-  return prices.sort((a, b) => distance(a) - distance(b))[0] ?? null;
+  const [closest] = packsOf(text).sort((a, b) => distance(a) - distance(b));
+  return closest ? { code: closest.code, robux: closest.robux, amount: closest.amount } : null;
 }
 
 export function money(http: Http) {

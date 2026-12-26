@@ -2292,6 +2292,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   display: none;
 }
 
+/* Between the results of a search, places that somebody paid for stay as well. */
+[data-rn-finding]
+  .search-game-grid
+  > li:not([class*="sponsored" i], :has([class*="sponsored" i], [data-testid*="sponsored" i], [class*="native-ad" i])) {
+  display: none;
+}
+
 /* Roblox goes on reading rows that nobody sees now. */
 [data-rn-finding] .games-page-container .spinner {
   display: none;
@@ -3217,4 +3224,28 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   :is(.game-about-tab-container, #game-details-about-tab-container, #about, #store, #game-instances) .rn-panel {
     margin-inline: 12px;
   }
+}
+
+/* What a thousand Robux cost, below the number of Robux in a pack. */
+.rn.rn-per-thousand {
+  color: var(--rn-faint);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.rn.rn-per-thousand.rn-best {
+  color: var(--rn-good);
+  font-weight: 600;
+}
+
+/* A line of its own on a card, which gets shorter when there is no room for all of it. */
+.rn.rn-week {
+  display: block;
+  overflow: hidden;
+  color: var(--rn-faint);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

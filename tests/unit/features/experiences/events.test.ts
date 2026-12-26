@@ -78,7 +78,29 @@ describe('events of an experience', () => {
     await vi.waitFor(() => expect(next()).not.toBeNull());
     expect(said()).toBe('Happening now');
     expect($('.rn-next-event > span').title).toBe(moment(NOW + HOUR));
-    expect($$('.rn-events button')).toHaveLength(0);
+    expect($$('.rn-events button').map(textOf)).toEqual(['Save for my calendar']);
+  });
+
+  it.each([
+    ['Summer party: 2026/27!', 'Summer party 202627.ics'],
+    ['???', 'event.ics'],
+  ])('puts "%s" into the calendar of the computer', async (title, name) => {
+    let file: Blob | undefined;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      file = blob as Blob;
+      return 'blob:x';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const names: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    await open(answers([event('5', title, HOUR, 2 * HOUR)], []));
+    await vi.waitFor(() => expect(next()).not.toBeNull());
+    byName('Save for my calendar').click();
+    expect(names).toEqual([name]);
+    expect(await file?.text()).toContain('DTSTART:20260615T130000Z');
+    expect(file?.type).toBe('text/calendar');
   });
 
   it('moves on as time does, and goes quiet after the last one', async () => {
@@ -147,7 +169,7 @@ describe('events of an experience', () => {
     );
     await vi.waitFor(() => expect($$('.rn-events')).toHaveLength(1));
     expect(textOf(document.querySelector('.rn-next-event > span'))).toBe(text);
-    expect($$('.rn-events button')).toHaveLength(buttons);
+    expect($$('.rn-events > button')).toHaveLength(buttons);
     expect(errors).toEqual([]);
   });
 

@@ -1,6 +1,6 @@
 import type { ThumbnailKind } from '../../api/thumbnails.ts';
-import { currentUser } from '../../api/users.ts';
-import { fill, h } from '../../core/dom.ts';
+import { currentUser, type Person } from '../../api/users.ts';
+import { fill, focusAfter, focusBefore, h } from '../../core/dom.ts';
 import { plural, t } from '../../core/i18n.ts';
 import { onNavigate } from '../../core/router.ts';
 import type { Context, Run } from '../../core/runtime.ts';
@@ -60,6 +60,14 @@ export function matches(text: string, title: string): boolean {
     .every((word) => target.includes(word));
 }
 
+const personResult = ({ id, name, displayName }: Person): Result => ({
+  title: displayName,
+  detail: `@${name}`,
+  icon: 'users',
+  picture: ['AvatarHeadShot', id],
+  href: `/users/${id}/profile`,
+});
+
 const DELAY = 160;
 const SESSION = crypto.randomUUID();
 
@@ -93,9 +101,23 @@ async function local(context: Context<'palette'>, text: string): Promise<Group[]
   ];
 }
 
+/** Your friends by name. Read once for as long as the page is open, and only when somebody searches. */
+function friendsOf({ api }: Context<'palette'>): () => Promise<Person[]> {
+  let known: Promise<Person[]> | null = null;
+  return () => {
+    const me = currentUser();
+    if (!me) return Promise.resolve([]);
+    known ??= api.users.friends(me).then((ids) => api.users.people(ids));
+    // When Roblox was busy, the next search asks again.
+    known.catch(() => (known = null));
+    return known;
+  };
+}
+
 /** What Roblox finds. A part that fails is left out; the others still show. */
 async function remote(
   { api }: Context<'palette'>,
+  friends: () => Promise<Person[]>,
   text: string,
   signal: AbortSignal,
 ): Promise<{ groups: Group[]; failed: boolean }> {
@@ -103,11 +125,16 @@ async function remote(
     api.search.experiences(text, SESSION, signal),
     /^\w{3,20}$/.test(text) ? api.search.user(text, signal) : null,
     api.search.communities(text, signal),
+    api.search.items(text, signal),
+    friends(),
   ]);
-  const [games, user, groups] = answers;
+  const [games, user, groups, items, all] = answers;
   const value = <T>(result: PromiseSettledResult<T>) => (result.status === 'fulfilled' ? result.value : null);
   const person = value(user);
+  const fits = ({ displayName, name }: Person) => matches(text, `${displayName} @${name}`);
+  const known = (value(all) ?? []).filter(fits).slice(0, 5);
   const found: Group[] = [
+    { name: t('friends'), results: known.map(personResult) },
     {
       name: t('experiences'),
       results: (value(games) ?? []).slice(0, 6).map((game) => ({
@@ -120,17 +147,17 @@ async function remote(
     },
     {
       name: t('people'),
-      results: person
-        ? [
-            {
-              title: person.displayName,
-              detail: `@${person.name}`,
-              icon: 'users',
-              picture: ['AvatarHeadShot', person.id],
-              href: `/users/${person.id}/profile`,
-            },
-          ]
-        : [],
+      results: person && !known.some(({ id }) => id === person.id) ? [personResult(person)] : [],
+    },
+    {
+      name: t('page_marketplace'),
+      results: (value(items) ?? []).slice(0, 4).map(({ id, itemType, name, creatorName }) => ({
+        title: name,
+        detail: creatorName && t('by', creatorName),
+        icon: 'bag',
+        picture: [itemType === 'Asset' ? 'Asset' : 'BundleThumbnail', id],
+        href: `/${itemType === 'Asset' ? 'catalog' : 'bundles'}/${id}/item`,
+      })),
     },
     {
       name: t('page_communities'),
@@ -148,6 +175,7 @@ async function remote(
 
 export const palette: Run<'palette'> = (context) => {
   const { signal } = context;
+  const friends = friendsOf(context);
   let dialog: HTMLDialogElement | null = null;
 
   const open = () => {
@@ -227,7 +255,7 @@ export const palette: Run<'palette'> = (context) => {
       draw(known, t('searching'));
       clearTimeout(timer);
       timer = setTimeout(async () => {
-        const found = await remote(context, text, mine);
+        const found = await remote(context, friends, text, mine);
         if (mine.aborted) return;
         const kept = active;
         const groups = [...known, ...found.groups];
@@ -278,6 +306,20 @@ export const palette: Run<'palette'> = (context) => {
     void update();
   };
 
+  // Roblox's own search holds on to the Tab key, also while it is empty. Without a mouse, nobody would get past it.
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      const { target } = event;
+      if (event.key !== 'Tab' || event.defaultPrevented || !(target instanceof HTMLInputElement)) return;
+      if (target.id !== 'navbar-search-input' || target.value) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.shiftKey) focusBefore(target);
+      else focusAfter(target);
+    },
+    { signal, capture: true },
+  );
   // Roblox goes from Home to Charts without loading a new page, and the window would stay on top of it.
   onNavigate(() => dialog?.close(), signal);
   document.addEventListener(

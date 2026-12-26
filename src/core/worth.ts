@@ -68,7 +68,7 @@ const NO_CENTS = 1000;
 const THOUSANDS = 10_000;
 
 /** Shops write "₱680.00" and "¥1,500", and for large numbers nobody wants cents. */
-function inCurrency(code: string, thousand: number): (value: number, brief?: boolean) => string {
+export function inCurrency(code: string, thousand: number): (value: number, brief?: boolean) => string {
   const style = { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol' } as const;
   const whole = { maximumFractionDigits: 0 };
   const format = new Intl.NumberFormat(language(), { ...style, ...(thousand >= 10_000 && whole) });

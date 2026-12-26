@@ -47,10 +47,21 @@ function kept(key: string): Wish {
   }
 }
 
+/** One chart or long list, and what a search has found. */
+const LISTS = ':is(.game-sort-detail-container, .search-game-grid) a.game-card-link';
+
+/** What is searched for on the page with the results of Roblox's own search, or nothing elsewhere. */
+function keyword(): string {
+  const words = [...new URLSearchParams(location.search)].find(([name]) => name.toLowerCase() === 'keyword')?.[1];
+  return /\/discover\/?$/i.test(location.pathname) ? (words ?? '') : '';
+}
+
 /** The cards that are on the page. Roblox has all of them there, but not much written on them. */
 function cardsOnPage(): Pick<Found, 'universeId' | 'placeId' | 'name'>[] {
-  return [...document.querySelectorAll<HTMLAnchorElement>('.game-sort-detail-container a.game-card-link[id]')].flatMap((link) => {
-    const [universeId, placeId] = [Number(link.id), Number(/\/games\/(\d+)/.exec(link.pathname)?.[1])];
+  return [...document.querySelectorAll<HTMLAnchorElement>(LISTS)].flatMap((link) => {
+    // The results of a search have it only in the address.
+    const universe = link.id || new URLSearchParams(link.search).get('universeId');
+    const [universeId, placeId] = [Number(universe || Number.NaN), Number(/\/games\/(\d+)/.exec(link.pathname)?.[1])];
     if (isPaid(link) || !Number.isSafeInteger(universeId) || !Number.isSafeInteger(placeId)) return [];
     return [{ universeId, placeId, name: link.querySelector('.game-card-name')?.textContent?.trim() ?? '' }];
   });
@@ -58,11 +69,17 @@ function cardsOnPage(): Pick<Found, 'universeId' | 'placeId' | 'name'>[] {
 
 /** Finds experiences in all charts at once, in the filters that Roblox has there, or in one long list such as Continue. */
 export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, signal, place, each, first }) => {
-  // Roblox's own search looks alike and has nothing to filter.
-  if (!location.pathname.includes('/charts')) return;
-  /** The page behind "See All": one chart, or one long list such as Continue. */
-  const { list: single } = page as { list?: string };
-  const anchor = await first(single ? '.game-sort-detail-container > h1, .header-section' : '.filters-container');
+  const searched = keyword();
+  if (!searched && !location.pathname.includes('/charts')) return;
+  /** The page behind "See All": one chart, or one long list such as Continue. What a search has found is one too. */
+  const single = searched ? `search:${searched}` : (page as { list?: string }).list;
+  const anchor = await first(
+    searched
+      ? '.game-search-feed-container'
+      : single
+        ? '.game-sort-detail-container > h1, .header-section'
+        : '.filters-container',
+  );
   /** What is looked for in one list has nothing to do with another one. */
   const key = single ? `${KEPT}:${single}` : KEPT;
   let looking = kept(key);
@@ -430,12 +447,12 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
   if (signal.aborted) return;
   hide(now);
   drawControls();
-  place(finder, 'after', anchor);
+  place(finder, searched ? 'before' : 'after', anchor);
   place(results, 'after', finder);
   if (single) {
     let timer: ReturnType<typeof setTimeout>;
     // Roblox fills the list bit by bit.
-    each('.game-sort-detail-container a.game-card-link', () => {
+    each(LISTS, () => {
       clearTimeout(timer);
       timer = setTimeout(() => void load(), SETTLED);
     });

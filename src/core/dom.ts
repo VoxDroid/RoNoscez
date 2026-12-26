@@ -81,12 +81,23 @@ export function sideways({ key, currentTarget }: KeyboardEvent): number {
   return getComputedStyle(currentTarget as Element).direction === 'rtl' ? -step : step;
 }
 
-/** Moves the focus to the next thing that can have it, for when the one that has it goes away. */
-export function focusAfter(element: Element): void {
-  for (const next of document.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, select, textarea'))
-    if (element.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING && !element.contains(next)) {
-      next.focus();
-      // What cannot be seen does not take it.
-      if (document.activeElement === next) return;
-    }
+const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea';
+
+function focusFirst(candidates: Iterable<HTMLElement>): void {
+  for (const next of candidates) {
+    if (next.tabIndex < 0) continue;
+    next.focus();
+    // What cannot be seen does not take it.
+    if (document.activeElement === next) return;
+  }
 }
+
+const beside = (element: Element, side: number) =>
+  [...document.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (other) => element.compareDocumentPosition(other) & side && !element.contains(other) && !other.contains(element),
+  );
+
+/** Moves the focus to the next thing that can have it, for when the one that has it goes away. */
+export const focusAfter = (element: Element): void => focusFirst(beside(element, Node.DOCUMENT_POSITION_FOLLOWING));
+
+export const focusBefore = (element: Element): void => focusFirst(beside(element, Node.DOCUMENT_POSITION_PRECEDING).reverse());

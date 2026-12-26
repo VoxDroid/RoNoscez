@@ -133,6 +133,7 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
         [112, 548, 96, 36],
         ['keys', 3],
       ],
+      weekPlayed: [[218, 548, 96, 36], ['button']],
       cardPeek: [
         [328, 424, 104, 160],
         ['lines', 5],
@@ -272,6 +273,7 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
       ],
       priceWatch: [[232, 40, 78, 16], ['button']],
       exactRobux: [[454, 368, 90, 24], ['button']],
+      robuxPacks: [[356, 184, 188, 10], ['button']],
       balanceAfter: [[302, 368, 66, 24], ['button']],
       realMoney: [[378, 368, 66, 24], ['button']],
       transactions: [
