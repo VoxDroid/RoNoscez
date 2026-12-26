@@ -134,22 +134,54 @@ export async function loadInto<T>(options: LoadOptions<T>): Promise<void> {
   if (latest.get(into) === turn) into.removeAttribute('aria-busy');
 }
 
-/** Shows a long list in steps, so that a page never builds thousands of rows. */
-export function moreList<T>(entries: readonly T[], row: (entry: T) => HTMLElement, step: number, className: string): HTMLElement {
+/**
+ * Shows a long list in steps, so that a page never builds thousands of rows. `start` is for a list that is drawn
+ * again, and had more of it open than one step.
+ */
+export function moreList<T>(
+  entries: readonly T[],
+  row: (entry: T) => HTMLElement,
+  step: number,
+  className: string,
+  start = step,
+): HTMLElement {
   const list = h('ul', { class: className });
-  const root = h('div', {}, list);
   let shown = 0;
-  const more = button({ label: t('showMore'), onClick: () => grow() });
+  const more = button({ label: t('showMore'), onClick: () => grow(step) });
   more.classList.add('rn-wide');
-  const grow = () => {
-    const next = entries.slice(shown, shown + step).map((entry) => h('li', {}, row(entry)));
+  const root = h('div', {}, list, more);
+  const tiles = list.classList.contains('rn-tiles');
+  const add = (count: number) => {
+    const next = entries.slice(shown, shown + count).map((entry) => h('li', {}, row(entry)));
     shown += next.length;
     list.append(...next);
     if (shown >= entries.length) more.remove();
-    // Keyboard users carry on at the first new row instead of losing their place.
-    if (shown > next.length) next[0]?.querySelector<HTMLElement>('a, button')?.focus();
   };
-  if (entries.length > step) root.append(more);
-  grow();
+  /**
+   * While there is more to come, tiles stand in full lines, so that the list does not look as if it ended. There is
+   * always a line more than `seen` tiles: a line that is too short for that is filled up.
+   */
+  const wholeLines = (seen: number) => {
+    const tracks = getComputedStyle(list).gridTemplateColumns;
+    // Out of the page or out of sight, there are no columns to count.
+    if (!tracks.endsWith('px')) return;
+    const columns = tracks.split(' ').length;
+    add(seen + columns - shown);
+    const whole = more.parentNode ? shown - (shown % columns) : shown;
+    // A tile that goes out of sight would take the keyboard with it.
+    if ([...list.children].slice(whole).some((item) => item.contains(document.activeElement)))
+      more.focus({ preventScroll: true });
+    for (const [index, item] of [...list.children].entries()) (item as HTMLElement).hidden = index >= whole;
+  };
+  const grow = (count: number) => {
+    const seen = [...list.children].filter((item) => !(item as HTMLElement).hidden).length;
+    add(count);
+    if (tiles) wholeLines(seen);
+    // Keyboard users carry on at the first new row instead of losing their place.
+    if (seen > 0) list.children[seen]?.querySelector<HTMLElement>('a, button')?.focus();
+  };
+  grow(start);
+  // The button is as wide as the list, and hiding tiles does not change it. The number in a line follows the width.
+  if (tiles && more.parentNode) new ResizeObserver(() => wholeLines(0)).observe(more);
   return root;
 }

@@ -12,10 +12,15 @@ import { picture } from '../../ui/picture.ts';
 import { winRate } from './badges.ts';
 
 /** A small window about a badge: which experience it is from, how rare it is, and a way right into that experience. */
-export const badgePeek: Run<'badgePeek'> = ({ api, signal }) =>
+export const badgePeek: Run<'badgePeek'> = ({ api, signal }) => {
+  const badgeLink = linkTo(/\/badges\/(\d+)(?:\/|$)/);
   peek(
     {
-      find: linkTo(/\/badges\/(\d+)(?:\/|$)/),
+      // Our own list of badges says it all already.
+      find: (target) => {
+        const found = badgeLink(target);
+        return found?.link.closest('.rn-badges') ? null : found;
+      },
       reach: true,
       draw: async ({ id, link }, show) => {
         const { name } = onTile(link);
@@ -83,3 +88,4 @@ export const badgePeek: Run<'badgePeek'> = ({ api, signal }) =>
     },
     signal,
   );
+};

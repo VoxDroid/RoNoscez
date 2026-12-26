@@ -234,6 +234,25 @@ describe('server browser', () => {
     expect(roblox.calls.map((call) => call.url.searchParams.get('sortOrder'))).toEqual(['Desc', 'Asc']);
   });
 
+  it('says nothing about the order while another one is on its way, or could not be read', async () => {
+    let answer: (result: unknown) => void = () => undefined;
+    const { roblox } = await ready({
+      [LIST]: ({ url }: Call) =>
+        url.searchParams.get('sortOrder') === 'Asc'
+          ? new Promise((resolve) => {
+              answer = resolve;
+            })
+          : { data: many(9, 1) },
+    });
+    expect(detail()).toBe('Lowest average ping first');
+    choose('Sort by', 'fewest');
+    expect(detail()).toBe('');
+    await vi.waitFor(() => expect(roblox.calls).toHaveLength(2));
+    answer(status(403));
+    await vi.waitFor(() => expect(alertText()).not.toBe(''));
+    expect(detail()).toBe('');
+  });
+
   // The answer to an earlier choice can arrive last. It must not win.
   it('shows the latest choice when an earlier one is slower', async () => {
     let release: (result: unknown) => void = () => undefined;
@@ -370,6 +389,8 @@ describe('server browser', () => {
     let turn = 0;
     const { roblox } = await ready({ [LIST]: () => ({ data: many(++turn, 1) }) });
     expect(counts()).toEqual(['1']);
+    // As high as the choices beside it.
+    expect(byName('Refresh').classList.contains('rn-small')).toBe(true);
     byName('Refresh').click();
     await vi.waitFor(() => expect(counts()).toEqual(['2']));
     expect(roblox.calls).toHaveLength(2);

@@ -138,7 +138,7 @@ describe('experience facts', () => {
       '',
     ]);
     expect(textOf($('.rn-experience-facts h2'))).toBe('At a glance');
-    expect($('.rn-experience-facts').previousElementSibling?.className).toBe('game-description-container');
+    expect($('.game-description-container').nextElementSibling?.firstElementChild).toBe($('.rn-experience-facts'));
     expect(roblox.to(WEEK)).toHaveLength(0);
     expect(errors).toEqual([]);
   });

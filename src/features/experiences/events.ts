@@ -9,6 +9,7 @@ import { download } from '../../ui/download.ts';
 import { icon } from '../../ui/icons.ts';
 import { moreList } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
+import { stack } from '../../ui/stack.ts';
 import { experienceMeta } from './meta.ts';
 
 const REFRESH = 30_000;
@@ -85,7 +86,8 @@ export const experienceEvents: Run<'experienceEvents'> = async (context) => {
       }),
   );
   // Roblox has a part for events while some are ahead, but not always, and mostly it comes late.
-  let remove = place(bar, 'after', await first('.game-description-container'));
+  // Until then this is before "At a glance", whichever of the two is there first.
+  let remove = stack(place, 'after', await first('.game-description-container'), 'rn-about-panels', 1, bar);
   each('.virtual-event-game-details-container > .container-header', (header) => {
     remove();
     remove = place(bar, 'after', header);

@@ -378,6 +378,12 @@ test('an experience: my week, my badges, and the closest server first', async ({
   await expect(page.getByText('3 hr 20 min')).toBeVisible();
   await expect(page.getByText('1 of 2 won')).toBeVisible();
   await expect(page.locator('.game-badges-list')).toBeHidden();
+  // The column has the space below At a glance, so the numbers bring none of their own on top of it.
+  const under = await page.evaluate(() => {
+    const bottom = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().bottom ?? Number.NaN;
+    return bottom('.rn-about-panels') - bottom('.rn-about-panels .rn-facts');
+  });
+  expect(under).toBe(0);
   const servers = page.locator('.rn-servers .rn-row');
   await expect(servers).toHaveCount(3);
   await expect(servers.first()).toContainText('2 friends');
@@ -386,6 +392,33 @@ test('an experience: my week, my badges, and the closest server first', async ({
   expect(await launched(page)).toEqual([[10, NEAR]]);
   await expect.poll(async () => ((await stored('servers')) as unknown[])?.length).toBe(1);
   expect(complaints).toEqual([]);
+});
+
+test('on a phone, what there is to say about a server lies on nothing, and Join is as wide in every row', async ({ visit }) => {
+  const server = (id: string, friendCount: number, fps: number) => ({
+    id,
+    playing: 45,
+    maxPlayers: 48,
+    ping: 1200,
+    fps,
+    friendCount,
+  });
+  const page = await visit('/games/10/Kite-Island', EXPERIENCE, {
+    ...SERVICES,
+    'games /v2/games/10/servers/Public': { data: [server('quiet', 0, 60), server('busy', 6, 20)] },
+  });
+  await expect(page.locator('.rn-servers .rn-two .rn-row')).toHaveCount(3);
+  for (const width of [360, 390, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    const rows = await page.locator('.rn-servers .rn-two .rn-row').evaluateAll((all) =>
+      all.map((row) => {
+        const box = (selector: string) => row.querySelector(selector)?.getBoundingClientRect() as DOMRect;
+        return { free: box('.rn-tags').left - box('.rn-row-text').right, join: box(':scope > .rn-button:last-child').width };
+      }),
+    );
+    for (const { free } of rows) expect(free).toBeGreaterThanOrEqual(0);
+    expect(new Set(rows.map(({ join }) => join)).size).toBe(1);
+  }
 });
 
 test('the menu next to quick join behaves like a menu', async ({ visit }) => {

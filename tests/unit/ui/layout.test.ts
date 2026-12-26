@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, h } from '../../../src/core/dom.ts';
 import { ApiError, type ApiFailure } from '../../../src/core/http.ts';
 import { button } from '../../../src/ui/controls.ts';
@@ -252,9 +252,146 @@ describe('moreList', () => {
     expect(names(root)).toEqual(['n0', 'n1', 'n2']);
   });
 
+  it('starts with as many as were open before, and goes on in steps', () => {
+    const names9 = Array.from({ length: 9 }, (_, index) => `n${index}`);
+    const root = moreList(names9, link, 2, 'rn-rows', 5);
+    document.body.append(root);
+    expect(names(root)).toHaveLength(5);
+    expect(document.activeElement).toBe(document.body);
+    byName('Show more', root).click();
+    expect(names(root)).toHaveLength(7);
+    expect(textOf(document.activeElement)).toBe('n5');
+    expect(moreList(names9, link, 2, 'rn-rows', 20).querySelector('button')).toBeNull();
+  });
+
   it('copes with rows that cannot take focus', () => {
     const root = list(3, 2, (name) => h('span', {}, name) as unknown as HTMLAnchorElement);
     byName('Show more', root).click();
     expect(names(root)).toEqual(['n0', 'n1', 'n2']);
+  });
+});
+
+describe('moreList with tiles', () => {
+  /** How wide the made-up page is, as the browser would say it: one length for each tile in a line. */
+  let columns = 0;
+  let watched: { target: Element; report: () => void }[] = [];
+
+  beforeEach(() => {
+    columns = 7;
+    watched = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        report: () => void;
+        constructor(report: () => void) {
+          this.report = report;
+        }
+        observe(target: Element) {
+          watched.push({ target, report: this.report });
+        }
+      },
+    );
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((element) =>
+      element.classList.contains('rn-tiles')
+        ? ({
+            // Out of the page or out of sight, the browser says what the stylesheet says.
+            gridTemplateColumns:
+              columns && element.isConnected ? Array(columns).fill('128px').join(' ') : 'repeat(auto-fill, minmax(128px, 1fr))',
+          } as CSSStyleDeclaration)
+        : real(element),
+    );
+  });
+
+  const link = (name: string) => h('a', { href: '#' }, name);
+  const entries = (count: number) => Array.from({ length: count }, (_, index) => `n${index}`);
+  const list = (count: number, step: number, className = 'rn-tiles') => {
+    const root = moreList(entries(count), link, step, className);
+    document.body.append(root);
+    return root;
+  };
+  const visible = (root: Element) => $$('li', root).filter((item) => !item.hidden).length;
+  const built = (root: Element) => $$('li', root).length;
+  /** The browser says so once the list is in the page, and again whenever its width changes. */
+  const widen = (to: number) => {
+    columns = to;
+    for (const { report } of watched) report();
+  };
+
+  it('ends with a full line while there is more, also after the width changes', () => {
+    const root = list(40, 12);
+    expect(visible(root)).toBe(12);
+    widen(7);
+    expect([visible(root), built(root)]).toEqual([7, 12]);
+    widen(5);
+    expect(visible(root)).toBe(10);
+    widen(4);
+    expect(visible(root)).toBe(12);
+    expect(watched.map(({ target }) => target)).toEqual([byName('Show more', root)]);
+  });
+
+  it('fills up a first line that would stay short, so that there is never an empty list', () => {
+    const root = list(40, 12);
+    widen(15);
+    expect([visible(root), built(root)]).toEqual([15, 15]);
+  });
+
+  it('shows everything once there is no more to come', () => {
+    const root = list(13, 12);
+    widen(7);
+    byName('Show more', root).click();
+    expect([visible(root), built(root)]).toEqual([13, 13]);
+    expect(root.querySelector('button')).toBeNull();
+    // Also when filling the only line takes the last ones.
+    const short = list(13, 12);
+    widen(15);
+    expect(visible(short)).toBe(13);
+    expect(short.querySelector('button')).toBeNull();
+  });
+
+  it('goes on at the first tile that was not seen before', () => {
+    const root = list(40, 12);
+    widen(7);
+    byName('Show more', root).click();
+    expect([visible(root), built(root)]).toEqual([21, 24]);
+    expect(textOf(document.activeElement)).toBe('n7');
+  });
+
+  it('shows a line more at each press, also where a line is longer than a step', () => {
+    const root = list(80, 12);
+    widen(15);
+    byName('Show more', root).click();
+    expect([visible(root), built(root)]).toEqual([30, 30]);
+    expect(textOf(document.activeElement)).toBe('n15');
+  });
+
+  it('keeps the keyboard in the list when its tile no longer fits a full line', () => {
+    const root = list(40, 12);
+    widen(6);
+    $$('a', root)[3]?.focus();
+    widen(5);
+    expect(textOf(document.activeElement)).toBe('n3');
+    widen(6);
+    $$('a', root)[11]?.focus();
+    widen(7);
+    expect(document.activeElement).toBe(byName('Show more', root));
+  });
+
+  it('counts nothing while the list cannot be seen', () => {
+    const root = list(40, 12);
+    widen(0);
+    expect([visible(root), built(root)]).toEqual([12, 12]);
+  });
+
+  it('leaves other lists as they are', () => {
+    const root = list(40, 12, 'rn-rows');
+    byName('Show more', root).click();
+    expect([visible(root), built(root)]).toEqual([24, 24]);
+    expect(watched).toEqual([]);
+  });
+
+  it('watches no list that shows everything', () => {
+    list(12, 12);
+    expect(watched).toEqual([]);
   });
 });

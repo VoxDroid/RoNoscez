@@ -34,9 +34,9 @@ export const friendsPlayed: Run<'friendsPlayed'> = async (context) => {
       show: (list) => people(api, list),
     });
   };
-  shelf(
-    place,
-    anchor,
-    button({ label: plural('friendsPlayedCount', friends.length), icon: 'users', size: 'small', onClick: show }),
-  );
+  const label = plural('friendsPlayedCount', friends.length);
+  const count = button({ label, icon: 'users', size: 'small', onClick: show });
+  // Where Roblox makes this column narrow, the text is cut off.
+  count.title = label;
+  shelf(place, anchor, count);
 };

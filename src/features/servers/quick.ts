@@ -27,12 +27,10 @@ export const quickJoin: Run<'quickJoin'> = async (context) => {
     main.disabled = false;
   };
 
-  const main = button({
-    label: t('joinOn', t(`join_${options.prefer}`)),
-    icon: ICONS[options.prefer],
-    kind: 'bright',
-    onClick: () => void go(options.prefer),
-  });
+  const label = t('joinOn', t(`join_${options.prefer}`));
+  const main = button({ label, icon: ICONS[options.prefer], kind: 'bright', onClick: () => void go(options.prefer) });
+  // Where Roblox makes this column narrow, the text is cut off.
+  main.title = label;
   const more = button({
     label: t('moreWaysToJoin'),
     icon: 'chevron',
@@ -42,7 +40,8 @@ export const quickJoin: Run<'quickJoin'> = async (context) => {
   });
   more.setAttribute('aria-haspopup', 'menu');
   const open = async () => {
-    const last = (await vault.servers.get()).find((entry) => entry.placeId === placeId);
+    // Somebody who wants nothing remembered is not shown what is still saved.
+    const last = options.remember ? (await vault.servers.get()).find((entry) => entry.placeId === placeId) : undefined;
     const items: MenuItem[] = (['ping', 'fewest', 'most'] as const).map((prefer) => ({
       label: t(`join_${prefer}`),
       detail: t(`joinAbout_${prefer}`),
