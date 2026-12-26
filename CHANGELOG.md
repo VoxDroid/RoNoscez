@@ -5,9 +5,34 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [0.3.0] - not released yet
 
+### Added
+
+- **Real money without typing anything.** RoNoscez finds out what Roblox asks for Robux where you live, and in which
+  currency. Choose another one of 45, or write down your own price as before. The amount now also stands next to the
+  prices that Roblox itself shows, on cards, passes and next to resellers.
+- **Hide by creator or by a word.** After hiding an experience, one press hides everything of its creator, also what they
+  make later. Words in the settings hide every experience with one of them in its name.
+- **Friend requests** can be filtered through all of them, not only the 18 on the page, and say when they were sent.
+- **Private server details.** In your inventory, each says for which experience it is and when it ends or renews, with a
+  search and what the paid ones cost a month.
+- **Message search**, and only what people wrote.
+- **Notification filter**: friends, communities, events or experiences, in the list behind the bell.
+- **The filters of Charts** are on the results of Roblox's search too.
+- **Quick search** finds items and, by any part of their name, your friends.
+- **Robux packs compared**: what 1,000 Robux cost in each, where Roblox sells them.
+- **Played this week**, on the pictures of the experiences you play most.
+- **Events** can be saved to your calendar.
+
 ### Fixed
 
-- The price and the day on which an item was last sold stand below each other where there is little room, instead of digit by digit.
+- The price and the day on which an item was last sold stand below each other where there is little room, instead of digit
+  by digit. The same for long IDs, amounts in money, and about thirty more places in narrow windows.
+- A membership that starts, ends or saves more is no change of a price that you watch.
+- _Ranks_ no longer leaves out the rank that nearly everybody has.
+- A time such as "2 hours ago" and what a friend plays or their label no longer lie on top of each other on Home.
+- Small windows stay clear of the scroll bar and inside of the screen.
+- <kbd>Tab</kbd> gets out of the empty search box of Roblox.
+- Streamer mode covers the list behind the bell.
 
 [0.3.0]: https://github.com/VoxDroid/RoNoscez/compare/v0.2.0...0.3.0
 

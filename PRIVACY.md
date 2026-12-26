@@ -15,7 +15,9 @@ In your browser, in the extension's own storage. Websites cannot open it:
 | Pinned and hidden experiences and folders for them, order of the rows on Home and of the menu | when you choose them                                                                |
 | Your favorite friends, and the labels you give to friends                                     | when you choose them                                                                |
 | Items whose price you watch, with the price and the day you began                             | when you press _Watch the price_                                                    |
-| What 1,000 Robux cost you                                                                     | if you write it in the settings                                                     |
+| The currency you choose, and what 1,000 Robux cost you                                        | if you say it in the settings                                                       |
+| What Roblox asks for Robux where you are, and in which currency                               | once a day while _Real money_ is on                                                 |
+| Words and creators whose experiences you hide, and which experiences those creators have      | when you hide them                                                                  |
 | Whether the menu is folded, order and folders of your communities                             | when you change them                                                                |
 | The language you choose, and the one Roblox last had                                          | when you choose one, and when you open Roblox                                       |
 | The language in the settings of your account, and your user ID                                | where Roblox shows its pages in English                                             |
@@ -73,6 +75,11 @@ until you go there. _Faster pages_ turns this off.
 It sends no changes to your account. What you press in _Up to 10 accessories_ is
 passed to Roblox's own avatar editor, which saves it as always. A table that you save from _Lifetime
 spending_ or _All transactions_ is written to your computer and sent nowhere.
+
+_Message search_ reads your inbox while you search it, _Notification filter_ your
+notifications when you open the bell, and _Private server details_ the list of your
+private servers when you look at it. None of that is saved. Opening a message from a
+search marks it as read, as opening it in Roblox does.
 
 What it asks for is listed in [Roblox services](docs/roblox-services.md). Nearly
 all of it is asked when you open a page or press something. Three questions are
