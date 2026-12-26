@@ -498,7 +498,7 @@ describe('backup', () => {
     expect(await importVault(vault, storage.area, file)).toBe(true);
     expect(write).toHaveBeenCalledOnce();
     write.mockRejectedValueOnce(new Error('quota exceeded'));
-    expect(await importVault(vault, storage.area, file)).toBe(false);
+    await expect(importVault(vault, storage.area, file)).rejects.toThrow('quota exceeded');
   });
 
   it('does not even read a file that cannot be a backup', async () => {
