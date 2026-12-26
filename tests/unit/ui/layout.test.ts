@@ -252,6 +252,18 @@ describe('moreList', () => {
     expect(names(root)).toEqual(['n0', 'n1', 'n2']);
   });
 
+  it('starts with as many as were open before, and goes on in steps', () => {
+    const names9 = Array.from({ length: 9 }, (_, index) => `n${index}`);
+    const root = moreList(names9, link, 2, 'rn-rows', 5);
+    document.body.append(root);
+    expect(names(root)).toHaveLength(5);
+    expect(document.activeElement).toBe(document.body);
+    byName('Show more', root).click();
+    expect(names(root)).toHaveLength(7);
+    expect(textOf(document.activeElement)).toBe('n5');
+    expect(moreList(names9, link, 2, 'rn-rows', 20).querySelector('button')).toBeNull();
+  });
+
   it('copes with rows that cannot take focus', () => {
     const root = list(3, 2, (name) => h('span', {}, name) as unknown as HTMLAnchorElement);
     byName('Show more', root).click();

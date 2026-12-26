@@ -159,6 +159,43 @@ describe('when Roblox gives only so many dates at a time', () => {
     expect(waiting).toEqual([]);
   });
 
+  it.each([
+    ['a badge', () => $$('.rn-badges article a')[8] as HTMLElement, () => $$('.rn-badges article a')[8]],
+    ['the order', () => byName('Sort by'), () => byName('Sort by')],
+    ['"Show more"', () => byName('Show more'), () => byName('Show more')],
+  ])('keeps the rows that are open, and the keyboard on %s, when the dates come', async (_, pick, same) => {
+    signIn();
+    minutes();
+    let give: (answer: unknown) => void = () => undefined;
+    const held = new Promise((resolve) => (give = resolve));
+    await open({ [LIST]: pages, [DATES]: () => held });
+    await vi.waitFor(() => expect(names()).toHaveLength(6));
+    byName('Show more').click();
+    byName('Show more').click();
+    const before = pick();
+    before.focus();
+    give(WON);
+    await vi.waitFor(() => expect(detail()).toBe('1 of 901 won'));
+    expect(names()).toHaveLength(18);
+    // It is all drawn anew, and the keyboard is on the same thing again.
+    expect(before.isConnected).toBe(false);
+    expect(document.activeElement).toBe(same());
+  });
+
+  it('takes no keyboard from elsewhere when the dates come', async () => {
+    signIn();
+    minutes();
+    let give: (answer: unknown) => void = () => undefined;
+    const held = new Promise((resolve) => (give = resolve));
+    await open({ [LIST]: pages, [DATES]: () => held });
+    await vi.waitFor(() => expect(names()).toHaveLength(6));
+    page('<button type="button" id="elsewhere">Show more</button>');
+    $('#elsewhere').focus();
+    give(WON);
+    await vi.waitFor(() => expect(detail()).toBe('1 of 901 won'));
+    expect(document.activeElement).toBe($('#elsewhere'));
+  });
+
   it('leaves the list alone when somebody has gone in the meantime', async () => {
     signIn();
     const { pass, waiting } = minutes();
@@ -191,6 +228,8 @@ describe('experience badges', () => {
     expect(welcome.classList.contains('rn-dim')).toBe(true);
     expect(explorer.classList.contains('rn-dim')).toBe(false);
     expect($('a', welcome).getAttribute('href')).toBe('/badges/1/badge');
+    // A long name is cut off, and the hint has all of it.
+    expect($('a', welcome).title).toBe('Welcome');
     expect(textOf($('.rn-row-text p', welcome))).toBe('About Welcome');
     expect(textOf($('strong', welcome))).toBe('25%');
     expect($('strong', welcome).title).toBe('Share of yesterday’s players who won it');
@@ -327,6 +366,22 @@ describe('experience badges', () => {
     expect($('.rn-badges').classList.contains('rn-instead')).toBe(false);
   });
 
+  it('stands in the place of the list of Roblox while it loads, with six rows to come', async () => {
+    FakeIntersections.visible = false;
+    let answer: (value: unknown) => void = () => undefined;
+    await open({ [LIST]: () => new Promise((resolve) => (answer = resolve)) });
+    await vi.waitFor(() => expect($$('.rn-badges')).toHaveLength(1));
+    const waiting = () => [$('.rn-badges').classList.contains('rn-instead'), $$('.rn-badges [role=status] > *').length];
+    // Also before anybody has scrolled there.
+    expect(waiting()).toEqual([true, 6]);
+    FakeIntersections.show($('.rn-badges'));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(waiting()).toEqual([true, 6]);
+    answer({ data: THREE });
+    await vi.waitFor(() => expect(names()).toHaveLength(3));
+    expect(waiting()).toEqual([true, 0]);
+  });
+
   it('offers another try after an error and keeps the list of Roblox until then', async () => {
     let down = true;
     await open({ [LIST]: () => (down ? status(500) : { data: THREE }) });
@@ -334,6 +389,8 @@ describe('experience badges', () => {
     expect($('.rn-badges').classList.contains('rn-instead')).toBe(false);
     down = false;
     byName('Try again').click();
+    // While it tries, ours is in the place again.
+    expect($('.rn-badges').classList.contains('rn-instead')).toBe(true);
     await vi.waitFor(() => expect(names()).toHaveLength(3));
     expect($$('.rn-badges [role=alert]')).toHaveLength(0);
   });

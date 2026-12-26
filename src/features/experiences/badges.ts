@@ -7,11 +7,14 @@ import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { whenVisible } from '../../core/visible.ts';
 import { button, select } from '../../ui/controls.ts';
-import { empty, loadInto, moreList, panel } from '../../ui/layout.ts';
+import { empty, loadInto, moreList, panel, skeleton } from '../../ui/layout.ts';
 import { toast } from '../../ui/overlays.ts';
 import { pickFriend } from '../../ui/pick.ts';
 import { picture } from '../../ui/picture.ts';
 import { experienceMeta } from './meta.ts';
+
+/** How many badges are shown at first, and how many more each time. */
+const STEP = 6;
 
 /** Roblox says for about a thousand badges a minute when they were won. */
 const AT_ONCE = 900;
@@ -75,7 +78,7 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
       h(
         'div',
         { class: 'rn-row-text' },
-        h('a', { href: `/badges/${badge.id}/badge` }, badge.displayName),
+        h('a', { href: `/badges/${badge.id}/badge`, title: badge.displayName }, badge.displayName),
         h('p', {}, badge.displayDescription),
         other?.dates.has(badge.id) &&
           h(
@@ -105,14 +108,14 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
 
   /** Whether the dates are still to come, because Roblox gives only so many at a time. */
   let later = false;
-  const present = ({ badges, won, complete }: Found) => {
+  const present = ({ badges, won, complete }: Found, open = STEP) => {
     // With nothing to show, Roblox's own list stays.
     root.hidden = badges.length === 0;
     root.classList.toggle('rn-instead', !root.hidden);
     const dates = won ?? new Map<number, number>();
     const count = `${full(badges.length)}${complete ? '' : '+'}`;
     const list = h('div');
-    const draw = () => {
+    const draw = (rows = STEP) => {
       const mine = won ? t('badgesWon', full(dates.size), count) : count;
       fill(
         detail,
@@ -124,7 +127,7 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
       fill(
         list,
         visible.length > 0
-          ? moreList(visible, (badge) => row(badge, dates.get(badge.id), won !== null), 6, 'rn-rows')
+          ? moreList(visible, (badge) => row(badge, dates.get(badge.id), won !== null), STEP, 'rn-rows', rows)
           : empty(t('noBadgesHere'), 'badge'),
       );
     };
@@ -195,13 +198,16 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
         }),
       );
     drawActions();
-    draw();
+    draw(open);
     return [
       won && h('progress', { class: 'rn-progress', max: badges.length, value: dates.size, 'aria-label': t('badges') }),
       list,
     ];
   };
 
+  // In the place of Roblox's own list from the start, about as high as what comes, so that nothing jumps.
+  root.classList.add('rn-instead');
+  body.append(skeleton(STEP));
   place(root, 'before', original);
   await whenVisible(root, signal);
   let found: Found = { badges: [], won: null, complete: true };
@@ -217,8 +223,15 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
   await loadInto({
     into: body,
     signal,
+    waiting: () => skeleton(STEP),
     load: async () => {
-      const { data, complete } = await api.experiences.badges(universeId, signal);
+      // Also runs again behind "Try again".
+      root.classList.add('rn-instead');
+      const { data, complete } = await api.experiences.badges(universeId, signal).catch((error: unknown) => {
+        // Better Roblox's list than none.
+        root.classList.remove('rn-instead');
+        throw error;
+      });
       found = { badges: data.filter((badge) => badge.enabled), won: null, complete };
       later = user !== null && found.badges.length > AT_ONCE;
       if (user && found.badges.length > 0 && !later) found.won = await readDates();
@@ -226,12 +239,23 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
     },
     show: present,
   });
+  /** Draws it all again for somebody who may be reading: as much stays open, and the keyboard stays where it was. */
+  const redraw = () => {
+    const held = document.activeElement as HTMLElement;
+    const had = root.contains(held);
+    const nameOf = (control: Element) =>
+      control.getAttribute('href') ?? control.closest('label')?.firstElementChild?.textContent ?? control.textContent;
+    fill(body, present(found, Math.max(STEP, body.querySelectorAll('li').length)));
+    if (!had) return;
+    const same = [...root.querySelectorAll<HTMLElement>('a, button, select')].find((other) => nameOf(other) === nameOf(held));
+    same?.focus({ preventScroll: true });
+  };
   // Nobody waits for minutes in front of an empty box, so these come into the list when they are there.
   for (let tries = 0; later && tries < TRIES && !signal.aborted; tries++) {
     if (tries > 0) await new Promise((resolve) => setTimeout(resolve, PAUSE));
     found.won = await readDates();
     // After the last time, it says no longer that they are on their way.
     if (tries === TRIES - 1) later = false;
-    if (!signal.aborted && !later) fill(body, present(found));
+    if (!signal.aborted && !later) redraw();
   }
 };

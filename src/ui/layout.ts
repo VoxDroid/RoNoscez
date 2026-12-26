@@ -134,22 +134,30 @@ export async function loadInto<T>(options: LoadOptions<T>): Promise<void> {
   if (latest.get(into) === turn) into.removeAttribute('aria-busy');
 }
 
-/** Shows a long list in steps, so that a page never builds thousands of rows. */
-export function moreList<T>(entries: readonly T[], row: (entry: T) => HTMLElement, step: number, className: string): HTMLElement {
+/**
+ * Shows a long list in steps, so that a page never builds thousands of rows. `start` is for a list that is drawn
+ * again, and had more of it open than one step.
+ */
+export function moreList<T>(
+  entries: readonly T[],
+  row: (entry: T) => HTMLElement,
+  step: number,
+  className: string,
+  start = step,
+): HTMLElement {
   const list = h('ul', { class: className });
-  const root = h('div', {}, list);
   let shown = 0;
-  const more = button({ label: t('showMore'), onClick: () => grow() });
+  const more = button({ label: t('showMore'), onClick: () => grow(step) });
   more.classList.add('rn-wide');
-  const grow = () => {
-    const next = entries.slice(shown, shown + step).map((entry) => h('li', {}, row(entry)));
+  const root = h('div', {}, list, more);
+  const grow = (count: number) => {
+    const next = entries.slice(shown, shown + count).map((entry) => h('li', {}, row(entry)));
     shown += next.length;
     list.append(...next);
     if (shown >= entries.length) more.remove();
     // Keyboard users carry on at the first new row instead of losing their place.
     if (shown > next.length) next[0]?.querySelector<HTMLElement>('a, button')?.focus();
   };
-  if (entries.length > step) root.append(more);
-  grow();
+  grow(start);
   return root;
 }
