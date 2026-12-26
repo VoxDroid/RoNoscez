@@ -144,8 +144,8 @@ const TALL = 360;
 
 /**
  * Places a floating element under its anchor, or above when there is no room or when that is asked for. With `aside`,
- * it keeps off what is under the anchor: it goes above, or beside it on the side where lines begin, and under it only
- * when there is room for neither.
+ * it keeps off what is under the anchor: it goes above, or beside it on the side where lines begin. Only when there is
+ * room for neither it goes under it, from the edge where lines begin.
  */
 export function putNear(floating: HTMLElement, anchor: Element, gap = 4, above = false, aside = false): void {
   const edge = 8;
@@ -163,7 +163,9 @@ export function putNear(floating: HTMLElement, anchor: Element, gap = 4, above =
     // With little room above, it goes beside at once, so that it does not jump there while the answers come.
     const roomy = at.top - gap - Math.max(height, TALL) > edge;
     if (!roomy && beside >= edge && beside + width <= clientWidth - edge) [top, start] = [at.top, beside];
-    else top = over > edge ? over : under;
+    else if (over > edge) top = over;
+    // From the edge, it leaves free what stands below the link and further on, such as Buy on a narrow page.
+    else [top, start] = [under, rtl ? clientWidth - width - edge : edge];
   }
   const left = Math.max(edge, Math.min(start, clientWidth - width - edge));
   // Where there is room on neither side, all of it is still in the window.

@@ -358,8 +358,11 @@ describe('putNear', () => {
 
     it('goes above as far as it fits where there is no room beside it, and under it only as the last choice', () => {
       expect(near(new DOMRect(100, 200, 80, 20), 100)).toEqual(['92px', '100px']);
-      expect(near(new DOMRect(100, 200, 80, 20), 300)).toEqual(['228px', '100px']);
-      expect(near(new DOMRect(900, 200, 80, 20), 300, true)).toEqual(['228px', '780px']);
+    });
+
+    it('starts at the edge where lines begin when it goes under, so that what is below the link stays free', () => {
+      expect(near(new DOMRect(100, 200, 80, 20), 300)).toEqual(['228px', '8px']);
+      expect(near(new DOMRect(900, 200, 80, 20), 300, true)).toEqual(['228px', '816px']);
     });
   });
 
