@@ -2039,6 +2039,16 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   text-align: start;
 }
 
+/* The tick of a switch in the menu behind the gear, there only while it is on. */
+:is(.rn-menu-entry, .rn-nav-entry) > .rn-icon {
+  margin-inline-start: 8px;
+  vertical-align: text-bottom;
+}
+
+:is(.rn-menu-entry[aria-pressed="false"], .rn-nav-entry[aria-checked="false"]) > .rn-icon {
+  visibility: hidden;
+}
+
 /* With the measures of Roblox's newer menus. */
 .rn.rn-nav-entry {
   display: block;

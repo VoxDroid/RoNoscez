@@ -15,7 +15,8 @@ function drifted({ node, where, anchor }: Kept): boolean {
   if (node.parentElement !== (beside ? anchor.parentElement : anchor)) return true;
   const way = where === 'before' || where === 'end' ? 'nextElementSibling' : 'previousElementSibling';
   let next = node[way];
-  while (next && next !== anchor && next.matches('.rn, script, style, template')) next = next[way];
+  // A list item around an entry of a menu cannot be `.rn`, whose rules would undo the look of the entry.
+  while (next && next !== anchor && next.matches('.rn, .rn-menu-item, script, style, template')) next = next[way];
   return next !== (beside ? anchor : null);
 }
 
