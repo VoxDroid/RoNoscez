@@ -3,6 +3,61 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), and versions
 follow [Semantic Versioning](https://semver.org).
 
+## [0.4.0] - Unreleased
+
+A version that cleans up. Every feature was tried in many mixes of settings, on slow and fast pages and in windows of all
+sizes, and about 150 faults are gone.
+
+### Added
+
+- **Join your friend.** Play on a tile of _Friends are playing_ is _Join_ now, and takes you to the server they are on.
+- **Seen**: one press empties _New updates_.
+- **Keep watching from this price.** When a watched price changed, one press makes the new one the price to compare with.
+- **A way back.** _Undo_ after removing a folder, a label, a watched price or anything under _Your data_.
+- A label can be given on the profile of a friend, and _All friends_ finds people by their label.
+- Pinning while a folder is open offers to put the experience into it.
+- _Streamer mode_ has a switch in the menu behind the gear once you have used it, and covers names and notes in the
+  settings.
+- The window behind the button in the toolbar opens with the settings for the page that you are on.
+- A list in which everything is hidden says so.
+
+### Changed
+
+- The search in the settings finds choices and saved data too. Notes under _Your data_ lead to the page that they are about.
+- _Charts_ remembers how many results were open and where you were when you come back.
+- _Watched prices_ shows one row at first, and rows of tiles end with a full line.
+- _All friends_ and _Friend changes_ stand below the title of the friends page.
+- All trades says "Your side" and "Their side", because not every trade took place.
+
+### Fixed
+
+- **Parts that stood in the wrong place.** On a slow page, the row with friends and notes could end up above the title of an
+  experience. What RoNoscez adds now stays where it belongs, whatever Roblox adds later and whichever answer comes first.
+- **Price history no longer hides the list of resellers** and the copies that you own.
+- **Details of items**: without _Real money_, the day of the last sale stood crooked next to the price. Prices, amounts in
+  money and days are in line now, also very large ones.
+- **Pin and Hide** act on the card under the pointer, and save the right name, also from _Favorites_ and private servers. They
+  no longer cover small pictures.
+- Switching _Hidden experiences_ reaches all lists at once.
+- Hidden experiences are gone from _Favorites_ too.
+- **Streamer mode** stays on through updates and a change of language, covers names in hints, and leaves readable what is
+  not private.
+- _All friends_, the cards and the small windows agree on who is online, and who plays is never missing.
+- The window about a community no longer opens over Play or Buy.
+- Play on the card of a private server no longer starts another server.
+- The filters behind the bell load older notifications when there are too few.
+- _Real money_: amounts are no longer cut off on cards, the chosen currency holds with your own price too, and hidden prices
+  get no amount.
+- One refused request no longer empties all prices of an inventory.
+- Bars in _Ranks_ make sense for communities with one owner and millions of members.
+- Folding the menu leaves no invisible link and no gap at the side.
+- With the keyboard, <kbd>Tab</kbd> follows what is on the screen, and the focus is not lost after pressing something that
+  goes away.
+- Right to left: dates below the price history, punctuation and amounts are on the right side.
+- Many small things in narrow windows: buttons that left the window, uneven margins and names that were cut off without a hint.
+
+[0.4.0]: https://github.com/VoxDroid/RoNoscez/compare/v0.3.0...0.4.0
+
 ## [0.3.0] - 2026-12-26
 
 **If you installed 0.1.0 or 0.2.0 from GitHub:** before you update, press _Save a file_ under _Your data_ in the settings,
