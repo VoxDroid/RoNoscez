@@ -1,4 +1,17 @@
-export type Where = 'before' | 'after' | 'prepend' | 'append';
+/** At the 'end' is more than 'append': it stays there when Roblox adds something later. */
+export type Where = 'before' | 'after' | 'prepend' | 'append' | 'end';
+
+function put(node: Element, where: Where, anchor: Element): void {
+  anchor[where === 'end' ? 'append' : where](node);
+}
+
+/** Whether something of Roblox came after this in the anchor. What other features put there may stay. */
+function overtaken({ node, where, anchor }: Kept): boolean {
+  if (where !== 'end' || node.parentElement !== anchor) return false;
+  for (let next = node.nextElementSibling; next; next = next.nextElementSibling)
+    if (!next.matches('.rn, script, style, template')) return true;
+  return false;
+}
 
 interface Kept {
   node: Element;
@@ -98,11 +111,11 @@ export class Watcher {
     this.#observe();
     this.#kept.add(kept);
     // Something that several features share is there already. Putting it in again would take the focus out of it.
-    const inside = where === 'append' || where === 'prepend';
+    const inside = where === 'append' || where === 'prepend' || where === 'end';
     const there = inside
       ? node.parentElement === anchor
       : anchor[where === 'before' ? 'previousElementSibling' : 'nextElementSibling'] === node;
-    if (!there) anchor[where](node);
+    if (!there) put(node, where, anchor);
     signal.addEventListener('abort', remove);
     return remove;
   }
@@ -175,9 +188,10 @@ export class Watcher {
     for (const kept of this.#kept) {
       if (kept.node.isConnected) {
         kept.away = null;
-        continue;
-      }
-      if (!kept.anchor.isConnected) {
+        // The browser hands over a page in pieces, so the first piece can end in the middle of the anchor.
+        // Whoever is typing in it keeps the focus, and the place.
+        if (!overtaken(kept) || kept.node.contains(document.activeElement)) continue;
+      } else if (!kept.anchor.isConnected) {
         // Without a selector there is nothing to wait for: a new anchor gets a new node.
         if (!kept.selector) {
           // One that went along with its surroundings stays there. Roblox may put them back.
@@ -189,7 +203,9 @@ export class Watcher {
         if (!next) continue;
         kept.anchor = next;
       }
-      kept.anchor[kept.where](kept.node);
+      put(kept.node, kept.where, kept.anchor);
+      // Nor is it a fight while the page is still on its way.
+      if (document.readyState === 'loading') continue;
       // What happens now and then, all day long, is no fight.
       if (now - kept.last >= AWAY) kept.left = RESTORES;
       kept.last = now;

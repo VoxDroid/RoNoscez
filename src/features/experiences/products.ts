@@ -54,7 +54,7 @@ export const developerProducts: Run<'developerProducts'> = async (context) => {
     openDialog(t('products'), [h('div', { class: 'rn-toolbar' }, search, order), area], signal);
   };
 
-  place(root, 'append', store);
+  place(root, 'end', store);
   await whenVisible(root, signal);
   await loadInto({
     into: body,

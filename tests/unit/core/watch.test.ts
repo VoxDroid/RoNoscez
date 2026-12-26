@@ -180,6 +180,51 @@ describe('keep', () => {
     expect(node.isConnected).toBe(false);
   });
 
+  it('stays at the end while the rest of the page is still coming in', async () => {
+    const state = vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+    const anchor = h('div', {}, h('i'));
+    const node = h('p', { class: 'rn' });
+    document.body.append(anchor);
+    watcher.keep(node, 'end', anchor, controller.signal);
+    for (let piece = 0; piece < 8; piece++) {
+      anchor.append(h('b'));
+      await settle();
+      expect(anchor.lastElementChild).toBe(node);
+    }
+    // Afterwards it has as many tries as everything else.
+    state.mockReturnValue('complete');
+    for (let piece = 0; piece < 5; piece++) {
+      anchor.append(h('b'));
+      await settle();
+      expect(anchor.lastElementChild).toBe(node);
+    }
+    anchor.append(h('b'));
+    await settle();
+    expect(anchor.lastElementChild).not.toBe(node);
+    controller.abort();
+    expect(node.isConnected).toBe(false);
+  });
+
+  it('leaves the end to other features, and to somebody who is typing', async () => {
+    const field = h('input');
+    const node = h('p', { class: 'rn' }, field);
+    const anchor = h('div');
+    document.body.append(anchor);
+    watcher.keep(node, 'end', anchor, controller.signal);
+    const other = h('p', { class: 'rn' });
+    anchor.append(other, h('script'));
+    await settle();
+    expect(anchor.firstElementChild).toBe(node);
+    field.focus();
+    anchor.append(h('b'));
+    await settle();
+    expect(anchor.firstElementChild).toBe(node);
+    field.blur();
+    anchor.append(h('b'));
+    await settle();
+    expect(anchor.lastElementChild).toBe(node);
+  });
+
   it('gives up after five times instead of fighting the page', async () => {
     const anchor = h('div');
     const node = h('p');

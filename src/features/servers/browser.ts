@@ -243,7 +243,7 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
   body.append(recent, list);
   // In the place of Roblox's own list: after the private servers and the ones with friends.
   root.classList.add('rn-instead');
-  place(root, 'append', tab);
+  place(root, 'end', tab);
   await whenVisible(root, signal);
   await show();
 };

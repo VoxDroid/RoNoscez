@@ -44,7 +44,7 @@ export function at<E extends HTMLElement>(place: keyof typeof PLACE, element: E)
 export function shelf(place: Place, header: Element, ...children: Child[]): HTMLElement {
   const row = header.querySelector(':scope > .rn-shelf') ?? h('div', { class: 'rn rn-pills rn-shelf' });
   const group = h('div', { class: 'rn-group' }, children);
-  place(row, 'append', header);
+  place(row, 'end', header);
   place(group, 'append', row);
   return group;
 }

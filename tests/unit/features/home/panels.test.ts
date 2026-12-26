@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Where } from '../../../../src/core/watch.ts';
 import { HOME_ANCHOR, homePanel } from '../../../../src/features/home/panels.ts';
 import { $, $$, page, run, signIn } from '../../../support/feature.ts';
 import type { Call } from '../../../support/roblox.ts';
@@ -24,8 +25,8 @@ describe('the column below your friends', () => {
   it('has each row in its own place, whichever comes first', () => {
     page(PAGE);
     const anchor = $(HOME_ANCHOR);
-    const place = (node: Element, where: 'after' | 'append' | 'before' | 'prepend', target: Element) => {
-      target[where](node);
+    const place = (node: Element, where: Where, target: Element) => {
+      target[where === 'end' ? 'append' : where](node);
       return () => node.remove();
     };
     for (const name of ['updates', 'friends', 'prices'] as const) {

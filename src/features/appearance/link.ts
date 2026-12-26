@@ -10,7 +10,7 @@ export function gearEntry({ each, place }: Pick<Context<FeatureId>, 'each' | 'pl
   const add = (entry: Element, menu: Element) => {
     // Roblox may build the menu again each time it opens. Let go of the old one.
     done();
-    done = place(entry, 'append', menu);
+    done = place(entry, 'end', menu);
   };
   const link = (props: Record<string, string>) => h('button', { type: 'button', onClick, ...props }, label);
 
