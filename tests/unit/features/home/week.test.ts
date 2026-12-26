@@ -23,11 +23,12 @@ describe('played this week', () => {
         card('2', 'id="2" href="/games/20/x"') +
         card('3', 'href="/games/30/x?universeId=3"') +
         card('4', 'href="/games/40/x"') +
+        card('6', 'data-universe="6" href="/games/60/experience"') +
         card('5', 'href="/games/50/x?universeId=5"', INFO, 'sponsored'),
     );
-    const { roblox, errors } = await run('weekPlayed', HOME, { [WEEK]: answer([1, 200], [2, 45], [3, 0], [5, 60]) });
-    await vi.waitFor(() => expect(said()).toEqual(['3 hr 20 min this week', '45 min this week', '', '', '']));
-    expect($$('.rn-week')).toHaveLength(2);
+    const { roblox, errors } = await run('weekPlayed', HOME, { [WEEK]: answer([1, 200], [2, 45], [3, 0], [5, 60], [6, 45]) });
+    await vi.waitFor(() => expect(said()).toEqual(['3 hr 20 min this week', '45 min this week', '', '', '45 min this week', '']));
+    expect($$('.rn-week')).toHaveLength(3);
     expect($$('.rn-week')[0]?.title).toBe('3 hr 20 min this week');
     expect(roblox.calls).toHaveLength(1);
     expect(errors).toEqual([]);

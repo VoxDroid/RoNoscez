@@ -29,6 +29,9 @@ const together = (hidden: readonly { placeId: number }[], { words, makers }: Rul
   words,
 });
 
+/** What is unwanted at this moment. */
+export const unwantedNow = async (vault: Vault): Promise<Unwanted> => together(await vault.hidden.get(), await vault.rules.get());
+
 /** Tells what is unwanted now, and each time that it changes. With `on` false nothing is. */
 export async function unwanted(
   vault: Vault,

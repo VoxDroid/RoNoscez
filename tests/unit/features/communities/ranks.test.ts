@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
 
 const ROLES = 'groups /v1/groups/33/roles';
-const MINE = 'groups /v2/users/7/groups/roles';
+const MINE = 'groups /v1/users/7/groups/roles';
 const role = (name: string, rank: number, memberCount?: number, isBase?: boolean) => ({ name, rank, memberCount, isBase });
 const ROUTES = {
   [ROLES]: {

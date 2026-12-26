@@ -8,7 +8,7 @@ const HOME = 'https://www.roblox.com/home';
 const ICONS = 'thumbnails /v1/batch';
 const GROUP = 'groups /v1/groups/7';
 const GAMES = 'games /v2/groups/7/games';
-const ROLES = 'groups /v2/users/7/groups/roles';
+const ROLES = 'groups /v1/users/7/groups/roles';
 
 const community = (extra: object = {}) => ({
   id: 7,

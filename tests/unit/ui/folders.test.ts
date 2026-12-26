@@ -47,7 +47,7 @@ async function open(options = {}) {
   const running = await run(
     'communityList',
     'https://www.roblox.com/communities',
-    { 'groups /v2/users/7/groups/roles': { data: [group(1, 5), group(2, 10), group(3, 500), group(4, 90)] } },
+    { 'groups /v1/users/7/groups/roles': { data: [group(1, 5), group(2, 10), group(3, 500), group(4, 90)] } },
     options,
   );
   await vi.waitFor(() => byName('Sort'));

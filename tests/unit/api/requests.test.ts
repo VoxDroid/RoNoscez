@@ -172,7 +172,7 @@ const READS: [name: string, address: string, keptFor: number, ask: Ask][] = [
   ],
   [
     'communities of somebody',
-    'https://groups.roblox.com/v2/users/5/groups/roles',
+    'https://groups.roblox.com/v1/users/5/groups/roles',
     5 * MINUTE,
     (api, signal) => api.users.communities(5, signal),
   ],

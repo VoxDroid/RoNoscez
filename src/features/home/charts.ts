@@ -150,7 +150,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
         { class: 'game-card-container' },
         h(
           'a',
-          { class: 'game-card-link', href: `/games/${placeId}/experience` },
+          { class: 'game-card-link', href: `/games/${placeId}/experience`, 'data-universe': universeId },
           h('div', { class: 'game-card-thumb-container' }, picture(api.thumbnails.get('GameIcon', universeId))),
           h('div', { class: 'game-card-name game-name-title', title: name }, name),
           h(

@@ -167,7 +167,7 @@ const ABOUT = {
     data: [{ id: 200, name: 'Tower', rootPlace: { id: 20 }, placeVisits: 5000, created: ISO, updated: ISO }],
     nextPageCursor: null,
   },
-  'groups /v2/users/7/groups/roles': { data: [] },
+  'groups /v1/users/7/groups/roles': { data: [] },
 };
 
 /** The pointer goes from the link into the window bit by bit, so it crosses the gap between them. */

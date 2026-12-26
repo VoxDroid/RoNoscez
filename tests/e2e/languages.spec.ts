@@ -6,7 +6,6 @@ const ANSWERS = {
   'groups /v1/groups/7/roles': { roles: [] },
   'groups /v1/groups/7': { id: 7, name: 'x', memberCount: 12345 },
   'groups /v1/users/7/groups/roles': { data: [] },
-  'groups /v2/users/7/groups/roles': { data: [] },
   'groups /v2/groups': { data: [] },
   'games /v2/groups/7': { data: [], nextPageCursor: null },
 };

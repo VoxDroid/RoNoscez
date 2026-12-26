@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
 
-const roles = (id: number) => `groups /v2/users/${id}/groups/roles`;
+const roles = (id: number) => `groups /v1/users/${id}/groups/roles`;
 const community = (id: number, name: string, role = 'Member') => ({
   group: { id, name, memberCount: 1200 },
   role: { name: role },

@@ -3,7 +3,7 @@ import type { Membership } from '../../../../src/api/users.ts';
 import { places } from '../../../../src/features/communities/list.ts';
 import { $, $$, byName, choose, page, run, signIn, textOf } from '../../../support/feature.ts';
 
-const MINE = 'groups /v2/users/7/groups/roles';
+const MINE = 'groups /v1/users/7/groups/roles';
 const WHERE = 'https://www.roblox.com/communities/1/A';
 const group = (id: number, memberCount: number, role: string, rank?: number) => ({
   group: { id, name: `C${id}`, memberCount },

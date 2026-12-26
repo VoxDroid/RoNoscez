@@ -634,9 +634,21 @@ describe('users', () => {
     expect(roblox.calls.map((call) => call.body)).toEqual([{ userIds: [5, 6, 7], rankingStrategy: 'tc_info_boost' }]);
   });
 
+  it('puts whoever owns a community above everybody, also where they have no role of their own', async () => {
+    const member = (id: number, userId: number | null, rank: number) => ({
+      group: { id, name: 'Club', owner: userId && { userId } },
+      role: { name: 'Member', rank },
+    });
+    const { api } = setup({
+      'groups /v1/users/5/groups/roles': { data: [member(1, 5, 1), member(2, 9, 254), member(3, null, 1)] },
+    });
+    const ranks = (await api.users.communities(5)).map(({ rank }) => rank);
+    expect(ranks).toEqual([256, 254, 1]);
+  });
+
   it('reads communities, what somebody owns, and which lists an inventory has', async () => {
     const { api, roblox } = setup({
-      'groups /v2/users/5/groups/roles': { data: [{ group: { id: 7, name: 'Club' }, role: { name: 'Member' } }, { group: {} }] },
+      'groups /v1/users/5/groups/roles': { data: [{ group: { id: 7, name: 'Club' }, role: { name: 'Member' } }, { group: {} }] },
       'inventory /v1/users/5/items/Bundle/9/is-owned': new Response('true'),
       'inventory /v1/users/5/categories': {
         categories: [

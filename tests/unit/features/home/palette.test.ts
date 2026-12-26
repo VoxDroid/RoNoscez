@@ -52,6 +52,28 @@ async function open(routes: Record<string, unknown> = nothing) {
   return running;
 }
 
+it.each([
+  ['leaves out', ['hiddenExperiences' as const], []],
+  ['finds', [], ['Adopt Me!', 'Kitten']],
+])('%s hidden experiences when hiding is %j', async (_, also, expected) => {
+  const game = (id: number, name: string) => ({ universeId: id, rootPlaceId: id * 10, name, playerCount: 1 });
+  await chrome.storage.local.set({
+    hidden: [{ universeId: 2, placeId: 20, name: 'Kitten' }],
+    rules: { words: ['adopt'], makers: [] },
+  });
+  await run(
+    'palette',
+    HOME,
+    { ...nothing, [GAMES]: { searchResults: [{ contents: [game(1, 'Adopt Me!'), game(2, 'Kitten')] }] } },
+    {},
+    also,
+  );
+  press('k');
+  type('zz');
+  await vi.waitFor(() => expect(note()).not.toBe('Searching…'));
+  await vi.waitFor(() => expect(titles()).toEqual(expected));
+});
+
 describe('pages', () => {
   it('offers only public pages and the settings when signed out', () => {
     expect(pages(null).map((page) => [page.title, page.href, page.icon])).toEqual([

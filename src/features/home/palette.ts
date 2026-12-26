@@ -1,6 +1,7 @@
 import type { ThumbnailKind } from '../../api/thumbnails.ts';
 import { currentUser, type Person } from '../../api/users.ts';
 import { fill, focusAfter, focusBefore, h } from '../../core/dom.ts';
+import { NOTHING, unwantedNow, wantedBy } from '../../core/hiding.ts';
 import { plural, t } from '../../core/i18n.ts';
 import { onNavigate } from '../../core/router.ts';
 import type { Context, Run } from '../../core/runtime.ts';
@@ -116,11 +117,12 @@ function friendsOf({ api }: Context<'palette'>): () => Promise<Person[]> {
 
 /** What Roblox finds. A part that fails is left out; the others still show. */
 async function remote(
-  { api }: Context<'palette'>,
+  { api, vault, isOn }: Context<'palette'>,
   friends: () => Promise<Person[]>,
   text: string,
   signal: AbortSignal,
 ): Promise<{ groups: Group[]; failed: boolean }> {
+  const wanted = wantedBy(isOn('hiddenExperiences') ? await unwantedNow(vault) : NOTHING);
   const answers = await Promise.allSettled([
     api.search.experiences(text, SESSION, signal),
     /^\w{3,20}$/.test(text) ? api.search.user(text, signal) : null,
@@ -137,13 +139,16 @@ async function remote(
     { name: t('friends'), results: known.map(personResult) },
     {
       name: t('experiences'),
-      results: (value(games) ?? []).slice(0, 6).map((game) => ({
-        title: game.name,
-        detail: plural('peoplePlaying', game.playerCount),
-        icon: 'play',
-        picture: ['GameIcon', game.universeId],
-        href: `/games/${game.rootPlaceId}/experience`,
-      })),
+      results: (value(games) ?? [])
+        .filter(({ rootPlaceId: placeId, name }) => wanted({ placeId, name }))
+        .slice(0, 6)
+        .map((game) => ({
+          title: game.name,
+          detail: plural('peoplePlaying', game.playerCount),
+          icon: 'play',
+          picture: ['GameIcon', game.universeId],
+          href: `/games/${game.rootPlaceId}/experience`,
+        })),
     },
     {
       name: t('people'),

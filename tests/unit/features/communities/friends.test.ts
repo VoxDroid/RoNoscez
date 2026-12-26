@@ -3,7 +3,7 @@ import { $, $$, byName, page, run, signIn, textOf } from '../../../support/featu
 import { status } from '../../../support/roblox.ts';
 
 const FRIENDS = 'friends /v1/users/7/friends/find';
-const of = (id: number) => `groups /v2/users/${id}/groups/roles`;
+const of = (id: number) => `groups /v1/users/${id}/groups/roles`;
 const isIn = (id: number, role: string) => ({
   data: [{ group: { id, name: 'Name', memberCount: 5 }, role: { name: role, rank: 1 } }],
 });

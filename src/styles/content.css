@@ -583,6 +583,11 @@
 }
 
 /* A few of the players in a server. */
+/* Roblox's own list floats, and it comes back next to ours when there is nothing in ours. */
+.rn.rn-servers {
+  clear: both;
+}
+
 .rn.rn-servers .rn-two {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
 }

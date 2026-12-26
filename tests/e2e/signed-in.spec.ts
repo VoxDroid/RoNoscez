@@ -155,8 +155,8 @@ test('a profile shows friends in common and keeps a private note', async ({ visi
     'friends /v1/user/following-exists': { followings: [] },
     'inventory /v1/users/5/assets/collectibles': { data: [] },
     'avatar /v2/avatar/users/5/avatar': { assets: [] },
-    'groups /v2/users/7/groups/roles': { data: [] },
-    'groups /v2/users/5/groups/roles': { data: [] },
+    'groups /v1/users/7/groups/roles': { data: [] },
+    'groups /v1/users/5/groups/roles': { data: [] },
     'apis /profile-insights-api/v1/multiProfileInsights': {
       userInsights: [
         {
@@ -581,7 +581,7 @@ test('your communities are sorted on the screen and by the Tab key, and a dialog
       ME,
     ),
     {
-      'groups /v2/users/7/groups/roles': { data: [group(1, 5, 'Fan', 1), group(2, 900, 'Owner', 255), group(3, 50, 'Staff', 9)] },
+      'groups /v1/users/7/groups/roles': { data: [group(1, 5, 'Fan', 1), group(2, 900, 'Owner', 255), group(3, 50, 'Staff', 9)] },
       'groups /v1/groups/1/roles': { roles: [{ name: 'Fan', rank: 1, memberCount: 5 }] },
       'groups /v1/groups/1': { id: 1, name: 'C1', memberCount: 5 },
       'groups /v2/groups': { data: [] },

@@ -71,7 +71,12 @@ export function currentUser(): number | null {
   return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
-const membership = obj({ group: obj({ id, name: str, memberCount: or(num, 0) }), role: obj({ name: str, rank: or(num, 0) }) });
+const membership = obj({
+  group: obj({ id, name: str, memberCount: or(num, 0), owner: or(obj({ userId: id }), null) }),
+  role: obj({ name: str, rank: or(num, 0) }),
+});
+/** Above every rank that a community can give. */
+const OWNER = 256;
 const owned = obj({ assetId: id, assetName: str, created: date });
 
 export interface Membership {
@@ -279,11 +284,16 @@ export function users(http: Http) {
 
     /** The communities somebody is in. */
     async communities(userId: number, signal?: AbortSignal): Promise<Membership[]> {
-      const { data } = await http.get(url('groups', `/v2/users/${userId}/groups/roles`), obj({ data: some(membership) }), {
+      const { data } = await http.get(url('groups', `/v1/users/${userId}/groups/roles`), obj({ data: some(membership) }), {
         ttl: 5 * MINUTE,
         signal,
       });
-      return data.map(({ group, role }) => ({ ...group, role: role.name, rank: role.rank }));
+      return data.map(({ group: { owner, ...group }, role }) => ({
+        ...group,
+        role: role.name,
+        // Where the owner has no role of their own, Roblox calls them a member like everybody else.
+        rank: owner?.userId === userId ? OWNER : role.rank,
+      }));
     },
 
     owns: (userId: number, type: 'Asset' | 'Bundle', itemId: number, signal?: AbortSignal): Promise<boolean> =>

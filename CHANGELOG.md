@@ -42,6 +42,9 @@ follow [Semantic Versioning](https://semver.org).
 - In Firefox, saving something from a page no longer says that it could not be saved, and _Last online_, _Recently viewed
   items_ and _New updates_ work there.
 - RoNoscez says so when it is installed twice, which happens when a new version is loaded from another folder.
+- Communities that you own come first when they are sorted by rank, and no experience that you hide is in _Quick search_.
+- With more than about 1,000 badges, the dates on which you won them no longer stay away.
+- When Roblox refuses its list of servers, what is there instead is no longer crooked.
 - What is hidden while Home is still loading is not in _New updates_ either.
 - The message that a backup was loaded or everything was deleted is there too when that changes the language.
 - Paid places that have no label are recognized as such.

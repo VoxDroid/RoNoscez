@@ -35,7 +35,7 @@ describe('requests to join that are waiting', () => {
 describe('finding a member', () => {
   const ROUTES = {
     'users /v1/usernames/users': { data: [{ id: 9, name: 'ann', displayName: 'Ann' }] },
-    'groups /v2/users/9/groups/roles': { data: [{ group: { id: 33, name: 'C' }, role: { name: 'Staff', rank: 5 } }] },
+    'groups /v1/users/9/groups/roles': { data: [{ group: { id: 33, name: 'C' }, role: { name: 'Staff', rank: 5 } }] },
   };
   const open = async (routes = {}) => {
     page('<div class="group-profile-header"></div>');
@@ -60,7 +60,7 @@ describe('finding a member', () => {
   });
 
   it('says when somebody is not in it, and when there is nobody', async () => {
-    const { roblox } = await open({ 'groups /v2/users/9/groups/roles': { data: [] } });
+    const { roblox } = await open({ 'groups /v1/users/9/groups/roles': { data: [] } });
     await type('ann');
     await vi.waitFor(() => expect(answer()).toBe('Ann@annNot in this community'));
     roblox.routes['users /v1/usernames/users'] = { data: [] };

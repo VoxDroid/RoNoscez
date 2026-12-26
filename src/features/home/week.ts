@@ -16,7 +16,8 @@ export const weekPlayed: Run<'weekPlayed'> = async ({ api, signal, each, place, 
   if (signal.aborted || week.size === 0) return;
   each(PICTURES, (thumb) => {
     const link = thumb.closest('a') as HTMLAnchorElement;
-    const universe = Number(new URLSearchParams(link.search).get('universeId') ?? link.id);
+    // Our own cards say it in another way, because Roblox may have one with the same id further down.
+    const universe = Number(link.dataset['universe'] ?? new URLSearchParams(link.search).get('universeId') ?? link.id);
     const minutes = week.get(universe) ?? 0;
     if (minutes <= 0 || isPaid(link)) return;
     const text = t('thisWeek', duration(minutes));

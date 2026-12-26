@@ -3,7 +3,7 @@ import type { Badge } from '../../../../src/api/experiences.ts';
 import { moment } from '../../../../src/core/format.ts';
 import { arrange, winRate } from '../../../../src/features/experiences/badges.ts';
 import { $, $$, byName, choose, page, run, signIn, textOf } from '../../../support/feature.ts';
-import { status } from '../../../support/roblox.ts';
+import { type Call, status } from '../../../support/roblox.ts';
 import { FakeIntersections } from '../../../support/setup.ts';
 
 const WHERE = 'https://www.roblox.com/games/20/Game';
@@ -63,6 +63,16 @@ describe('arrange', () => {
     expect(ids(list)).toEqual([1, 2, 3]);
   });
 
+  it('sorts by the share that stands on each, and then by how many have it', () => {
+    const rare = [
+      [1, 0.2, 1],
+      [2, 0.1, 90],
+      [3, 0.1, 20],
+    ].map(([id, winRatePercentage, awardedCount]) => ({ id, statistics: { winRatePercentage, awardedCount } })) as Badge[];
+    expect(ids(arrange(rare, won, 'rarest', 'all'))).toEqual([3, 2, 1]);
+    expect(ids(arrange(rare, won, 'easiest', 'all'))).toEqual([1, 2, 3]);
+  });
+
   it('filters by what was won', () => {
     expect(ids(arrange(list, won, 'original', 'won'))).toEqual([3]);
     expect(ids(arrange(list, won, 'original', 'left'))).toEqual([1, 2]);
@@ -90,6 +100,76 @@ describe('winRate', () => {
     [1, 5, '100%'],
   ])('writes %f for %d people as %s', (share, count, expected) => {
     expect(winRate(share, count)).toBe(expected);
+  });
+});
+
+describe('when Roblox gives only so many dates at a time', () => {
+  /** Holds the minutes that it waits, until the test lets one pass. */
+  const minutes = () => {
+    const real = globalThis.setTimeout;
+    const waiting: (() => void)[] = [];
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((work: () => void, ms = 0) =>
+      ms > 60_000 ? waiting.push(work) : real(work, Math.min(ms, 5))) as typeof setTimeout);
+    return {
+      waiting,
+      pass: async () => {
+        await vi.waitFor(() => expect(waiting).toHaveLength(1));
+        waiting.pop()?.();
+      },
+    };
+  };
+  const many = Array.from({ length: 901 }, (_, index) => badge(index + 1, `B${index + 1}`, 5));
+  const pages = ({ url }: Call) => {
+    const start = Number(url.searchParams.get('cursor') ?? 0);
+    return { data: many.slice(start, start + 100), nextPageCursor: start + 100 < many.length ? String(start + 100) : null };
+  };
+
+  it('shows a very long list at once, and what you won when it is there', async () => {
+    signIn();
+    const { waiting } = minutes();
+    let give: (answer: unknown) => void = () => undefined;
+    const held = new Promise((resolve) => (give = resolve));
+    const { errors } = await open({ [LIST]: pages, [DATES]: () => held });
+    await vi.waitFor(() => expect(detail()).toBe('901 · Loading'));
+    expect($$('.rn-badges progress')).toHaveLength(0);
+    give(WON);
+    await vi.waitFor(() => expect(detail()).toBe('1 of 901 won'));
+    expect($$('.rn-badges progress')).toHaveLength(1);
+    expect(waiting).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it('asks again a minute later while Roblox is busy', async () => {
+    signIn();
+    const { pass } = minutes();
+    let busy = true;
+    await open({ [LIST]: { data: THREE }, [DATES]: () => (busy ? status(429) : WON) });
+    await vi.waitFor(() => expect(detail()).toBe('3 · Loading'));
+    busy = false;
+    await pass();
+    await vi.waitFor(() => expect(detail()).toBe('1 of 3 won'));
+  });
+
+  it('gives up at some point, and does not say any more that they are on their way', async () => {
+    signIn();
+    const { pass, waiting } = minutes();
+    await open({ [LIST]: { data: THREE }, [DATES]: status(429) });
+    for (let minute = 0; minute < 3; minute++) await pass();
+    await vi.waitFor(() => expect(detail()).toBe('3'));
+    expect(waiting).toEqual([]);
+  });
+
+  it('leaves the list alone when somebody has gone in the meantime', async () => {
+    signIn();
+    const { pass, waiting } = minutes();
+    const { stop, errors, roblox } = await open({ [LIST]: { data: THREE }, [DATES]: status(429) });
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    const asked = roblox.to(DATES).length;
+    stop();
+    await pass();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(roblox.to(DATES)).toHaveLength(asked);
+    expect(errors).toEqual([]);
   });
 });
 
