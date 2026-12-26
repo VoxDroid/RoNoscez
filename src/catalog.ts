@@ -52,6 +52,7 @@ const catalog = {
       remember: { type: 'toggle', default: true },
     },
   },
+  privateServers: { section: 'servers', pages: ['inventory'], on: true, options: {} },
   palette: { section: 'home', pages: 'all', on: true, options: {} },
   cardPeek: { section: 'home', pages: 'all', on: true, options: {} },
   cardActions: {

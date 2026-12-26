@@ -374,6 +374,38 @@ describe('servers', () => {
   });
 });
 
+describe('private servers', () => {
+  const mine = (id: number, extra = {}) => ({
+    id,
+    universeId: 2,
+    rootPlaceId: 3,
+    universeName: 'Tower',
+    serverName: 'Mine',
+    expirationTime: ISO,
+    status: 'Active',
+    hasPurchaseSchedule: true,
+    renewalPrice: { priceInRobux: 100, discounts: [] },
+    ...extra,
+  });
+  const LIST = 'apis /private-servers-api-v2/v2/users/7/private-servers';
+
+  it('are read to the end, and one that makes no sense is left out', async () => {
+    const { api, roblox } = setup({
+      [LIST]: (call: Call) =>
+        call.url.searchParams.has('pageToken')
+          ? { privateServers: [mine(3, { renewalPrice: null })], nextPageToken: null }
+          : { privateServers: [mine(1), mine(2, { expirationTime: 'soon' })], nextPageToken: 'on' },
+    });
+    const { data, complete } = await api.servers.own(7);
+    expect(complete).toBe(true);
+    expect(data.map((entry) => [entry.id, entry.expirationTime, entry.renewalPrice])).toEqual([
+      [1, TIME, { priceInRobux: 100 }],
+      [3, TIME, null],
+    ]);
+    expect(roblox.calls.map((call) => query(call))).toEqual([{ pageSize: '100' }, { pageSize: '100', pageToken: 'on' }]);
+  });
+});
+
 describe('thumbnails', () => {
   it('asks for many at once and uses only finished pictures from a safe address', async () => {
     const { api, roblox } = setup({

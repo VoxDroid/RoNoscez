@@ -78,7 +78,10 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
     },
   },
   servers: {
-    sheets: [[0, 0, 560, 600]],
+    sheets: [
+      [0, 0, 560, 492],
+      [0, 506, 560, 94],
+    ],
     roblox: [
       [16, 40, 316, 164],
       [348, 40, 150, 12],
@@ -91,8 +94,12 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
     parts: {
       quickJoin: [[492, 156, 52, 48], ['button']],
       serverBrowser: [
-        [16, 246, 528, 338],
-        ['rows', 6, 2],
+        [16, 246, 528, 232],
+        ['rows', 4, 2],
+      ],
+      privateServers: [
+        [16, 544, 528, 46],
+        ['facts', 4],
       ],
     },
   },

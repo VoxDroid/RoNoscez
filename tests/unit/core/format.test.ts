@@ -6,6 +6,7 @@ import {
   full,
   moment,
   money,
+  monthDay,
   monthOf,
   percent,
   short,
@@ -120,6 +121,15 @@ describe('time', () => {
     ['early the day after tomorrow', at(12, 1), at(10, 23), 'in 2 days'],
   ])('counts days by the calendar: %s', (_, time, now, text) => {
     expect(ago(time, now)).toBe(text);
+  });
+
+  it('leaves out the year of a date that is close, and not of one that is far off', () => {
+    const day = 24 * 60 * 60_000;
+    expect(monthDay(NOW, NOW)).toBe('Dec 24');
+    expect(monthDay(NOW + 40 * day, NOW)).toBe('Feb 2');
+    expect(monthDay(NOW - 301 * day, NOW)).toBe('Feb 26, 2026');
+    vi.spyOn(Date, 'now').mockReturnValue(NOW + 400 * day);
+    expect(monthDay(NOW)).toBe('Dec 24, 2026');
   });
 
   it('counts from now', () => {

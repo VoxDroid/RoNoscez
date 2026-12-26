@@ -68,6 +68,7 @@ import { personPeek } from './profiles/peek.ts';
 import { friendRequests } from './profiles/requests.ts';
 import { friendWatch } from './profiles/watch.ts';
 import { serverBrowser } from './servers/browser.ts';
+import { privateServers } from './servers/private.ts';
 import { quickJoin } from './servers/quick.ts';
 
 /** The code behind every entry in the catalogue. The type makes sure none is missing. */
@@ -144,4 +145,5 @@ export const features: Features = {
   priceWatch,
   balanceAfter,
   realMoney,
+  privateServers,
 };

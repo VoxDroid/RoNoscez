@@ -2215,6 +2215,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .profile-header-details-owner-name,
     .rn-friend-tile > a:last-child,
     .rn-friend-marks,
+    .rn-server-tile .rn-tile-name,
     .rn-other,
     .rn-other-name,
     .rn-label,
@@ -2991,6 +2992,95 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 .rn .rn-group-title + .rn-lead {
   padding: 4px 8px 8px;
+}
+
+/* Private servers */
+
+/* On Roblox's own card, in the place of who made it and what it costs, and just as high. */
+.item-card-container:has(> .rn-server-lines) > :is(.item-card-label, .item-card-price) {
+  display: none !important;
+}
+
+.rn.rn-server-lines,
+.rn .rn-server-tile {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rn.rn-server-lines {
+  display: grid;
+}
+
+.rn .rn-server-tile > a:first-child {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.rn .rn-server-game {
+  overflow: hidden;
+  color: var(--rn-soft);
+  font-size: 12px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rn a.rn-server-game:hover {
+  text-decoration: underline;
+}
+
+.rn .rn-server-state {
+  overflow: hidden;
+  height: 20px;
+  color: var(--rn-faint);
+  font-size: 12px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rn .rn-server-state.rn-warn {
+  color: var(--rn-fair);
+}
+
+.rn .rn-server-price {
+  font-size: 12px;
+}
+
+/* In money too, it goes below where there is no room next to it. */
+.rn .rn-server-price .rn-robux {
+  flex-wrap: wrap;
+}
+
+.rn.rn-own-servers {
+  clear: both;
+}
+
+.rn .rn-server-sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-height: 20px;
+}
+
+.rn .rn-server-sums > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.rn-own-servers > div:last-child:not(:empty) {
+  margin-bottom: 16px;
+}
+
+/* One search, not two: here the one above the list is the one. */
+html:not([data-rn-inventory])
+  #inventory-container:has(.rn-own-servers)
+  .rn-inventory-bar
+  > .rn-toolbar
+  > :is(.rn-search, .rn-select) {
+  display: none;
 }
 
 /* Panels that share a column keep the distance they have elsewhere. */

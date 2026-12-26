@@ -40,6 +40,12 @@ export function day(time: number): string {
   return new Date(time).toLocaleDateString(language(), { dateStyle: 'medium' });
 }
 
+/** "Jan 16", for a date that is close. One that is far off needs its year. */
+export function monthDay(time: number, now = Date.now()): string {
+  const year = Math.abs(time - now) > 300 * DAY ? 'numeric' : undefined;
+  return new Date(time).toLocaleDateString(language(), { day: 'numeric', month: 'short', year });
+}
+
 /** "December 2026". */
 export function monthOf(time: number): string {
   return new Date(time).toLocaleDateString(language(), { month: 'long', year: 'numeric' });

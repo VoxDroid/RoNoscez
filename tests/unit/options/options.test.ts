@@ -118,7 +118,7 @@ describe('the settings page', () => {
 
   it('follows the address and falls back to the first section', async () => {
     await open('#servers');
-    expect(titles()).toEqual(['Better server list', 'Quick join']);
+    expect(titles()).toEqual(['Better server list', 'Quick join', 'Private server details']);
     await go('#privacy');
     expect(heading()).toBe('Your data');
     await go('#<img>');
