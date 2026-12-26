@@ -11,6 +11,7 @@ import { empty, type Fact, facts, loadInto, panel, skeleton } from '../../ui/lay
 import { copyText, toast } from '../../ui/overlays.ts';
 import { robux } from '../../ui/robux.ts';
 import { offerMaker } from '../home/hidden.ts';
+import { offerFolder } from '../home/pins.ts';
 import { experienceMeta } from './meta.ts';
 
 const DAY = 86_400_000;
@@ -67,7 +68,13 @@ export const experienceFacts: Run<'experienceFacts'> = async (context) => {
 
   const listButton = async (cell: 'pins' | 'hidden') => {
     const labels = cell === 'pins' ? (['pin', 'unpin'] as const) : (['hide', 'unhide'] as const);
+    let on = false;
+    /** A button that would do nothing is worse than none. What is pinned can always be let go. */
+    const offer = () => {
+      slot.hidden = !isOn(cell === 'pins' ? 'pins' : 'hiddenExperiences') && !(cell === 'pins' && on);
+    };
     const draw = (active: boolean) => {
+      on = active;
       const next = button({
         label: t(labels[active ? 1 : 0]),
         icon: cell === 'hidden' ? 'eyeOff' : active ? 'pinned' : 'pin',
@@ -76,6 +83,7 @@ export const experienceFacts: Run<'experienceFacts'> = async (context) => {
       });
       next.setAttribute('aria-pressed', String(active));
       slot.replaceChildren(next);
+      offer();
     };
     const flip = async () => {
       const known = await api.experiences.get(universeId).catch(() => null);
@@ -88,15 +96,16 @@ export const experienceFacts: Run<'experienceFacts'> = async (context) => {
       slot.querySelector('button')?.focus();
       const maker = cell === 'hidden' && active ? known?.creator : null;
       const said = t(cell === 'pins' ? (active ? 'pinned' : 'unpinned') : active ? 'hidden' : 'unhidden', name);
-      toast(said, 'check', undefined, undefined, maker && offerMaker(api, vault, maker));
+      const more = cell === 'pins' && active ? await offerFolder(vault, universeId) : maker && offerMaker(api, vault, maker);
+      toast(said, 'check', undefined, undefined, more);
     };
     const slot = h('span', { class: 'rn-slot' });
     draw((await vault[cell].get()).some(same));
     vault[cell].onChange((saved) => draw(saved.some(same)), signal);
+    vault.settings.onChange(offer, signal);
     return slot;
   };
-  actions.append(await listButton('pins'));
-  if (isOn('hiddenExperiences')) actions.append(await listButton('hidden'));
+  actions.append(await listButton('pins'), await listButton('hidden'));
 
   place(root, 'after', description);
   await loadInto({

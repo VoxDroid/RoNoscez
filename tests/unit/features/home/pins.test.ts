@@ -463,3 +463,33 @@ describe('folders of pinned experiences', () => {
     expect(listeners()).toBe(0);
   });
 });
+
+describe('pins with names that do not do', () => {
+  it('gives one that was saved without a name the one from its details, and saves it', async () => {
+    homePage();
+    await save(pin(1, ''), pin(2));
+    const { vault } = await run('pins', HOME, routes());
+    await vi.waitFor(() => expect(names()).toEqual(['Experience 1', 'Pin 2']));
+    expect((await vault.pins.get()).map((entry) => entry.name)).toEqual(['Experience 1', 'Pin 2']);
+  });
+
+  it('leaves it as it is when it cannot be saved', async () => {
+    homePage();
+    await save(pin(1, ''));
+    const { vault, errors } = await run('pins', HOME, routes());
+    const update = vi.spyOn(vault.pins, 'update').mockRejectedValue(new Error('full'));
+    await vi.waitFor(() => expect(update).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(names()).toEqual(['']);
+    expect(errors).toEqual([]);
+  });
+
+  it('gives each folder its whole name as a hint, for one that is cut off', async () => {
+    homePage();
+    const long = 'A folder with a name that does not fit';
+    await saveElsewhere({ pins: [pin(1)], shelves: [{ name: long, ids: [1], closed: false }] });
+    await run('pins', HOME, routes());
+    await drawn();
+    expect($$('.rn-pins .rn-chip > span').map((span) => span.title)).toEqual(['All', long]);
+  });
+});

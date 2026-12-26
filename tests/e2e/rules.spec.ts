@@ -130,3 +130,55 @@ test('colours change what Roblox itself uses, and only while the feature is on',
   await store({ settings: {} });
   await expect.poll(read).toBe('');
 });
+
+test('says why a list is empty only when every card in it is hidden', async ({ visit, store }) => {
+  await store({ hidden: [{ universeId: 2, placeId: 20, name: 'x' }], rules: { words: ['kite'], makers: [] } });
+  const card = (placeId: number, name: string, more = '') =>
+    `<li class="game-card ${more}"><a href="/games/${placeId}/x"><div class="game-card-name" title="${name}">${name}</div></a></li>`;
+  const page = await visit(
+    '/charts',
+    shell(`
+      <ul class="hlist" id="address">${card(20, 'One')}</ul>
+      <ul class="hlist" id="word">${card(30, 'Kite')}${card(20, 'One')}</ul>
+      <ul class="hlist" id="some">${card(30, 'Kite')}${card(40, 'Stays')}</ul>
+      <ul class="hlist" id="paid">${card(20, 'One')}${card(30, 'Kite', 'sponsored')}</ul>`),
+  );
+  const said = (id: string) => page.locator(`#${id}`).evaluate((list) => getComputedStyle(list, '::after').content);
+  await expect.poll(() => said('word')).toBe('"Everything here is hidden"');
+  expect(await said('address')).toBe('"Everything here is hidden"');
+  expect(await said('some')).toBe('none');
+  expect(await said('paid')).toBe('none');
+});
+
+test('a search in Charts leaves no row of Roblox without ads, and no pinned row below the results', async ({ visit, store }) => {
+  await store({ settings: { hideAds: { on: true }, pins: { on: false } } });
+  const page = await visit(
+    '/charts',
+    shell(`
+      <div class="games-list-container" id="mixed"><a href="/games/9/x?isAd=true">x</a><a href="/games/8/x?isAd=false">y</a></div>
+      <ul class="search-game-grid"><li class="sponsored" id="paid">Ad</li></ul>
+      <div class="rn rn-pins" id="pinned">Pinned</div>`),
+  );
+  for (const id of ['mixed', 'pinned']) await expect(page.locator(`#${id}`)).toBeVisible();
+  await page.evaluate(() => document.documentElement.setAttribute('data-rn-finding', ''));
+  for (const id of ['mixed', 'paid', 'pinned']) await expect(page.locator(`#${id}`)).toBeHidden();
+});
+
+test('streamer mode shows a name in quick search only once the arrow keys went to it', async ({ visit, store }) => {
+  await store({ settings: { streamerMode: { on: true } } });
+  const friends = {
+    'friends /v1/users/7/friends/find': { PageItems: [{ id: 1 }, { id: 2 }], NextCursor: null },
+    'users /v1/users': { data: [1, 2].map((id) => ({ id, name: `zoe${id}`, displayName: `Zoe ${id}` })) },
+  };
+  const page = await visit('/home', shell('<div id="HomeContainer"></div>', { user: 7 }), friends);
+  await expect(page.locator('html[data-rn-streamer]')).toHaveCount(1);
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('zoe');
+  const people = page.locator('.rn-palette [role="option"][href*="/users/"]');
+  await expect(people).toHaveCount(2);
+  await expect(people.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(people.first()).toHaveCSS('filter', 'blur(9px)');
+  await page.keyboard.press('ArrowDown');
+  await expect(people.nth(1)).toHaveCSS('filter', 'none');
+  await expect(people.first()).toHaveCSS('filter', 'blur(9px)');
+});

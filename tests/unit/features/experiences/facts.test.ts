@@ -242,10 +242,11 @@ describe('experience facts', () => {
 
   it('offers no Hide while hiding is switched off', async () => {
     page(HTML);
-    await run('experienceFacts', WHERE, ROUTES);
+    await run('experienceFacts', WHERE, ROUTES, {}, ['pins']);
     await vi.waitFor(() => expect(value('Universe ID')).toBe('10'));
     expect(byName('Pin')).toBeDefined();
-    expect($$('button').map((button) => button.getAttribute('aria-label') ?? textOf(button))).not.toContain('Hide');
+    expect(byName('Hide').closest('[hidden]')).not.toBeNull();
+    expect(byName('Pin').closest('[hidden]')).toBeNull();
   });
 
   it('starts from what is saved and follows other tabs', async () => {
@@ -391,5 +392,50 @@ describe('what you spent in an experience', () => {
     await chrome.storage.local.set({ spent: spending(7) });
     await ready();
     expect(value('You spent here')).toBeUndefined();
+  });
+});
+
+describe('buttons that would do nothing', () => {
+  const offered = () =>
+    $$('.rn-experience-facts .rn-panel-actions button')
+      .filter((button) => !button.closest('[hidden]'))
+      .map((button) => textOf(button));
+  const start = async (also: ('pins' | 'hiddenExperiences')[]) => {
+    page(HTML);
+    const running = await run('experienceFacts', WHERE, ROUTES, {}, also);
+    await vi.waitFor(() => expect(value('Universe ID')).toBe('10'));
+    const turn = (id: 'pins' | 'hiddenExperiences', on: boolean) =>
+      running.vault.settings.update((saved) => ({ ...saved, [id]: { on } }));
+    return { ...running, turn };
+  };
+
+  it('come and go with the switches of the other features while the page is open', async () => {
+    const { turn } = await start([]);
+    expect(offered()).toEqual([]);
+    await turn('hiddenExperiences', true);
+    expect(offered()).toEqual(['Hide']);
+    await turn('pins', true);
+    expect(offered()).toEqual(['Pin', 'Hide']);
+    await turn('hiddenExperiences', false);
+    expect(offered()).toEqual(['Pin']);
+  });
+
+  it('keep Unpin for what is pinned while the pins are off', async () => {
+    const { vault } = await start(['hiddenExperiences']);
+    await vault.pins.set([{ universeId: 10, placeId: 20, name: 'Game' }]);
+    expect(offered()).toEqual(['Unpin', 'Hide']);
+    byName('Unpin').click();
+    await vi.waitFor(() => expect(offered()).toEqual(['Hide']));
+  });
+
+  it('offer to put what was just pinned into the folder that is open', async () => {
+    const { vault } = await start(['pins']);
+    await vault.shelves.set([{ name: 'Games', ids: [9], closed: false }]);
+    await vault.view.update((view) => ({ ...view, shelf: 'Games' }));
+    await vault.pins.set([{ universeId: 9, placeId: 90, name: 'Older' }]);
+    byName('Pin').click();
+    await vi.waitFor(() => expect(toasted()).toContain('Put in Games'));
+    byName('Put in Games').click();
+    await vi.waitFor(async () => expect((await vault.shelves.get())[0]?.ids).toEqual([9, 10]));
   });
 });
