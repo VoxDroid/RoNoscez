@@ -9,6 +9,7 @@ import { select } from '../../ui/controls.ts';
 import { empty, type Fact, facts, loadInto, panel } from '../../ui/layout.ts';
 import { robux } from '../../ui/robux.ts';
 import { ITEM_ANCHOR, type ItemPage } from './facts.ts';
+import { itemPanel } from './panels.ts';
 
 const DAY = 86_400_000;
 const RANGES = ['30', '90', '365', 'all'] as const;
@@ -59,7 +60,8 @@ export const itemHistory: Run<'itemHistory'> = async ({ api, page, signal, place
   if (!isLimited(item) || !collectibleItemId) return;
 
   const { root, body, actions } = panel(t('priceHistory'), 'item-history');
-  const remove = place(root, 'after', anchor);
+  // Right above the box of Roblox, in which its own chart comes first.
+  const remove = itemPanel(place, anchor, 'history', root);
   await whenVisible(root, signal);
   await loadInto({
     into: body,

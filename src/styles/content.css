@@ -337,17 +337,22 @@
 .rn-item-panels {
   display: flex;
   flex-direction: column;
+  gap: 24px;
   margin: 24px 0;
 }
 
+.rn-item-panels:empty {
+  display: none;
+}
+
+/* Their order comes from the column, so the room between them does too. */
 .rn-item-panels > .rn-panel {
-  margin: 0 0 24px;
+  margin: 0;
 }
 
 @media (width < 1000px) {
   .rn-item-panels,
-  .rn.rn-item-history,
-  .rn-item-panels ~ .rn.rn-recent-items {
+  #item-list-container-recommendations ~ .rn.rn-recent-items {
     margin-inline: 9px;
   }
 
@@ -359,10 +364,6 @@
 /* Some of these numbers are long, and all of one has to be there to be copied by eye. */
 .rn .rn-number {
   grid-column: span 2;
-}
-
-.rn-item-panels > .rn-panel:last-child {
-  margin-bottom: 0;
 }
 
 /* Who owns it: one line until somebody asks. */
@@ -2014,7 +2015,8 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn-instead ~ .game-badges-list,
 #game-instances:has(> .rn-servers.rn-instead) :is(#rbx-public-running-games, .rn-other-servers),
 #game-instances:has(> .rn-servers.rn-instead) > .section-content-off,
-#asset-resale-data-container:has(~ .rn-instead) {
+/* Only the chart of Roblox: your copies and the resellers stay. Behind a tab, as in narrow windows, it stays as well. */
+.rn-item-panels:has(> .rn-instead) ~ #asset-resale-data-container #price-chart:not(.active) {
   display: none !important;
 }
 
