@@ -10,6 +10,7 @@ import { button } from '../../ui/controls.ts';
 import { empty, type Fact, facts, loadInto, panel, skeleton } from '../../ui/layout.ts';
 import { copyText, toast } from '../../ui/overlays.ts';
 import { robux } from '../../ui/robux.ts';
+import { stack } from '../../ui/stack.ts';
 import { offerMaker } from '../home/hidden.ts';
 import { experienceMeta } from './meta.ts';
 
@@ -98,7 +99,7 @@ export const experienceFacts: Run<'experienceFacts'> = async (context) => {
   actions.append(await listButton('pins'));
   if (isOn('hiddenExperiences')) actions.append(await listButton('hidden'));
 
-  place(root, 'after', description);
+  stack(place, 'after', description, 'rn-about-panels', 2, root);
   await loadInto({
     into: body,
     signal,

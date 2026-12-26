@@ -124,7 +124,7 @@ describe('events of an experience', () => {
     await open(answers([], [OLDER, OLD]), DESCRIPTION);
     await vi.waitFor(() => expect($$('.rn-events')).toHaveLength(1));
     // Roblox has no part for events then, so it stands below the description.
-    expect($('.game-description-container').nextElementSibling).toBe($('.rn-events'));
+    expect($('.game-description-container').nextElementSibling?.firstElementChild).toBe($('.rn-events'));
     expect(next()?.hidden).toBe(true);
     byName('Past events').click();
     expect(textOf($('dialog h2'))).toBe('Past events');
@@ -175,7 +175,7 @@ describe('events of an experience', () => {
 
   it('stands below the description, and moves below the heading of Roblox when that one comes late', async () => {
     await open(answers([SOON], []), DESCRIPTION);
-    await vi.waitFor(() => expect($$('.game-description-container + .rn-events')).toHaveLength(1));
+    await vi.waitFor(() => expect($$('.game-description-container + .rn-about-panels > .rn-events')).toHaveLength(1));
     page(SECTION);
     await vi.waitFor(() => expect($$('.container-header + .rn-events')).toHaveLength(1));
     expect($$('.rn-events')).toHaveLength(1);
@@ -196,7 +196,20 @@ describe('events of an experience', () => {
     await pause();
     expect($$('.rn')).toHaveLength(0);
     page(DESCRIPTION);
-    await vi.waitFor(() => expect($$('.game-description-container + .rn-events')).toHaveLength(1));
+    await vi.waitFor(() => expect($$('.game-description-container + .rn-about-panels > .rn-events')).toHaveLength(1));
+  });
+
+  it.each([
+    ['the events', 'experienceEvents', 'experienceFacts'],
+    ['the numbers', 'experienceFacts', 'experienceEvents'],
+  ] as const)('stands before "At a glance", also when %s are asked for first', async (_, first, second) => {
+    page(meta + DESCRIPTION);
+    await run(first, WHERE, { [EVENTS]: answers([SOON], [OLD]) }, {}, [second]);
+    await vi.waitFor(() => expect($$('.rn-about-panels > *')).toHaveLength(2));
+    const order = $$('.rn-about-panels > *')
+      .sort((a, b) => Number(a.style.order) - Number(b.style.order))
+      .map((part) => part.classList[1]);
+    expect(order).toEqual(['rn-events', 'rn-panel']);
   });
 
   it.each([

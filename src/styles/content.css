@@ -3644,6 +3644,28 @@ html:not([data-rn-inventory])
   min-width: 0;
 }
 
+/* The events and the numbers share a column. Margins do not run together inside one, so the column has them. */
+.rn.rn-about-panels {
+  gap: 24px;
+  margin-block: 24px;
+}
+
+.rn.rn-about-panels > * {
+  margin-block: 0;
+}
+
+.rn.rn-about-panels:has(> .rn-events) {
+  margin-top: 0;
+}
+
+.rn.rn-about-panels:not(:has(> .rn-panel)) {
+  margin-bottom: 12px;
+}
+
+.rn.rn-about-panels:empty {
+  display: none;
+}
+
 .rn.rn-balance-after {
   display: flex;
   align-items: center;
