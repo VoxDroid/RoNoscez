@@ -191,6 +191,25 @@ describe('the inventory on the page', () => {
     expect($$('.rn-inventory .rn-empty')).toHaveLength(0);
   });
 
+  it('forgets what was looked for when it goes back to what Roblox shows', async () => {
+    await open();
+    chip('Accessories').click();
+    chip('Head').click();
+    type('hat');
+    await vi.waitFor(() => expect(count()).toBe('2 of 4'));
+    choose('Availability', 'off');
+    choose('Sort by', 'name');
+    byName('Back to one kind at a time').click();
+    expect(box().value).toBe('');
+    expect(byName<HTMLSelectElement>('Availability').value).toBe('any');
+    // The order hides nothing.
+    expect(byName<HTMLSelectElement>('Sort by').value).toBe('name');
+    press();
+    expect(count()).toBe('4 of 4');
+    expect(chipTexts().map(([, pressed]) => pressed)).toEqual(['false', 'false']);
+    expect(kinds().hidden).toBe(true);
+  });
+
   it('sorts by age, name and price', async () => {
     await open();
     choose('Sort by', 'oldest');
@@ -247,7 +266,7 @@ describe('the inventory on the page', () => {
     expect(document.activeElement).toBe(smile);
   });
 
-  it('leaves out the numbers about prices when Roblox does not tell them', async () => {
+  it('leaves out the numbers about prices when Roblox does not tell them, and says why', async () => {
     const { errors } = await open({ [MANY]: status(500) });
     expect(numbers()).toEqual([
       ['Items in all', '4'],
@@ -256,7 +275,9 @@ describe('the inventory on the page', () => {
     expect(names()).toHaveLength(4);
     expect(said()).toEqual(['', '', '', '']);
     choose('Availability', 'off');
-    expect(textOf($('.rn-inventory .rn-empty'))).toBe('Nothing matches your search.');
+    // What is on sale is not known, so it is not said that nothing is.
+    expect($$('.rn-inventory .rn-empty').map(textOf)).toEqual(['Something went wrong. Try again in a moment.Try again']);
+    expect(tiles()).toHaveLength(0);
     expect(errors).toEqual([]);
   });
 
@@ -382,6 +403,71 @@ describe('a big inventory', () => {
     expect(numbers()[0]).toEqual(['Items in all', '23+']);
     // What was not read could cost something too.
     await vi.waitFor(() => expect(numbers()[1]?.[1]).toMatch(/\d\+$/));
+  });
+});
+
+describe('prices that Roblox refuses', () => {
+  /** 150 things, whose prices take two requests. */
+  const many = Array.from({ length: 148 }, (_, index) => thing(index + 1000, `Hat ${index}`, 1));
+  const onSale = (call: Asked) => ({
+    data: askedFor(call).map((id) => item({ id, itemType: 'Asset', price: 5, lowestResalePrice: 0, itemRestrictions: [] })),
+  });
+  /** Answers the first request, and no later one until the test says so. */
+  const refusing = () => {
+    const answers = { left: 1 };
+    const route = (call: Asked) => (answers.left-- > 0 ? onSale(call) : status(500));
+    return { answers, routes: { [list(8)]: { data: many }, [MANY]: route } };
+  };
+  const problem = () => textOf(document.querySelector('.rn-inventory [role=alert]'));
+
+  it('keeps those that it told, and asks for the rest only', async () => {
+    const { answers, routes } = refusing();
+    const { roblox } = await open(routes);
+    expect(problem()).toBe('Something went wrong. Try again in a moment.Try again');
+    expect(askedFor(roblox.to(MANY)[0] as Asked)).toHaveLength(100);
+    expect(said().filter((price) => price === 'Robux 5').length).toBeGreaterThan(40);
+    expect(numbers().slice(1, 3)).toEqual([
+      ['Costs today', 'Robux 500+'],
+      ['Still for sale', '100+'],
+    ]);
+    choose('Availability', 'sale');
+    expect(count()).toBe('100 of 150');
+    choose('Availability', 'off');
+    expect($$('.rn-inventory .rn-empty')).toHaveLength(1);
+    expect(tiles()).toHaveLength(0);
+
+    answers.left = 1;
+    const before = roblox.to(MANY).length;
+    byName('Try again').focus();
+    byName('Try again').click();
+    // The keyboard stays where the button was, and not at the start of the page.
+    expect(document.activeElement).toBe([...chips(0)].at(-1));
+    expect($$('.rn-inventory .rn-skeleton')).toHaveLength(1);
+    await vi.waitFor(() => expect(textOf($('.rn-inventory .rn-empty'))).toBe('Nothing matches your search.'));
+    expect(problem()).toBe('');
+    expect(askedFor(roblox.to(MANY)[before] as Asked)).toHaveLength(50);
+    expect(numbers()[2]).toEqual(['Still for sale', '150']);
+  });
+
+  it('leaves the focus alone when a press does not take it', async () => {
+    const { answers, routes } = refusing();
+    await open(routes);
+    answers.left = 1;
+    box().focus();
+    byName('Try again').click();
+    expect(document.activeElement).toBe(box());
+    await vi.waitFor(() => expect(problem()).toBe(''));
+  });
+
+  it('are not asked about again once the page is left', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const running = await start({ [MANY]: () => new Promise((resolve) => (answer = resolve)) });
+    press();
+    await vi.waitFor(() => expect(running.roblox.to(MANY)).toHaveLength(1));
+    running.stop();
+    answer(status(500));
+    await pause(10);
+    expect(running.errors).toEqual([]);
   });
 });
 
