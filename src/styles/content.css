@@ -3824,9 +3824,11 @@ html:not([data-rn-inventory])
   font-size: 13px;
 }
 
-/* Its icon stands where the text above it starts. */
-.rn.rn-watch-price .rn-button {
-  margin-inline-start: -8px;
+/* Its icon stands where the text above it starts. In a narrower window Roblox leaves no room at the side for this. */
+@media (width >= 992px) {
+  .rn.rn-watch-price .rn-button {
+    margin-inline-start: -8px;
+  }
 }
 
 /* A number never leaves its coin. */

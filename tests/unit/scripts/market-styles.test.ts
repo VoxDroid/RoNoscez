@@ -45,9 +45,15 @@ describe('the looks of the parts about money and things', () => {
     expect(written).toContain('.rn .rn-spending:has(.rn-begin) .rn-note:empty { margin: 0; }');
   });
 
-  it('starts the button for watching a price where the lines above it start', () => {
-    document.body.innerHTML = '<div class="rn rn-watch-price"><button class="rn-button"></button></div>';
-    expect(looks('button').marginInlineStart).toBe('-8px');
+  it('starts the button for watching a price where the lines above it start, where there is room at the side', () => {
+    const { happyDOM } = window as unknown as { happyDOM: { setViewport: (size: { width: number }) => void } };
+    const at = (width: number) => {
+      happyDOM.setViewport({ width });
+      document.body.innerHTML = '<div class="rn rn-watch-price"><button class="rn-button"></button></div>';
+      return looks('button').marginInlineStart;
+    };
+    expect([at(992), at(991), at(390)]).toEqual(['-8px', '', '']);
+    happyDOM.setViewport({ width: 1024 });
   });
 
   it('gives the buttons on a watched item a ground of their own', () => {
