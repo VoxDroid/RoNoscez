@@ -67,19 +67,28 @@ export const headStart: Run<'headStart'> = async ({ options, signal, place, firs
     Array.from({ length: COUNT[shape] }, () => h('span')),
   );
   const remove = place(shapes, 'append', content);
+  // Asking for this in the style sheet, with :has(), took the browser two seconds of every page.
+  content.setAttribute('data-rn-shaped', '');
+  const over = () => content.removeAttribute('data-rn-shaped');
   // What is in there so far can be high and empty. The shapes belong right below the title, or at the top.
   const title = content.querySelector('h1');
   const from = title?.offsetHeight ? title.getBoundingClientRect().bottom : content.getBoundingClientRect().top;
   shapes.style.marginTop = `${Math.min(0, from - shapes.getBoundingClientRect().top)}px`;
+  // The title of the page itself takes the place of its shape.
+  void first('#content h1').then(() => shapes.classList.add('rn-shapes-titled'));
   let done = false;
   const end = () => {
     if (done) return;
     done = true;
     clearTimeout(timer);
+    over();
     leave(shapes, remove);
   };
   const timer = setTimeout(end, PATIENCE);
-  signal.addEventListener('abort', () => clearTimeout(timer));
+  signal.addEventListener('abort', () => {
+    clearTimeout(timer);
+    over();
+  });
   await first(ready);
   end();
 };

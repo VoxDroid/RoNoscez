@@ -2917,7 +2917,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 /* The title is there already. */
-#content:has(h1) > .rn-shapes > span:first-child {
+.rn-shapes-titled > span:first-child {
   display: none;
 }
 
@@ -2954,7 +2954,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 /* While it is there, the dots of Roblox say the same thing twice. */
-#content:has(> .rn-shapes) :is(.spinner, .loading-animated) {
+[data-rn-shaped] :is(.spinner, .loading-animated) {
   visibility: hidden;
 }
 
@@ -3486,12 +3486,6 @@ html:not([data-rn-inventory])
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* The way to new friends stays in front of the favorites. */
-:is(.friends-carousel-list-container, .friends-carousel-list-container-not-full)
-  > :is(:has(.add-friends-icon-container), .add-friends-icon-container) {
-  order: -2000;
 }
 
 .rn .rn-other {

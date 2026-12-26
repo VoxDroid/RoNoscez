@@ -39,6 +39,8 @@ follow [Semantic Versioning](https://semver.org).
 - Small windows stay clear of the scroll bar and inside of the screen.
 - <kbd>Tab</kbd> gets out of the empty search box of Roblox.
 - Streamer mode covers the list behind the bell.
+- Pages are faster again. Three style rules of 0.2.0 made the browser look through the whole page after every change: the
+  page of an experience takes about 3 seconds less work now, and Home about 1.5.
 - In Firefox, saving something from a page no longer says that it could not be saved, and _Last online_, _Recently viewed
   items_ and _New updates_ work there.
 - RoNoscez says so when it is installed twice, which happens when a new version is loaded from another folder.

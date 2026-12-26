@@ -150,6 +150,26 @@ describe('the shape of a page before it has content', () => {
     await vi.waitFor(() => expect(shapes()).not.toBeNull());
   });
 
+  it('takes the place of the dots of Roblox, and gives way to the title', async () => {
+    content('<div class="spinner"></div>');
+    const waiting = () => $('#content').hasAttribute('data-rn-shaped');
+    await run('headStart', '/home');
+    await vi.waitFor(() => expect(waiting()).toBe(true));
+    expect(shapes()?.classList.contains('rn-shapes-titled')).toBe(false);
+    $('#content').insertAdjacentHTML('afterbegin', '<h1>Home</h1>');
+    await vi.waitFor(() => expect(shapes()?.classList.contains('rn-shapes-titled')).toBe(true));
+    $('#content').insertAdjacentHTML('beforeend', '<div class="game-card"></div>');
+    await vi.waitFor(() => expect(waiting()).toBe(false));
+  });
+
+  it('leaves no mark behind when it is turned off before that', async () => {
+    content('<div class="spinner"></div>');
+    const { stop } = await run('headStart', '/home');
+    await vi.waitFor(() => expect($$('[data-rn-shaped]')).toHaveLength(1));
+    stop();
+    expect($$('[data-rn-shaped]')).toHaveLength(0);
+  });
+
   it('goes once there is something to look at', async () => {
     content('<h1>Home</h1>');
     await run('headStart', '/home');

@@ -183,6 +183,10 @@ export const favoriteFriends: Run<'favoriteFriends'> = async ({ api, vault, page
       tile.style.order = orderOf(id);
       ours.set(id, { tile, remove: place(tile, 'append', list) });
     }
+    // The way to new friends stays in front of the favorites.
+    const add = list.querySelector('.add-friends-icon-container');
+    const way = add && ([...list.children] as HTMLElement[]).find((child) => child.contains(add));
+    if (way) way.style.order = favorites.length > 0 ? '-2000' : '';
     const others: HTMLElement[] = [];
     for (const [tile, id] of here) {
       const favorite = favorites.includes(id);
@@ -226,6 +230,7 @@ export const favoriteFriends: Run<'favoriteFriends'> = async ({ api, vault, page
     });
   });
   signal.addEventListener('abort', () => {
+    for (const first of document.querySelectorAll<HTMLElement>(`:is(${ROW}) > [style*="-2000"]`)) first.style.order = '';
     for (const tile of tiles.keys()) {
       tile.style.order = '';
       tile.classList.remove('rn-row-off');

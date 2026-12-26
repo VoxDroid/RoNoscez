@@ -18,6 +18,8 @@ const SETTLE = 8000;
 interface Visit {
   busy: number;
   script: number;
+  /** Working out which style everything has. A single costly rule shows here, and nowhere else. */
+  style: number;
   blocked: number;
   heap: number;
   requests: number;
@@ -70,6 +72,7 @@ async function visit(folder: string | null, path: string): Promise<Visit> {
     return {
       busy: metric('TaskDuration') * 1000,
       script: metric('ScriptDuration') * 1000,
+      style: metric('RecalcStyleDuration') * 1000,
       blocked: await page.evaluate(() => (window as unknown as { blocked: number }).blocked),
       heap: metric('JSHeapUsedSize') / 1e6,
       requests,
@@ -93,7 +96,7 @@ for (const [name, path] of Object.entries(PAGES)) {
   console.table(
     Object.fromEntries(
       [...results].map(([contender, visits]) => {
-        const of = (key: 'busy' | 'script' | 'blocked' | 'heap' | 'requests') =>
+        const of = (key: 'busy' | 'script' | 'style' | 'blocked' | 'heap' | 'requests') =>
           Math.round(median(visits.map((entry) => entry[key])));
         const extra = new Set(visits.flatMap((entry) => entry.elsewhere).filter((host) => !usual.has(host)));
         return [
@@ -101,6 +104,7 @@ for (const [name, path] of Object.entries(PAGES)) {
           {
             'main thread ms': of('busy'),
             'script ms': of('script'),
+            'style ms': of('style'),
             'blocked ms': of('blocked'),
             'heap MB': of('heap'),
             requests: of('requests'),

@@ -92,6 +92,26 @@ function signalsLikeABrowser(): void {
   });
 }
 
+describe('the way to new friends', () => {
+  const ADD = '<div id="add"><a class="friends-carousel-tile"><i class="add-friends-icon-container"></i></a></div>';
+
+  it('stays in front of the favorites, for as long as there are any', async () => {
+    signIn(7);
+    await keep({ favorites: [6] });
+    page(home(9, 8, 6, 5));
+    $('.friends-carousel-list-container').insertAdjacentHTML('afterbegin', ADD);
+    const order = () => $('#add').style.order;
+    await run('favoriteFriends', HOME, routes());
+    await vi.waitFor(() => expect(order()).toBe('-2000'));
+    await keep({ favorites: [] });
+    await vi.waitFor(() => expect(order()).toBe(''));
+    await keep({ favorites: [8] });
+    await vi.waitFor(() => expect(order()).toBe('-2000'));
+    await turnOff();
+    expect(order()).toBe('');
+  });
+});
+
 describe('favorite friends on Home', () => {
   it('come first, also those that Roblox leaves out, and as many others make room', async () => {
     const { errors, roblox } = await openHome([6, 4]);
