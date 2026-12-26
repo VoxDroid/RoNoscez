@@ -199,10 +199,13 @@ test('an experience: numbers that go on, the next event, and the badges of a fri
   await expect(page.getByRole('dialog')).toContainText('Old party');
   await page.keyboard.press('Escape');
 
-  // Coming back to the tab asks at once. A number that Roblox rounded stays rounded.
-  const before = Number(await page.locator('.game-stat p').nth(1).textContent());
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect.poll(async () => Number(await page.locator('.game-stat p').nth(1).textContent())).toBeGreaterThan(before);
+  // Coming back to the tab asks again, but not within ten seconds. A number that Roblox rounded stays rounded.
+  const players = page.locator('.game-stat p').nth(1);
+  const back = async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    return Number(await players.textContent());
+  };
+  await expect.poll(back, { timeout: 25_000, intervals: [1000] }).toBeGreaterThan(500);
   await expect(page.locator('#game-visits-count')).toHaveText('5.0K+');
   await expect(page.locator('.rn-live')).toHaveText(/^\+\d+$/);
 

@@ -308,6 +308,22 @@ describe('favorite friends on Home', () => {
     expect(errors).toEqual([]);
   });
 
+  it('arranges the first row only, and leaves another one as Roblox has it', async () => {
+    signIn(7);
+    await keep({ favorites: [6] });
+    const row = (...tiles: string[]) => `<div class="friends-carousel-list-container">${tiles.join('')}</div>`;
+    page(row(friendTile(9, 'Ann'), friendTile(8, 'Bea')) + row(friendTile(6, 'Cal'), friendTile(5, 'Dan')));
+    const { errors } = await run('favoriteFriends', HOME, routes());
+    await settle();
+    await vi.waitFor(() => expect(ours()).toEqual(['Cal']));
+    const other = $$('.friends-carousel-list-container')[1] as HTMLElement;
+    expect($$('.friends-carousel-tile', other).map((tile) => [tile.style.order, tile.classList.contains('rn-row-off')])).toEqual([
+      ['', false],
+      ['', false],
+    ]);
+    expect(errors).toEqual([]);
+  });
+
   it('never leaves a mark on a card that Roblox gives to somebody else', async () => {
     await keep({ labels: [label('School', [8])] });
     await openHome([6], {}, [6, 8]);

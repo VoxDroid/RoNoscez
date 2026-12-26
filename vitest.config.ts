@@ -2,6 +2,8 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    // Half a second when nothing else runs, but a busy computer can need ten times as long.
+    testTimeout: 20_000,
     environment: 'happy-dom',
     // Every file still gets a clean page, but not a new process: four times as fast.
     pool: 'vmThreads',

@@ -461,8 +461,8 @@ describe('comparing with a friend', () => {
     answer(late);
     await pause();
     expect(detail()).toBe('1 of 3 won · Bob: 1');
-    // Nothing is said about the earlier one.
-    expect(toasted()).toBe('Loading');
+    // Nothing is said about the earlier one, and "Loading" is gone with the answer.
+    expect(toasted()).toBe('');
   });
 
   it('stays stopped when a friend who was chosen before answers only afterwards', async () => {

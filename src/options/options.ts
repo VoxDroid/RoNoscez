@@ -468,7 +468,8 @@ export async function start(root: HTMLElement): Promise<void> {
         data && h('div', { class: 'elsewhere' }, data),
         found.length > 0 ? features(found) : !data && empty(t('noSettings', query), 'search'),
       );
-      said.textContent = found.length > 0 ? plural('settingsFound', found.length) : t('noSettings', query);
+      said.textContent =
+        found.length > 0 ? plural('settingsFound', found.length) : data ? t('section_privacy') : t('noSettings', query);
     } else if (view === 'privacy') {
       const section = await data(vault, settings, draw);
       // Something else may have been chosen while the storage was read.

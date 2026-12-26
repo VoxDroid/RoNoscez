@@ -56,7 +56,7 @@ export const cardActions: Run<'cardActions'> = ({ api, vault, options, isOn, sig
     const { placeId, name } = card;
     const universeId = await api.experiences.ofPlace(placeId, signal).catch(() => null);
     if (signal.aborted) return;
-    if (!universeId) return toast(t('error_server'), 'warning');
+    if (!universeId) return void toast(t('error_server'), 'warning');
     const same = (other: { universeId: number }) => other.universeId === universeId;
     await vault[cell].update((saved) => promote(saved, { universeId, placeId, name }, same, 500));
     toast(

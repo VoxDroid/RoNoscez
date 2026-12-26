@@ -137,17 +137,18 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
       const compare = async (person: Person) => {
         const mine = ++choice;
         const ids = badges.map(({ id }) => id);
-        toast(t('loading'), 'users');
+        const arrived = toast(t('loading'), 'users');
         const found = await api.experiences.badgeDates(person.id, ids, signal).catch((error) => {
           // Keeping them private is an answer. Being too busy to say is none.
           if (error instanceof ApiError && error.kind === 'forbidden') return new Map<number, number>();
           return null;
         });
+        arrived();
         // Somebody else may have been chosen since.
         if (signal.aborted || mine !== choice) return;
         // Roblox gives the same answer for somebody who has none and for one who keeps them private.
-        if (!found) return toast(t('error_server'), 'warning');
-        if (found.size === 0) return toast(t('friendNoBadges', person.displayName), 'badge', undefined, 'person');
+        if (!found) return void toast(t('error_server'), 'warning');
+        if (found.size === 0) return void toast(t('friendNoBadges', person.displayName), 'badge', undefined, 'person');
         other = { person, dates: found };
         drawActions();
         draw();

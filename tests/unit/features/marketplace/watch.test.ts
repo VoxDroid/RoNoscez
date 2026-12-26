@@ -421,6 +421,18 @@ describe('watched prices on Home and in the Marketplace', () => {
     expect(document.activeElement).toBe($$('.rn-watched .rn-tile')[24]);
   });
 
+  it('stays as long as somebody made it when one is taken off', async () => {
+    const many = Array.from({ length: 30 }, (_, index) => index + 1);
+    await save(...many.map((id) => watched(id, 5)));
+    await open(MARKET, Object.fromEntries(many.map((id) => [`Asset:${id}`, 5])));
+    byName('Show more').click();
+    const cross = $$('.rn-watched-item > button')[27] as HTMLElement;
+    cross.focus();
+    cross.click();
+    await vi.waitFor(() => expect(names()).toHaveLength(29));
+    expect(document.activeElement).toBe($$('.rn-watched-item > button')[27]);
+  });
+
   describe('for the keyboard, after a press on a cross', () => {
     const three = async () => {
       await save(watched(1, 5), watched(2, 5), watched(3, 5));

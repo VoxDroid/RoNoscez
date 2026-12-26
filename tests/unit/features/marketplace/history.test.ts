@@ -247,6 +247,15 @@ describe('price history', () => {
     ]);
   });
 
+  it('counts what was given out for nothing on those days as no sales either', async () => {
+    const history = {
+      priceDataPoints: [point(2, 300), point(3, 0), point(4, 100)],
+      volumeDataPoints: [point(2, 5), point(3, 1000), point(4, 7)],
+    };
+    await show({}, history);
+    expect(facts().find(([label]) => label === 'Sales')?.[1]).toMatch(/^12\b/);
+  });
+
   it('goes away, and leaves the part of Roblox, when nothing was ever sold for more than nothing', async () => {
     page(PAGE);
     const history = { priceDataPoints: [point(2, 0), point(3, 0)], volumeDataPoints: [point(2, 9), point(3, 9)] };

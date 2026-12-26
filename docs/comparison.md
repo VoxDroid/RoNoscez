@@ -1,6 +1,6 @@
 # Compared with other extensions
 
-Checked on 24 December 2026, speed on 25 December. Facts about other extensions come from their store
+Checked on 24 December 2026, speed on 25 December, RoNoscez itself on 26 December. Facts about other extensions come from their store
 pages, and for the ones with public code from their code. If something here is
 wrong or out of date, please open an issue.
 
@@ -32,10 +32,11 @@ RoNoscez with more than it uses.
 
 **RoNoscez does not have every feature of the others.** Merging what RoValra,
 RoSeal, BTRoblox, ReBTRoblox, RoUtility, Roblox+ and Rotector have gives roughly
-285 features. By our own count RoNoscez has 55 of them in full and 18 in part. Of
-the other 212, about 75 are left out on purpose, and about 137 could be built the
-way RoNoscez works but are not. The count is a judgement, made by reading
-code and settings, so take it as give or take a tenth.
+285 features. By our own count RoNoscez 0.1.0 had 55 of them in full and 18 in part.
+Of the other 212, about 75 are left out on purpose, and about 137 could be built the
+way RoNoscez works but were not. Version 0.2.0 adds about a dozen of those, and has not
+been counted anew. The count is a judgement, made by reading code and settings, so
+take it as give or take a tenth.
 
 ### Left out on purpose
 
@@ -59,16 +60,12 @@ permission that RoNoscez does without:
 
 ### Not there yet
 
-The most useful of what is missing:
+The most useful of what is missing is in the avatar editor: moving, turning and
+sizing accessories freely, more layers of clothing than the editor allows, and
+exact skin colors.
 
-- **Avatar:** moving, turning and sizing accessories freely, more layers of
-  clothing than the editor allows, exact skin colors.
-- **Profiles:** what somebody wears by category.
-- **Home:** a row with every experience you know that was updated, not only the
-  pinned ones.
-
-If those matter to you, RoValra and ReBTRoblox are free, have public code and do
-many of them.
+If that matters to you, RoValra and ReBTRoblox are free, have public code and do
+much of it.
 
 ### Why there is no server region
 
@@ -94,7 +91,7 @@ What is loaded into every Roblox page, before compression and after:
 
 |                 | Files |     Size | Compressed |
 | --------------- | ----: | -------: | ---------: |
-| RoNoscez 0.1.0  |     3 |   234 kB |      77 kB |
+| RoNoscez 0.2.0  |     3 |   271 kB |      90 kB |
 | BTRoblox 3.7.1  |    31 |   494 kB |     127 kB |
 | RoUtility 1.1.3 |    69 | 2,253 kB |     560 kB |
 
@@ -127,6 +124,9 @@ How to read this:
   make a page faster than no extension.
 - With RoNoscez, a page was busy for at most 0.1 seconds longer than without any
   extension, and used up to 9 MB more memory.
+- Version 0.2.0 was measured in another way on 26 December: signed in, with an account that has a long
+  history, on a busy computer. Of the time that a page was working, RoNoscez took 1 to 2 percent on Home,
+  Friends, Charts, an inventory and the page of an experience, and 5.5 percent on Transactions.
 - RoNoscez is not the lightest everywhere: on the page of an experience, the page
   does over a third less work with RoUtility. We have not found out why.
 - The extensions do different things, so this is not a contest of equal work.

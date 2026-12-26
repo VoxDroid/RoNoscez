@@ -65,13 +65,15 @@ export const itemHistory: Run<'itemHistory'> = async ({ api, page, signal, place
     into: body,
     signal,
     load: () => api.items.history(collectibleItemId, signal),
-    show: ({ prices: all, sales }) => {
+    show: ({ prices: all, sales: given }) => {
       // A sale for nothing is how free ones were given out, and no price.
       const prices = all.filter(({ value }) => value > 0);
       if (prices.length === 0 && all.length > 0) {
         remove();
         return null;
       }
+      const paid = new Set(prices.map(({ date }) => date));
+      const sales = given.filter(({ date }) => paid.has(date));
       const area = h('div');
       const now = Date.now();
       const draw = (range: Range) => {

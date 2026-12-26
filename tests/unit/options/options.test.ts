@@ -432,6 +432,8 @@ describe('what is no feature but is looked for all the same', () => {
     await search(words);
     expect(elsewhere().map((link) => [textOf(link), link.getAttribute('href')])).toEqual([['Your data', '#privacy']]);
     expect(empty()).toEqual([]);
+    // Those who do not see it hear the same, and not that there is nothing.
+    expect(textOf($('[role=status].rn-hidden'))).toBe(titles().length > 0 ? '1 setting found' : 'Your data');
   });
 
   it('offers it above the settings that fit too', async () => {

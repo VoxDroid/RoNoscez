@@ -198,6 +198,13 @@
   margin-top: 12px;
 }
 
+/* Between a phone and a screen, Roblox gives everything here its margin one by one. */
+@media (768px <= width < 992px) {
+  .game-calls-to-action > .rn-shelf {
+    margin-inline: 12px;
+  }
+}
+
 .rn-pills .rn-slot:empty {
   display: none;
 }
@@ -304,9 +311,13 @@
   margin: 0 0 24px;
 }
 
-@media (max-width: 767px) {
+@media (width < 1000px) {
   .rn-item-panels {
-    margin-inline: 8px;
+    margin-inline: 9px;
+  }
+
+  .rn.rn-badge-facts {
+    margin-inline: 12px;
   }
 }
 
@@ -1406,6 +1417,10 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 /* Roblox's pages have no margin of their own in narrow windows, and give their titles one. */
 @media (width < 1000px) {
+  #HomeContainer > .rn-pins {
+    margin-inline: 15px;
+  }
+
   .rn-above,
   .rn.rn-friend-changes,
   .rn.rn-request-filter {
@@ -2164,6 +2179,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 /* Facts that came late stand in a wrapper, on the same line as the others. */
 .rn.rn-shelf .rn-slot:not(:empty) {
   display: inline-flex;
+  max-width: 100%;
 }
 
 /* The search gets as narrow as its place, not as wide as its field likes to be. */
@@ -2650,8 +2666,16 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 .rn .rn-sums > div {
   display: flex;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 0 20px;
   font-weight: 600;
+}
+
+/* Words and an amount on one line. Robux are taller than text. */
+.rn .rn-sums > div > span {
+  display: inline-flex;
+  align-items: center;
+  white-space: pre;
 }
 
 .rn .rn-month > header {
@@ -3017,9 +3041,16 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   color: var(--rn-faint);
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 /* Only where there is room for it and somebody is looking for a price. Elsewhere it is in the hint. */
+/* Next to Roblox's price, which floats and is taller: in the middle of it. */
+.rn-worth.rn {
+  float: inline-start;
+  line-height: 23px;
+}
+
 .rn-worth.rn,
 .rn :is(.rn-facts dd, .rn-month > header) .rn-worth,
 .rn-last-sale .rn-worth {

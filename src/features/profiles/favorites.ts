@@ -166,7 +166,9 @@ export const favoriteFriends: Run<'favoriteFriends'> = async ({ api, vault, page
     // Roblox may have drawn the whole row anew.
     const list = document.querySelector(ROW);
     if (!list) return;
-    const shown = new Set([...tiles].filter(([tile]) => tile.isConnected).map(([, id]) => id));
+    // Only of this row, should there be another one.
+    const here = [...tiles].filter(([tile]) => list.contains(tile));
+    const shown = new Set(here.map(([, id]) => id));
     // There can be more favorites than room. Those that were chosen last are the ones that are shown.
     const room = [...shown].filter((id) => !favorites.includes(id)).length;
     const missing = favorites.filter((id) => people.has(id) && !shown.has(id)).slice(0, room);
@@ -182,12 +184,12 @@ export const favoriteFriends: Run<'favoriteFriends'> = async ({ api, vault, page
       ours.set(id, { tile, remove: place(tile, 'append', list) });
     }
     const others: HTMLElement[] = [];
-    for (const [tile, id] of tiles) {
+    for (const [tile, id] of here) {
       const favorite = favorites.includes(id);
       tile.style.order = favorite ? orderOf(id) : '';
       // It may have made room for another one before.
       if (favorite) tile.classList.remove('rn-row-off');
-      else if (tile.isConnected) others.push(tile);
+      else others.push(tile);
     }
     // Ours take the room of as many others, from the end.
     for (const [index, tile] of others.entries()) tile.classList.toggle('rn-row-off', index >= others.length - ours.size);

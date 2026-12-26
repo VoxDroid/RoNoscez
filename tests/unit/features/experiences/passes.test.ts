@@ -242,3 +242,11 @@ it('says that there are more passes than it has read', async () => {
   await open({ [PASSES]: () => ({ gamePasses: [pass(++page, 'P', 5)], nextPageToken: `next-${page}` }) });
   await vi.waitFor(() => expect(textOf($('.rn-passes .rn-panel-detail'))).toMatch(/^\d+\+$/));
 });
+
+it('says that you own at least so many, when those that you own cost nothing any more and there are more passes', async () => {
+  signIn();
+  let page = 0;
+  const own = () => pass(++page, 'P', null, { isForSale: false, isOwned: true });
+  await open({ [PASSES]: () => ({ gamePasses: [own()], nextPageToken: `next-${page}` }) });
+  await vi.waitFor(() => expect(facts()[1]?.[1]).toMatch(/^\d+\+$/));
+});

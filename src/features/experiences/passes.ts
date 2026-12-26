@@ -83,7 +83,12 @@ export const experiencePasses: Run<'experiencePasses'> = async (context) => {
       return facts(
         { label: t('allPassesCost'), value: least(sum.all) },
         // One that is no longer sold has no price, and "0 Robux" would look like none.
-        currentUser() ? { label: t('passesOwned'), value: sum.owned === 0 && mine > 0 ? full(mine) : least(sum.owned) } : null,
+        currentUser()
+          ? {
+              label: t('passesOwned'),
+              value: sum.owned === 0 && mine > 0 ? `${full(mine)}${complete ? '' : '+'}` : least(sum.owned),
+            }
+          : null,
         currentUser() ? { label: t('passesLeft'), value: least(sum.left) } : null,
       );
     },

@@ -68,6 +68,9 @@ describe('what an amount of Robux is in money', () => {
     ['9.99 €', 25_000, '249.75 €'],
     ['¥1,500', 250, '¥375'],
     ['¥1,500', 1_000_000, '¥1,500,000'],
+    // The sign belongs before the currency, and not between it and the number.
+    ['₱700', -88, '-₱61.60'],
+    ['9.99 €', -1000, '-9.99 €'],
   ])('at %s, %d Robux are %s', (rate, amount, text) => {
     setRate(rate);
     expect(worth(amount, money)).toBe(text);

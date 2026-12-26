@@ -14,6 +14,8 @@ import { stack } from '../../ui/stack.ts';
 import { HOME_ANCHOR, homePanel } from '../home/panels.ts';
 import type { ItemPage } from './facts.ts';
 
+const STEP = 24;
+
 export type Change = 'cheaper' | 'dearer' | 'gone' | 'back' | null;
 
 /** What happened to a price since somebody began to follow it. */
@@ -115,9 +117,11 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
     const at = [...body.querySelectorAll<HTMLElement>('.rn-watched-item > button')].indexOf(
       document.activeElement as HTMLElement,
     );
+    // As many as somebody has opened already stay open.
+    const open = Math.max(STEP, body.querySelectorAll('.rn-watched-item').length);
     fill(
       body,
-      moreList(rows, ({ entry, now, change }) => tile(entry, now, change), 24, 'rn-tiles'),
+      moreList(rows, ({ entry, now, change }) => tile(entry, now, change), open, 'rn-tiles'),
     );
     if (at >= 0 && rows.length === 0) focusAfter(root);
     else if (at >= 0)

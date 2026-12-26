@@ -353,6 +353,15 @@ describe('toast with a way back', () => {
 });
 
 describe('toast', () => {
+  it('can be taken away before its time, and takes no other one with it', () => {
+    const first = toast('first');
+    const second = toast('second');
+    first();
+    expect($$('.rn-toast').map(textOf)).toEqual(['second']);
+    second();
+    expect($$('.rn-toast')).toEqual([]);
+  });
+
   it('says one thing at a time and leaves after 3.2 seconds', () => {
     vi.useFakeTimers();
     toast('first');

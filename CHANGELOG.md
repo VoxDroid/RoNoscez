@@ -43,6 +43,20 @@ follow [Semantic Versioning](https://semver.org).
 - _Tidy this page_ never offers to hide sponsored parts on pages in another language.
 - The menu of the settings page moves to its own line when it does not fit, whatever the width of the window.
 - Two copies of RoNoscez in one page cannot make it freeze by putting back their own marks for ever.
+- Filters in Charts look up all experiences, in rounds, when Roblox lets only a part of them through at once. Before,
+  _Updated today_ found about half of them. What Roblox did not answer about is counted next to the result.
+- The quick search closes when Roblox goes to another page below it.
+- Searching your communities also finds those in a closed folder.
+- _All friends_ still opens when Roblox does not say who is online, and _Friends playing now_ follows what you hide at once.
+- The other places of an experience begin with the one where everybody starts, and the one that you are on.
+- The price history no longer counts the days on which an item was given away for nothing.
+- "Yesterday" is about the calendar, and eleven and a half years are not twelve yet.
+- Streamer mode also covers what stands in some windows and messages, and shows a name to the keyboard as it does to the pointer.
+- Panels keep a margin in narrow windows on Home and on the page of a badge or an item.
+- On the settings page: another section starts at its top, the search finds backups and deleting, the menu no longer covers a
+  title in the window under the toolbar button, and the welcome window does not come back after a language was chosen.
+- _Do not keep these_ on the welcome page covers everything that RoNoscez notes by itself. Whoever chose it before is not
+  asked again: new notes stay off for them.
 
 [0.2.0]: https://github.com/VoxDroid/RoNoscez/compare/v0.1.0...0.2.0
 

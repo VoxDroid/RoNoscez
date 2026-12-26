@@ -47,5 +47,7 @@ export function setRate(text: string): void {
 /** What an amount of Robux is in money, or null when nobody said what Robux cost. */
 export function worth(robux: number, format: (value: number, digits: number) => string): string | null {
   if (!rate || robux === 0) return null;
-  return `${rate.before}${format((robux / 1000) * rate.amount, rate.digits)}${rate.after}`;
+  // The sign goes before the currency as well: "-₱61.60".
+  const sign = robux < 0 ? '-' : '';
+  return `${sign}${rate.before}${format((Math.abs(robux) / 1000) * rate.amount, rate.digits)}${rate.after}`;
 }
