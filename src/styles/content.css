@@ -3348,10 +3348,6 @@ html:not([data-rn-inventory])
   gap: 8px;
 }
 
-.rn-message-search .rn-search {
-  flex: 0 1 220px;
-}
-
 [data-rn-unseen] {
   visibility: hidden !important;
 }
