@@ -13,6 +13,8 @@ import { picture } from '../../ui/picture.ts';
 
 /** Your own communities, next to the one that is open. A press there shows all of it anyway. */
 const LIST = '.groups-list-sidebar';
+/** Who made it, in the heading of an experience or an item. Play and Buy are right below. */
+const CREATOR = '.game-creator, .item-details-creator-container';
 
 /**
  * A small window about a community: who has it, what it made and whether you are
@@ -28,7 +30,8 @@ export const communityPeek: Run<'communityPeek'> = ({ api, signal }) => {
         const page = matchPage(location.href);
         // Its own page says all of it, and has many links to itself.
         const here = page.kind === 'community' && page.id === found?.id;
-        return here || found?.link.closest(LIST) ? null : found;
+        if (here || !found || found.link.closest(LIST)) return null;
+        return { ...found, aside: found.link.closest(CREATOR) ?? undefined };
       },
       reach: true,
       draw: async ({ id, link }, show) => {

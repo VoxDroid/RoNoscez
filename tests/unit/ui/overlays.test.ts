@@ -332,6 +332,35 @@ describe('putNear', () => {
     style.mockRestore();
   });
 
+  describe('keeping off what is under the anchor', () => {
+    const near = (anchor: DOMRect, height: number, rtl = false) => {
+      const style = vi.spyOn(globalThis, 'getComputedStyle').mockReturnValue({ direction: rtl ? 'rtl' : 'ltr' } as CSSStyleDeclaration);
+      const floating = h('div');
+      const link = h('a');
+      vi.spyOn(link, 'getBoundingClientRect').mockReturnValue(anchor);
+      vi.spyOn(floating, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, height));
+      putNear(floating, link, 8, false, true);
+      style.mockRestore();
+      return [floating.style.top, floating.style.left];
+    };
+
+    it('goes above when there is room for all that may still come', () => {
+      expect(near(new DOMRect(500, 400, 80, 20), 100)).toEqual(['292px', '500px']);
+    });
+
+    it('goes beside it where lines begin, at once, when there is not', () => {
+      expect(near(new DOMRect(500, 200, 80, 20), 100)).toEqual(['200px', '292px']);
+      expect(near(new DOMRect(500, 200, 80, 20), 300)).toEqual(['200px', '292px']);
+      expect(near(new DOMRect(500, 200, 80, 20), 100, true)).toEqual(['200px', '588px']);
+    });
+
+    it('goes above as far as it fits where there is no room beside it, and under it only as the last choice', () => {
+      expect(near(new DOMRect(100, 200, 80, 20), 100)).toEqual(['92px', '100px']);
+      expect(near(new DOMRect(100, 200, 80, 20), 300)).toEqual(['228px', '100px']);
+      expect(near(new DOMRect(900, 200, 80, 20), 300, true)).toEqual(['228px', '780px']);
+    });
+  });
+
   it('never leaves the window at the sides', () => {
     expect(place(new DOMRect(1000, 100, 20, 30), size)).toEqual(['134px', '816px']);
     expect(place(new DOMRect(-50, 100, 20, 30), size)).toEqual(['134px', '8px']);

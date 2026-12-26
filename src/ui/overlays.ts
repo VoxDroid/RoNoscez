@@ -139,17 +139,32 @@ export function openMenu(anchor: HTMLElement, items: readonly MenuItem[], signal
   entries[0]?.focus({ preventScroll: true });
 }
 
-/** Places a floating element under its anchor, or above when there is no room or when that is asked for. */
-export function putNear(floating: HTMLElement, anchor: Element, gap = 4, above = false): void {
+/** About as tall as a window about a link gets when all answers are there. */
+const TALL = 360;
+
+/**
+ * Places a floating element under its anchor, or above when there is no room or when that is asked for. With `aside`,
+ * it keeps off what is under the anchor: it goes above, or beside it on the side where lines begin, and under it only
+ * when there is room for neither.
+ */
+export function putNear(floating: HTMLElement, anchor: Element, gap = 4, above = false, aside = false): void {
   const edge = 8;
   const at = anchor.getBoundingClientRect();
   const { width, height } = floating.getBoundingClientRect();
   const under = at.bottom + gap;
   const over = at.top - gap - height;
-  const top = over > edge && (above || under + height > innerHeight - edge) ? over : under;
-  const start = getComputedStyle(floating).direction === 'rtl' ? at.right - width : at.left;
+  let top = over > edge && (above || under + height > innerHeight - edge) ? over : under;
+  const rtl = getComputedStyle(floating).direction === 'rtl';
+  let start = rtl ? at.right - width : at.left;
   // Without the scroll bar, which would lie on top of it.
   const { clientWidth } = document.documentElement;
+  if (aside) {
+    const beside = rtl ? at.right + gap : at.left - gap - width;
+    // With little room above, it goes beside at once, so that it does not jump there while the answers come.
+    const roomy = at.top - gap - Math.max(height, TALL) > edge;
+    if (!roomy && beside >= edge && beside + width <= clientWidth - edge) [top, start] = [at.top, beside];
+    else top = over > edge ? over : under;
+  }
   const left = Math.max(edge, Math.min(start, clientWidth - width - edge));
   // Where there is room on neither side, all of it is still in the window.
   const inside = Math.max(edge, Math.min(top, innerHeight - height - edge));
