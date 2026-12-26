@@ -632,12 +632,12 @@ test('your communities are sorted on the screen and by the Tab key, and a dialog
         .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
         .map((entry) => entry.textContent),
     );
-  expect(await seen()).toEqual(['C2members · Owner', 'C3members · Staff', 'C1members · Fan']);
+  expect(await seen()).toEqual(['C2members • Owner', 'C3members • Staff', 'C1members • Fan']);
   await page.getByLabel('Sort').focus();
   await page.keyboard.press('Tab');
   expect(await focused(page)).toBe('Folders');
   await page.keyboard.press('Tab');
-  expect(await focused(page)).toBe('C2members · Owner');
+  expect(await focused(page)).toBe('C2members • Owner');
   // As a tip of Roblox does.
   await page.evaluate(() =>
     document.addEventListener('keydown', (event) => event.key === 'Escape' && event.preventDefault(), true),
