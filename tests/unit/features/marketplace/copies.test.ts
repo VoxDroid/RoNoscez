@@ -174,8 +174,12 @@ describe('the owners of a limited item', () => {
       await vi.waitFor(() => expect(links()).toHaveLength(3));
       expect(document.activeElement).toBe(byName('Sort'));
       press('Read more');
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
       await vi.waitFor(() => expect(links()).toHaveLength(4));
       await vi.waitFor(() => expect(document.activeElement).toBe(links()[3]));
+      // The answer can be late: somebody who has scrolled on is not pulled back.
+      expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+      focus.mockRestore();
     });
 
     it('stays on Read more when nobody new shows it, and goes to the sort box at the end', async () => {

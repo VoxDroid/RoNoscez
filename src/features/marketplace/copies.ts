@@ -94,9 +94,9 @@ export const itemOwners: Run<'itemOwners'> = async ({ api, page, signal, place, 
     } finally {
       if (turn === mine) {
         more.disabled = false;
-        // A button that is switched off loses the keyboard.
+        // A button that is switched off loses the keyboard. The answer can be late, so the page does not move to it.
         if (held && [more, document.body].includes(document.activeElement as HTMLButtonElement))
-          (goOn ?? (more.hidden ? (head.querySelector('select') as HTMLElement) : more)).focus();
+          (goOn ?? (more.hidden ? (head.querySelector('select') as HTMLElement) : more)).focus({ preventScroll: true });
       }
     }
   };
