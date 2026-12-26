@@ -432,10 +432,6 @@
   padding: 0;
 }
 
-.rn.rn-trades-bar .rn-button {
-  height: 36px;
-}
-
 .rn .rn-trade-search .rn-note {
   margin-bottom: 0;
 }
@@ -529,6 +525,8 @@
 
 .rn .rn-tile-name {
   unicode-bidi: plaintext;
+  /* On the side of its picture, whichever way its letters run. */
+  text-align: inherit;
   overflow: hidden;
   color: var(--rn-text);
   font-weight: 600;
@@ -1386,7 +1384,14 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn .rn-chart-dates {
   display: flex;
   justify-content: space-between;
+  /* The line above runs from left to right in every language. */
+  direction: ltr;
   padding-top: 4px;
+}
+
+/* Each date is still written the way of its own letters. */
+.rn .rn-chart-dates > * {
+  unicode-bidi: plaintext;
 }
 
 /* In a narrow window the first and the last date are enough. */
@@ -2337,7 +2342,6 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn-finder .rn-search {
   flex: 1 1 220px;
   max-width: 320px;
-  height: 32px;
   border-radius: 16px;
 }
 
@@ -2860,9 +2864,6 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 .rn .rn-month > header {
-  position: sticky;
-  top: 40px;
-  z-index: 1;
   gap: 8px;
   margin-top: 16px;
   padding: 8px;
@@ -2872,9 +2873,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 .rn .rn-month > header > h3 {
   margin: 0;
   font-size: 14px;
+  white-space: nowrap;
 }
 
+/* Where the money next to a sum does not fit, it goes below it, and both still end where all sums end. */
 .rn .rn-month > header > :last-child {
+  justify-content: end;
+  text-align: end;
   margin-inline-start: auto;
   color: var(--rn-text);
   font-weight: 600;
@@ -3189,9 +3194,8 @@ html:not([data-rn-inventory])
   gap: 8px;
 }
 
-.rn .rn-message-search .rn-search {
+.rn-message-search .rn-search {
   flex: 0 1 220px;
-  height: 32px;
 }
 
 [data-rn-unseen] {
@@ -3524,6 +3528,30 @@ html:not([data-rn-inventory])
 .rn :is(.rn-facts dd, .rn-month > header, .rn-time > header) .rn-worth,
 .rn-last-sale .rn-worth {
   display: inline;
+}
+
+/* Next to Roblox's price it goes the way of Roblox's page, also when our language runs the other way. */
+[data-rn-dir] .rn-worth.rn {
+  direction: inherit;
+}
+
+/* Roblox writes some prices twice and shows one of them. */
+[style*="display: none"] + .rn-worth.rn {
+  display: none;
+}
+
+/* The price line of a card is cut where it ends, and an amount that is cut off would look like another one. */
+.item-card-price:has(> .rn-worth:not(:empty)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  height: auto;
+}
+
+/* The cards of a store float. One that is higher for its second line would leave a hole in the next row. */
+.hlist.store-cards:has(.rn-worth:not(:empty)) {
+  display: flex;
+  flex-wrap: wrap;
 }
 
 .rn.rn-watch-price {
