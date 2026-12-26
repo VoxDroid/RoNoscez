@@ -170,6 +170,19 @@ describe('settings link', () => {
     });
   });
 
+  it('has the entry of Tidy pages first also after that was switched off and on', async () => {
+    await chrome.storage.local.set({ streamed: true });
+    page(MENU);
+    const { vault } = await run('settingsLink', '/home', {}, {}, ['tidyPages']);
+    const ours = () => $$('#settings-popover-menu button').map(textOf);
+    const all = ['Tidy this page', 'RoNoscez settings', 'Streamer mode'];
+    await vi.waitFor(() => expect(ours()).toEqual(all));
+    await vault.settings.update((saved) => ({ ...saved, tidyPages: { on: false } }));
+    await vi.waitFor(() => expect(ours()).toEqual(all.slice(1)));
+    await vault.settings.update((saved) => ({ ...saved, tidyPages: { on: true } }));
+    await vi.waitFor(() => expect(ours()).toEqual(all));
+  });
+
   it('takes its entry away when it stops', async () => {
     page(MENU);
     const { stop } = await run('settingsLink', '/home');

@@ -8,19 +8,22 @@ import { icon } from '../../ui/icons.ts';
 
 /**
  * Adds an entry to the menu behind Roblox's gear. Roblox has two of these menus: a list of its own and a newer one.
- * `made` can dress up each entry before it is there.
+ * `made` can dress up each entry before it is there. `first` puts it before the other ones of RoNoscez.
  */
 export function gearEntry(
   { each, place }: Pick<Context<FeatureId>, 'each' | 'place'>,
   label: string,
   onClick: () => void,
   made?: (entry: HTMLButtonElement) => void,
+  first = false,
 ): void {
   let done: () => void = () => undefined;
   const add = (entry: Element, menu: Element) => {
     // Roblox may build the menu again each time it opens. Let go of the old one.
     done();
     done = place(entry, 'end', menu);
+    // Whichever starts last would stand last, also after it was switched off and on.
+    if (first) menu.querySelector(':scope > :is(.rn-menu-item, .rn-nav-entry)')?.before(entry);
   };
   const link = (props: Record<string, string>) => {
     const entry = h('button', { type: 'button', onClick, ...props }, label);
