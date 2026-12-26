@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>RoNoscez: what the Roblox website leaves out</title>
+    <meta name="description" content="A free, private browser extension for the Roblox website: better server list, badge dates, price history and more. 77 features. Not made by Roblox.">
+    <link rel="canonical" href="https://voxdroid.github.io/RoNoscez/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="RoNoscez">
+    <meta property="og:description" content="What the Roblox website leaves out. A free, private browser extension.">
+    <meta property="og:url" content="https://voxdroid.github.io/RoNoscez/">
+    <meta property="og:image" content="https://voxdroid.github.io/RoNoscez/images/social-preview.png">
+    <meta property="og:image:width" content="1280">
+    <meta property="og:image:height" content="640">
+    <meta property="og:image:alt" content="RoNoscez: what the Roblox website leaves out, such as the ping of a server and the day you won a badge">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="#dcd7e8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#14121a" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="mark.svg" type="image/svg+xml">
+    <link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="site.css">
+    <script src="site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <svg class="shapes" aria-hidden="true">
+      <symbol id="eye-2" viewBox="0 0 128 128"><path class="lid" d="M0 64A64 64 0 0 1 64 0H128V64A64 64 0 0 1 64 128H0Z"/><circle class="iris" cx="64" cy="64" r="48"/><path class="pupil" d="M38 90V62a26 26 0 0 1 52 0V90H74V62a10 10 0 0 0-20 0V90Z"/></symbol>
+      <symbol id="eye-0" viewBox="0 0 128 128"><path class="lid" d="M0 64A64 64 0 0 1 64 0H128V64A64 64 0 0 1 64 128H0Z"/><rect class="shut" x="16" y="59" width="96" height="10" rx="5"/></symbol>
+    </svg>
+
+    <header class="top">
+      <a class="brand" href="#main"><svg width="34" height="34" aria-hidden="true"><use href="#eye-2"/></svg>RoNoscez</a>
+      <nav aria-label="On this page">
+        <a href="#pictures">Pictures</a>
+        <a href="#features">Features</a>
+        <a href="#promises">Promises</a>
+        <a href="https://github.com/VoxDroid/RoNoscez">Source</a>
+      </nav>
+      <a class="button small" href="#install">Install</a>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="words">
+          <h1>What the Roblox website leaves out</h1>
+          <p class="lead">RoNoscez is a free browser extension. The ping of a server, the day you won a badge, whether a price is a good one: it stands right where you would look for it, in Roblox's own style.</p>
+          <p class="ways">
+            <a class="button" href="https://chromewebstore.google.com/detail/ronoscez/eloepbmkfogjmdanobjcnennllllegmi">Add to Chrome</a>
+            <a class="button quiet" href="#install">Other browsers</a>
+          </p>
+          <p class="small-print">For the Roblox website on a computer, not for the app. 77 features, 31 languages, no tracking. Not made by Roblox.</p>
+        </div>
+        <div class="demo" id="demo">
+          <div class="page"></div>
+          <button class="switch shut-eye" type="button" aria-pressed="false" aria-label="Show what RoNoscez adds to the page" hidden>
+            <svg viewBox="0 0 128 128" aria-hidden="true"><path class="lid" d="M0 64A64 64 0 0 1 64 0H128V64A64 64 0 0 1 64 128H0Z"/><g class="ball"><circle class="iris" cx="64" cy="64" r="48"/><path class="pupil" d="M57 90V47a7 7 0 0 1 14 0V90Z"/></g></svg>
+          </button>
+          <p class="caption" hidden><strong>Experiences</strong> <span>More on the page of every experience.</span></p>
+        </div>
+      </section>
+
+      <section class="pictures" id="pictures">
+        <h2>As if it had always been there</h2>
+        <p class="lead">Nothing else to open: it is part of the page. These are pictures of Roblox itself, with RoNoscez on it.</p>
+        <div class="show">
+          <fieldset>
+            <legend class="hidden">Choose a picture</legend>
+            <label><input type="radio" name="picture" value="servers" checked><strong>Pick your server</strong><span>By ping and free places, with one press to join.</span></label>
+            <label><input type="radio" name="picture" value="experience"><strong>See what is rare</strong><span>Every badge with how many people have it, and the day you won yours.</span></label>
+            <label><input type="radio" name="picture" value="history"><strong>Know a good price</strong><span>What a limited item sold for, day by day, before you buy it.</span></label>
+            <label><input type="radio" name="picture" value="search"><strong>Find anything</strong><span>Press Ctrl+K on any page, or Cmd+K on a Mac, to find experiences, items, people and friends.</span></label>
+          </fieldset>
+          <div class="frames">
+            <picture>
+              <source media="(max-width: 559.98px)" srcset="images/servers-small.webp" width="960" height="1200">
+              <img data-picture="servers" src="images/servers.webp" width="1920" height="1200" loading="lazy" alt="A list of servers with their players, the ping of each in green, and a button to join.">
+            </picture>
+            <picture>
+              <source media="(max-width: 559.98px)" srcset="images/experience-small.webp" width="960" height="1200">
+              <img data-picture="experience" src="images/experience.webp" width="1920" height="1200" loading="lazy" alt="Numbers of an experience at a glance, and its badges with how many people won them.">
+            </picture>
+            <picture>
+              <source media="(max-width: 559.98px)" srcset="images/history-small.webp" width="960" height="1200">
+              <img data-picture="history" src="images/history.webp" width="1920" height="1200" loading="lazy" alt="The price of a limited item over 90 days as a line, and how today's price compares.">
+            </picture>
+            <picture>
+              <source media="(max-width: 559.98px)" srcset="images/search-small.webp" width="960" height="1200">
+              <img data-picture="search" src="images/search.webp" width="1920" height="1200" loading="lazy" alt="A search box over a page, with experiences, people and items that fit the word tower.">
+            </picture>
+          </div>
+        </div>
+      </section>
+
+      <section class="explorer" id="features">
+        <div class="place">
+          <h2>77 features, and where they are</h2>
+          <p class="lead">Each one has its own switch. Some need you to be signed in to Roblox. <span class="hint">Press a part of the page<span class="mouse">, or point at a line of the list</span>.</span></p>
+          <div class="page"></div>
+        </div>
+        <div class="cards">
+          <div class="tabs" role="tablist" aria-label="Parts of Roblox" hidden><button type="button" role="tab" id="tab-experiences" data-section="experiences" aria-controls="experiences">Experiences</button><button type="button" role="tab" id="tab-servers" data-section="servers" aria-controls="servers">Servers</button><button type="button" role="tab" id="tab-home" data-section="home" aria-controls="home">Finding things</button><button type="button" role="tab" id="tab-profiles" data-section="profiles" aria-controls="profiles">People</button><button type="button" role="tab" id="tab-marketplace" data-section="marketplace" aria-controls="marketplace">Marketplace</button><button type="button" role="tab" id="tab-communities" data-section="communities" aria-controls="communities">Communities</button><button type="button" role="tab" id="tab-appearance" data-section="appearance" aria-controls="appearance">Look</button></div>
+          <section class="group" id="experiences" role="tabpanel" aria-labelledby="tab-experiences"><h3>Experiences</h3><p class="about">More on the page of every experience.</p><ul><li class="feature" data-feature="experienceFacts"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>At a glance</strong><p>Rating, exact dates, your time this week and IDs, with buttons to pin or hide.</p></div></li><li class="feature" data-feature="experienceBadges"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Badges</strong><p>See which badges you won and when. Sort them by how rare they are.</p></div></li><li class="feature" data-feature="experiencePasses"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Passes</strong><p>What all passes cost together and what you still miss.</p></div></li><li class="feature" data-feature="friendsPlayed"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Friends who played</strong><p>How many of your friends have played an experience, and who.</p></div></li><li class="feature" data-feature="developerProducts"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Products sold inside</strong><p>What an experience sells while you play, with prices, on its store tab.</p></div></li><li class="feature" data-feature="experiencePlaces"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Places</strong><p>Every place inside an experience, each with a join button.</p></div></li><li class="feature" data-feature="liveNumbers"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Live numbers</strong><p>Players, favorites and visits go on counting while you look, with how many players came or left.</p></div></li><li class="feature" data-feature="experienceEvents"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Events</strong><p>How long it is until the next event, and which ones there were.</p></div></li><li class="feature" data-feature="badgeFacts"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Badge details</strong><p>On the page of a badge: how rare it is, how often it is won, and when you won it.</p></div></li><li class="feature" data-feature="badgePeek"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Peek at badges</strong><p>Rest the pointer on a badge to see which experience it is from and how rare it is, and play right from there.</p></div></li></ul></section>
+          <section class="group" id="servers" role="tabpanel" aria-labelledby="tab-servers"><h3>Servers</h3><p class="about">Pick the server you want instead of the one you get.</p><ul><li class="feature" data-feature="serverBrowser"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Better server list</strong><p>Takes the place of Roblox’s list of public servers: closest first, with ping and room for friends, and back to a server you were in.</p></div></li><li class="feature" data-feature="quickJoin"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Quick join</strong><p>A button next to Play that finds a good server for you.</p></div></li><li class="feature" data-feature="privateServers"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Private server details</strong><p>In your inventory, every private server says which experience it is for and whether it renews, ends or has expired, with a search and what the paid ones cost a month.</p></div></li></ul></section>
+          <section class="group" id="home" role="tabpanel" aria-labelledby="tab-home"><h3>Finding things</h3><p class="about">Get to the right place in fewer steps, on every page.</p><ul><li class="feature" data-feature="palette"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Quick search</strong><p>Press Ctrl+K on any page to search Roblox or jump somewhere.</p></div></li><li class="feature" data-feature="cardPeek"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Peek</strong><p>Rest the pointer on an experience to see its numbers without opening it.</p></div></li><li class="feature" data-feature="cardActions"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Card buttons</strong><p>Small buttons on every experience card.</p></div></li><li class="feature" data-feature="homeRows"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Arrange Home</strong><p>Put the rows of your Home page in your own order and hide the ones you never use.</p></div></li><li class="feature" data-feature="pins"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Pinned experiences</strong><p>Your pinned experiences at the top of Home and Charts.</p></div></li><li class="feature" data-feature="freshUpdates"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>New updates</strong><p>Which of the experiences you play or pinned were updated in the last week, and since you were last on their page.</p></div></li><li class="feature" data-feature="chartFinder"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Find in Charts and lists</strong><p>Search all charts at once, or a long list like Continue, and narrow it down by genre, players, rating, maturity and time.</p></div></li><li class="feature" data-feature="friendsPlaying"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Friends are playing</strong><p>What your friends are playing right now, in a row on Home.</p></div></li><li class="feature" data-feature="weekPlayed"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Played this week</strong><p>On the cards of the experiences you play most: how long you played them in the last seven days, as Roblox counts it.</p></div></li><li class="feature" data-feature="hiddenExperiences"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Hidden experiences</strong><p>Leaves out the experiences you chose to hide, everywhere on the site, and all with a word in their name that you do not want to see.</p></div></li></ul></section>
+          <section class="group" id="profiles" role="tabpanel" aria-labelledby="tab-profiles"><h3>People</h3><p class="about">Useful details on profiles and in your friends list.</p><ul><li class="feature" data-feature="profileFacts"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Profile details</strong><p>Join date, ID and the value of someone’s collectibles.</p></div></li><li class="feature" data-feature="outfitValue"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Outfit price</strong><p>What the outfit on a profile would cost today, item by item.</p></div></li><li class="feature" data-feature="lastOnline"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Last online</strong><p>When your friends were last online, on their profile, in your friends list and on Home. Roblox no longer says, so RoNoscez looks every two minutes while you have Roblox open.</p></div></li><li class="feature" data-feature="liveFriends"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Live friends</strong><p>Who is online or playing changes by itself on Home and in your friends list, without loading the page again.</p></div></li><li class="feature" data-feature="mutualFriends"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Mutual friends</strong><p>The friends you share with somebody, and since when you are friends, on their profile.</p></div></li><li class="feature" data-feature="sharedCommunities"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Communities in common</strong><p>The communities that you and somebody else are both in, on their profile.</p></div></li><li class="feature" data-feature="favoriteFriends"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Favorite friends</strong><p>Your favorites come first on Home, and labels in your own words say who is who.</p></div></li><li class="feature" data-feature="personPeek"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Peek at people</strong><p>Rest the pointer on a name to see when that person joined, how many friends they have and how many you share.</p></div></li><li class="feature" data-feature="connections"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Followers</strong><p>Says when somebody follows you, and shows exact numbers of friends and followers on profiles.</p></div></li><li class="feature" data-feature="savedOutfits"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Saved outfits</strong><p>Looks through the outfits that somebody saved, with what is in them and what it costs.</p></div></li><li class="feature" data-feature="friendList"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>All friends</strong><p>Your whole friends list in one window: search, filter by who is online or playing, and sort by last online, by how long you have been friends or by age of the account.</p></div></li><li class="feature" data-feature="friendRequests"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Friend requests</strong><p>Shows on every friend request how old the account is, how many friends you share and when it was sent, and filters and sorts all of them.</p></div></li><li class="feature" data-feature="messageSearch"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Message search</strong><p>Finds messages in your inbox by words or sender, or only those that people wrote.</p></div></li><li class="feature" data-feature="peopleFound"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>People in search</strong><p>When the account of each result was made, and how many friends you share, in a search for people.</p></div></li><li class="feature" data-feature="notes"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Private notes</strong><p>Write a note on a person, an experience or a community. It stays in this browser.</p></div></li><li class="feature" data-feature="friendWatch"><svg aria-hidden="true"><use href="#eye-0"/></svg><div><strong>Friend changes</strong> <small>off at first</small><p>Notices who joined or left your friends list, or changed their name, since your last visit.</p></div></li></ul></section>
+          <section class="group" id="marketplace" role="tabpanel" aria-labelledby="tab-marketplace"><h3>Marketplace</h3><p class="about">Know what an item is worth before you buy it.</p><ul><li class="feature" data-feature="itemFacts"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Item details</strong><p>Exact dates, how many were sold and are left, where it is sold, the average and the last price, and favorites.</p></div></li><li class="feature" data-feature="itemPeek"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Peek at items</strong><p>Rest the pointer on an item to see its age, favorites, stock and average price without opening it.</p></div></li><li class="feature" data-feature="itemHistory"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Price history</strong><p>A clear chart for limited items, and whether today’s price is a good one.</p></div></li><li class="feature" data-feature="friendsOwn"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Friends who own it</strong><p>A button on items that finds out which of your friends own them.</p></div></li><li class="feature" data-feature="itemOwners"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Owners</strong><p>Who owns the copies of a limited item, and since when.</p></div></li><li class="feature" data-feature="priceWatch"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Price watch</strong><p>A button on items to follow their price. Home and the Marketplace show when it changed.</p></div></li><li class="feature" data-feature="recentItems"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Recently viewed items</strong><p>The last items you looked at, on item pages and in the Marketplace.</p></div></li><li class="feature" data-feature="inventorySearch"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Inventory search</strong><p>Everything in an inventory at once: search, sort and filter it, with how many things there are of each kind and what they cost today.</p></div></li><li class="feature" data-feature="avatarSearch"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Avatar search</strong><p>A search box in the avatar editor.</p></div></li><li class="feature" data-feature="itemBundles"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Bundles of an item</strong><p>Shows which bundles contain an item, which is often the only way to get it.</p></div></li><li class="feature" data-feature="tradeSearch"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Trade search</strong><p>Finds a trade by the name of the other person.</p></div></li><li class="feature" data-feature="tradeList"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>All trades</strong><p>All of your trades with what was in them and who got more. Search by person or item.</p></div></li><li class="feature" data-feature="wearMore"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Up to 10 accessories</strong><p>Keep putting accessories on in Roblox’s own avatar editor, ten in all and as many of a kind as you like. Next to your avatar you see what is on and what you took off, and you can undo it.</p></div></li><li class="feature" data-feature="tradeBalance"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Trade balance</strong><p>Says which side of a trade is worth more, and by how much.</p></div></li><li class="feature" data-feature="spending"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Lifetime spending</strong><p>On the Transactions page: all Robux you ever spent, by year, month, experience and kind, and a list of every single thing.</p></div></li><li class="feature" data-feature="transactions"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>All transactions</strong><p>A tab on the Transactions page with everything your Robux came from or went to, month by month, to search and to save as a table.</p></div></li><li class="feature" data-feature="balanceAfter"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Left after buying</strong><p>The window in which you buy something says how many Robux you have left afterwards.</p></div></li><li class="feature" data-feature="realMoney"><svg aria-hidden="true"><use href="#eye-0"/></svg><div><strong>Real money</strong> <small>off at first</small><p>Shows next to prices what they are in money, at the price that Roblox asks where you live.</p></div></li><li class="feature" data-feature="robuxPacks"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Robux packs compared</strong><p>Where Roblox sells Robux: what 1,000 of them cost in each pack, and which pack has them for the least.</p></div></li><li class="feature" data-feature="exactRobux"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Exact Robux</strong><p>Shows your full balance at the top of the page instead of a rounded one.</p></div></li></ul></section>
+          <section class="group" id="communities" role="tabpanel" aria-labelledby="tab-communities"><h3>Communities</h3><p class="about">The numbers behind a community.</p><ul><li class="feature" data-feature="communityFacts"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Community details</strong><p>Exact members, creation date, total visits and every experience.</p></div></li><li class="feature" data-feature="communityPeek"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Peek at communities</strong><p>Rest the pointer on a community to see who has it, what it made and your role, and play its best known experience.</p></div></li><li class="feature" data-feature="communityList"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Your communities</strong><p>Shows your role in each community, sorts the list by name, members or rank, and puts communities in folders.</p></div></li><li class="feature" data-feature="pendingCommunities"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Requests waiting</strong><p>Lists the communities that have not answered your request to join yet.</p></div></li><li class="feature" data-feature="communityMember"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Find a member</strong><p>Says whether somebody is in a community, and with which role.</p></div></li><li class="feature" data-feature="communityRanks"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Ranks</strong><p>Every rank of a community, and how many people have it.</p></div></li><li class="feature" data-feature="communityFriends"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Friends in a community</strong><p>A button that finds out which of your friends are in a community, and as what.</p></div></li></ul></section>
+          <section class="group" id="appearance" role="tabpanel" aria-labelledby="tab-appearance"><h3>Look</h3><p class="about">Make Roblox look the way you like it.</p><ul><li class="feature" data-feature="sideBar"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Foldable menu</strong><p>A button next to the logo folds the menu on the left to its icons, and the page gets the room.</p></div></li><li class="feature" data-feature="menuEntries"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Arrange the menu</strong><p>Puts the entries of the menu on the left in your order and hides the ones you never use.</p></div></li><li class="feature" data-feature="headStart"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Faster pages</strong><p>Fetches a page of Roblox while you point at its link, and shows its shape until it is ready.</p></div></li><li class="feature" data-feature="motion"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Smooth motion</strong><p>Gentle movement on all of Roblox: pages, menus, chat and cards. Stays off when your system asks for less motion.</p></div></li><li class="feature" data-feature="theme"><svg aria-hidden="true"><use href="#eye-0"/></svg><div><strong>Colors</strong> <small>off at first</small><p>Your own accent color and a true black for dark mode.</p></div></li><li class="feature" data-feature="tidyPages"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Tidy pages</strong><p>Hide the parts of a page that you never use, such as recommendations or the links at the bottom. The entry is in the menu behind the gear.</p></div></li><li class="feature" data-feature="hideAds"><svg aria-hidden="true"><use href="#eye-0"/></svg><div><strong>Hide ads</strong> <small>off at first</small><p>Leaves out sponsored experiences, sponsored items and other ads on Roblox. Roblox’s rules do not allow blocking ads, so it is off until you decide.</p></div></li><li class="feature" data-feature="declutter"><svg aria-hidden="true"><use href="#eye-0"/></svg><div><strong>Declutter</strong> <small>off at first</small><p>Hides links and numbers around every page that you never use. For parts of a page and the links at the bottom, choose “Tidy this page” behind the gear.</p></div></li><li class="feature" data-feature="streamerMode"><svg aria-hidden="true"><use href="#eye-0"/></svg><div><strong>Streamer mode</strong> <small>off at first</small><p>Blurs what viewers should not see. Point at it to read it yourself.</p></div></li><li class="feature" data-feature="noticeFilter"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Notification filter</strong><p>Small buttons in the list behind the bell that show only friends, communities, events or experiences.</p></div></li><li class="feature" data-feature="settingsLink"><svg aria-hidden="true"><use href="#eye-2"/></svg><div><strong>Settings link</strong><p>Adds RoNoscez to the menu behind the gear on Roblox.</p></div></li></ul></section>
+        </div>
+      </section>
+
+      <section class="promises" id="promises">
+        <h2>What it promises</h2>
+        <div class="columns">
+          <div>
+            <h3>It does not watch you</h3>
+            <p>There is no server and no tracking. RoNoscez talks to Roblox and nobody else, and what it notes stays in your browser, where you can delete all of it. This page has no tracking either.</p>
+            <p><a href="https://github.com/VoxDroid/RoNoscez/blob/main/PRIVACY.md">Everything it saves and asks</a></p>
+          </div>
+          <div>
+            <h3>It only reads your account</h3>
+            <p>It never buys, trades, sends or unfriends. The one thing that you can change with it is what your avatar wears, and Roblox's own editor saves that. Every line of the code is public.</p>
+            <p><a href="https://github.com/VoxDroid/RoNoscez">Read the code</a></p>
+          </div>
+          <div>
+            <h3>It hardly weighs anything</h3>
+            <dl class="speed">
+              <div><dt>An experience</dt><dd data-bar="60"><span>6.0 s</span> with RoNoscez</dd><dd class="without" data-bar="64"><span>6.4 s</span> without</dd></div>
+              <div><dt>A profile</dt><dd data-bar="48"><span>4.8 s</span> with RoNoscez</dd><dd class="without" data-bar="50"><span>5.0 s</span> without</dd></div>
+              <div><dt>Charts</dt><dd data-bar="52"><span>5.2 s</span> with RoNoscez</dd><dd class="without" data-bar="46"><span>4.6 s</span> without</dd></div>
+            </dl>
+            <p>How long the browser was busy in the first eight seconds, signed out, on one computer. The small leads above are chance: RoNoscez does not make Roblox faster. On Charts, with its hundreds of cards, it does cost something, in both runs: 0.6 seconds here, 1.3 in the other. <a href="https://github.com/VoxDroid/RoNoscez/blob/main/docs/comparison.md#speed">How it was measured</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="install" id="install">
+        <svg class="watcher" viewBox="0 0 128 128" aria-hidden="true"><path class="lid" d="M0 64A64 64 0 0 1 64 0H128V64A64 64 0 0 1 64 128H0Z"/><g class="ball"><circle class="iris" cx="64" cy="64" r="48"/><path class="pupil" d="M38 90V62a26 26 0 0 1 52 0V90H74V62a10 10 0 0 0-20 0V90Z"/></g></svg>
+        <div class="words">
+          <h2>Open your eyes</h2>
+          <ul>
+            <li>
+              <h3>Chrome, Edge, Brave, Opera</h3>
+              <p>From the Chrome Web Store. It updates by itself and keeps everything you saved. Edge, Brave and Opera are built like Chrome and should work too, but nobody has checked yet. It needs Chrome or Edge 123 or later, or another browser built on Chromium 123 or later. <strong>The store still has version 0.1.0, with fewer features and in English only, until 0.3.0 is through its review.</strong></p>
+              <a class="button" href="https://chromewebstore.google.com/detail/ronoscez/eloepbmkfogjmdanobjcnennllllegmi">Add to Chrome</a>
+            </li>
+            <li>
+              <h3>Firefox</h3>
+              <p>By hand for now, and again each time you start Firefox, because it is not signed yet. Version 147 or later.</p>
+              <a class="button quiet" href="https://github.com/VoxDroid/RoNoscez#by-hand">How to</a>
+            </li>
+            <li>
+              <h3>The newest version</h3>
+              <p>A new version can take a few days to reach the store. On GitHub it is there at once. Get RoNoscez only at these two places, never from a video or a chat.</p>
+              <a class="button quiet" href="https://github.com/VoxDroid/RoNoscez/releases/latest">Version 0.3.0</a>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <nav aria-label="More about RoNoscez">
+        <a href="https://github.com/VoxDroid/RoNoscez/blob/main/docs/features.md">Every feature in detail</a>
+        <a href="https://github.com/VoxDroid/RoNoscez/blob/main/docs/comparison.md">Compared with others</a>
+        <a href="https://github.com/VoxDroid/RoNoscez/blob/main/CHANGELOG.md">What is new</a>
+        <a href="https://github.com/VoxDroid/RoNoscez/issues">Report a problem</a>
+        <a href="https://ko-fi.com/izeno">Support the work</a>
+      </nav>
+      <p>RoNoscez is free and open source, under the <a href="https://github.com/VoxDroid/RoNoscez/blob/main/LICENSE">GPL-3.0</a>. It is not made by, connected to or approved by Roblox. Roblox is a trademark of Roblox Corporation. Roblox has <a href="https://github.com/VoxDroid/RoNoscez/blob/main/docs/comparison.md#robloxs-rules">rules for extensions</a>.</p>
+    </footer>
+  </body>
+</html>
