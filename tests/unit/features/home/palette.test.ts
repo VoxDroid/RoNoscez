@@ -166,6 +166,8 @@ describe('quick search', () => {
     await open();
     expect(titles()).toHaveLength(13);
     expect(options()[4]?.getAttribute('href')).toBe('/users/7/profile');
+    // A name that is cut off can be read in its hint.
+    expect(options().map((option) => $(':scope > span:not(.rn-picture)', option).title)).toEqual(titles());
   });
 
   it.each([
@@ -330,6 +332,15 @@ describe('quick search', () => {
     expect(titles()).toEqual([1, 2, 3, 4, 5].map((id) => `Castle hat ${id}`));
     expect(options()[0]?.getAttribute('href')).toBe('/catalog/1/item');
     expect(options()[1]?.getAttribute('href')).toBe('/bundles/2/item');
+  });
+
+  it('calls a pin that was saved without a name by its number, and finds it by that', async () => {
+    await saveElsewhere({ pins: [{ universeId: 1, placeId: 1818, name: '' }] });
+    await open();
+    type('1818');
+    await vi.waitFor(() => expect(titles()).toEqual(['Experience 1818']));
+    expect(options()[0]?.getAttribute('href')).toBe('/games/1818/experience');
+    expect($('span[title]', options()[0]).title).toBe('Experience 1818');
   });
 
   it('asks Roblox after a pause in typing, and not for a single letter', async () => {

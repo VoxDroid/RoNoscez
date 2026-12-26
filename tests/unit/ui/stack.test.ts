@@ -4,11 +4,12 @@ import { stack } from '../../../src/ui/stack.ts';
 import { $, $$, page } from '../../support/feature.ts';
 
 /** Places things the way the runtime does for one feature. */
-function feature(watcher: Watcher) {
+function feature(watcher: Watcher, selector?: string) {
   const controller = new AbortController();
   return {
     stop: () => controller.abort(),
-    place: (node: Element, where: Where, anchor: Element) => watcher.keep(node, where, anchor, controller.signal),
+    place: (node: Element, where: Where, anchor: Element) =>
+      watcher.keep(node, where, anchor, controller.signal, anchor.matches('.anchor') ? selector : undefined),
   };
 }
 
@@ -61,6 +62,21 @@ describe('a column that features share', () => {
     gone.stop();
     stack(place, 'after', $('#anchor'), 'column', 1, make('a'));
     expect(inside()).toEqual(['b:2']);
+  });
+
+  it('stays one column when Roblox drew the anchor again while an answer was on its way', async () => {
+    page('<main><p class="anchor"></p></main>');
+    const watcher = new Watcher(document);
+    const anchor = $('.anchor');
+    const again = feature(watcher, '.anchor').place;
+    stack(again, 'after', anchor, 'column', 2, make('b'));
+    anchor.replaceWith(Object.assign(document.createElement('p'), { className: 'anchor' }));
+    await vi.waitFor(() => expect($('.anchor').nextElementSibling).toBe($('.column')));
+    // Who waited for an answer still holds the old anchor.
+    stack(feature(watcher, '.anchor').place, 'after', anchor, 'column', 1, make('a'));
+    expect($$('.column')).toHaveLength(1);
+    expect(inside()).toEqual(['a:1', 'b:2']);
+    expect($('.anchor').nextElementSibling).toBe($('.column'));
   });
 
   it('does not take a column of the same name from further in', () => {

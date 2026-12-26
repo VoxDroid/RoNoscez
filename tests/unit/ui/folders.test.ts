@@ -268,6 +268,19 @@ describe('the window for folders', () => {
     expect(document.activeElement).toBe(byName('Shelf name'));
   });
 
+  it('leaves the hint off a cross beside the name of a person, which streamer mode covers', () => {
+    window(undefined, true);
+    const hint = () => byName('Remove the folder Attic').getAttribute('title');
+    expect(hint()).toBeNull();
+    elsewhere([folder('Attic'), folder('Barn')]);
+    expect(hint()).toBeNull();
+  });
+
+  it('says what a cross does when the name beside it is nothing to cover', () => {
+    window();
+    expect(byName('Remove the folder Attic').title).toBe('Remove the folder Attic');
+  });
+
   it('draws everything when the first folder comes or the last one goes', () => {
     window();
     elsewhere([]);

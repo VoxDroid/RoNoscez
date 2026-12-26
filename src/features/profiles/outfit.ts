@@ -51,7 +51,7 @@ export function priceList(api: Pick<Api, 'thumbnails'>, items: readonly Item[]):
             'article',
             { class: 'rn-row' },
             picture(api.thumbnails.get('Asset', item.id)),
-            h('div', { class: 'rn-row-text' }, h('a', { href: `/catalog/${item.id}/item` }, item.name)),
+            h('div', { class: 'rn-row-text' }, h('a', { href: `/catalog/${item.id}/item`, title: item.name }, item.name)),
             price === null ? pill(t('offSale')) : price === 0 ? pill(t('free')) : robux(price),
           );
         },

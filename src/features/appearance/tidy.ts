@@ -205,7 +205,7 @@ export const tidyPages: Run<'tidyPages'> = async (context) => {
     dialog.addEventListener('close', () => opened.abort());
   };
 
-  gearEntry(context, t('tidyPage'), open);
+  gearEntry(context, t('tidyPage'), open, undefined, true);
   each(`${CONTENT} :is(${TITLES})`, soon);
   // What is paid for can arrive in a part that is already left out. Then that part has to come back.
   each(`${CONTENT} :is(${PAID})`, soon);

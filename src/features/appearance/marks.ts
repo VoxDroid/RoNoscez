@@ -18,8 +18,8 @@ export const declutter: Run<'declutter'> = mark('data-rn-declutter');
 const cover = mark<'streamerMode'>('data-rn-streamer');
 export const streamerMode: Run<'streamerMode'> = (context) => {
   cover(context);
-  // Whoever has used it once finds its switch behind the gear from then on.
-  return context.vault.streamed.set(true);
+  // Whoever has used it once finds its switch behind the gear from then on. Nobody asked to save that.
+  return context.vault.streamed.set(true).catch(() => undefined);
 };
 export const motion: Run<'motion'> = mark('data-rn-motion');
 

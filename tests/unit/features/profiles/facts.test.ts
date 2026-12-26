@@ -102,6 +102,8 @@ describe('profile facts', () => {
     expect(joined.title).toBe(`${moment(Date.parse(user.created))} (6 years ago)`);
     expect(rap().title).toBe('4 collectibles. Press to look through them.');
     expect(byName('ID 42').title).toBe('Copy the ID');
+    // Streamer mode covers it, because it leads to the name.
+    expect(byName('ID 42').classList.contains('rn-user-id')).toBe(true);
     expect(errors).toEqual([]);
   });
 

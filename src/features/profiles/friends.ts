@@ -74,7 +74,10 @@ export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, si
     for (const other of others) if (other.userPresenceType > 0) present.set(other.userId, presentOf(other));
     const answered = new Set(others.map(({ userId }) => userId));
     // Cards and tags go by the record of Last online, so who is there goes into it. Without it the record is out of date.
-    const seen = isOn('lastOnline') ? await vault.seen.update((old) => noteMore(old, me, [...present.values()])) : null;
+    // The list is complete without that, so a record that cannot be written does not take it away.
+    const seen = isOn('lastOnline')
+      ? await vault.seen.update((old) => noteMore(old, me, [...present.values()])).catch(() => vault.seen.get())
+      : null;
     const known = new Map(insights);
     return people.map((person) => {
       const last = seen && sighting(seen, me, person.id);

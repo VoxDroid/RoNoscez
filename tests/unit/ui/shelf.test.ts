@@ -26,10 +26,10 @@ describe('the row under a heading', () => {
     const watcher = new Watcher(document);
     shelf(feature(watcher).place, $('.header'), part('note', 'notes'));
     shelf(feature(watcher).place, $('.header'), [part('since', 'friendsSince'), part('mutual', 'mutual')], false);
-    shelf(feature(watcher).place, $('.header'), part('label', 'label'), part('star', 'favorite'));
+    shelf(feature(watcher).place, $('.header'), part('mine', 'collectibles'), part('star', 'favorite'));
     shelf(feature(watcher).place, $('.header'), part('online'));
     expect($$('.rn-shelf')).toHaveLength(1);
-    expect(row()).toEqual(['online', 'since', 'label', 'mutual', 'star', 'note']);
+    expect(row()).toEqual(['online', 'since', 'mine', 'mutual', 'star', 'note']);
   });
 
   it('does not move what is there, so that the keyboard stays on it', () => {

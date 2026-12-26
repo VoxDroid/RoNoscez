@@ -86,6 +86,19 @@ describe('recently viewed', () => {
     expect((await stored()).map((saved) => `${saved.type}:${saved.id}`)).toEqual(['Asset:100', 'Bundle:100']);
   });
 
+  it('shows the others also when the item cannot be saved', async () => {
+    await save(entry(1));
+    const write = chrome.storage.local.set.bind(chrome.storage.local);
+    vi.spyOn(chrome.storage.local, 'set').mockImplementation((values) =>
+      'items' in values ? Promise.reject(new Error('full')) : write(values),
+    );
+    page(ITEM_PAGE);
+    const { errors } = await run('recentItems', ITEM, routes());
+    await shown();
+    expect(names()).toEqual(['Item 1']);
+    expect(errors).toEqual([]);
+  });
+
   it('keeps 24 and shows 12', async () => {
     await save(...Array.from({ length: 24 }, (_, index) => entry(index + 1)));
     page(ITEM_PAGE);

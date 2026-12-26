@@ -1,5 +1,6 @@
 import * as fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createVault } from '../../../../src/core/vault.ts';
 import { betweenPages, FADE } from '../../../../src/features/appearance/marks.ts';
 import { readableOn, themeRule } from '../../../../src/features/appearance/theme.ts';
 import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
@@ -77,6 +78,23 @@ describe('settings link', () => {
       expect(errors).toEqual([]);
     });
 
+    it('ends where it began after two quick presses, and goes on after one that could not be saved', async () => {
+      await chrome.storage.local.set({ streamed: true });
+      page(MENU);
+      const { errors } = await run('settingsLink', '/home');
+      await vi.waitFor(() => expect(entry().getAttribute('aria-pressed')).toBe('false'));
+      entry().click();
+      entry().click();
+      await settle();
+      expect((await saved())?.['streamerMode']).toBeUndefined();
+      expect(entry().getAttribute('aria-pressed')).toBe('false');
+      vi.spyOn(chrome.storage.local, 'set').mockRejectedValueOnce(new Error('full'));
+      entry().click();
+      entry().click();
+      await vi.waitFor(() => expect(entry().getAttribute('aria-pressed')).toBe('true'));
+      expect(errors).toEqual([]);
+    });
+
     it('is a box to tick in the newer menu, ticked while the mode is on', async () => {
       page(newer);
       await run('settingsLink', '/home', {}, {}, ['streamerMode']);
@@ -113,6 +131,20 @@ describe('settings link', () => {
       await vi.waitFor(async () => expect(await vault.streamed.get()).toBe(true));
     });
 
+    it('goes on quietly when that cannot be saved, since nobody asked for it', async () => {
+      const write = chrome.storage.local.set.bind(chrome.storage.local);
+      vi.spyOn(chrome.storage.local, 'set').mockImplementation((values) =>
+        'streamed' in values ? Promise.reject(new Error('full')) : write(values),
+      );
+      const failed = vi.fn();
+      const { errors } = await run('streamerMode', '/home');
+      await expect(createVault(chrome.storage.local, { failed }).streamed.set(true)).rejects.toThrow('full');
+      await settle();
+      expect(failed).not.toHaveBeenCalled();
+      expect(errors).toEqual([]);
+      expect(html().getAttribute('data-rn-streamer')).toBe('balance names alerts');
+    });
+
     it('comes to no menu after the end', async () => {
       await chrome.storage.local.set({ streamed: true });
       page(MENU);
@@ -136,6 +168,19 @@ describe('settings link', () => {
       expect(move).toHaveBeenCalledTimes(3);
       expect($$('#settings-popover-menu button').map(textOf)).toEqual(['Tidy this page', 'RoNoscez settings', 'Streamer mode']);
     });
+  });
+
+  it('has the entry of Tidy pages first also after that was switched off and on', async () => {
+    await chrome.storage.local.set({ streamed: true });
+    page(MENU);
+    const { vault } = await run('settingsLink', '/home', {}, {}, ['tidyPages']);
+    const ours = () => $$('#settings-popover-menu button').map(textOf);
+    const all = ['Tidy this page', 'RoNoscez settings', 'Streamer mode'];
+    await vi.waitFor(() => expect(ours()).toEqual(all));
+    await vault.settings.update((saved) => ({ ...saved, tidyPages: { on: false } }));
+    await vi.waitFor(() => expect(ours()).toEqual(all.slice(1)));
+    await vault.settings.update((saved) => ({ ...saved, tidyPages: { on: true } }));
+    await vi.waitFor(() => expect(ours()).toEqual(all));
   });
 
   it('takes its entry away when it stops', async () => {

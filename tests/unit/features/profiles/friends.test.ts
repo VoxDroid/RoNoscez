@@ -461,6 +461,20 @@ describe('favorites and labels among all friends', () => {
     await vi.waitFor(() => expect(changes.size).toBe(before));
   });
 
+  it('shows the whole list also when the record of Last online cannot be written', async () => {
+    await record({ '7:1': { at: Date.now() - 3 * 3_600_000 } });
+    const save = chrome.storage.local.set.bind(chrome.storage.local);
+    vi.spyOn(chrome.storage.local, 'set').mockImplementation((values) =>
+      'seen' in values ? Promise.reject(new Error('full')) : save(values),
+    );
+    await open(WHERE, {}, 7, ['lastOnline']);
+    await list();
+    expect(names()).toEqual(['Bob', 'Carl', 'Dora', 'Ann']);
+    // What was saved before still counts, and so does who is there now.
+    expect(sides()['Dora']).toContain('Last online 3 hours ago');
+    expect(sides()['Carl']).toContain('Tower');
+  });
+
   it('does not pile up listeners while the list is searched', async () => {
     const changes = (chrome.storage.local as unknown as FakeStorage).onChanged;
     await openList();
