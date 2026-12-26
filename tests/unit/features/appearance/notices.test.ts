@@ -150,6 +150,76 @@ describe('the chips in the list of notifications', () => {
     expect(roblox.to(RECENT)).toHaveLength(10);
   });
 
+  describe('for a kind that has too few lines to scroll', () => {
+    /** One line about an event among lines about other things. */
+    const LINES = [0, 1, 2, 1, 2, 1].map((at) => ROWS[at] as string);
+    const race = card('It starts', 'Race day');
+    const other = card('Builders', 'New shout');
+    /**
+     * The list as Roblox has it, with lines of 200 each. It loads one more line when a scroll finds somebody near its
+     * end who was not there the time before, as long as it has older ones.
+     */
+    async function list(older: string[], height = 700) {
+      await opened({ [RECENT]: (call: Call) => (call.url.searchParams.get('startIndex') === '0' ? NOTICES : []) }, LINES);
+      const scroller = $('.notification-stream-scroll');
+      const size = () => Math.max(height, $$('li:not(.rn-filtered)', scroller).length * 200);
+      Object.defineProperty(scroller, 'clientHeight', { get: () => height });
+      Object.defineProperty(scroller, 'scrollHeight', { get: size });
+      let near = false;
+      const asked = vi.fn();
+      scroller.addEventListener('scroll', () => {
+        const now = size() - height < 100;
+        if (now && !near) {
+          asked();
+          const next = older.shift();
+          if (next) setTimeout(() => $('ul', scroller).insertAdjacentHTML('beforeend', `<li>${next}</li>`), 2);
+        }
+        near = now;
+      });
+      return { asked };
+    }
+    const events = () => chips().find(([name]) => name?.startsWith('Events'))?.[0];
+
+    it('has Roblox load older ones, until there are no more', async () => {
+      const { asked } = await list([race, race]);
+      chip('Events').click();
+      // Nothing that was left out shows while it asks.
+      expect(shown()).toEqual([true, false, false, false, false, false]);
+      await vi.waitFor(() => expect(events()).toBe('Events3'));
+      await pause();
+      // Once more, and then no line came.
+      expect(asked).toHaveBeenCalledTimes(3);
+      chip('All').click();
+      await pause();
+      expect(asked).toHaveBeenCalledTimes(3);
+      chip('Events').click();
+      expect(asked).toHaveBeenCalledTimes(4);
+    });
+
+    it('asks no more once the list can be scrolled', async () => {
+      const { asked } = await list(Array(20).fill(race) as string[]);
+      chip('Events').click();
+      await vi.waitFor(() => expect(events()).toBe('Events4'));
+      await pause();
+      expect(asked).toHaveBeenCalledTimes(3);
+    });
+
+    it('asks ten times at most', async () => {
+      const { asked } = await list(Array(20).fill(other) as string[]);
+      chip('Events').click();
+      await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(10));
+      await pause(60);
+      expect(asked).toHaveBeenCalledTimes(10);
+    });
+
+    it('leaves a list alone that is not shown', async () => {
+      const { asked } = await list([race], 0);
+      chip('Events').click();
+      await pause();
+      expect(asked).not.toHaveBeenCalled();
+    });
+  });
+
   it('go when the kind that was chosen goes, and with it the choice', async () => {
     await opened();
     chip('Communities').click();
