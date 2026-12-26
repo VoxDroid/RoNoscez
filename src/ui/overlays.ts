@@ -177,7 +177,8 @@ export function toast(
   more?: More | false | null,
 ): () => void {
   current?.remove();
-  const host = document.querySelector('dialog.rn[open]') ?? document.body;
+  // The window on top, which is the last one that was opened. Under it, nobody could read or press the message.
+  const host = [...document.querySelectorAll('dialog.rn[open]')].at(-1) ?? document.body;
   const act = (label: string, onClick: () => void) =>
     button({
       label,
@@ -197,7 +198,8 @@ export function toast(
   );
   current = note;
   host.append(note);
-  setTimeout(() => leave(note), undo ? 8000 : 3200);
+  // What can be pressed needs time to be read and decided about.
+  setTimeout(() => leave(note), undo || more ? 8000 : 3200);
   announce(host, message);
   return () => note.remove();
 }

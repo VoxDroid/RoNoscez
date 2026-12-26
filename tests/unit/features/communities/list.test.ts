@@ -69,6 +69,25 @@ describe('the list of your communities', () => {
     expect($$('.rn, .rn-role, .rn-column')).toHaveLength(0);
   });
 
+  it('has the whole name of a folder and of a role to read, where they are cut off', async () => {
+    const name = 'A folder with a name that no list has room for';
+    await chrome.storage.local.set({ folders: [{ name, ids: [1], closed: false }] });
+    await open();
+    await vi.waitFor(() => expect($('.rn-folder').title).toBe(name));
+    expect($('.rn-role').title).toBe('Member');
+    byName('Folders').click();
+    expect($('dialog li.rn-row strong').title).toBe(name);
+    expect($('dialog article strong').title).toBe('C1');
+  });
+
+  it('follows another tab in the window about folders', async () => {
+    const { vault } = await open();
+    await vi.waitFor(() => byName('Folders'));
+    byName('Folders').click();
+    await vault.folders.set([{ name: 'Elsewhere', ids: [2], closed: false }]);
+    expect($$('dialog li.rn-row').map(textOf)).toEqual(['Elsewhere1 community']);
+  });
+
   it('adds nothing when signed out', async () => {
     await open(HTML, 0);
     await settle();

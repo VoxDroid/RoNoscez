@@ -72,6 +72,7 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
           [...document.querySelectorAll<HTMLElement>('.rn-folder')].find((other) => other.dataset['name'] === name)?.focus();
         },
         'data-name': name,
+        title: name,
       },
       icon('chevron', 16),
       h('span', {}, name),
@@ -132,6 +133,7 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
         picture: (id) => picture(api.thumbnails.get('GroupIcon', id)),
         now: () => filed,
         change,
+        watch: (changed, open) => vault.folders.onChange(changed, open),
         signal,
       }),
   });
@@ -152,7 +154,8 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
     waiting.add(list);
     const role = known.get(idOf(link))?.role;
     const line = link.querySelector('.group-list-item-info > :last-child');
-    if (role && line) place(h('span', { class: 'rn-role' }, ` · ${role}`), 'append', line);
+    // Roblox cuts this line off where it gets too long.
+    if (role && line) place(h('span', { class: 'rn-role', title: role }, ` · ${role}`), 'append', line);
   });
   if (options.folders) {
     vault.folders.onChange((next) => {

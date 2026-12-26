@@ -362,6 +362,15 @@ describe('toast', () => {
     expect($$('.rn-toast')).toEqual([]);
   });
 
+  it('stays as long with something else to do as with a way back', () => {
+    vi.useFakeTimers();
+    toast('hidden', 'check', undefined, undefined, { label: 'More', onClick: () => undefined });
+    vi.advanceTimersByTime(7999);
+    expect($$('.rn-toast')).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect($$('.rn-toast')).toHaveLength(0);
+  });
+
   it('can be taken away before its time, and takes no other one with it', () => {
     const first = toast('first');
     const second = toast('second');
@@ -407,6 +416,16 @@ describe('toast', () => {
     vi.advanceTimersByTime(100);
     expect(region.textContent).toBe('first');
     expect($$('[role=status]')).toEqual([region]);
+  });
+
+  it('shows in the window on top when there are two', () => {
+    const below = openDialog('one', null, live());
+    const above = openDialog('two', null, live());
+    toast('hello');
+    expect($('.rn-toast').parentElement).toBe(above);
+    above.close();
+    toast('again');
+    expect($('.rn-toast').parentElement).toBe(below);
   });
 
   it('shows inside an open dialog, above the backdrop', () => {
