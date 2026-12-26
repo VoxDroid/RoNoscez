@@ -337,6 +337,12 @@ describe('the chips for groups and kinds', () => {
     expect(names()).toHaveLength(4);
   });
 
+  it('says the whole name of a chip that is cut short', async () => {
+    await open();
+    chip('Accessories').click();
+    expect([chip('Accessories').title, $('.rn-chip', kinds()).title]).toEqual(['Accessories', expect.stringMatching(/\S/)]);
+  });
+
   it('counts only what fits the search, and can still be let go of when nothing does', async () => {
     await open();
     chip('Accessories').click();
@@ -430,6 +436,7 @@ describe('prices that Roblox refuses', () => {
       ['Costs today', 'Robux 500+'],
       ['Still for sale', '100+'],
     ]);
+    expect(textOf($('.rn-inventory .rn-fact .rn-amount'))).toBe('Robux 500+');
     choose('Availability', 'sale');
     expect(count()).toBe('100 of 150');
     choose('Availability', 'off');

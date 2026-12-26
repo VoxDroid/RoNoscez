@@ -33,6 +33,22 @@ export function button(props: ButtonProps): HTMLButtonElement {
   );
 }
 
+/**
+ * A button that takes something out of a list. What comes next moves to where it was, and must not go with the same
+ * double click, nor with a key that is held down.
+ */
+export function onceButton(props: ButtonProps): HTMLButtonElement {
+  const element = button({
+    ...props,
+    onClick: (event) => {
+      if (event.detail < 2) props.onClick?.(event);
+    },
+  });
+  // Only Enter presses again while it is held. Tab and the arrows have to go on.
+  element.addEventListener('keydown', (event) => event.repeat && event.key === 'Enter' && event.preventDefault());
+  return element;
+}
+
 export function linkButton(props: ButtonProps & { href: string }): HTMLAnchorElement {
   return h(
     'a',

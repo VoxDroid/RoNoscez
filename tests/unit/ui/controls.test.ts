@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { button, linkButton, searchBox, select, toggle } from '../../../src/ui/controls.ts';
+import { button, linkButton, onceButton, searchBox, select, toggle } from '../../../src/ui/controls.ts';
 import { $, $$, textOf } from '../../support/feature.ts';
 
 const HOSTILE = '<img src=x onerror=alert(1)>';
@@ -38,6 +38,37 @@ describe('button', () => {
     const element = button({ label: HOSTILE });
     expect(element.querySelector('img')).toBeNull();
     expect(textOf(element)).toBe(HOSTILE);
+  });
+});
+
+describe('a button that takes something out of a list', () => {
+  const press = (element: Element, detail: number) => element.dispatchEvent(new MouseEvent('click', { detail, bubbles: true }));
+  const hold = (element: Element, repeat: boolean, key = 'Enter') =>
+    !element.dispatchEvent(new KeyboardEvent('keydown', { key, repeat, cancelable: true }));
+
+  it('acts once for a double click, and for every press of its own', () => {
+    const run = vi.fn();
+    const element = onceButton({ label: 'Remove', icon: 'close', iconOnly: true, onClick: run });
+    expect(element.getAttribute('aria-label')).toBe('Remove');
+    press(element, 1);
+    press(element, 2);
+    press(element, 3);
+    expect(run).toHaveBeenCalledOnce();
+    // The keyboard and a script of a screen reader count no clicks.
+    press(element, 0);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes no press from a key that is held down', () => {
+    const element = onceButton({ label: 'Remove' });
+    expect([hold(element, false), hold(element, true)]).toEqual([false, true]);
+    expect(() => press(element, 1)).not.toThrow();
+  });
+
+  it('lets every other key that is held go on moving and scrolling', () => {
+    const element = onceButton({ label: 'Remove' });
+    const keys = ['Tab', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'];
+    expect(keys.filter((key) => hold(element, true, key))).toEqual([]);
   });
 });
 

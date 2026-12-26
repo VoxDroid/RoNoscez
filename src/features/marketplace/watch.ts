@@ -4,7 +4,7 @@ import { day } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { MOST_WATCHED, promote, type Watched } from '../../core/vault.ts';
-import { button } from '../../ui/controls.ts';
+import { button, onceButton } from '../../ui/controls.ts';
 import { type IconName, icon } from '../../ui/icons.ts';
 import { moreList, panel } from '../../ui/layout.ts';
 import { toast } from '../../ui/overlays.ts';
@@ -31,6 +31,16 @@ type Saved = Pick<Watched, 'price' | 'full'>;
 /** What somebody pays can also change with their membership, and that says nothing about the price. */
 const nowOf = ({ full }: Saved, item: Item) => (full ? fullPriceOf(item) : priceOf(item));
 const changeIn = (entry: Saved, item: Item): Change => changeOf(entry.price, nowOf(entry, item));
+
+/**
+ * Once the check is gone, the second half of a double click on it lands on the link of the tile. Roblox opens links
+ * itself from further up in the page, also ones that were told not to.
+ */
+function stayHere(event: MouseEvent): void {
+  if (event.detail < 2) return;
+  event.preventDefault();
+  event.stopPropagation();
+}
 
 const keyOf = ({ id, type }: { id: number; type: ItemType }) => `${type}:${id}`;
 const linkOf = ({ id, type }: { id: number; type: ItemType }) => `/${type === 'Asset' ? 'catalog' : 'bundles'}/${id}/item`;
@@ -107,7 +117,7 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
     });
   };
   const corner = (name: 'keep' | 'stop', label: string, sign: IconName, onClick: () => void) => {
-    const control = button({ label, icon: sign, size: 'small', iconOnly: true, onClick });
+    const control = onceButton({ label, icon: sign, size: 'small', iconOnly: true, onClick });
     control.classList.add(`rn-watch-${name}`);
     return control;
   };
@@ -118,7 +128,12 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
       { class: 'rn-watched-item' },
       h(
         'a',
-        { class: 'rn-tile', href: linkOf(entry), title: entry.name },
+        {
+          class: 'rn-tile',
+          href: linkOf(entry),
+          title: entry.name,
+          onClick: stayHere,
+        },
         picture(api.thumbnails.get(entry.type === 'Asset' ? 'Asset' : 'BundleThumbnail', entry.id)),
         h('span', { class: 'rn-tile-name' }, entry.name),
         change !== 'gone' && h('span', { class: 'rn-tile-numbers' }, now === null ? t('offSale') : priceText(now)),
@@ -149,7 +164,7 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
     const open = Math.max(STEP, tiles().length);
     fill(
       body,
-      moreList(rows, ({ entry, item, change }) => tile(entry, item, change), open, 'rn-tiles'),
+      moreList(rows, ({ entry, item, change }) => tile(entry, item, change), STEP, 'rn-tiles', open),
     );
     if (at < 0) return;
     const next = tiles()

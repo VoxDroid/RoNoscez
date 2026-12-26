@@ -93,7 +93,12 @@ describe('all transactions', () => {
     const { errors } = await open();
     await vi.waitFor(() => expect(names()).toEqual(['Hat', '=Evil']));
     expect([note(), sums()]).toEqual(['2 of 2+', ['Went out Robux 60+']]);
-    expect(months()).toEqual([['June 2025', '2+', 'Robux -60']]);
+    expect(months()).toEqual([['June 2025', '2+', 'Robux -60+\u200e']]);
+    // The "+" belongs to the number, and stands before what it is in money.
+    expect($$(`${VIEW} .rn-sums .rn-amount, ${VIEW} .rn-month > header .rn-amount`).map(textOf)).toEqual([
+      'Robux 60+',
+      'Robux -60+\u200e',
+    ]);
     expect($$(`${VIEW} article small`).map(textOf)).toEqual(['Jun 1, 2025', 'Jun 1, 2025', 'Pending']);
     byName('Read more').click();
     await vi.waitFor(() => expect(names()).toEqual(['Hat', '=Evil', 'Shoes']));

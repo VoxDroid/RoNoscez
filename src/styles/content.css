@@ -288,6 +288,17 @@
   font-weight: 600;
 }
 
+/* In a group of facts it is below in all, or one stands beside its amount and the next one does not. */
+.rn .rn-facts .rn-robux {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* Some languages have no short way to write much money. Then it breaks, and is not cut. */
+.rn .rn-facts .rn-robux > .rn-worth {
+  white-space: normal;
+}
+
 .rn .rn-note {
   margin-bottom: 12px;
   color: var(--rn-faint);
@@ -696,6 +707,16 @@
   display: block;
   width: 40px;
   height: 40px;
+}
+
+/* From your side to theirs, also when yours is on the right. */
+[data-rn-dir="rtl"] .rn-swap > .rn-icon {
+  scale: -1 1;
+}
+
+/* With both sides open, the face and the result stay beside the name. */
+.rn .rn-row:has(> .rn-row-text > .rn-traded[open]) {
+  align-items: start;
 }
 
 /* Under the avatar. Roblox gives that column a fixed height. */
@@ -1570,6 +1591,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   align-items: center;
   gap: 12px;
   padding: 12px 0 0;
+}
+
+/* The number of hits takes no room while there is none. It stays in the page, for screen readers. */
+.rn-avatar-search > .rn-panel-detail:empty {
+  margin-inline-start: -12px;
 }
 
 /* On a line of its own, with the cards of Roblox or our list below it. */
@@ -2752,6 +2778,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   clip-path: inset(50%);
 }
 
+/* Without the heading in the line there is no baseline to stand on. */
+.rn .rn-view > .rn-panel > header > .rn-panel-detail {
+  align-self: center;
+}
+
 .rn .rn-stack {
   display: grid;
   align-content: start;
@@ -2827,6 +2858,17 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 .rn .rn-begin > p {
   max-width: 460px;
+  text-align: center;
+}
+
+/* Until something was read, the heading has nothing to show and takes no room. */
+.rn-spending:has(.rn-begin) > .rn-panel-header {
+  min-height: 0;
+  margin: 0;
+}
+
+.rn .rn-spending:has(.rn-begin) .rn-note:empty {
+  margin: 0;
 }
 
 .rn-time > header,
@@ -2834,6 +2876,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
 }
 
 .rn .rn-time > header > h3 {
@@ -3003,6 +3046,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   margin: 12px 0 4px;
 }
 
+/* The margin below it would lift its text above the sums. */
+.rn .rn-sums > .rn-note {
+  margin: 0;
+}
+
 .rn .rn-sums > div {
   display: flex;
   flex-wrap: wrap;
@@ -3018,7 +3066,6 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 .rn .rn-month > header {
-  gap: 8px;
   margin-top: 16px;
   padding: 8px;
   border-bottom: 1px solid var(--rn-line);
@@ -3215,9 +3262,10 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   display: none;
 }
 
+/* Roblox pulls its "Get More" up to here. */
 .rn.rn-inventory-bar {
   clear: both;
-  margin: 12px 0 16px;
+  margin: 12px 0 24px;
 }
 
 .rn.rn-inventory {
@@ -3225,6 +3273,16 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 32px;
+}
+
+/* The place for a message, which would take a second gap while there is none. */
+.rn-inventory > div:empty {
+  display: none;
+}
+
+/* The gap is the room around the line with the number of things. */
+.rn.rn-inventory > .rn-note {
+  margin: 0;
 }
 
 .rn-inventory .rn-tile > small {
@@ -3766,6 +3824,13 @@ html:not([data-rn-inventory])
   font-size: 13px;
 }
 
+/* Its icon stands where the text above it starts. In a narrower window Roblox leaves no room at the side for this. */
+@media (width >= 992px) {
+  .rn.rn-watch-price .rn-button {
+    margin-inline-start: -8px;
+  }
+}
+
 /* A number never leaves its coin. */
 .rn .rn-amount {
   display: inline-flex;
@@ -3798,11 +3863,18 @@ html:not([data-rn-inventory])
   position: relative;
 }
 
+/* They lie on a picture of any color, so they have a ground of their own, as the buttons on cards have. */
 .rn .rn-watched-item > .rn-button {
   position: absolute;
   inset-block-start: 4px;
   inset-inline-end: 4px;
+  background-color: rgb(18 18 21 / 88%);
+  color: #fff;
   opacity: 0;
+}
+
+.rn .rn-watched-item > .rn-button:hover:not(:disabled) {
+  background-image: linear-gradient(rgb(255 255 255 / 18%), rgb(255 255 255 / 18%));
 }
 
 .rn .rn-watched-item > .rn-watch-keep {

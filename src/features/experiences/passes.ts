@@ -92,7 +92,7 @@ export const experiencePasses: Run<'experiencePasses'> = async (context) => {
       const sum = totals(passes);
       const mine = passes.filter((pass) => pass.isOwned).length;
       /** Without all of them, this is only the least that it can be. */
-      const least = (amount: number) => (complete ? robux(amount) : h('span', {}, robux(amount), '+'));
+      const least = (amount: number) => robux(amount, false, !complete);
       fill(actions, button({ label: t('seeAll'), size: 'small', onClick: () => list(passes) }));
       // Whoever owns passes sees them also when none is sold. "0 Robux" would say that they are free.
       const sold = passes.some((pass) => pass.isForSale);

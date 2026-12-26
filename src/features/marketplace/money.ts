@@ -83,7 +83,7 @@ export function byMonth<T>(
   list: readonly T[],
   limit: number,
   at: (entry: T) => number,
-  sum: (entries: readonly T[]) => Child,
+  sum: (entries: readonly T[], open: boolean) => Child,
   line: (entry: T) => Child,
   unread = false,
 ): HTMLElement[] {
@@ -112,8 +112,7 @@ export function byMonth<T>(
         {},
         h('h3', {}, monthOf(time)),
         h('small', {}, `${full(entries.length)}${month === open ? '+' : ''}`),
-        sum(entries),
-        month === open && '+',
+        sum(entries, month === open),
       ),
       h(
         'ul',

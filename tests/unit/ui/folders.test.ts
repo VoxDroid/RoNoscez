@@ -245,6 +245,19 @@ describe('the window for folders', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it('removes only one folder for a double click on a cross, or a key that is held down', () => {
+    const folders = window();
+    elsewhere([folder('Attic', [2]), folder('Barn', [1])]);
+    const press = (name: string, detail: number) =>
+      byName(`Remove the folder ${name}`).dispatchEvent(new MouseEvent('click', { detail, bubbles: true }));
+    press('Attic', 1);
+    // The second half of the click lands on the cross that moved there.
+    press('Barn', 2);
+    expect(folders()).toEqual([folder('Barn', [1])]);
+    const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, cancelable: true });
+    expect(byName('Remove the folder Barn').dispatchEvent(held)).toBe(false);
+  });
+
   it('keeps the keyboard on the cross of a folder, or gives it the box when that folder is gone', () => {
     window();
     const cross = () => byName('Remove the folder Attic');

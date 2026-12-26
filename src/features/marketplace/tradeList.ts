@@ -151,7 +151,9 @@ export const tradeList: Run<'tradeList'> = async ({ api, signal, place, first })
           h(
             'p',
             { title: moment(trade.created) },
-            [`@${trade.user.name}`, day(trade.created), reason].filter(Boolean).join(' · '),
+            `@${trade.user.name}`,
+            // Each in a box of its own: after a name, a line runs from left to right and tears a date in Arabic apart.
+            [day(trade.created), reason].map((part) => part && [' · ', h('bdi', {}, part)]),
           ),
           items,
         ),
