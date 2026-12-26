@@ -165,10 +165,6 @@
   margin-top: 0;
 }
 
-.rn-group {
-  display: contents;
-}
-
 /* The row under a name. Its places are in shelf.ts, and the Tab key follows them. */
 .rn.rn-shelf {
   gap: 4px 8px;

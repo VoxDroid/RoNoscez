@@ -151,6 +151,19 @@ describe('keep', () => {
     expect(next.firstChild).toBe(node);
   });
 
+  it('takes the new anchor at once for who still holds the old one', async () => {
+    const old = h('header');
+    document.body.append(old);
+    old.replaceWith(h('header'));
+    const node = h('i');
+    watcher.keep(node, 'append', old, controller.signal, 'header');
+    expect(node.parentElement).toBe(document.querySelector('header'));
+    document.querySelector('header')?.remove();
+    const other = h('i');
+    watcher.keep(other, 'append', old, controller.signal, 'header');
+    expect(other.parentElement).toBe(old);
+  });
+
   it('lets go of a node when it does not know where else to put it', async () => {
     const node = h('p');
     const anchor = h('div');

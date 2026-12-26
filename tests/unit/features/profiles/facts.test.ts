@@ -22,7 +22,7 @@ const item = (assetId: number, name: string, price: number | undefined, userAsse
 
 const THREE = [item(1, 'Hat', 100), item(2, 'Crown', 2000), item(1, 'Hat', 100, 11), item(3, 'Axe', 500)];
 
-const chips = () => $$('.rn-group > *, .rn-group .rn-slot > *').filter((chip) => !chip.matches('.rn-slot'));
+const chips = () => $$('.rn-shelf > *, .rn-shelf .rn-slot > *').filter((chip) => !chip.matches('.rn-slot'));
 // The place for the join date stays empty until Roblox answers.
 const chipTexts = () => chips().map(textOf).filter(Boolean);
 const rap = () => $$('.rn-pills button').find((button) => textOf(button).startsWith('RAP')) as HTMLButtonElement;
@@ -96,7 +96,7 @@ describe('totalRap', () => {
 describe('profile facts', () => {
   it('adds the join date, the value of the collectibles and the id to the header', async () => {
     const { errors } = await open();
-    await vi.waitFor(() => expect(chipTexts()).toEqual(['Joined Jan 5, 2020', 'RAP 2.7K', 'ID 42']));
+    await vi.waitFor(() => expect(chipTexts()).toEqual(['Joined Jan 5, 2020', 'ID 42', 'RAP 2.7K']));
     expect($('.user-profile-header > .rn-pills')).toBeDefined();
     const joined = chips()[0] as HTMLElement;
     expect(joined.title).toBe(`${moment(Date.parse(user.created))} (6 years ago)`);
@@ -206,7 +206,7 @@ describe('profile facts', () => {
 
   it('keeps the rest when the join date cannot be read', async () => {
     const { errors } = await open({ [USER]: status(500), [ITEMS]: { data: THREE } });
-    await vi.waitFor(() => expect(chipTexts()).toEqual(['RAP 2.7K', 'ID 42']));
+    await vi.waitFor(() => expect(chipTexts()).toEqual(['ID 42', 'RAP 2.7K']));
     await vi.waitFor(() => expect(errors).toMatchObject([{ kind: 'server' }]));
   });
 

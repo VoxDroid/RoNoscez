@@ -498,7 +498,7 @@ describe('favorite friends on a profile', () => {
     const { roblox, errors } = await open();
     expect(textOf(star())).toBe('Favorite');
     expect(star().getAttribute('aria-pressed')).toBe('false');
-    expect(star().closest('.rn-group')?.parentElement?.className).toContain('rn-shelf');
+    expect(star().closest('.rn-shelf')?.className).toContain('rn-shelf');
     expect(roblox.to(STATUSES)[0]?.url.searchParams.get('userIds')).toBe('8');
     star().focus();
     star().click();

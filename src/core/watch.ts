@@ -107,6 +107,8 @@ export class Watcher {
    */
   keep(node: Element, where: Where, anchor: Element, signal: AbortSignal, selector?: string): () => void {
     if (signal.aborted) return () => undefined;
+    // Whoever waited for an answer may hold a part that Roblox has drawn again since.
+    if (selector && !anchor.isConnected) anchor = (this.#root as ParentNode).querySelector(selector) ?? anchor;
     const remove = () => {
       signal.removeEventListener('abort', remove);
       this.#release(kept);

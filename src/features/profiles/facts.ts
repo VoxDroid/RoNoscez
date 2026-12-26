@@ -133,7 +133,8 @@ export const profileFacts: Run<'profileFacts'> = async (context) => {
       (error) => {
         // Many people keep their inventory private. That is worth saying, not failing over.
         if (!(error instanceof ApiError && error.kind === 'forbidden')) throw error;
-        at('privateInventory', worth).append(pill(t('privateInventory'), 'bag'));
+        // Not in the place of the collectibles: this is a fact, and stands among those.
+        shelf(place, header, at('privateInventory', pill(t('privateInventory'), 'bag')));
       },
     ),
   ]);

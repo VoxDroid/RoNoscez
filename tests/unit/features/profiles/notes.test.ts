@@ -36,7 +36,7 @@ async function open(notes: Record<string, string> = {}, where = PROFILE, html = 
 describe('notes', () => {
   it('offers to add one, and saves what is typed', async () => {
     const { vault, errors } = await open();
-    expect($('.user-profile-header > .rn-shelf > .rn-group > .rn-notes')).toBeDefined();
+    expect($('.user-profile-header > .rn-shelf > .rn-notes')).toBeDefined();
     expect([add().hidden, box().hidden]).toEqual([false, true]);
     expect(box().getAttribute('aria-label')).toBe('Private note');
     expect(box().placeholder).toBe('Stays in this browser. RoNoscez never sends it anywhere.');

@@ -50,7 +50,8 @@ async function ready(routes: Record<string, unknown> = {}) {
 describe('community facts', () => {
   it('adds exact members, the date, the total visits and the id', async () => {
     const { roblox, errors } = await ready();
-    expect(chips()).toEqual(['12,345 members', 'Since Mar 2, 2019', '1M visits', 'ID 33']);
+    // As on the screen: the facts, and then what can be pressed.
+    expect(chips()).toEqual(['12,345 members', 'Since Mar 2, 2019', 'ID 33', '1M visits']);
     const since = $$('.group-profile-header .rn-pill')[1] as HTMLElement;
     expect(since.title).toBe(`${moment(Date.parse('2019-03-02T12:00:00Z'))} (7 years ago)`);
     expect(byName('1M visits').title).toBe('3 experiences');
@@ -77,7 +78,7 @@ describe('community facts', () => {
   ])('repeats %i members only where Roblox rounds them', async (memberCount, expected) => {
     const { roblox } = await open({ [INFO]: { id: 33, name: 'Name', memberCount } });
     await vi.waitFor(() => expect(roblox.to(MADE)).toHaveLength(1));
-    await vi.waitFor(() => expect(chips()).toEqual([...expected, 'Since Mar 2, 2019', '1M visits', 'ID 33']));
+    await vi.waitFor(() => expect(chips()).toEqual([...expected, 'Since Mar 2, 2019', 'ID 33', '1M visits']));
   });
 
   it('says when there are more experiences than it counted', async () => {
@@ -85,7 +86,7 @@ describe('community facts', () => {
     const endless = () => ({ data: [work(++turn, 'One', 100)], nextPageCursor: String(turn) });
     const { roblox } = await ready({ [WORKS]: endless });
     expect(roblox.to(WORKS)).toHaveLength(10);
-    expect(chips()[2]).toBe('1K+ visits');
+    expect(chips()[3]).toBe('1K+ visits');
   });
 
   it('adds up who is playing right now', async () => {
@@ -107,7 +108,7 @@ describe('community facts', () => {
 
   it('writes zero visits as 0', async () => {
     await ready({ [WORKS]: { data: [work(1, 'New', 0), work(2, 'Newer', undefined)] } });
-    expect(chips()[2]).toBe('0 visits');
+    expect(chips()[3]).toBe('0 visits');
   });
 
   it('lists every experience, the most visited first', async () => {
@@ -130,7 +131,7 @@ describe('community facts', () => {
       [WORKS]: ({ url }: { url: URL }) =>
         url.searchParams.get('cursor') ? { data: [work(13, 'Last', 100)] } : { data, nextPageCursor: 'more' },
     });
-    expect(chips()[2]).toBe('1.3K visits');
+    expect(chips()[3]).toBe('1.3K visits');
     expect(roblox.to(WORKS)).toHaveLength(2);
     byName('1.3K visits').click();
     expect(rows()).toHaveLength(12);
@@ -156,8 +157,8 @@ describe('community facts', () => {
   });
 
   it.each([
-    ['members', INFO, ['Since Mar 2, 2019', '1M visits', 'ID 33']],
-    ['date', MADE, ['12,345 members', '1M visits', 'ID 33']],
+    ['members', INFO, ['Since Mar 2, 2019', 'ID 33', '1M visits']],
+    ['date', MADE, ['12,345 members', 'ID 33', '1M visits']],
     ['experiences', WORKS, ['12,345 members', 'Since Mar 2, 2019', 'ID 33']],
   ])('keeps the rest when the %s cannot be read', async (_, route, rest) => {
     const { errors } = await open({ [route]: status(500) });
