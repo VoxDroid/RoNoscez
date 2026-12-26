@@ -5,6 +5,10 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [0.3.0] - not released yet
 
+**If you installed 0.1.0 or 0.2.0 from GitHub:** before you update, press _Save a file_ under _Your data_ in the settings,
+and _Load a file_ after. RoNoscez now has the same ID as in the Chrome Web Store, and your browser takes it for another
+extension. This is only needed once. Whoever has it from the store does not need to do anything.
+
 ### Added
 
 - **Real money without typing anything.** RoNoscez finds out what Roblox asks for Robux where you live, and in which

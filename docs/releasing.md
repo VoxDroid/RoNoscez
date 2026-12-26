@@ -9,7 +9,9 @@
    ```
 
 3. Go through the list below.
-4. Upload `dist/ronoscez-chrome.zip` and `dist/ronoscez-firefox.zip`.
+4. Put `dist/ronoscez-chrome.zip` and `dist/ronoscez-firefox.zip` into the release on GitHub. The Chrome Web Store gets
+   `dist/ronoscez-chrome-store.zip`: the same without the `key`, which the store puts in itself. That key gives RoNoscez
+   the same ID everywhere. It must never change, because everything that people saved belongs to the ID.
 
 The texts, pictures and answers for the stores are in [store.md](store.md).
 

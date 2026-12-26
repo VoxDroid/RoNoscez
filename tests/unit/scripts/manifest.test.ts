@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { type Browser, manifest } from '../../../scripts/manifest.ts';
+import { type Browser, KEY, manifest, STORE_ID } from '../../../scripts/manifest.ts';
 
 const read = (path: string) => readFileSync(resolve(path), 'utf8');
 const BROWSERS: Browser[] = ['chrome', 'firefox'];
@@ -22,6 +23,14 @@ interface Manifest {
 }
 
 const of = (browser: Browser) => manifest(browser) as unknown as Manifest;
+
+it('has the same ID in Chrome as in the store, wherever it is loaded from', () => {
+  // This is how Chrome does it. With another ID, everybody would lose what they saved.
+  const digest = createHash('sha256').update(Buffer.from(KEY, 'base64')).digest('hex').slice(0, 32);
+  expect([...digest].map((digit) => String.fromCharCode(97 + Number.parseInt(digit, 16))).join('')).toBe(STORE_ID);
+  expect(manifest('chrome')['key']).toBe(KEY);
+  expect(manifest('firefox')).not.toHaveProperty('key');
+});
 
 describe.each(BROWSERS)('the %s manifest', (browser) => {
   const made = of(browser);

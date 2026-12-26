@@ -58,7 +58,13 @@ Every feature has its own switch. [The complete list](docs/features.md).
 
 ## Install
 
-RoNoscez is not in the stores yet. Until then, take `ronoscez-chrome.zip` or
+**[Get it from the Chrome Web Store](https://chromewebstore.google.com/detail/ronoscez/eloepbmkfogjmdanobjcnennllllegmi)**,
+for Chrome, Edge, Brave and Opera. It updates by itself, and everything you saved stays. The newest version can take a few
+days to get there.
+
+### By hand
+
+For Firefox, or to have a version before the store does: take `ronoscez-chrome.zip` or
 `ronoscez-firefox.zip` from the
 [latest release](https://github.com/VoxDroid/RoNoscez/releases/latest) and unpack it. Or build
 it yourself, with [Node.js](https://nodejs.org) 22.18 or later:
@@ -79,8 +85,11 @@ npx pnpm@10.30.1 build
 
 For a new version, put its files in the place of the old ones and press the reload
 arrow of RoNoscez on that same page. Restarting the browser is not enough. Your settings and
-your data stay. Do not remove RoNoscez first, which deletes them, and do not load the new
-version from another folder: to the browser that is a second, empty RoNoscez.
+your data stay. Do not remove RoNoscez first, because that deletes them.
+
+**From 0.1.0 or 0.2.0 of GitHub to 0.3.0, once:** open the settings of RoNoscez _before_ you replace the files, go to
+_Your data_ and press _Save a file_. After the update, press _Load a file_ there. Since 0.3.0, RoNoscez has the same ID
+as in the Chrome Web Store, and to your browser that is another extension. From then on, nothing has to be saved for an update.
 
 Turn off other Roblox extensions that change the same pages, or you may see
 things twice.
