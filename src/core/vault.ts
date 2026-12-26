@@ -349,29 +349,31 @@ function lost(raw: unknown, read: unknown): boolean {
 
 /**
  * Reads a backup. Everything is checked first and then written in one go, so a
- * bad file changes nothing. Returns false when the file cannot be used.
+ * bad file changes nothing. Returns false when the file cannot be used, and
+ * fails when a good one cannot be saved.
  */
 export async function importVault(vault: Vault, area: chrome.storage.StorageArea, content: string): Promise<boolean> {
   if (content.length > LARGEST_BACKUP) return false;
+  const next: Record<string, unknown> = {};
+  let notesToo = false;
   try {
     const file = obj({ app: oneOf('RoNoscez'), version: num, data: record((value) => value) })(JSON.parse(content));
     if (file.version !== 1) return false;
-    const known = cellsOf(vault).filter(({ key }) => Object.hasOwn(file.data, key));
-    const next = Object.fromEntries(known.map(({ key, parse }) => [key, parse(file.data[key])]));
+    for (const { key, parse } of cellsOf(vault)) if (Object.hasOwn(file.data, key)) next[key] = parse(file.data[key]);
     if (lost(file.data, next)) return false;
-    let old: string[] = [];
     if (Object.hasOwn(file.data, 'notes')) {
+      notesToo = true;
       const found = Object.entries(notes(file.data['notes'], 'notes'));
       if (found.length !== Object.keys(file.data['notes'] as object).length) return false;
       for (const [about, text] of found) next[NOTE + about] = text;
-      old = Object.keys(await vault.notes()).map((about) => NOTE + about);
     }
-    await area.set(next);
-    await area.remove(old.filter((key) => !Object.hasOwn(next, key)));
-    return true;
   } catch {
     return false;
   }
+  const old = notesToo ? Object.keys(await vault.notes()).map((about) => NOTE + about) : [];
+  await area.set(next);
+  await area.remove(old.filter((key) => !Object.hasOwn(next, key)));
+  return true;
 }
 
 const SETTLED = 500;
