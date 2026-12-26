@@ -1722,6 +1722,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
       transition: opacity 160ms;
     }
 
+    /* So that the picture can fade out before its link goes. */
+    & nav > ul > li > a:has(> img) {
+      transition: visibility 160ms;
+    }
+
     /* What is waiting is a dot on the icon while the number is out of sight. */
     & a:has(.foundation-web-status-indicator) > .size-1000::after {
       position: absolute;
@@ -1770,6 +1775,14 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     & a:has(.foundation-web-status-indicator) > .size-1000::after {
       scale: 1;
     }
+  }
+
+  /*
+   * Where nothing opens it under the pointer, a picture that cannot be seen must not be pressed. Where something does,
+   * it is there before anybody can press it, and hidden it would be left out by Shift and Tab.
+   */
+  [data-rn-menu="folded"] nav > ul > li > a:has(> img) {
+    visibility: hidden;
   }
 
   /* Under the pointer or the Tab key it opens over the page, which stays where it is. */
@@ -2210,8 +2223,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 /* Declutter */
 
 [data-rn-declutter~="download"] :is(.download-app-nav-item, #download-the-app-container, .app-download-banner),
-[data-rn-declutter~="robux"] :is(#nav-robux-buy, .robux-menu-btn, a.buy-robux, #buy-robux-popover),
-[data-rn-declutter~="counts"] .left-nav nav .foundation-web-status-indicator {
+[data-rn-declutter~="robux"]
+  :is(#nav-robux-buy, .robux-menu-btn, a.buy-robux, #buy-robux-popover, a[role="menuitem"][href*="/upgrades/robux"]),
+[data-rn-declutter~="counts"] .left-nav nav .foundation-web-status-indicator,
+/* The dot that stands for a number while the menu is folded. */
+[data-rn-declutter~="counts"] [data-rn-menu] a > .size-1000::after {
   display: none !important;
 }
 
@@ -2351,7 +2367,8 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   background: var(--rn-text);
 }
 
-.rn .rn-chips {
+.rn .rn-chips,
+.rn.rn-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -3284,7 +3301,7 @@ html:not([data-rn-inventory])
 .rn .rn-notice-chips .rn-chip,
 .rn-notice-chips .rn-chip {
   height: 28px;
-  padding: 0 10px;
+  padding: 0 8px;
 }
 
 .rn-filtered {
