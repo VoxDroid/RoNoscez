@@ -87,12 +87,15 @@ async function start(): Promise<void> {
   });
   const api = createApi(http);
   const watcher = new Watcher();
+  const settings = await new Settings(vault.settings).load();
+  // Left covered by the start before this one. Turned off since then, nothing else would take that away.
+  if (!settings.on('streamerMode')) document.documentElement.removeAttribute('data-rn-streamer');
   const runtime = new Runtime({
     api,
     vault,
     watcher,
     features,
-    settings: await new Settings(vault.settings).load(),
+    settings,
     report: (id, error) => console.warn(`[RoNoscez] ${id} stopped:`, error),
   });
   runtime.start(matchPage(location.href), signal);

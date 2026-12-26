@@ -359,6 +359,27 @@ describe('the content script', () => {
       vi.restoreAllMocks();
     });
 
+    it('covers nothing when streamer mode was turned off while the texts were on their way', async () => {
+      await chrome.storage.local.set(kept('de', GERMAN));
+      await load(undefined, { streamerMode: { on: true } });
+      await vi.waitFor(() => expect(html.hasAttribute('data-rn-streamer')).toBe(true));
+      // The new start reads the settings last, and gets them when this test says so.
+      const read = chrome.storage.local.get.bind(chrome.storage.local);
+      let arrive: () => void = () => undefined;
+      const waiting = vi.fn();
+      vi.spyOn(chrome.storage.local, 'get').mockImplementation(((key: string) => {
+        if (key !== 'settings') return read(key);
+        waiting();
+        return new Promise((resolve) => (arrive = () => resolve(read(key))));
+      }) as never);
+      await chrome.storage.local.set({ language: 'de' });
+      await vi.waitFor(() => expect(waiting).toHaveBeenCalled());
+      await chrome.storage.local.set({ settings: {} });
+      vi.restoreAllMocks();
+      arrive();
+      await vi.waitFor(() => expect(html.getAttribute('data-rn-streamer')).toBeNull());
+    });
+
     it('does not miss a second choice while the texts of the first one are on their way', async () => {
       let arrive = (_: unknown) => {};
       vi.spyOn(chrome.runtime, 'sendMessage').mockImplementation(((message: { texts: string }) =>
