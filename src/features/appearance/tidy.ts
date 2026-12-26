@@ -23,6 +23,8 @@ const RECOMMENDED =
 /** What the parts of a page are saved under: they are the same on every page of a kind. */
 export function placeName(address: string): string {
   const { kind } = matchPage(address);
+  // Messages were not a kind of their own when people began to hide parts there.
+  if (kind === 'messages') return 'other:messages';
   return kind === 'other' ? `other:${String(pathOf(address).split('/')[1])}` : kind;
 }
 

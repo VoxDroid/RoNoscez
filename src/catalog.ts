@@ -85,6 +85,7 @@ const catalog = {
   savedOutfits: { section: 'profiles', pages: ['profile'], on: true, options: {} },
   friendList: { section: 'profiles', pages: ['friends'], on: true, options: {} },
   friendRequests: { section: 'profiles', pages: ['friends'], on: true, options: {} },
+  messageSearch: { section: 'profiles', pages: ['messages'], on: true, options: {} },
   notes: { section: 'profiles', pages: ['profile', 'experience', 'community'], on: true, options: {} },
   friendWatch: { section: 'profiles', pages: ['friends', 'home'], on: false, options: {} },
   itemFacts: { section: 'marketplace', pages: ['item'], on: true, options: {} },

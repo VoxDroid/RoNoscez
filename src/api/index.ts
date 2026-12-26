@@ -4,6 +4,7 @@ import { charts } from './charts.ts';
 import { communities } from './communities.ts';
 import { experiences } from './experiences.ts';
 import { items } from './items.ts';
+import { messages } from './messages.ts';
 import { money } from './money.ts';
 import { notifications } from './notifications.ts';
 import { search } from './search.ts';
@@ -24,6 +25,7 @@ export function createApi(http: Http) {
     communities: communities(http),
     experiences: experiences(http),
     items: items(http),
+    messages: messages(http),
     money: money(http),
     notifications: notifications(http),
     search: search(http),

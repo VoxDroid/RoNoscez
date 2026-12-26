@@ -36,6 +36,9 @@ describe('matchPage', () => {
     ['/users/156/inventory#!/accessories', { kind: 'inventory', id: 156 }],
     // Not a page in Burmese.
     ['/my/avatar', { kind: 'avatar' }],
+    ['/my/messages', { kind: 'messages' }],
+    ['/my/messages/#!/inbox?conversationId=1', { kind: 'messages' }],
+    ['/de/my/messages', { kind: 'messages' }],
     ['/my/games/1/Name', { kind: 'experience', id: 1 }],
     ['/badges/2124445684/Name', { kind: 'badge', id: 2124445684 }],
   ])('%s', (path, page) => {
@@ -58,6 +61,7 @@ describe('matchPage', () => {
     '/users/1/inventory',
     '/my/avatar',
     '/badges/12',
+    '/my/messages',
   ])('%s has to be the whole address', (path) => {
     expect(at(path).kind).not.toBe('other');
     expect(at(`/about${path}`)).toEqual({ kind: 'other' });

@@ -219,6 +219,7 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
         [376, 288, 168, 80],
         ['lines', 4],
       ],
+      messageSearch: [[376, 562, 168, 28], ['field']],
     },
   },
   marketplace: {

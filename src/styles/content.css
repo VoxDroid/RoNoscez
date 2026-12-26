@@ -2216,6 +2216,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .rn-friend-tile > a:last-child,
     .rn-friend-marks,
     .rn-server-tile .rn-tile-name,
+    .rn-message-who,
     .rn-other,
     .rn-other-name,
     .rn-label,
@@ -2236,6 +2237,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     #navbar-stream :is(.notification-red, .foundation-web-status-indicator),
     .message-summary,
     .private-message-row,
+    .rn-message,
     .notification-content-list,
     .react-chat-root
   ):not(:hover, :focus-visible, :has(:focus-visible)) {
@@ -3081,6 +3083,101 @@ html:not([data-rn-inventory])
   > .rn-toolbar
   > :is(.rn-search, .rn-select) {
   display: none;
+}
+
+/* Search in messages, beside Roblox's own buttons, with results that look like its rows. */
+.rn.rn-message-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rn .rn-message-search .rn-search {
+  flex: 0 1 220px;
+  height: 32px;
+}
+
+[data-rn-unseen] {
+  visibility: hidden !important;
+}
+
+.rn.rn-message-results {
+  margin-bottom: 16px;
+}
+
+.rn .rn-messages {
+  overflow: hidden;
+  border: 1px solid var(--color-stroke-muted, var(--rn-line));
+  border-radius: 8px;
+}
+
+.rn .rn-messages:empty {
+  display: none;
+}
+
+.rn .rn-messages > li + li {
+  border-top: 1px solid var(--color-stroke-muted, var(--rn-line));
+}
+
+.rn a.rn-message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--color-surface-100, var(--rn-raised));
+  color: var(--rn-faint);
+}
+
+.rn a.rn-message:hover {
+  background: var(--color-surface-300, var(--rn-fill-strong));
+}
+
+.rn .rn-message .rn-picture {
+  width: 32px;
+  height: 32px;
+}
+
+.rn .rn-message-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+}
+
+.rn .rn-message-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rn .rn-message-top > small {
+  flex: none;
+  white-space: nowrap;
+}
+
+.rn .rn-message-who,
+.rn .rn-message-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A name in another script keeps to itself, and the @name stays after it. */
+.rn .rn-message-who > *,
+.rn .rn-message-text > span {
+  unicode-bidi: isolate;
+}
+
+.rn .rn-message-who > strong {
+  color: var(--rn-soft);
+}
+
+.rn .rn-unread .rn-message-who > strong,
+.rn .rn-unread .rn-message-text > span {
+  color: var(--rn-text);
+  font-weight: 700;
 }
 
 /* The list behind the bell: the chips stay on top of what scrolls below them. */

@@ -25,6 +25,7 @@ const KINDS = new Set<PageKind>(
     '/users/1/inventory',
     '/my/avatar',
     '/badges/1/x',
+    '/my/messages',
     '/nowhere',
   ].map((path) => matchPage(`https://www.roblox.com${path}`).kind),
 );
