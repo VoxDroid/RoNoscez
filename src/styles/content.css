@@ -22,6 +22,13 @@
   line-height: 1.2;
 }
 
+/* In narrow windows Roblox makes its own headings smaller, on an item and on the tabs About and Store. */
+@media (width < 768px) {
+  :is(#about, #store, #item-details-container) .rn-panel-header h2 {
+    font-size: 16px;
+  }
+}
+
 .rn .rn-panel-detail {
   color: var(--rn-faint);
 }
@@ -208,6 +215,17 @@
   border-radius: 999px;
 }
 
+/* Roblox makes some columns narrower than the text of a button, which then ends in three dots. */
+.rn.rn-shelf > *,
+.rn.rn-shelf .rn-button {
+  max-width: 100%;
+}
+
+.rn.rn-shelf .rn-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* An open note gets a line of its own. */
 .rn-shelf .rn-notes.rn-open {
   flex: 1 1 100%;
@@ -223,8 +241,9 @@
   opacity: 0.45;
 }
 
+/* Enough for the numbers of likes, which hang below their box where Roblox moves them to a second line. */
 .game-calls-to-action > .rn-shelf {
-  margin-top: 12px;
+  margin-top: 20px;
 }
 
 /* Between a phone and a screen, Roblox gives everything here its margin one by one. */
@@ -1415,11 +1434,26 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 .rn-split .rn-button:first-child {
   flex: 1;
+  min-width: 0;
   border-radius: 20px 0 0;
+}
+
+/* Where Roblox makes its Play button narrow, the text gives way and not the arrow. */
+.rn-split .rn-button:first-child > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rn-split .rn-button:last-child {
   border-radius: 0 0 20px;
+}
+
+/* In these windows Roblox's Play button takes 60 percent, and no more is needed here than for the words. */
+@media (width < 992px) {
+  .rn-split {
+    width: fit-content;
+    min-width: 60%;
+  }
 }
 
 .rn .rn-ping-good {
@@ -3415,6 +3449,10 @@ html:not([data-rn-inventory])
     justify-content: flex-start;
   }
 
+  .rn.rn-places .rn-row > .rn-button {
+    margin-inline-start: auto;
+  }
+
   .rn .rn-tab {
     padding: 0 8px;
     font-size: 13px;
@@ -3440,6 +3478,24 @@ html:not([data-rn-inventory])
     justify-items: start;
     padding-inline-start: 60px;
     text-align: start;
+  }
+}
+
+/* On a phone, what there is to say about a server stands above its two buttons, in every language. */
+@media (width < 480px) {
+  .rn.rn-servers .rn-two .rn-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 4px 8px;
+  }
+
+  .rn.rn-servers .rn-two .rn-row-text {
+    grid-row: span 2;
+  }
+
+  .rn.rn-servers .rn-two .rn-tags {
+    grid-column: 2 / -1;
+    justify-content: flex-end;
   }
 }
 
@@ -3500,6 +3556,12 @@ html:not([data-rn-inventory])
 .rn-other .rn-picture {
   width: 18px;
   height: 18px;
+}
+
+/* In long languages a narrow window would cut off the counts, so they take a second line there. */
+.rn-badges .rn-row-side > * {
+  white-space: normal;
+  text-align: end;
 }
 
 .rn button.rn-row {
@@ -3616,6 +3678,8 @@ html:not([data-rn-inventory])
 
 .rn.rn-live {
   display: block;
+  /* The line is there before the first change, so that the page does not move then. */
+  min-height: 16px;
   color: var(--rn-soft);
   font-size: 12px;
   font-weight: 600;
@@ -3630,9 +3694,14 @@ html:not([data-rn-inventory])
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: 4px 20px;
   margin: 0 0 12px;
   font-size: 14px;
+}
+
+/* The words of the quiet buttons start where the heading does, when they begin a line. */
+.rn.rn-events .rn-button {
+  margin-inline-start: -8px;
 }
 
 .rn .rn-next-event:not([hidden]) {
@@ -3647,6 +3716,9 @@ html:not([data-rn-inventory])
 
 .rn .rn-next-event > a {
   min-width: 0;
+  margin-inline-end: 8px;
+  /* A title of Roblox runs its own way, also when RoNoscez runs from right to left. */
+  unicode-bidi: plaintext;
 }
 
 /* The events and the numbers share a column. Margins do not run together inside one, so the column has them. */
@@ -3704,7 +3776,8 @@ html:not([data-rn-inventory])
 
 /* Roblox gives its headings a margin of their own in narrow windows. */
 @media (width < 992px) {
-  :is(.game-about-tab-container, #game-details-about-tab-container, #about, #store) .rn-panel {
+  :is(.game-about-tab-container, #game-details-about-tab-container, #about, #store) .rn-panel,
+  .rn-about-panels > .rn-events {
     margin-inline: 12px;
   }
 }
