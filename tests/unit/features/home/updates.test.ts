@@ -53,7 +53,7 @@ const names = () => $$('.rn-updates .rn-tile-name').map(textOf);
 const panel = () => document.querySelector('.rn-updates');
 const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-async function open(over: Record<string, unknown> = routes(), also: ('hiddenExperiences' | 'friendsPlaying')[] = []) {
+async function open(over: Record<string, unknown> = routes(), also: ('hiddenExperiences' | 'friendsPlaying' | 'pins')[] = []) {
   signIn();
   page(PAGE);
   return run('freshUpdates', HOME, over, {}, also);
@@ -101,7 +101,7 @@ describe('new updates on Home', () => {
   it('shows what you play or pinned and was updated of late, below your friends', async () => {
     // One that is pinned and played at once.
     await saveElsewhere({ pins: [pin(5), pin(1)] });
-    const { roblox, errors } = await open();
+    const { roblox, errors } = await open(routes(), ['pins']);
     await vi.waitFor(() => expect(names()).toEqual(['Experience 2', 'Experience 1', 'Experience 5', 'Experience 3']));
 
     expect(textOf($('.rn-updates h2'))).toBe('New updates');
@@ -142,7 +142,7 @@ describe('new updates on Home', () => {
     ['has no list of what was played', { sorts: [{ sortId: 'Other', games: [recent(2)] }] }],
   ])('shows the pinned ones when the history %s', async (_, answer) => {
     await saveElsewhere({ pins: [pin(1)] });
-    const { errors } = await open(routes({ [PLAYED]: answer }));
+    const { errors } = await open(routes({ [PLAYED]: answer }), ['pins']);
     await vi.waitFor(() => expect(names()).toEqual(['Experience 1']));
     expect(errors).toEqual([]);
   });
@@ -429,6 +429,16 @@ describe('taking the updates for seen', () => {
     width(410);
     dispatchEvent(new Event('resize'));
     expect(names()).toHaveLength(3);
+  });
+
+  it('leaves what is only pinned out while pins are switched off, also while Home is open', async () => {
+    await saveElsewhere({ pins: [pin(5), pin(1)] });
+    const { vault } = await open(routes({ [PLAYED]: history(1) }), ['pins']);
+    await vi.waitFor(() => expect(names()).toEqual(['Experience 1', 'Experience 5']));
+    await vault.settings.update((saved) => ({ ...saved, pins: { on: false } }));
+    expect(names()).toEqual(['Experience 1']);
+    await vault.settings.update((saved) => ({ ...saved, pins: { on: true } }));
+    expect(names()).toEqual(['Experience 1', 'Experience 5']);
   });
 
   it('follows the switch of "Hidden experiences" while Home is open', async () => {

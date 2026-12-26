@@ -53,7 +53,8 @@ export const freshUpdates: Run<'freshUpdates'> = async (context) => {
     }),
   ]);
   if (signal.aborted) return;
-  const ids = new Set([...played, ...pinned].map(({ universeId }) => universeId));
+  const recent = new Set(played.map(({ universeId }) => universeId));
+  const ids = new Set([...recent, ...pinned.map(({ universeId }) => universeId)]);
   const known = await Promise.all([...ids].map((id) => api.experiences.get(id).catch(() => null)));
   if (signal.aborted) return;
   const experiences = known.filter((entry) => entry !== null);
@@ -90,7 +91,10 @@ export const freshUpdates: Run<'freshUpdates'> = async (context) => {
   let shown = '';
   let drawn = '';
   const draw = () => {
-    fresh = news(experiences, seen, Date.now()).filter(({ rootPlaceId: placeId, name }) => wanted({ placeId, name }));
+    fresh = news(experiences, seen, Date.now()).filter(
+      // With pins switched off, what somebody only pinned is not in here either.
+      ({ id, rootPlaceId: placeId, name }) => (recent.has(id) || isOn('pins')) && wanted({ placeId, name }),
+    );
     const now = fresh.map(({ id }) => id).join();
     root.hidden = fresh.length === 0;
     // In the page first, because it is measured.
@@ -129,6 +133,7 @@ export const freshUpdates: Run<'freshUpdates'> = async (context) => {
   };
   draw();
   vault.visits.onChange(visited, signal);
+  vault.settings.onChange(draw, signal);
   // Another width holds another number of tiles.
   addEventListener('resize', draw, { signal });
   // On the way back, the browser can show this page as it was left.
