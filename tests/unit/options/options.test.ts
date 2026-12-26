@@ -268,6 +268,22 @@ describe('switches and options', () => {
       expect($('main').textContent).toBe(before);
     });
 
+    it('leaves the currency alone while an own price counts instead', async () => {
+      await open('#marketplace', { settings: { realMoney: { on: true, rate: 'PHP 699' } } });
+      const list = () => byName<HTMLSelectElement>('Currency');
+      const type = (value: string) => {
+        rate().value = value;
+        rate().dispatchEvent(new Event('input'));
+      };
+      expect(list().disabled).toBe(true);
+      type('');
+      expect(list().disabled).toBe(false);
+      type('cheap');
+      expect(list().disabled).toBe(false);
+      type('9,99 €');
+      expect(list().disabled).toBe(true);
+    });
+
     it('is saved a moment after typing too, for whoever closes the window then', async () => {
       await open('#marketplace', { settings: { realMoney: { on: true } } });
       const set = vi.spyOn(chrome.storage.local, 'set');
@@ -366,6 +382,21 @@ describe('switches and options', () => {
       expect(byName<HTMLInputElement>('Accent color').value).toBe('#335fff');
     },
   );
+
+  it('marks the page while hiding is off, so that the choice of a Hide button is left out', async () => {
+    await open('#home', { settings: { hiddenExperiences: { on: false } } });
+    const off = () => document.documentElement.classList.contains('no-hiding');
+    const line = () => byName('Hide', setting('Card buttons')).closest('.line') as HTMLElement;
+    expect([off(), line().classList.contains('needs-hiding')]).toEqual([true, true]);
+    expect(byName('Play', setting('Card buttons')).closest('.needs-hiding')).toBeNull();
+    byName('Hidden experiences').click();
+    await vi.waitFor(() => expect(off()).toBe(false));
+    // Somebody else turns it off, while the keyboard is on a switch here and nothing is drawn anew.
+    byName('Peek').focus();
+    await vault().settings.set({ hiddenExperiences: { on: false } });
+    await settle();
+    expect(off()).toBe(true);
+  });
 
   it('draws again when a setting changes somewhere else', async () => {
     await open();
@@ -758,6 +789,32 @@ describe('your data', () => {
     expect(stored()['settings']).toEqual({});
     expect(stored()['rows']).toEqual({ order: [], hidden: [] });
     expect(entries('Pinned experiences')).toHaveLength(2);
+  });
+
+  it('shows what was saved while the tab was away, once it is looked at again', async () => {
+    await open('#privacy');
+    const see = (state: DocumentVisibilityState) => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    await chrome.storage.local.set({ pins: [experience(1, 'Meanwhile')] });
+    see('hidden');
+    await settle();
+    expect(about('Pinned experiences')).toBe('Nothing saved.');
+    see('visible');
+    await vi.waitFor(() => expect(entries('Pinned experiences')).toEqual(['Meanwhile']));
+    // Settings and search results are not drawn anew under somebody.
+    await search('pinned');
+    const found = $('main').firstElementChild;
+    see('visible');
+    await settle();
+    expect($('main').firstElementChild).toBe(found);
+    await go('#home');
+    const field = byName<HTMLInputElement>('A word in the name');
+    field.value = 'obby';
+    see('visible');
+    await settle();
+    expect(field.isConnected).toBe(true);
   });
 
   it('keeps the keyboard in the list when what was pressed is gone', async () => {

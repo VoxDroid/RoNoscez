@@ -101,6 +101,8 @@ interface Cost {
   price: Price | null;
   /** Writes it again below the field, for another currency. */
   retell: (currency: string) => void;
+  /** Turns the list of currencies off while an own price counts instead. */
+  overrule: (own: boolean) => void;
 }
 
 /** What the settings of _Real money_ come to, so that nobody has to guess how they were read. */
@@ -117,10 +119,15 @@ function currencyControl(label: string, chosen: string, cost: Cost, save: (next:
     { value: AUTOMATIC, label: own },
     ...CURRENCIES.map((code) => ({ value: code, label: `${code} · ${names.of(code)}` })),
   ];
-  return select(label, choices, chosen, (next) => {
+  const control = select(label, choices, chosen, (next) => {
     save(next);
     cost.retell(next);
   });
+  const list = control.querySelector('select') as HTMLSelectElement;
+  cost.overrule = (own) => {
+    list.disabled = own;
+  };
+  return control;
 }
 
 function optionControl(settings: Settings, id: FeatureId, key: string, spec: OptionSpec, cost: Cost): HTMLElement {
@@ -161,6 +168,7 @@ function optionControl(settings: Settings, id: FeatureId, key: string, spec: Opt
     input.toggleAttribute('data-wrong', input.value.trim() !== '' && !read);
     input.setAttribute('aria-invalid', String(input.hasAttribute('data-wrong')));
     result.textContent = input.hasAttribute('data-wrong') ? '' : comesTo(input.value, currency, cost);
+    cost.overrule(read !== null);
   };
   let { currency } = settings.options('realMoney');
   cost.retell = (next) => {
@@ -239,7 +247,13 @@ function feature(settings: Settings, id: FeatureId, map: Sketch, cost: Cost, mor
     'div',
     { class: 'options', hidden: !settings.on(id) },
     specs.map(([key, spec]) =>
-      h('div', { class: 'line' }, h('span', {}, text(`f_${id}_o_${key}`)), optionControl(settings, id, key, spec, cost)),
+      h(
+        'div',
+        // Without hidden experiences, the cards have no Hide button, whatever this says.
+        { class: id === 'cardActions' && key === 'hide' ? 'line needs-hiding' : 'line' },
+        h('span', {}, text(`f_${id}_o_${key}`)),
+        optionControl(settings, id, key, spec, cost),
+      ),
     ),
     more,
   );
@@ -524,7 +538,7 @@ export async function start(root: HTMLElement): Promise<void> {
   const vault = createVault(chrome.storage.local, { failed: () => toast(t('notSaved'), 'warning') });
   const spoken = await speakIn(await forSettings(vault), readTexts);
   const settings = await new Settings(vault.settings).load();
-  const cost: Cost = { price: (await vault.price.get()).price, retell: () => undefined };
+  const cost: Cost = { price: (await vault.price.get()).price, retell: () => undefined, overrule: () => undefined };
   const main = h('main');
   /** Says how many settings a search finds, for those who do not see it. */
   const said = h('p', { class: 'rn-hidden', role: 'status' });
@@ -586,8 +600,11 @@ export async function start(root: HTMLElement): Promise<void> {
     return keys.map(text).join(' ');
   };
   const fits = (words: string) => words.toLocaleLowerCase(spoken).includes(query);
+  /** What the whole page has to know about the settings. The style sheet does the rest. */
+  const mark = () => document.documentElement.classList.toggle('no-hiding', !settings.on('hiddenExperiences'));
   let turn = 0;
   const draw = async (): Promise<void> => {
+    mark();
     const mine = ++turn;
     const view = current();
     const held = document.activeElement;
@@ -611,7 +628,7 @@ export async function start(root: HTMLElement): Promise<void> {
       said.textContent =
         found.length > 0 ? plural('settingsFound', found.length) : data ? t('section_privacy') : t('noSettings', query);
     } else if (view === 'privacy') {
-      const section = await data(vault, settings, draw);
+      const section = await data(vault, settings, refresh);
       // Something else may have been chosen while the storage was read.
       if (mine !== turn) return;
       fill(main, section);
@@ -639,6 +656,15 @@ export async function start(root: HTMLElement): Promise<void> {
       (title ?? main.querySelector<HTMLElement>('[role=switch]'))?.focus({ preventScroll: true });
     }
   };
+
+  /** Draws Your data anew, if that is what is shown. */
+  const refresh = async () => {
+    if (!query && current() === 'privacy') await draw();
+  };
+  // What was saved while this tab was away. Not at every save, or the list would keep fading in.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void refresh();
+  });
 
   const chosen = await vault.language.get();
   let choosing: ReturnType<typeof setTimeout> | undefined;
@@ -686,6 +712,7 @@ export async function start(root: HTMLElement): Promise<void> {
     document.body.scrollTop = 0;
   });
   settings.onChange(() => {
+    mark();
     // Something else changed a setting, unless the person is busy with one right here.
     if (!document.hasFocus() || !main.contains(document.activeElement)) void draw();
   }, new AbortController().signal);
