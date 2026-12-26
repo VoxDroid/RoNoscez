@@ -422,16 +422,16 @@ describe('watched prices on Home and in the Marketplace', () => {
     expect(errors).toEqual([]);
   });
 
-  it('shows twenty four at first and more on demand, each with its own cross', async () => {
-    const many = Array.from({ length: 30 }, (_, index) => index + 1);
+  it('shows one row of six at first and more on demand, each with its own cross', async () => {
+    const many = Array.from({ length: 10 }, (_, index) => index + 1);
     await save(...many.map((id) => watched(id, 5)));
     await open(MARKET, Object.fromEntries(many.map((id) => [`Asset:${id}`, 5])));
-    expect(names()).toHaveLength(24);
+    expect(names()).toHaveLength(6);
     byName('Show more').click();
-    expect(names()).toHaveLength(30);
-    expect($$('.rn-watched-item > button')).toHaveLength(30);
+    expect(names()).toHaveLength(10);
+    expect($$('.rn-watched-item > button')).toHaveLength(10);
     // The keyboard goes to the first new one, not to its cross.
-    expect(document.activeElement).toBe($$('.rn-watched .rn-tile')[24]);
+    expect(document.activeElement).toBe($$('.rn-watched .rn-tile')[6]);
   });
 
   it('stays as long as somebody made it when one is taken off', async () => {
@@ -439,11 +439,11 @@ describe('watched prices on Home and in the Marketplace', () => {
     await save(...many.map((id) => watched(id, 5)));
     await open(MARKET, Object.fromEntries(many.map((id) => [`Asset:${id}`, 5])));
     byName('Show more').click();
-    const cross = $$('.rn-watched-item > button')[27] as HTMLElement;
+    const cross = $$('.rn-watched-item > button')[9] as HTMLElement;
     cross.focus();
     cross.click();
-    await vi.waitFor(() => expect(names()).toHaveLength(29));
-    expect(document.activeElement).toBe($$('.rn-watched-item > button')[27]);
+    await vi.waitFor(() => expect($$('.rn-watched-item > button')[9]).toBe(document.activeElement));
+    expect(names()).toHaveLength(12);
   });
 
   describe('for the keyboard, after a press on a cross', () => {
@@ -482,12 +482,90 @@ describe('watched prices on Home and in the Marketplace', () => {
       expect(focused()).toBe('Stop watching Item 2');
     });
 
+    it('stays on a link when the row is drawn anew', async () => {
+      await three();
+      $$<HTMLAnchorElement>('.rn-watched .rn-tile')[1]?.focus();
+      await save(watched(1, 5), watched(2, 5), watched(3, 6));
+      await vi.waitFor(() => expect(names()).toEqual(['Item 3', 'Item 1', 'Item 2']));
+      expect(document.activeElement).toBe($$('.rn-watched .rn-tile')[1]);
+    });
+
     it('is left where it is when it was not on a cross', async () => {
       await three();
       crosses()[0]?.blur();
       await save(watched(3, 5));
       await vi.waitFor(() => expect(names()).toEqual(['Item 3']));
       expect(document.activeElement).toBe(document.body);
+    });
+  });
+
+  describe('the news about a price', () => {
+    const toast = () => textOf(document.querySelector('.rn-toast'));
+    const keeps = () => $$('.rn-watch-keep').map((button) => button.getAttribute('aria-label'));
+    const keep = (name: string) => byName(`Keep watching ${name} from this price`);
+    const two = async (where = MARKET) => {
+      await save(watched(1, 300, { full: false }), watched(2, 100), watched(3, 7));
+      await open(where, { 'Asset:1': 200, 'Asset:2': 250, 'Asset:3': 7 });
+    };
+
+    it('can be set aside for those that changed, and the next change is news again', async () => {
+      await two();
+      expect(keeps()).toEqual(['Keep watching Item 1 from this price', 'Keep watching Item 2 from this price']);
+      keep('Item 1').click();
+      await vi.waitFor(() => expect(keeps()).toEqual(['Keep watching Item 2 from this price']));
+      const [first] = await stored();
+      expect({ ...first, at: 0 }).toEqual({ id: 1, type: 'Asset', name: 'Item 1', price: 200, at: 0, full: true });
+      expect((first?.at as number) - NOW).toBeLessThan(5000);
+      expect(toast()).toContain('when the price of Item 1 changes.');
+      byName('Undo').click();
+      await vi.waitFor(async () => expect((await stored())[0]).toEqual(watched(1, 300, { full: false })));
+      expect((await stored()).map((saved) => saved.id)).toEqual([1, 2, 3]);
+    });
+
+    it('empties the row on Home once all of it was read', async () => {
+      await two(HOME);
+      keep('Item 1').click();
+      await vi.waitFor(() => expect(names()).toEqual(['Item 2']));
+      keep('Item 2').click();
+      await vi.waitFor(() => expect(row().hidden).toBe(true));
+    });
+
+    it('goes on for the keyboard at the next check, and never at a cross', async () => {
+      await two();
+      const press = async (name: string) => {
+        keep(name).focus();
+        keep(name).click();
+        await vi.waitFor(() => expect(keeps()).not.toContain(`Keep watching ${name} from this price`));
+      };
+      // Item 1 goes back to where the unchanged ones are, and Item 2 takes its place.
+      await press('Item 1');
+      expect(focused()).toBe('Keep watching Item 2 from this price');
+      await press('Item 2');
+      expect(document.activeElement).toBe($$('.rn-watched .rn-tile')[0]);
+    });
+
+    it('can bring back what a cross took away, in its old place', async () => {
+      await two();
+      byName('Stop watching Item 2').click();
+      await vi.waitFor(() => expect(names()).toEqual(['Item 1', 'Item 3']));
+      expect(toast()).toBe('No longer watching Item 2Undo');
+      byName('Undo').click();
+      await vi.waitFor(() => expect(names()).toEqual(['Item 1', 'Item 2', 'Item 3']));
+      expect(await stored()).toEqual([watched(1, 300, { full: false }), watched(2, 100), watched(3, 7)]);
+    });
+
+    it('brings back nothing that is watched again by then', async () => {
+      await two();
+      byName('Stop watching Item 2').click();
+      await vi.waitFor(() => expect(names()).toHaveLength(2));
+      await save(watched(2, 250), ...(await stored()));
+      byName('Undo').click();
+      await pause(10);
+      expect((await stored()).map((saved) => [saved.id, saved.price])).toEqual([
+        [2, 250],
+        [1, 300],
+        [3, 7],
+      ]);
     });
   });
 

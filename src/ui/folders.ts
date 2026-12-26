@@ -3,7 +3,7 @@ import { t } from '../core/i18n.ts';
 import { type Folder, LONGEST_NAME, MOST_FOLDERS } from '../core/vault.ts';
 import { button, select } from './controls.ts';
 import { moreList } from './layout.ts';
-import { openDialog } from './overlays.ts';
+import { openDialog, toast } from './overlays.ts';
 
 export type FolderChange = (folders: Folder[]) => Folder[];
 
@@ -19,6 +19,14 @@ export const removeFolder =
   (name: string): FolderChange =>
   (folders) =>
     folders.filter((folder) => folder.name !== name);
+
+/** Brings back a folder that was removed. What has been put somewhere else since then stays there. */
+export const putBack =
+  (folder: Folder, at: number): FolderChange =>
+  (folders) =>
+    folders.length >= MOST_FOLDERS || folders.some(({ name }) => name === folder.name)
+      ? folders
+      : folders.toSpliced(at, 0, { ...folder, ids: folder.ids.filter((id) => folders.every(({ ids }) => !ids.includes(id))) });
 
 /** Puts something in one folder and takes it out of all others. No name means no folder. */
 export const moveTo =
@@ -116,9 +124,17 @@ export function editFolders({ words, all, picture, now, change, signal }: EditOp
             size: 'small',
             iconOnly: true,
             onClick: () => {
+              const folders = now();
+              const at = folders.findIndex((folder) => folder.name === name);
+              const removed = folders[at] as Folder;
               change(removeFolder(name));
               draw();
               input.focus();
+              toast(t('folderRemoved', name), 'check', () => {
+                change(putBack(removed, at));
+                draw();
+                input.focus();
+              });
             },
           }),
         ),

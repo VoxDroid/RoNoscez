@@ -872,6 +872,11 @@
   display: flex;
 }
 
+/* A message in a small window would lie over what is typed next. */
+.rn-dialog:has(> .rn-toast) {
+  padding-bottom: 64px;
+}
+
 :is(.rn-dialog, .rn-palette)[open]::backdrop {
   opacity: 1;
 }
@@ -2021,7 +2026,9 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 #game-instances:has(> .rn-servers.rn-instead) :is(#rbx-public-running-games, .rn-other-servers),
 #game-instances:has(> .rn-servers.rn-instead) > .section-content-off,
 /* Only the chart of Roblox: your copies and the resellers stay. Behind a tab, as in narrow windows, it stays as well. */
-.rn-item-panels:has(> .rn-instead) ~ #asset-resale-data-container #price-chart:not(.active) {
+  .rn-item-panels:has(> .rn-instead)
+  ~ #asset-resale-data-container
+  #price-chart:not(.active) {
   display: none !important;
 }
 
@@ -3603,6 +3610,10 @@ html:not([data-rn-inventory])
   inset-block-start: 4px;
   inset-inline-end: 4px;
   opacity: 0;
+}
+
+.rn .rn-watched-item > .rn-watch-keep {
+  inset-inline-end: 40px;
 }
 
 .rn .rn-watched-item:is(:hover, :focus-within) > .rn-button {

@@ -5,7 +5,7 @@ import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { MOST_WATCHED, promote, type Watched } from '../../core/vault.ts';
 import { button } from '../../ui/controls.ts';
-import { icon } from '../../ui/icons.ts';
+import { type IconName, icon } from '../../ui/icons.ts';
 import { moreList, panel } from '../../ui/layout.ts';
 import { toast } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
@@ -14,7 +14,8 @@ import { stack } from '../../ui/stack.ts';
 import { HOME_ANCHOR, homePanel } from '../home/panels.ts';
 import type { ItemPage } from './facts.ts';
 
-const STEP = 24;
+/** One row in a wide window, so that the search results stay near. */
+const STEP = 6;
 
 export type Change = 'cheaper' | 'dearer' | 'gone' | 'back' | null;
 
@@ -85,6 +86,31 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
   const { root, body } = panel(t('watchedItems'), 'watched');
   root.hidden = true;
   const known = new Map<string, Item>();
+  /** An answer can come after the list has changed again. */
+  let latest: readonly Watched[] = [];
+  const same = (entry: Watched) => (other: Watched) => keyOf(other) === keyOf(entry);
+  /** Puts this in the place of what is saved about the same thing. */
+  const save = (entry: Watched) => vault.watched.update((saved) => saved.map((other) => (same(entry)(other) ? entry : other)));
+  /** The news was read, and from here on the next change is one. */
+  const keep = (entry: Watched, item: Item) => {
+    void save({ ...entry, price: fullPriceOf(item), full: true, at: Date.now() });
+    toast(t('watchStarted', entry.name), 'check', () => void save(entry));
+  };
+  const stop = (entry: Watched) => {
+    const at = latest.indexOf(entry);
+    void vault.watched.update((saved) => saved.filter((other) => !same(entry)(other)));
+    // The price from which it was watched cannot be looked up again.
+    toast(t('watchStopped', entry.name), 'check', () => {
+      void vault.watched.update((saved) =>
+        saved.some(same(entry)) ? saved : saved.toSpliced(at, 0, entry).slice(0, MOST_WATCHED),
+      );
+    });
+  };
+  const corner = (name: 'keep' | 'stop', label: string, sign: IconName, onClick: () => void) => {
+    const control = button({ label, icon: sign, size: 'small', iconOnly: true, onClick });
+    control.classList.add(`rn-watch-${name}`);
+    return control;
+  };
   const tile = (entry: Watched, item: Item, change: Change) => {
     const now = priceOf(item);
     return h(
@@ -99,13 +125,8 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
         change &&
           h('span', { class: `rn-change rn-${change}`, title: day(entry.at) }, words(change, entry.price, nowOf(entry, item))),
       ),
-      button({
-        label: t('watchStop', entry.name),
-        icon: 'close',
-        size: 'small',
-        iconOnly: true,
-        onClick: () => void vault.watched.update((saved) => saved.filter((other) => keyOf(other) !== keyOf(entry))),
-      }),
+      change && corner('keep', t('watchFromNow', entry.name), 'check', () => keep(entry, item)),
+      corner('stop', t('watchStop', entry.name), 'close', () => stop(entry)),
     );
   };
   const draw = (list: readonly Watched[]) => {
@@ -120,22 +141,24 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
     rows.sort((a, b) => Number(!a.change) - Number(!b.change));
     root.hidden = rows.length === 0;
     if (!root.hidden) show();
-    // After a press on a cross, the next one is in its place.
-    const at = [...body.querySelectorAll<HTMLElement>('.rn-watched-item > button')].indexOf(
-      document.activeElement as HTMLElement,
-    );
+    // Also after a press on a button of a tile: then the next one is in its place.
+    const tiles = () => [...body.querySelectorAll<HTMLElement>('.rn-watched-item')];
+    const held = document.activeElement as HTMLElement;
+    const at = tiles().findIndex((one) => one.contains(held));
     // As many as somebody has opened already stay open.
-    const open = Math.max(STEP, body.querySelectorAll('.rn-watched-item').length);
+    const open = Math.max(STEP, tiles().length);
     fill(
       body,
       moreList(rows, ({ entry, item, change }) => tile(entry, item, change), open, 'rn-tiles'),
     );
-    if (at >= 0 && rows.length === 0) focusAfter(root);
-    else if (at >= 0)
-      [...body.querySelectorAll<HTMLElement>('.rn-watched-item > button')]
-        .slice(0, at + 1)
-        .at(-1)
-        ?.focus();
+    if (at < 0) return;
+    const next = tiles()
+      .slice(0, at + 1)
+      .at(-1);
+    if (!next) return focusAfter(root);
+    // Never on a cross after a check: the next press of the same key would take something away.
+    const wanted = held.matches('a') ? 'a' : held.matches('.rn-watch-keep') ? '.rn-watch-keep, a' : '.rn-watch-stop';
+    [...next.querySelectorAll<HTMLElement>(wanted)].at(-1)?.focus();
   };
   /** Puts the row in the page once there is something in it. */
   let placed = false;
@@ -145,8 +168,6 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
     if (home) homePanel(place, anchor, 'prices', root);
     else stack(place, 'after', anchor, 'rn-market-panels', 1, root);
   };
-  /** An answer can come after the list has changed again. */
-  let latest: readonly Watched[] = [];
   const update = async (list: readonly Watched[]) => {
     latest = list;
     draw(latest);

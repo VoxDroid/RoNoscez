@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Folder } from '../../../src/core/vault.ts';
-import { addFolder, editFolders, moveTo, removeFolder, turn } from '../../../src/ui/folders.ts';
+import { addFolder, editFolders, moveTo, putBack, removeFolder, turn } from '../../../src/ui/folders.ts';
 import { $, $$, byName, choose, page, run, signIn, textOf } from '../../support/feature.ts';
 
 const folder = (name: string, ids: number[] = [], closed = false): Folder => ({ name, ids, closed });
@@ -23,6 +23,18 @@ describe('changes to folders', () => {
     expect(moveTo(1, 'B')(two)).toEqual([folder('A', [2]), folder('B', [1])]);
     expect(moveTo(1, 'A')(two)).toEqual([folder('A', [2, 1]), folder('B')]);
     expect(moveTo(1, '')(two)).toEqual([folder('A', [2]), folder('B')]);
+  });
+
+  it('brings a removed folder back to its place, without what was put elsewhere since', () => {
+    const left = [folder('A'), folder('C', [2])];
+    expect(putBack(folder('B', [1, 2], true), 1)(left)).toEqual([folder('A'), folder('B', [1], true), folder('C', [2])]);
+  });
+
+  it('brings none back over one of the same name, or beyond the room there is', () => {
+    const named = [folder('A', [3])];
+    expect(putBack(folder('A', [1]), 0)(named)).toBe(named);
+    const many = Array.from({ length: 50 }, (_, index) => folder(String(index)));
+    expect(putBack(folder('one more'), 0)(many)).toBe(many);
   });
 
   it('removes and closes only the one that is meant', () => {
@@ -223,6 +235,21 @@ describe('the window for folders', () => {
     expect(textOf($('dialog li.rn-row'))).toBe('Attic2 things');
     choose('Shelf of Rope', '');
     expect(folders()).toEqual([folder('Attic', [2])]);
+  });
+
+  it('says that one was removed, with a way back that lies in the same window', () => {
+    // Another window below this one, as the list of friends is below the labels.
+    page('<dialog class="rn" open></dialog>');
+    const folders = window();
+    byName('Remove the folder Attic').click();
+    expect(folders()).toEqual([]);
+    const note = $('.rn-toast');
+    expect(textOf($('span', note))).toBe('Removed Attic');
+    expect(note.parentElement).toBe($$('dialog.rn')[1]);
+    byName('Undo').click();
+    expect(folders()).toEqual([folder('Attic', [2])]);
+    expect($$('dialog li.rn-row')).toHaveLength(1);
+    expect(document.activeElement).toBe(byName('Shelf name'));
   });
 
   it('shows the picture of each, and something below the name only where there is something', () => {

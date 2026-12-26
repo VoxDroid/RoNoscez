@@ -177,7 +177,8 @@ export function toast(
   more?: More | false | null,
 ): () => void {
   current?.remove();
-  const host = document.querySelector('dialog.rn[open]') ?? document.body;
+  // In the window on top, or it would lie under it, where nothing can be pressed.
+  const host = [...document.querySelectorAll('dialog.rn[open]')].at(-1) ?? document.body;
   const act = (label: string, onClick: () => void) =>
     button({
       label,

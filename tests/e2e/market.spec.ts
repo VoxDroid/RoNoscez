@@ -57,14 +57,13 @@ const CARD_STYLE = '<style>.text-overflow{overflow:hidden!important;white-space:
 const price = (amount: string, hidden = '') => `<span class="text-robux-tile" ${hidden}>${amount}</span>`;
 const OWN_PRICE = { realMoney: { on: true, rate: 'PHP 699' } };
 
-test('an amount on a card of Roblox goes below where there is no room, and stands once', async ({
-  visit,
-  store,
-  complaints,
-}) => {
+test('an amount on a card of Roblox goes below where there is no room, and stands once', async ({ visit, store, complaints }) => {
   await store({ settings: OWN_PRICE });
   const card = (inside: string) => `<div style="width:90px"><div class="item-card-price text-overflow">${inside}</div></div>`;
-  const page = await visit('/catalog', shell(`${CARD_STYLE}${card(price('40,000'))}${card(price('76', 'style="display: none;"') + price('76'))}`));
+  const page = await visit(
+    '/catalog',
+    shell(`${CARD_STYLE}${card(price('40,000'))}${card(price('76', 'style="display: none;"') + price('76'))}`),
+  );
   const lines = page.locator('.item-card-price');
   await expect(lines.first()).toContainText('PHP');
   // Nothing of the line is left out.
@@ -124,17 +123,21 @@ test('search fields are as high as what stands next to them', async ({ visit, co
 
 test('the names of months stay whole in a narrow window, and lie over no row', async ({ visit, store, complaints }) => {
   await store({ settings: OWN_PRICE });
-  const page = await visit('/transactions', shell('<div class="user-transactions-container"><div class="container-header"></div></div>', { user: 7 }), {
-    'apis /transaction-records/v1/users/7/transactions': {
-      data: [
-        {
-          created: '2026-09-15T12:00:00Z',
-          currency: { type: 'Robux', amount: -2_000_000 },
-          details: { id: 1, name: 'Fine Hat', type: 'Asset' },
-        },
-      ],
+  const page = await visit(
+    '/transactions',
+    shell('<div class="user-transactions-container"><div class="container-header"></div></div>', { user: 7 }),
+    {
+      'apis /transaction-records/v1/users/7/transactions': {
+        data: [
+          {
+            created: '2026-09-15T12:00:00Z',
+            currency: { type: 'Robux', amount: -2_000_000 },
+            details: { id: 1, name: 'Fine Hat', type: 'Asset' },
+          },
+        ],
+      },
     },
-  });
+  );
   await page.setViewportSize({ width: 300, height: 700 });
   await page.getByRole('tab', { name: 'All transactions' }).click();
   const head = page.locator('.rn-month > header');
