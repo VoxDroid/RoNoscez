@@ -195,3 +195,18 @@ describe('onCard', () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe('cardAt on a tile of RoNoscez and on an item card', () => {
+  it('takes the name that is written, not the title that says more', () => {
+    page(
+      '<a class="rn-tile" href="/games/20/experience" title="Tower\nSomebody"><span class="rn-picture"></span><span class="rn-tile-name">Tower</span></a>',
+    );
+    // The frame of the picture is there before the picture.
+    expect(cardAt($('a'))).toMatchObject({ name: 'Tower', thumb: $('.rn-picture') });
+  });
+
+  it('reads the name of a card among favorites', () => {
+    page('<a href="/games/20/Name"><img><div class="item-card-name" title="Tower">Tower</div></a>');
+    expect(cardAt($('a'))?.name).toBe('Tower');
+  });
+});
