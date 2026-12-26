@@ -31,6 +31,8 @@ import { rated, rating } from '../experiences/facts.ts';
 import { isPaid } from './card.ts';
 
 const STEP = 60;
+/** The arrival whose place was used. The feature can start again in the same page, and the way back is only once. */
+let used: PerformanceEntry | undefined;
 /** Roblox answers about a few hundred experiences and then wants a break of half a minute. */
 export const BREAK = 10_000;
 const ROUNDS = 9;
@@ -120,7 +122,12 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
   let [limit, at] = reached(far);
   // The browser goes back to the top, and the place is only for the way back.
   const [arrival] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
-  if (arrival?.type !== 'back_forward') at = 0;
+  if (arrival?.type !== 'back_forward' || arrival === used) at = 0;
+  /** Somebody is at the place, or has gone on. */
+  const arrived = () => {
+    at = 0;
+    used = arrival;
+  };
   let turn = 0;
   const more = new Map<number, Experience>();
 
@@ -134,7 +141,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
   addEventListener('pagehide', keepPlace, { signal });
   // Whoever has gone somewhere else in the meantime is left there.
   for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const)
-    addEventListener(type, () => (at = 0), { signal, passive: true, capture: true });
+    addEventListener(type, arrived, { signal, passive: true, capture: true });
   const status = h('p', { class: 'rn-note', role: 'status' });
   const chips = h('div', { class: 'rn-chips', role: 'group', 'aria-label': t('genre') });
   const controls = h('div', { class: 'rn-finder-row' });
@@ -305,7 +312,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
       .join(' · ');
     fill(message, count === 0 && empty(t('nothingMatches')));
     if (at) scrollTo(0, at);
-    at = 0;
+    arrived();
   };
 
   const change = (part: Partial<Wish>) => {

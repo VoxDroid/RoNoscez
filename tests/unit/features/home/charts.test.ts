@@ -1014,6 +1014,19 @@ describe('how far somebody was in a search', () => {
     expect(places).toEqual([2700]);
   });
 
+  it('is gone back to once, not again when the feature is switched off and on in the same page', async () => {
+    searching();
+    sessionStorage.setItem(`${KEPT}:far`, '[120,900]');
+    arrive('back_forward');
+    const first = await load();
+    expect(places).toEqual([900]);
+    first.stop();
+    document.body.innerHTML = '';
+    await load();
+    expect(names()).toHaveLength(120);
+    expect(places).toEqual([900]);
+  });
+
   it('does not take somebody to the place who came another way, or has gone on already', async () => {
     searching();
     sessionStorage.setItem(`${KEPT}:far`, '[120,900]');
@@ -1032,6 +1045,20 @@ describe('how far somebody was in a search', () => {
     charts.give({ sorts: many });
     await rest();
     expect(names()).toHaveLength(120);
+    expect(places).toEqual([]);
+  });
+
+  it('is let go by somebody who scrolled before it was there, also after switching off and on', async () => {
+    searching();
+    sessionStorage.setItem(`${KEPT}:far`, '[120,900]');
+    arrive('back_forward');
+    page('<div class="filters-container"></div><div class="games-list-container">Roblox</div>');
+    const first = await run('chartFinder', CHARTS, routes({ [SORTS]: () => later().promise }, many));
+    await rest();
+    dispatchEvent(new Event('wheel'));
+    first.stop();
+    document.body.innerHTML = '';
+    await load();
     expect(places).toEqual([]);
   });
 
