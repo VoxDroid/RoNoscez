@@ -282,6 +282,48 @@ describe('card buttons', () => {
     ]);
   });
 
+  describe('everything of a creator', () => {
+    const MADE = 'games /v2/users/3/games';
+    const details = {
+      id: 210,
+      rootPlaceId: 21,
+      name: 'One',
+      creator: { id: 3, name: 'Maker', type: 'User' },
+      playing: 1,
+      visits: 1,
+      maxPlayers: 1,
+      created: '2025-01-01T00:00:00Z',
+      updated: '2025-01-01T00:00:00Z',
+    };
+    const hideOne = async (made: unknown) => {
+      hover(addCard(20, 'One'));
+      const { roblox } = await run('cardActions', HOME, { ...universes, 'games /v1/games': { data: [details] }, [MADE]: made });
+      hover(addCard(21, 'Two'));
+      byName('Hide').click();
+      await vi.waitFor(() => expect(toastText()).toMatch(/^Two is now hidden/));
+      return roblox;
+    };
+
+    it('can be hidden right after one of them, and comes back with Undo', async () => {
+      const games = [4, 9].map((visits) => ({ rootPlace: { id: visits * 10 }, placeVisits: visits }));
+      const roblox = await hideOne({ data: games });
+      expect(roblox.to(MADE)).toEqual([]);
+      byName('Hide all by Maker').click();
+      await vi.waitFor(() => expect(toastText()).toBe('Everything by Maker is hidden'));
+      const rules = (await stored('rules')) as { makers: object[] };
+      expect(rules.makers).toEqual([{ id: 3, type: 'User', name: 'Maker', places: [90, 40], at: expect.any(Number) }]);
+      byName('Undo').click();
+      await vi.waitFor(async () => expect(await stored('rules')).toEqual({ words: [], makers: [] }));
+    });
+
+    it('says so when Roblox does not say what they made', async () => {
+      await hideOne(status(400));
+      byName('Hide all by Maker').click();
+      await vi.waitFor(() => expect(toastText()).toBe('Something went wrong. Try again in a moment.'));
+      expect(await stored('rules')).toBeUndefined();
+    });
+  });
+
   it('keeps at most 500 entries', async () => {
     const full = Array.from({ length: 500 }, (_, index) => ({ universeId: index + 1, placeId: index + 1, name: `${index}` }));
     await saveElsewhere({ pins: full });

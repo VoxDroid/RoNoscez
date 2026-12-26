@@ -17,6 +17,7 @@ import {
 } from '../../core/charted.ts';
 import { append, fill, h } from '../../core/dom.ts';
 import { ago, full, percent, short } from '../../core/format.ts';
+import { type Named, type Unwanted, unwanted, wantedBy } from '../../core/hiding.ts';
 import { plural, t } from '../../core/i18n.ts';
 import { markRoot } from '../../core/root.ts';
 import { onNavigate } from '../../core/router.ts';
@@ -70,7 +71,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
   let all: Found[] = [];
   /** What fits what is looked for, or null while that is being found out. */
   let last: Found[] | null = null;
-  let gone = new Set<number>();
+  let wanted: (entry: Named) => boolean = () => true;
   /** Which charts were asked for last, or an empty text when that failed. */
   let asked = '';
   /** Whether the last question got no answer. */
@@ -82,7 +83,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
   const more = new Map<number, Experience>();
 
   const sift = () => {
-    all = known.filter(({ placeId }) => !gone.has(placeId));
+    all = known.filter(wanted);
   };
   const markFinding = markRoot('data-rn-finding', () => (isAnything(looking) ? null : ''), signal);
   const status = h('p', { class: 'rn-note', role: 'status' });
@@ -418,18 +419,16 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
     }
   };
 
-  if (isOn('hiddenExperiences')) {
-    const hide = (hidden: readonly { placeId: number }[]) => {
-      gone = new Set(hidden.map(({ placeId }) => placeId));
-      sift();
-    };
-    vault.hidden.onChange((hidden) => {
-      hide(hidden);
-      void draw();
-    }, signal);
-    hide(await vault.hidden.get());
-    if (signal.aborted) return;
-  }
+  const hide = (now: Unwanted) => {
+    wanted = wantedBy(now);
+    sift();
+  };
+  const now = await unwanted(vault, isOn('hiddenExperiences'), signal, (next) => {
+    hide(next);
+    void draw();
+  });
+  if (signal.aborted) return;
+  hide(now);
   drawControls();
   place(finder, 'after', anchor);
   place(results, 'after', finder);

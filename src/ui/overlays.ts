@@ -155,20 +155,33 @@ export function putNear(floating: HTMLElement, anchor: Element, gap = 4, above =
 
 let current: HTMLElement | null = null;
 
-/** One short message at the bottom of the screen, maybe with a way back. A new one replaces the old. */
-/** Says something for a moment. What it returns takes it away sooner. `about` is for the name of a person, which streamer mode covers. */
-export function toast(message: string, name: IconName = 'check', undo?: () => void, about?: 'person'): () => void {
+/** Something else that somebody may want right after that. */
+interface More {
+  label: string;
+  onClick: () => void;
+}
+
+/**
+ * One short message at the bottom of the screen, maybe with a way back. A new one replaces the old, and what it
+ * returns takes it away sooner. `about` is for the name of a person, which streamer mode covers.
+ */
+export function toast(
+  message: string,
+  name: IconName = 'check',
+  undo?: () => void,
+  about?: 'person',
+  more?: More | false | null,
+): () => void {
   current?.remove();
   const host = document.querySelector('dialog.rn[open]') ?? document.body;
-  const back =
-    undo &&
+  const act = (label: string, onClick: () => void) =>
     button({
-      label: t('undo'),
+      label,
       kind: 'quiet',
       size: 'small',
       onClick: () => {
         leave(note);
-        undo();
+        onClick();
       },
     });
   const note: HTMLElement = h(
@@ -176,7 +189,8 @@ export function toast(message: string, name: IconName = 'check', undo?: () => vo
     { class: `rn rn-toast${about ? ' rn-about-person' : ''}` },
     icon(name),
     h('span', {}, message),
-    back,
+    more && act(more.label, more.onClick),
+    undo && act(t('undo'), undo),
   );
   current = note;
   host.append(note);

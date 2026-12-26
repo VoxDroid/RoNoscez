@@ -18,7 +18,7 @@ test('hides cards of hidden experiences but never a paid one', async ({ visit, s
   await expect(page.locator('#outer')).toBeHidden();
   await expect(page.locator('#inner')).toBeHidden();
   for (const id of ['paid-around', 'paid-beside', 'paid-inside', 'other']) await expect(page.locator(`#${id}`)).toBeVisible();
-  expect(hidingRule([20])).toContain('display:none');
+  expect(hidingRule({ places: [20], words: [] })).toContain('display:none');
 });
 
 test('tidies up only what was chosen, and undoes it at once', async ({ visit, store }) => {

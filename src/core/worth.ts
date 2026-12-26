@@ -1,4 +1,4 @@
-import { full, money, wholeDay } from './format.ts';
+import { full, money, short, wholeDay } from './format.ts';
 import { language, t } from './i18n.ts';
 import { RATES, RATES_DAY } from './rates.ts';
 
@@ -57,21 +57,29 @@ export const isCurrency = (code: string): code is Currency => Object.hasOwn(RATE
 
 /** How Robux are written in money, and where that comes from. */
 export interface Worth {
-  write: (robux: number) => string;
+  /** `brief` is for cards: "₱8,395" without cents, and "₱34K". An amount that is cut off would look like another one. */
+  write: (robux: number, brief?: boolean) => string;
   /** In words, for who wonders. */
   why: string;
 }
 
+/** From here on, a card leaves out cents, and from there on it writes thousands. */
+const NO_CENTS = 1000;
+const THOUSANDS = 10_000;
+
 /** Shops write "₱680.00" and "¥1,500", and for large numbers nobody wants cents. */
-function inCurrency(code: string, thousand: number): (value: number) => string {
-  const whole = thousand >= 10_000 ? { maximumFractionDigits: 0 } : {};
-  const format = new Intl.NumberFormat(language(), {
-    style: 'currency',
-    currency: code,
-    currencyDisplay: 'narrowSymbol',
-    ...whole,
-  });
-  return (value) => format.format(value);
+function inCurrency(code: string, thousand: number): (value: number, brief?: boolean) => string {
+  const style = { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol' } as const;
+  const whole = { maximumFractionDigits: 0 };
+  const format = new Intl.NumberFormat(language(), { ...style, ...(thousand >= 10_000 && whole) });
+  // British English writes "₱34k", and Roblox writes "34K" for everyone.
+  const locale = language().startsWith('en') ? 'en-US' : language();
+  const compact = new Intl.NumberFormat(locale, { ...style, notation: 'compact', maximumFractionDigits: 1 });
+  const cut = new Intl.NumberFormat(language(), { ...style, ...whole });
+  return (value, brief) => {
+    const size = brief ? Math.abs(value) : 0;
+    return (size >= THOUSANDS ? compact : size >= NO_CENTS ? cut : format).format(value);
+  };
 }
 
 /**
@@ -81,10 +89,13 @@ function inCurrency(code: string, thousand: number): (value: number) => string {
 export function worthOf(own: string, currency: string, price: Price | null): Worth | null {
   const rate = readRate(own);
   if (rate) {
-    const write = (robux: number) => {
+    const write = (robux: number, brief?: boolean) => {
       // The sign goes before the currency as well: "-₱61.60".
       const sign = robux < 0 ? '-' : '';
-      return `${sign}${rate.before}${money((Math.abs(robux) / 1000) * rate.amount, rate.digits)}${rate.after}`;
+      const value = (Math.abs(robux) / 1000) * rate.amount;
+      const size = brief ? value : 0;
+      const written = size >= THOUSANDS ? short(value) : money(value, size >= NO_CENTS ? 0 : rate.digits);
+      return `${sign}${rate.before}${written}${rate.after}`;
     };
     return { write, why: t('worthHint') };
   }
@@ -100,7 +111,7 @@ export function worthOf(own: string, currency: string, price: Price | null): Wor
   }
   const write = inCurrency(wanted, thousand);
   return {
-    write: (robux) => write((robux / 1000) * thousand),
+    write: (robux, brief) => write((robux / 1000) * thousand, brief),
     why: wanted === code ? why : `${why}\n${t('worthRates', wholeDay(Date.parse(RATES_DAY)))}`,
   };
 }
@@ -115,6 +126,6 @@ export function setWorth(next: Worth | null): void {
 export const whyWorth = (): string => now?.why ?? '';
 
 /** What an amount of Robux is in money, or null when nobody knows what Robux cost. */
-export function worth(robux: number): string | null {
-  return now && robux !== 0 ? now.write(robux) : null;
+export function worth(robux: number, brief = false): string | null {
+  return now && robux !== 0 ? now.write(robux, brief) : null;
 }

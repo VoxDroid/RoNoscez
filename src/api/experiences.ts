@@ -125,6 +125,15 @@ export function experiences(http: Http) {
       return games.map(({ universeId, rootPlaceId, name }) => ({ universeId, placeId: rootPlaceId, name }));
     },
 
+    /** The places where the experiences of a creator start, the ones with the most visits first. */
+    async madeBy({ id: maker, type }: { id: number; type: 'User' | 'Group' }, signal?: AbortSignal): Promise<number[]> {
+      const path = type === 'Group' ? `/v2/groups/${maker}/gamesV2` : `/v2/users/${maker}/games`;
+      const work = obj({ rootPlace: obj({ id }), placeVisits: or(num, 0) });
+      const address = url('games', path, { accessFilter: 2, limit: 50, sortOrder: 'Desc' });
+      const { data } = await http.get(address, obj({ data: some(work) }), { ttl: HOUR, signal });
+      return data.sort((a, b) => b.placeVisits - a.placeVisits).map(({ rootPlace }) => rootPlace.id);
+    },
+
     /** Up to 25 events: those that are over, the latest first, or those that are not, the next first. */
     async events(universeId: number, which: 'over' | 'ahead', signal?: AbortSignal): Promise<Happening[]> {
       // To the minute, so that asking again soon is answered from memory.

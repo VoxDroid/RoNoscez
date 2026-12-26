@@ -1,5 +1,6 @@
 import { currentUser, type Person } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
+import { type Named, unwanted, wantedBy } from '../../core/hiding.ts';
 import { plural, t } from '../../core/i18n.ts';
 import { EVERY, isOnline, type Present, type Seen } from '../../core/online.ts';
 import type { Run } from '../../core/runtime.ts';
@@ -16,10 +17,10 @@ export interface Playing {
 }
 
 /** The experiences that friends are in, the ones with the most friends first. */
-export function gather(present: readonly Present[], hidden: ReadonlySet<number> = new Set()): Playing[] {
+export function gather(present: readonly Present[], wanted: (entry: Named) => boolean = () => true): Playing[] {
   const places = new Map<number, Playing>();
   for (const { id, game, placeId } of present) {
-    if (!game || !placeId || hidden.has(placeId)) continue;
+    if (!game || !placeId || !wanted({ placeId, name: game })) continue;
     const place = places.get(placeId) ?? { placeId, game, friends: [] };
     place.friends.push(id);
     places.set(placeId, place);
@@ -67,10 +68,10 @@ export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, isOn, 
 
   let shown = '[]';
   let latest: readonly Present[] = [];
+  let wanted: (entry: Named) => boolean = () => true;
   const draw = async (present: readonly Present[]) => {
     latest = present;
-    const hidden = isOn('hiddenExperiences') ? await vault.hidden.get() : [];
-    const playing = gather(present, new Set(hidden.map((entry) => entry.placeId)));
+    const playing = gather(present, wanted);
     const now = JSON.stringify(playing);
     // The same friends in the same places, so there is nothing to disturb.
     if (now === shown) return;
@@ -88,6 +89,11 @@ export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, isOn, 
     );
   };
 
+  const rules = await unwanted(vault, isOn('hiddenExperiences'), signal, (next) => {
+    wanted = wantedBy(next);
+    void draw(latest).catch(() => undefined);
+  });
+  wanted = wantedBy(rules);
   const seen = noted(await vault.seen.get(), me);
   homePanel(place, anchor, 'friends', root);
   // Later on, this follows what "Last online" finds out, and asks nothing itself.
@@ -95,6 +101,5 @@ export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, isOn, 
     const present = noted(next, me);
     if (present) void draw(present).catch(() => undefined);
   }, signal);
-  if (isOn('hiddenExperiences')) vault.hidden.onChange(() => void draw(latest).catch(() => undefined), signal);
   await draw(seen ?? (await api.users.online(me, signal)));
 };

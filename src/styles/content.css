@@ -3069,7 +3069,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 /* Only where there is room for it and somebody is looking for a price. Elsewhere it is in the hint. */
 /* Next to Roblox's price, which floats and is taller: in the middle of it. */
-.rn-worth.rn {
+.price-row-container .rn-worth.rn {
   float: inline-start;
   line-height: 23px;
 }

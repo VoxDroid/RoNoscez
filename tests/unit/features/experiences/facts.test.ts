@@ -230,7 +230,7 @@ describe('experience facts', () => {
   it('hides an experience and shows it again', async () => {
     const { vault } = await ready();
     byName('Hide').click();
-    await vi.waitFor(() => expect(toasted()).toBe('Game is now hidden from lists'));
+    await vi.waitFor(() => expect(toasted()).toMatch(/^Game is now hidden from lists/));
     expect(await vault.hidden.get()).toEqual([{ universeId: 10, placeId: 20, name: 'Game' }]);
     expect(await vault.pins.get()).toEqual([]);
 

@@ -119,18 +119,13 @@ describe('what friends are playing', () => {
     expect(roblox.to(ONLINE)).toHaveLength(1);
   });
 
-  it('keeps the row as it is when what is hidden cannot be read any more', async () => {
+  it('leaves out what has an unwanted word in its name', async () => {
     signIn();
     page(PAGE);
-    // As in a tab that was open while the extension was updated.
-    const { vault, errors } = await run('friendsPlaying', HOME, ROUTES, {}, ['hiddenExperiences']);
+    await run('friendsPlaying', HOME, ROUTES, {}, ['hiddenExperiences']);
     await vi.waitFor(() => expect(tiles()).toHaveLength(2));
-    const read = vi.spyOn(vault.hidden, 'get').mockRejectedValue(new Error('Extension context invalidated.'));
-    await saveElsewhere({ hidden: [{ universeId: 2, placeId: 20, name: 'Kite' }] });
-    await pause();
-    expect(read).toHaveBeenCalled();
-    expect(tiles()).toHaveLength(2);
-    expect(errors).toEqual([]);
+    await saveElsewhere({ rules: { words: ['KIT'], makers: [] } });
+    await vi.waitFor(() => expect(tiles()).toHaveLength(1));
   });
 
   it('takes what was just written down instead of asking, and follows it', async () => {

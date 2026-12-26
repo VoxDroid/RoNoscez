@@ -10,6 +10,7 @@ import { button } from '../../ui/controls.ts';
 import { empty, type Fact, facts, loadInto, panel, skeleton } from '../../ui/layout.ts';
 import { copyText, toast } from '../../ui/overlays.ts';
 import { robux } from '../../ui/robux.ts';
+import { offerMaker } from '../home/hidden.ts';
 import { experienceMeta } from './meta.ts';
 
 const DAY = 86_400_000;
@@ -85,7 +86,9 @@ export const experienceFacts: Run<'experienceFacts'> = async (context) => {
       const active = list.some(same);
       draw(active);
       slot.querySelector('button')?.focus();
-      toast(t(cell === 'pins' ? (active ? 'pinned' : 'unpinned') : active ? 'hidden' : 'unhidden', name));
+      const maker = cell === 'hidden' && active ? known?.creator : null;
+      const said = t(cell === 'pins' ? (active ? 'pinned' : 'unpinned') : active ? 'hidden' : 'unhidden', name);
+      toast(said, 'check', undefined, undefined, maker && offerMaker(api, vault, maker));
     };
     const slot = h('span', { class: 'rn-slot' });
     draw((await vault[cell].get()).some(same));

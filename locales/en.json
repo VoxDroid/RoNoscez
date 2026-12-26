@@ -87,6 +87,9 @@
   "unpinned": "Unpinned $1",
   "hidden": "$1 is now hidden from lists",
   "unhidden": "$1 shows up in lists again",
+  "hideMaker": "Hide all by $1",
+  "makerHidden": "Everything by $1 is hidden",
+  "hiddenWord": "A word in the name",
 
   "badges": "Badges",
   "badgesWon": "$1 of $2 won",
@@ -649,7 +652,7 @@
   "f_friendsPlaying": "Friends are playing",
   "f_friendsPlaying_about": "What your friends are playing right now, in a row on Home.",
   "f_hiddenExperiences": "Hidden experiences",
-  "f_hiddenExperiences_about": "Leaves out the experiences you chose to hide, everywhere on the site.",
+  "f_hiddenExperiences_about": "Leaves out the experiences you chose to hide, everywhere on the site, and all with a word in their name that you do not want to see.",
   "f_profileFacts": "Profile details",
   "f_profileFacts_about": "Join date, ID and the value of someone’s collectibles.",
   "f_outfitValue": "Outfit price",

@@ -2,11 +2,12 @@ import { CATALOG, FEATURE_IDS, type FeatureId, type OptionSpec, SECTIONS, type S
 import { FRIENDS_ACCESS } from '../core/access.ts';
 import { fill, h } from '../core/dom.ts';
 import { full } from '../core/format.ts';
+import { hideWord, unhideMaker, unhideWord } from '../core/hiding.ts';
 import { language, type MessageKey, plural, t } from '../core/i18n.ts';
 import { direction } from '../core/language.ts';
 import { LONGEST_TEXT, type OptionValue, Settings } from '../core/settings.ts';
 import { forSettings, readTexts, speakIn } from '../core/speech.ts';
-import { createVault, eraseVault, exportVault, importVault, type Vault } from '../core/vault.ts';
+import { createVault, eraseVault, exportVault, importVault, LONGEST_WORD, type Rules, type Vault } from '../core/vault.ts';
 import { AUTOMATIC, CURRENCIES, type Price, readRate, worthOf } from '../core/worth.ts';
 import { button, linkButton, searchBox, select, toggle } from '../ui/controls.ts';
 import { download } from '../ui/download.ts';
@@ -144,13 +145,62 @@ function optionControl(settings: Settings, id: FeatureId, key: string, spec: Opt
   return h('div', { class: 'written' }, input, result);
 }
 
+/** Hides by words in the name, and says what is hidden that way. Creators come here from the button after hiding one of theirs. */
+function hidingRules(vault: Vault): HTMLElement {
+  const input = h('input', {
+    type: 'text',
+    maxlength: LONGEST_WORD,
+    'aria-label': t('hiddenWord'),
+    placeholder: t('hiddenWord'),
+    autocomplete: 'off',
+    onKeydown: (event: KeyboardEvent) => event.key === 'Enter' && add(),
+  });
+  const add = () => {
+    void hideWord(vault, input.value);
+    input.value = '';
+    input.focus();
+  };
+  const list = h('ul', { class: 'words' });
+  const chip = (label: string, remove: () => Promise<unknown>) =>
+    h(
+      'li',
+      { class: 'word' },
+      h('span', {}, label),
+      button({
+        label: t('remove', label),
+        icon: 'close',
+        kind: 'quiet',
+        size: 'small',
+        iconOnly: true,
+        onClick: () => {
+          input.focus();
+          void remove();
+        },
+      }),
+    );
+  const draw = ({ words, makers }: Rules) =>
+    fill(
+      list,
+      words.map((word) => chip(word, () => unhideWord(vault, word))),
+      makers.map((maker) => chip(t('by', maker.name), () => unhideMaker(vault, maker))),
+    );
+  void vault.rules.get().then(draw);
+  vault.rules.onChange(draw, new AbortController().signal);
+  return h(
+    'div',
+    { class: 'hiding' },
+    h('div', { class: 'written' }, input, button({ label: t('hide'), size: 'small', onClick: add })),
+    list,
+  );
+}
+
 interface Row {
   root: HTMLElement;
   /** Turns it on or off, as its switch does. */
   press: () => void;
 }
 
-function feature(settings: Settings, id: FeatureId, map: Sketch, cost: Cost): Row {
+function feature(settings: Settings, id: FeatureId, map: Sketch, cost: Cost, more?: HTMLElement): Row {
   const title = text(`f_${id}`);
   const specs = Object.entries(CATALOG[id].options);
   const options = h(
@@ -159,6 +209,7 @@ function feature(settings: Settings, id: FeatureId, map: Sketch, cost: Cost): Ro
     specs.map(([key, spec]) =>
       h('div', { class: 'line' }, h('span', {}, text(`f_${id}_o_${key}`)), optionControl(settings, id, key, spec, cost)),
     ),
+    more,
   );
   const change = (on: boolean) => {
     options.hidden = !on;
@@ -181,7 +232,7 @@ function feature(settings: Settings, id: FeatureId, map: Sketch, cost: Cost): Ro
     'div',
     { class: 'setting feature', onPointerenter: point, onPointerleave: () => map.point(null), onFocusin: point },
     line(title, text(`f_${id}_about`), flip),
-    specs.length > 0 && options,
+    (specs.length > 0 || more) && options,
   );
   // The words belong to the switch, so they are a larger place to press.
   (root.querySelector('.line > div') as HTMLElement).addEventListener('click', (event) => event.isTrusted && press());
@@ -278,6 +329,7 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
     rows,
     menu,
     tidy,
+    rules,
   ] = await Promise.all([
     vault.pins.get(),
     vault.hidden.get(),
@@ -295,6 +347,7 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
     vault.rows.get(),
     vault.menu.get(),
     vault.tidy.get(),
+    vault.rules.get(),
   ]);
   const arranged =
     shelves.length +
@@ -344,7 +397,16 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
       'div',
       { class: 'cards' },
       saved(t('data_pins'), '', experiences('pins', pins), redraw),
-      saved(t('data_hidden'), '', experiences('hidden', hidden), redraw),
+      saved(
+        t('data_hidden'),
+        '',
+        [
+          ...rules.words.map((word) => ({ label: `“${word}”`, remove: () => unhideWord(vault, word) })),
+          ...rules.makers.map((maker) => ({ label: t('by', maker.name), remove: () => unhideMaker(vault, maker) })),
+          ...experiences('hidden', hidden),
+        ],
+        redraw,
+      ),
       saved(t('data_notes'), '', written, redraw),
       saved(
         t('data_watched'),
@@ -461,7 +523,8 @@ export async function start(root: HTMLElement): Promise<void> {
   const features = (ids: readonly FeatureId[], top?: HTMLElement) => {
     rows.clear();
     map.show(CATALOG[ids[0] as FeatureId].section);
-    for (const id of ids) rows.set(id, feature(settings, id, map, cost));
+    for (const id of ids)
+      rows.set(id, feature(settings, id, map, cost, id === 'hiddenExperiences' ? hidingRules(vault) : undefined));
     return h(
       'section',
       {},

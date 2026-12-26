@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { hidingRule } from '../../../../src/features/home/hidden.ts';
 import { $, $$, page, run } from '../../../support/feature.ts';
+import { status } from '../../../support/roblox.ts';
 import { addCard, saveElsewhere } from './fixtures.ts';
 
 const HOME = 'https://www.roblox.com/home';
@@ -11,6 +12,7 @@ function hiddenBy(rule: string): string[] {
   return $$(rule.slice(0, rule.indexOf('{'))).map((element) => element.id);
 }
 
+const places = (ids: number[]) => ({ places: ids, words: [] });
 const link = (placeId: number) => `<a href="https://www.roblox.com/games/${placeId}/Name">x</a>`;
 const entry = (placeId: number) => ({ universeId: placeId, placeId, name: `Place ${placeId}` });
 const style = () => [...document.documentElement.children].filter((element) => element.tagName === 'STYLE');
@@ -18,11 +20,11 @@ const listeners = () => (chrome.storage.local.onChanged as unknown as { size: nu
 
 describe('hidingRule', () => {
   it('is empty when nothing is hidden', () => {
-    expect(hidingRule([])).toBe('');
+    expect(hidingRule(places([]))).toBe('');
   });
 
   it('removes cards from view', () => {
-    expect(hidingRule([20])).toMatch(/\{display:none!important\}$/);
+    expect(hidingRule(places([20]))).toMatch(/\{display:none!important\}$/);
   });
 
   it('hides every kind of card of the hidden experiences and nothing else', () => {
@@ -41,7 +43,7 @@ describe('hidingRule', () => {
       <div class="rn-tile" id="ours">${link(20)}</div>
       <div id="row">${link(20)}</div>
     `);
-    expect(hiddenBy(hidingRule([20, 30]))).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+    expect(hiddenBy(hidingRule(places([20, 30])))).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
   });
 
   it.each([
@@ -51,7 +53,29 @@ describe('hidingRule', () => {
     ['a sponsored label inside', '<div class="game-card" id="paid">', '<span data-testid="SponsoredLabel"></span>'],
   ])('never hides a paid card, marked by %s', (_, open, inside) => {
     page(`${open}${link(20)}${inside}</div>`);
-    expect(hiddenBy(hidingRule([20]))).toEqual([]);
+    expect(hiddenBy(hidingRule(places([20])))).toEqual([]);
+  });
+
+  it('hides cards with a word in their name, large or small, but never a paid one', () => {
+    const card = (id: string, name: string, more = '') =>
+      `<div class="game-card" id="${id}">${link(1)}<div class="game-card-name" title="${name}"></div>${more}</div>`;
+    page(
+      card('a', 'Steal a BRAINROT') +
+        card('b', 'Brain games') +
+        card('c', 'brainrot tower') +
+        card('paid', 'brainrot', '<i class="sponsored-label"></i>') +
+        `<div class="game-tile" id="d"><a href="/games/5/x" title="Brainrot!">x</a></div>`,
+    );
+    expect(hiddenBy(hidingRule({ places: [], words: ['brainrot'] }))).toEqual(['a', 'c', 'd']);
+  });
+
+  it.each(['"]{} *{display:none}', "a'b\\", '</style><script>', '\n', '🎄 [x]'])('takes %j as text', (word) => {
+    const rule = hidingRule({ places: [], words: [word] });
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(rule);
+    expect(sheet.cssRules.length).toBeLessThanOrEqual(1);
+    expect(rule.match(/\{/g)?.length).toBe(rule.match(/\\\{/g) ? (rule.match(/\\\{/g)?.length ?? 0) + 1 : 1);
+    expect(rule.endsWith('{display:none!important}')).toBe(true);
   });
 
   // Marks around or next to a nested card need selectors that happy-dom does not know: see tests/e2e/rules.spec.ts.
@@ -65,7 +89,7 @@ describe('hidden experiences', () => {
     const before = document.body.innerHTML;
     await run('hiddenExperiences', HOME);
     await vi.waitFor(() => expect(style()).toHaveLength(1));
-    expect(style()[0]?.textContent).toBe(hidingRule([20]));
+    expect(style()[0]?.textContent).toBe(hidingRule(places([20])));
     expect(document.body.innerHTML).toBe(before);
     expect(hiddenBy(style()[0]?.textContent ?? '')).toContain('card-20');
     expect(hiddenBy(style()[0]?.textContent ?? '')).not.toContain('card-30');
@@ -76,7 +100,7 @@ describe('hidden experiences', () => {
     await vi.waitFor(() => expect(style()).toHaveLength(1));
     expect(style()[0]?.textContent).toBe('');
     await saveElsewhere({ hidden: [entry(20), entry(30)] });
-    expect(style()[0]?.textContent).toBe(hidingRule([20, 30]));
+    expect(style()[0]?.textContent).toBe(hidingRule(places([20, 30])));
     await saveElsewhere({ hidden: [] });
     expect(style()[0]?.textContent).toBe('');
     expect(errors).toEqual([]);
@@ -85,7 +109,7 @@ describe('hidden experiences', () => {
   it('keeps the good entries of a damaged list', async () => {
     await saveElsewhere({ hidden: [{ placeId: 'x' }, entry(20), null] });
     await run('hiddenExperiences', HOME);
-    await vi.waitFor(() => expect(style()[0]?.textContent).toBe(hidingRule([20])));
+    await vi.waitFor(() => expect(style()[0]?.textContent).toBe(hidingRule(places([20]))));
   });
 
   it('puts its rule back when Roblox draws the page again', async () => {
@@ -118,6 +142,43 @@ describe('hidden experiences', () => {
   it('works on pages that have no body content yet', async () => {
     await saveElsewhere({ hidden: [entry(20)] });
     await run('hiddenExperiences', 'https://www.roblox.com/charts');
-    await vi.waitFor(() => expect($('style').textContent).toBe(hidingRule([20])));
+    await vi.waitFor(() => expect($('style').textContent).toBe(hidingRule(places([20]))));
+  });
+
+  describe('of a creator', () => {
+    const DAY = 24 * 60 * 60_000;
+    const MADE = 'games /v2/groups/7/gamesV2';
+    const maker = (at: number, more = {}) => ({ id: 7, type: 'Group', name: 'Studio', places: [20], at, ...more });
+    const work = (id: number, placeVisits: number) => ({ rootPlace: { id }, placeVisits });
+    const rules = async () =>
+      ((await chrome.storage.local.get('rules'))['rules'] as { makers: { places: number[]; at: number }[] }).makers;
+
+    it('are hidden like those that were chosen, together with words', async () => {
+      await saveElsewhere({ hidden: [entry(5), entry(20)], rules: { words: ['tycoon'], makers: [maker(Date.now())] } });
+      const { roblox } = await run('hiddenExperiences', HOME);
+      await vi.waitFor(() => expect(style()[0]?.textContent).toBe(hidingRule({ places: [5, 20], words: ['tycoon'] })));
+      expect(roblox.calls).toEqual([]);
+      await saveElsewhere({ rules: { words: [], makers: [] } });
+      expect(style()[0]?.textContent).toBe(hidingRule(places([5, 20])));
+    });
+
+    it('are looked up again after a day, for new ones', async () => {
+      await saveElsewhere({ rules: { words: [], makers: [maker(Date.now() - DAY), maker(Date.now(), { id: 8 })] } });
+      const { roblox, errors } = await run('hiddenExperiences', HOME, { [MADE]: { data: [work(20, 5), work(30, 9)] } });
+      await vi.waitFor(() => expect(style()[0]?.textContent).toBe(hidingRule(places([30, 20]))));
+      expect(roblox.calls).toHaveLength(1);
+      expect((await rules()).map(({ places }) => places)).toEqual([[30, 20], [20]]);
+      expect(errors).toEqual([]);
+    });
+
+    it('stay as they are known when Roblox does not answer', async () => {
+      const old = Date.now() - DAY;
+      await saveElsewhere({ rules: { words: [], makers: [maker(old)] } });
+      const { roblox, errors } = await run('hiddenExperiences', HOME, { [MADE]: status(400) });
+      await vi.waitFor(() => expect(roblox.calls).toHaveLength(1));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(await rules()).toEqual([maker(old)]);
+      expect(errors).toEqual([]);
+    });
   });
 });

@@ -483,6 +483,48 @@ describe('another section', () => {
   });
 });
 
+describe('words that hide experiences', () => {
+  const field = () => byName<HTMLInputElement>('A word in the name');
+  const words = () => $$('.hiding .word').map(textOf);
+  const rules = () => stored()['rules'];
+  const maker = { id: 3, type: 'User', name: 'Maker', places: [20], at: 5 };
+
+  it('are added with the button or Enter, without doubles, and taken away again', async () => {
+    await open('#home', { rules: { words: [], makers: [maker] } });
+    expect(field().maxLength).toBe(50);
+    await vi.waitFor(() => expect(words()).toEqual(['By Maker']));
+    field().value = '  Brainrot ';
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await vi.waitFor(() => expect(words()).toEqual(['Brainrot', 'By Maker']));
+    expect(field().value).toBe('');
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    field().value = 'BRAINROT';
+    $<HTMLButtonElement>('.hiding .written button').click();
+    await vi.waitFor(() => expect(words()).toEqual(['BRAINROT', 'By Maker']));
+    field().value = '   ';
+    $<HTMLButtonElement>('.hiding .written button').click();
+    await settle();
+    expect(rules()).toEqual({ words: ['BRAINROT'], makers: [maker] });
+    byName('Remove BRAINROT').click();
+    expect(document.activeElement).toBe(field());
+    await vi.waitFor(() => expect(words()).toEqual(['By Maker']));
+    byName('Remove By Maker').click();
+    await vi.waitFor(() => expect(words()).toEqual([]));
+  });
+
+  it('are only there while hiding is on, and among your data', async () => {
+    await open('#home', { settings: { hiddenExperiences: { on: false } }, rules: { words: ['tycoon'], makers: [maker] } });
+    expect($('.options', setting('Hidden experiences')).hidden).toBe(true);
+    await go('#privacy');
+    const list = () => $$('.entries li', setting('Hidden experiences')).map((entry) => textOf(entry));
+    expect(list()).toEqual(['“tycoon”', 'By Maker']);
+    byName('Remove “tycoon”').click();
+    await vi.waitFor(() => expect(list()).toEqual(['By Maker']));
+    byName('Remove By Maker').click();
+    await vi.waitFor(() => expect(rules()).toEqual({ words: [], makers: [] }));
+  });
+});
+
 describe('your data', () => {
   const experience = (universeId: number, name: string) => ({ universeId, placeId: universeId * 10, name });
   const seed = () => ({

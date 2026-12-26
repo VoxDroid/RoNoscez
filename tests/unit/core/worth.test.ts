@@ -111,6 +111,18 @@ describe('what an amount of Robux is in money', () => {
     expect(whyWorth()).toMatch(/^Roblox asks ₱680\.00 for 1,000 Robux\nAt the exchange rate of \w{3} \d+, \d{4}$/);
   });
 
+  it.each([
+    [95, '₱64.60', '$0.95'],
+    [12_345, '₱8,395', '$123.45'],
+    [314_777, '₱214K', '$3,148'],
+    [-2_000_000, '-₱1.4M', '-$20K'],
+  ])('writes %d Robux briefly as %s or %s', (robux, theirs, mine) => {
+    setWorth(worthOf('', 'auto', PESOS));
+    expect(worth(robux, true)).toBe(theirs);
+    own('$10');
+    expect(worth(robux, true)).toBe(mine);
+  });
+
   it('has no cents where nobody uses them, or where a thousand Robux are very much', () => {
     setWorth(worthOf('', 'JPY', PESOS));
     expect(worth(1000)).toMatch(/^¥[\d,]+$/);

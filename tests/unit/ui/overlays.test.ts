@@ -353,6 +353,14 @@ describe('toast with a way back', () => {
 });
 
 describe('toast', () => {
+  it('can offer something else to do, which takes the message away', () => {
+    const more = vi.fn();
+    toast('hidden', 'check', undefined, undefined, { label: 'More', onClick: more });
+    byName('More').click();
+    expect(more).toHaveBeenCalledOnce();
+    expect($$('.rn-toast')).toEqual([]);
+  });
+
   it('can be taken away before its time, and takes no other one with it', () => {
     const first = toast('first');
     const second = toast('second');

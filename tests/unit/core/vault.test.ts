@@ -148,6 +148,7 @@ it('keeps every kind of data under its own name, empty at first', async () => {
     settings: {},
     pins: [],
     hidden: [],
+    rules: { words: [], makers: [] },
     servers: [],
     items: [],
     watched: [],
@@ -399,6 +400,7 @@ describe('backup', () => {
     expect(other.values).toEqual({
       ...storage.values,
       hidden: [],
+      rules: { words: [], makers: [] },
       price: { at: 0, price: null },
       servers: [],
       items: [],

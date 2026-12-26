@@ -8,6 +8,10 @@ import { isExact } from './balance.ts';
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
 
+/** Where Roblox writes a price: on the page of an item, on cards, in the store of an experience and next to resellers. */
+const PRICES =
+  '.price-row-container .text-robux-lg, .item-card-price .text-robux-tile, .store-card-price .text-robux, [class*="reseller"] .text-robux';
+
 /** What Robux are in real money: at the price of Roblox, or at the one that somebody wrote down. */
 export const realMoney: Run<'realMoney'> = async ({ api, vault, options, signal, each, place }) => {
   const drawings = new Set<() => void>();
@@ -21,12 +25,14 @@ export const realMoney: Run<'realMoney'> = async ({ api, vault, options, signal,
     rewriteRobux();
   });
   // Our own amounts say it by themselves. This is for the price that Roblox shows.
-  each('.price-row-container .text-robux-lg', (price) => {
+  each(PRICES, (price) => {
     const text = h('span', { class: 'rn rn-worth' });
+    const onCard = price.closest('.item-card-price, .store-card-price') !== null;
     const draw = () => {
-      const cost = isExact(price.textContent) && worth(Number(price.textContent.replace(/\D/g, '')));
+      const amount = isExact(price.textContent) ? Number(price.textContent.replace(/\D/g, '')) : 0;
+      const cost = worth(amount, onCard);
       text.textContent = cost ? `≈ ${cost}` : '';
-      text.title = whyWorth();
+      text.title = cost ? [`≈ ${worth(amount)}`, whyWorth()].join('\n') : '';
     };
     drawings.add(draw);
     draw();

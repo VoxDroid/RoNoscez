@@ -8,6 +8,7 @@ import { onCard } from '../../ui/hover.ts';
 import type { IconName } from '../../ui/icons.ts';
 import { toast } from '../../ui/overlays.ts';
 import { type Card, cardAt, isPaid } from './card.ts';
+import { offerMaker } from './hidden.ts';
 
 /** One floating group of buttons that moves to whichever card is in use. */
 export const cardActions: Run<'cardActions'> = ({ api, vault, options, isOn, signal, place }) => {
@@ -59,10 +60,13 @@ export const cardActions: Run<'cardActions'> = ({ api, vault, options, isOn, sig
     if (!universeId) return void toast(t('error_server'), 'warning');
     const same = (other: { universeId: number }) => other.universeId === universeId;
     await vault[cell].update((saved) => promote(saved, { universeId, placeId, name }, same, 500));
+    const maker = cell === 'hidden' ? (await api.experiences.get(universeId).catch(() => null))?.creator : null;
     toast(
       t(cell === 'pins' ? 'pinned' : 'hidden', name),
       'check',
       () => void vault[cell].update((saved) => saved.filter((other) => !same(other))),
+      undefined,
+      maker && offerMaker(api, vault, maker),
     );
   };
   const add = (label: string, icon: IconName, onClick: () => void) => {

@@ -28,7 +28,7 @@ describe('what Robux are in real money', () => {
   it('stands after the price that Roblox shows, and asks nobody', async () => {
     const { roblox, errors } = await open('$9.99');
     expect(textOf($('.text-robux-lg + .rn-worth'))).toBe('≈ $9.99');
-    expect($('.rn-worth').title).toBe('At the price you set in the settings of RoNoscez');
+    expect($('.rn-worth').title).toBe('≈ $9.99\nAt the price you set in the settings of RoNoscez');
     expect(worths()).toHaveLength(1);
     expect(roblox.calls).toEqual([]);
     expect(errors).toEqual([]);
@@ -38,6 +38,16 @@ describe('what Robux are in real money', () => {
     await open('₱699', '');
     page(price('250'));
     await vi.waitFor(() => expect(worths()).toEqual(['≈ ₱174.75']));
+  });
+
+  it.each([
+    ['a card of an item', '<div class="item-card-price"><span class="text-robux-tile">2,000,000</span></div>', '≈ $20K'],
+    ['a pass', '<div class="store-card-price"><span class="text-robux">150</span></div>', '≈ $1.50'],
+    ['a reseller', '<div class="reseller-price-container"><span class="text-robux">2,000,000</span></div>', '≈ $20,000.00'],
+  ])('stands next to the price of %s too', async (_, html, cost) => {
+    await open('$10', html);
+    expect(worths()).toEqual([cost]);
+    if (cost.endsWith('K')) expect($('.rn-worth').title).toContain('≈ $20,000.00\n');
   });
 
   it.each([
@@ -150,7 +160,7 @@ describe('at the price of Roblox', () => {
   it('is looked up once a day, and says where it comes from', async () => {
     const { asked, errors } = await look();
     await vi.waitFor(() => expect(worths()).toEqual(['≈ ₱680.00']));
-    expect($('.rn-worth').title).toBe('Roblox asks ₱680.00 for 1,000 Robux');
+    expect($('.rn-worth').title).toBe('≈ ₱680.00\nRoblox asks ₱680.00 for 1,000 Robux');
     expect(asked()).toBe(1);
     expect((await saved()).price).toEqual(PESOS);
     expect(Math.abs((await saved()).at - Date.now())).toBeLessThan(5000);

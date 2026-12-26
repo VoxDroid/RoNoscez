@@ -205,6 +205,17 @@ const named = <T>(entry: Parser<T>, most = MOST_NAMES) =>
     ),
   );
 
+export const LONGEST_WORD = 50;
+export const MOST_WORDS = 100;
+export const MOST_MAKERS = 100;
+/** How many experiences of one creator are hidden. Those with the most visits come first. */
+export const MOST_PLACES = 50;
+/** Somebody whose experiences are all hidden, with the ones that they had when Roblox was last asked. */
+const maker = obj({ id, type: oneOf('User', 'Group'), name, places: few(id, MOST_PLACES), at: num });
+export type Maker = Infer<typeof maker>;
+const rules = obj({ words: few(upTo(LONGEST_WORD), MOST_WORDS), makers: few(maker, MOST_MAKERS) });
+export type Rules = Infer<typeof rules>;
+
 const price = obj({ at: num, price: maybe(obj({ code: name, robux: num, amount: num })) });
 
 const LONGEST_OPTION = 40;
@@ -228,6 +239,8 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
     settings: new Cell(area, 'settings', named(named(optionValue, MOST_OPTIONS)), {}, chosen),
     pins: new Cell(area, 'pins', few(experience, 500), [], chosen),
     hidden: new Cell(area, 'hidden', few(experience, 500), [], chosen),
+    /** Words and creators that hide experiences. */
+    rules: new Cell(area, 'rules', rules, { words: [], makers: [] }, chosen),
     servers: new Cell(area, 'servers', few(joined, 20), [], history),
     items: new Cell(area, 'items', few(item, 24), [], history),
     /** Items whose price is followed. */
