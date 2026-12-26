@@ -120,6 +120,11 @@ describe('the parts of a page', () => {
     },
   );
 
+  it('do not offer "People Also Join" of an experience, which that switch covers too', () => {
+    const also = '<div id="about"><div class="games-detail container-list"><h2>People Also Join</h2><p>x</p></div></div>';
+    expect(names(`${also}<div><h2>About</h2><p>x</p></div>`)).toEqual(['About']);
+  });
+
   it('are listed once for one title', () => {
     expect(names('<div id="a"><h2>Twice</h2><p>x</p></div><div id="b"><h2>Twice</h2><p>x</p></div>')).toEqual(['Twice']);
   });

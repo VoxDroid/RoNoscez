@@ -1,11 +1,13 @@
 import { CATALOG, FEATURE_IDS, type FeatureId, type OptionSpec, SECTIONS, type Section } from '../catalog.ts';
 import { FRIENDS_ACCESS } from '../core/access.ts';
 import { fill, h } from '../core/dom.ts';
+import { full, money } from '../core/format.ts';
 import { type MessageKey, plural, t } from '../core/i18n.ts';
 import { direction } from '../core/language.ts';
 import { LONGEST_TEXT, type OptionValue, Settings } from '../core/settings.ts';
 import { forSettings, readTexts, speakIn } from '../core/speech.ts';
 import { createVault, eraseVault, exportVault, importVault, type Vault } from '../core/vault.ts';
+import { readRate } from '../core/worth.ts';
 import { button, linkButton, searchBox, select, toggle } from '../ui/controls.ts';
 import { download } from '../ui/download.ts';
 import { eye } from '../ui/eye.ts';
@@ -38,6 +40,18 @@ const text = (key: string) => t(key as MessageKey);
 function line(title: string, about: string, ...controls: Node[]): HTMLElement {
   return h('div', { class: 'line' }, h('div', {}, h('h3', {}, title), about && h('p', {}, about)), controls);
 }
+
+/** What is written on the page about what is saved, for the search. */
+const YOUR_DATA = [
+  'section_privacy',
+  'section_privacy_about',
+  'data_pins',
+  'data_notes',
+  'data_history',
+  'data_spent',
+  'backup',
+  'erase',
+] as const satisfies readonly MessageKey[];
 
 const inPopup = () => document.documentElement.classList.contains('popup');
 
@@ -73,8 +87,29 @@ function optionControl(settings: Settings, id: FeatureId, key: string, spec: Opt
     spec.type === 'color'
       ? { type: 'color' }
       : { type: 'text', maxlength: LONGEST_TEXT, placeholder: text(`f_${id}_o_${key}_hint`) };
+  let saving: ReturnType<typeof setTimeout> | undefined;
   const input = h('input', { ...about, 'aria-label': label, value: String(value), onChange: () => save(input.value.trim()) });
-  return input;
+  if (spec.type === 'color') return input;
+  // What it comes to, so that nobody has to guess how it was read.
+  // It belongs to the field, so it is read out with it, and not at every key.
+  const result = h('small', { id: `${id}-${key}-result`, dir: 'ltr' });
+  input.setAttribute('aria-describedby', result.id);
+  const show = () => {
+    const read = readRate(input.value);
+    input.toggleAttribute('data-wrong', input.value.trim() !== '' && !read);
+    input.setAttribute('aria-invalid', String(input.hasAttribute('data-wrong')));
+    result.textContent = read
+      ? `${t('robuxAmount', full(1000))} ≈ ${read.before}${money(read.amount, read.digits)}${read.after}`
+      : '';
+  };
+  input.addEventListener('input', () => {
+    show();
+    // Whoever closes the window right after typing has said it too.
+    clearTimeout(saving);
+    saving = setTimeout(() => save(input.value.trim()), 300);
+  });
+  show();
+  return h('div', { class: 'written' }, input, result);
 }
 
 interface Row {
@@ -194,7 +229,24 @@ function pickFile(): Promise<File | undefined> {
 }
 
 async function data(vault: Vault, settings: Settings, redraw: () => Promise<void>): Promise<HTMLElement> {
-  const [pins, hidden, notes, servers, items, friends, seen, spent, watched, favorites, labels, visits] = await Promise.all([
+  const [
+    pins,
+    hidden,
+    notes,
+    servers,
+    items,
+    friends,
+    seen,
+    spent,
+    watched,
+    circles,
+    visits,
+    shelves,
+    folders,
+    rows,
+    menu,
+    tidy,
+  ] = await Promise.all([
     vault.pins.get(),
     vault.hidden.get(),
     vault.notes(),
@@ -204,10 +256,19 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
     vault.seen.get(),
     vault.spent.get(),
     vault.watched.get(),
-    vault.favorites.get(),
-    vault.labels.get(),
+    vault.circles.get(),
     vault.visits.get(),
+    vault.shelves.get(),
+    vault.folders.get(),
+    vault.rows.get(),
+    vault.menu.get(),
+    vault.tidy.get(),
   ]);
+  const arranged =
+    shelves.length +
+    folders.length +
+    [rows, menu].filter(({ order, hidden }) => order.length + hidden.length > 0).length +
+    Object.values(tidy).flat().length;
   const experiences = (cell: 'pins' | 'hidden', list: typeof pins): Entry[] =>
     list.map((entry) => ({
       label: entry.name,
@@ -263,11 +324,17 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
         })),
         redraw,
       ),
-      kept(t('data_people'), t('data_people_about'), favorites.length + labels.length, () =>
-        Promise.all([vault.favorites.clear(), vault.labels.clear()]),
+      kept(
+        t('data_people'),
+        t('data_people_about'),
+        Object.values(circles).reduce((sum, { favorites, labels }) => sum + favorites.length + labels.length, 0),
+        () => vault.circles.clear(),
       ),
       kept(t('data_history'), t('data_history_about'), servers.length + items.length + Object.keys(visits).length, () =>
         Promise.all([vault.servers.clear(), vault.items.clear(), vault.visits.clear()]),
+      ),
+      kept(t('data_layout'), t('data_layout_about'), arranged, () =>
+        Promise.all([vault.shelves, vault.folders, vault.rows, vault.menu, vault.tidy].map((cell) => cell.clear())),
       ),
       kept(t('data_friends'), t('data_friends_about'), friends.length, () => vault.friends.clear()),
       kept(t('data_seen'), t('data_seen_about'), Object.keys(seen.people).length, () =>
@@ -380,6 +447,7 @@ export async function start(root: HTMLElement): Promise<void> {
   /** Everything that is written on a setting. */
   const words = (id: FeatureId) =>
     [`f_${id}`, `f_${id}_about`, ...Object.keys(CATALOG[id].options).map((key) => `f_${id}_o_${key}`)].map(text).join(' ');
+  const fits = (words: string) => words.toLocaleLowerCase(spoken).includes(query);
   let turn = 0;
   const draw = async (): Promise<void> => {
     const mine = ++turn;
@@ -391,8 +459,15 @@ export async function start(root: HTMLElement): Promise<void> {
       else link.removeAttribute('aria-current');
     }
     if (query) {
-      const found = FEATURE_IDS.filter((id) => words(id).toLowerCase().includes(query));
-      fill(main, found.length > 0 ? features(found) : empty(t('noSettings', query), 'search'));
+      const found = FEATURE_IDS.filter((id) => fits(words(id)));
+      // What is saved, backups and deleting are no features, and people look for them all the same.
+      const data =
+        fits(YOUR_DATA.map((key) => t(key)).join(' ')) && linkButton({ label: t('section_privacy'), href: '#privacy' });
+      fill(
+        main,
+        data && h('div', { class: 'elsewhere' }, data),
+        found.length > 0 ? features(found) : !data && empty(t('noSettings', query), 'search'),
+      );
       said.textContent = found.length > 0 ? plural('settingsFound', found.length) : t('noSettings', query);
     } else if (view === 'privacy') {
       const section = await data(vault, settings, draw);
@@ -445,11 +520,13 @@ export async function start(root: HTMLElement): Promise<void> {
 
   // A backup can bring another choice, and deleting everything takes it away.
   vault.language.onChange((now) => {
-    (languages.querySelector('select') as HTMLSelectElement).value = now;
+    const list = languages.querySelector('select') as HTMLSelectElement;
+    // One that was chosen elsewhere is spoken here too.
+    if (list.value !== now) location.reload();
   }, new AbortController().signal);
 
   const search = searchBox(t('searchSettings'), (value) => {
-    query = value.toLowerCase();
+    query = value.toLocaleLowerCase(spoken);
     void draw();
   });
   const leaveSearch = () => {
@@ -457,7 +534,12 @@ export async function start(root: HTMLElement): Promise<void> {
     (search.querySelector('input') as HTMLInputElement).value = '';
     void draw();
   };
-  addEventListener('hashchange', leaveSearch);
+  addEventListener('hashchange', () => {
+    leaveSearch();
+    // Another section starts at its top. In the toolbar window it is the body that scrolls.
+    scrollTo(0, 0);
+    document.body.scrollTop = 0;
+  });
   settings.onChange(() => {
     // Something else changed a setting, unless the person is busy with one right here.
     if (!document.hasFocus() || !main.contains(document.activeElement)) void draw();

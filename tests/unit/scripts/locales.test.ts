@@ -157,6 +157,9 @@ for (const [file, code] of sources) {
     const made = list && new RegExp(`const ${list} =([^;]+);`).exec(code)?.[1];
     if (made) {
       for (const match of made.matchAll(/\[([^\]]*)\] as const/g)) for (const key of literals(match[1] ?? '')) add(key);
+    } else if (file === 'src/options/options.ts' && first === 'key') {
+      // What is written on the card for what is saved, which the search looks through.
+      for (const key of literals(/const YOUR_DATA = \[([^\]]*)\]/.exec(code)?.[1] ?? '')) add(key);
     } else if (!(file === 'src/options/options.ts' && (first === 'key: string' || first === 'key as MessageKey'))) {
       unexplained.push(`${file}: ${name}(${first})`);
     }

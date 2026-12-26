@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Experience } from '../../../../src/api/experiences.ts';
 import { moment } from '../../../../src/core/format.ts';
 import { news } from '../../../../src/features/home/updates.ts';
+import type { FakeStorage } from '../../../support/chrome.ts';
 import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { type Call, status } from '../../../support/roblox.ts';
 import { experience, saveElsewhere } from './fixtures.ts';
@@ -81,6 +82,11 @@ describe('news', () => {
     const known = [made(1, 3), made(2, 3), made(3, 3)];
     const visits = { 1: NOW - 2 * DAY, 2: NOW - 4 * DAY, 3: NOW - 3 * DAY };
     expect(ids(news(known, visits, NOW))).toEqual([2]);
+  });
+
+  it('does not count a visit in the future, from a clock that was wrong', () => {
+    expect(ids(news([made(1, 3)], { 1: NOW + DAY }, NOW))).toEqual([1]);
+    expect(ids(news([made(1, 3)], { 1: NOW }, NOW))).toEqual([]);
   });
 
   it('leaves the list that it was given as it was', () => {
@@ -222,6 +228,101 @@ describe('new updates on Home', () => {
     await vault.settings.update((saved) => ({ ...saved, freshUpdates: { on: false } }));
     expect($$('.rn')).toHaveLength(0);
     expect($('#next').previousElementSibling?.className).toBe('friend-carousel-container');
+  });
+});
+
+describe('the row on Home after something was visited', () => {
+  const seen = (...ids: number[]) => saveElsewhere({ visits: Object.fromEntries(ids.map((id) => [id, NOW])) });
+  const hidden = () => $('.rn-updates').hidden;
+  /** As if it was saved while this page was not listening. */
+  const quietly = (visits: Record<number, number>) => {
+    (chrome.storage.local as unknown as FakeStorage).values['visits'] = visits;
+  };
+  const show = (persisted: boolean) => {
+    const event = new Event('pageshow');
+    Object.defineProperty(event, 'persisted', { value: persisted });
+    dispatchEvent(event);
+    return pause();
+  };
+
+  async function ready() {
+    const running = await open(routes({ [PLAYED]: history(1, 2) }));
+    await vi.waitFor(() => expect(names()).toEqual(['Experience 2', 'Experience 1']));
+    return running;
+  }
+
+  it('follows the visits of other tabs, without asking Roblox again', async () => {
+    const { roblox } = await ready();
+    const asked = roblox.to(GAMES).length;
+    await seen(2);
+    expect(names()).toEqual(['Experience 1']);
+    await seen(1, 2);
+    expect([names(), hidden()]).toEqual([[], true]);
+    await seen();
+    expect([names(), hidden()]).toEqual([['Experience 2', 'Experience 1'], false]);
+    expect($$('.rn-updates')).toHaveLength(1);
+    expect(roblox.to(GAMES)).toHaveLength(asked);
+  });
+
+  it('leaves the row as it is while the same ones are new', async () => {
+    await ready();
+    const before = $('.rn-updates .rn-tile');
+    await seen(3);
+    expect($('.rn-updates .rn-tile')).toBe(before);
+  });
+
+  it('comes when something is new after all, after there was nothing', async () => {
+    await seen(1, 2);
+    const { roblox } = await open(routes({ [PLAYED]: history(1, 2) }));
+    await vi.waitFor(() => expect(roblox.to(GAMES)).toHaveLength(1));
+    await pause();
+    expect($$('.rn')).toHaveLength(0);
+    await seen(1);
+    expect(names()).toEqual(['Experience 2']);
+  });
+
+  it('is brought up to date when the browser shows the page again as it was left', async () => {
+    await ready();
+    quietly({ 2: NOW });
+    await show(false);
+    expect(names()).toEqual(['Experience 2', 'Experience 1']);
+    await show(true);
+    await vi.waitFor(() => expect(names()).toEqual(['Experience 1']));
+  });
+
+  it('takes out what is hidden while Home is open, and brings it back', async () => {
+    const { roblox } = await open(routes({ [PLAYED]: history(1, 2) }), ['hiddenExperiences']);
+    await vi.waitFor(() => expect(names()).toEqual(['Experience 2', 'Experience 1']));
+    const asked = roblox.to(GAMES).length;
+    await saveElsewhere({ hidden: [pin(2)] });
+    expect(names()).toEqual(['Experience 1']);
+    await saveElsewhere({ hidden: [pin(1), pin(2)] });
+    expect([names(), hidden()]).toEqual([[], true]);
+    await saveElsewhere({ hidden: [] });
+    expect([names(), hidden()]).toEqual([['Experience 2', 'Experience 1'], false]);
+    expect(roblox.to(GAMES)).toHaveLength(asked);
+  });
+
+  it('has one that was hidden from the start at hand for when it is unhidden', async () => {
+    await saveElsewhere({ hidden: [pin(2)] });
+    await open(routes({ [PLAYED]: history(1, 2) }), ['hiddenExperiences']);
+    await vi.waitFor(() => expect(names()).toEqual(['Experience 1']));
+    await saveElsewhere({ hidden: [] });
+    expect(names()).toEqual(['Experience 2', 'Experience 1']);
+  });
+
+  it('leaves what is hidden alone while hiding is off', async () => {
+    await ready();
+    await saveElsewhere({ hidden: [pin(2)] });
+    expect(names()).toEqual(['Experience 2', 'Experience 1']);
+  });
+
+  it('listens no more once turned off', async () => {
+    const { vault } = await ready();
+    await vault.settings.update((saved) => ({ ...saved, freshUpdates: { on: false } }));
+    const read = vi.spyOn(vault.visits, 'get');
+    await show(true);
+    expect(read).not.toHaveBeenCalled();
   });
 });
 

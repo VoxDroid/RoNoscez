@@ -121,7 +121,7 @@ describe('item details', () => {
       ['Copies', '2,000'],
       ['Sold', '500'],
       ['Limit per person', '2'],
-      ['For sale', 'In 2 experiences'],
+      ['For sale', 'In experiences: 2'],
       ['Goes off sale', 'in 10 days'],
       ['Updated', '3 days ago'],
       ['Favorites', '12,345'],
@@ -312,7 +312,7 @@ describe('item details', () => {
     page(PAGE);
     const sold = { ...history(4000), priceDataPoints: [{ value: 4200, date: '2026-01-08T00:00:00Z' }] };
     await run('itemFacts', ASSET, routes({ [HISTORY]: sold }));
-    await vi.waitFor(() => expect(facts()).toContainEqual(['Last sold', 'Robux 4,200 · Jan 8, 2026']));
+    await vi.waitFor(() => expect(facts()).toContainEqual(['Last sold', 'Robux 4,200·Jan 8, 2026']));
   });
 
   it.each([

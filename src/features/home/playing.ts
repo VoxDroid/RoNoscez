@@ -66,7 +66,9 @@ export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, isOn, 
   };
 
   let shown = '[]';
+  let latest: readonly Present[] = [];
   const draw = async (present: readonly Present[]) => {
+    latest = present;
     const hidden = isOn('hiddenExperiences') ? await vault.hidden.get() : [];
     const playing = gather(present, new Set(hidden.map((entry) => entry.placeId)));
     const now = JSON.stringify(playing);
@@ -93,5 +95,6 @@ export const friendsPlaying: Run<'friendsPlaying'> = async ({ api, vault, isOn, 
     const present = noted(next, me);
     if (present) void draw(present).catch(() => undefined);
   }, signal);
+  if (isOn('hiddenExperiences')) vault.hidden.onChange(() => void draw(latest).catch(() => undefined), signal);
   await draw(seen ?? (await api.users.online(me, signal)));
 };

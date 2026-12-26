@@ -1,6 +1,6 @@
 import type { Experience } from '../../api/experiences.ts';
 import { currentUser } from '../../api/users.ts';
-import { h } from '../../core/dom.ts';
+import { fill, h } from '../../core/dom.ts';
 import { ago, moment } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
@@ -14,7 +14,9 @@ const NEWS = 7 * 24 * 60 * 60_000;
 
 /** What was updated of late, and since somebody was last there. The latest update comes first. */
 export function news(known: readonly Experience[], visits: Readonly<Record<string, number>>, now: number): Experience[] {
-  return known.filter(({ id, updated }) => updated > Math.max(visits[id] ?? 0, now - NEWS)).sort((a, b) => b.updated - a.updated);
+  /** One in the future was written while the clock of the computer was wrong. */
+  const visit = (id: number) => ((visits[id] ?? 0) > now ? 0 : (visits[id] ?? 0));
+  return known.filter(({ id, updated }) => updated > Math.max(visit(id), now - NEWS)).sort((a, b) => b.updated - a.updated);
 }
 
 /** The experiences you play or pinned that have an update you have not seen, in a row on Home. */
@@ -35,15 +37,12 @@ export const freshUpdates: Run<'freshUpdates'> = async (context) => {
     isOn('hiddenExperiences') ? vault.hidden.get() : [],
   ]);
   if (signal.aborted) return;
-  const gone = new Set(hidden.map(({ universeId }) => universeId));
-  const ids = new Set([...played, ...pinned].map(({ universeId }) => universeId).filter((id) => !gone.has(id)));
+  const ids = new Set([...played, ...pinned].map(({ universeId }) => universeId));
   const known = await Promise.all([...ids].map((id) => api.experiences.get(id).catch(() => null)));
-  const fresh = news(
-    known.filter((entry) => entry !== null),
-    visits,
-    Date.now(),
-  );
-  if (fresh.length === 0 || signal.aborted) return;
+  if (signal.aborted) return;
+  const experiences = known.filter((entry) => entry !== null);
+  let gone = new Set(hidden.map(({ universeId }) => universeId));
+  let seen = visits;
 
   const { root, body } = panel(t('freshUpdates'), 'updates');
   const tile = ({ id, rootPlaceId, name, updated }: Experience) =>
@@ -54,6 +53,29 @@ export const freshUpdates: Run<'freshUpdates'> = async (context) => {
       h('span', { class: 'rn-tile-name' }, name),
       h('span', { class: 'rn-tile-numbers' }, h('span', { title: moment(updated) }, t('updatedAgo', ago(updated)))),
     );
-  body.append(moreList(fresh, tile, 12, 'rn-tiles'));
-  homePanel(place, anchor, 'updates', root);
+  let shown = '';
+  const draw = () => {
+    const fresh = news(experiences, seen, Date.now()).filter(({ id }) => !gone.has(id));
+    const now = fresh.map(({ id }) => id).join();
+    root.hidden = fresh.length === 0;
+    // The same ones as before, so there is nothing to disturb.
+    if (now === shown) return;
+    if (!shown) homePanel(place, anchor, 'updates', root);
+    shown = now;
+    fill(body, moreList(fresh, tile, 12, 'rn-tiles'));
+  };
+  const visited = (next: typeof visits) => {
+    seen = next;
+    draw();
+  };
+  draw();
+  vault.visits.onChange(visited, signal);
+  if (isOn('hiddenExperiences')) {
+    vault.hidden.onChange((next) => {
+      gone = new Set(next.map(({ universeId }) => universeId));
+      draw();
+    }, signal);
+  }
+  // On the way back, the browser can show this page as it was left.
+  addEventListener('pageshow', (event) => event.persisted && void vault.visits.get().then(visited), { signal });
 };

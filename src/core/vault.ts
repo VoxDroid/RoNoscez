@@ -143,7 +143,7 @@ export const MOST_FOLDERS = 50;
 /** An item whose price somebody wants to follow, with what it cost then. Null when it was not for sale. */
 const watched = obj({ id, type: oneOf('Asset', 'Bundle'), name, price: maybe(num), at: num });
 export type Watched = Infer<typeof watched>;
-export const MOST_WATCHED = 100;
+export const MOST_WATCHED = 500;
 /** As many as Roblox lets anybody have. */
 const MOST_FRIENDS = 1000;
 
@@ -156,6 +156,12 @@ const visits: Parser<Record<string, number>> = map(record(num), (all) =>
       .slice(0, MOST_VISITS),
   ),
 );
+
+/** The friends who come first, and labels for friends. Each label is a name and who has it. */
+const circle = obj({ favorites: few(id, MOST_FRIENDS), labels: few(folder, MOST_FOLDERS) });
+export type Circle = Infer<typeof circle>;
+const MOST_ACCOUNTS = 20;
+const circles = map(record(circle), (all) => Object.fromEntries(Object.entries(all).slice(0, MOST_ACCOUNTS)));
 
 const arrangement = obj({ order: few(name, 200), hidden: few(name, 200) });
 
@@ -190,16 +196,19 @@ const notes = map(record(note), (all) =>
 );
 
 /** By name, and no more than anybody can need. */
-const named = <T>(entry: Parser<T>) =>
+const named = <T>(entry: Parser<T>, most = MOST_NAMES) =>
   map(record(entry), (all) =>
     Object.fromEntries(
       Object.entries(all)
         .filter(([about]) => about.length <= LONGEST_NAME)
-        .slice(0, MOST_NAMES),
+        .slice(0, most),
     ),
   );
 
-const optionValue: Parser<string | boolean> = (value, path) => (typeof value === 'boolean' ? value : name(value, path));
+const LONGEST_OPTION = 40;
+const MOST_OPTIONS = 20;
+const option = upTo(LONGEST_OPTION);
+const optionValue: Parser<string | boolean> = (value, path) => (typeof value === 'boolean' ? value : option(value, path));
 
 export interface VaultOptions {
   failed?: () => void;
@@ -214,7 +223,7 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
   /** Nobody asked for it, and it is found out again next time. */
   const aside = { frozen: incognito };
   return {
-    settings: new Cell(area, 'settings', named(named(optionValue)), {}, chosen),
+    settings: new Cell(area, 'settings', named(named(optionValue, MOST_OPTIONS)), {}, chosen),
     pins: new Cell(area, 'pins', few(experience, 500), [], chosen),
     hidden: new Cell(area, 'hidden', few(experience, 500), [], chosen),
     servers: new Cell(area, 'servers', few(joined, 20), [], history),
@@ -225,10 +234,8 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
     visits: new Cell(area, 'visits', visits, {}, history),
     /** Folders for pinned experiences. */
     shelves: new Cell(area, 'shelves', few(folder, MOST_FOLDERS), [], chosen),
-    /** Friends who come first. */
-    favorites: new Cell(area, 'favorites', few(id, MOST_FRIENDS), [], chosen),
-    /** Labels for friends. Each one is a name and who has it. */
-    labels: new Cell(area, 'labels', few(folder, MOST_FOLDERS), [], chosen),
+    /** Favorite friends and labels, by the account that chose them. */
+    circles: new Cell(area, 'circles', circles, {}, chosen),
     rows: new Cell(area, 'rows', arrangement, { order: [], hidden: [] }, chosen),
     menu: new Cell(area, 'menu', arrangement, { order: [], hidden: [] }, chosen),
     /** The parts of pages that are left out, by the kind of page. */

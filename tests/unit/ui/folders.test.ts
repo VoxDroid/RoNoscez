@@ -61,6 +61,28 @@ const seen = (list = '.list') =>
     .sort((a, b) => Number(a.style.order) - Number(b.style.order))
     .map((child) => (child.matches('.rn-folder') ? `[${textOf(child)}]` : child.id));
 
+describe('adding a folder in the window', () => {
+  it('empties the box once a folder was made, and keeps what was typed when none was', async () => {
+    await open();
+    byName('Folders').click();
+    const input = byName<HTMLInputElement>('Name of a new folder');
+    const add = (value: string) => {
+      input.value = value;
+      byName('Add').click();
+      return input.value;
+    };
+    expect(add('Games')).toBe('');
+    // There is one of that name already. What was typed is selected, so that it can be typed over.
+    const select = vi.spyOn(input, 'select');
+    expect(add('Games')).toBe('Games');
+    expect(select).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(input);
+    expect($$('dialog li.rn-row')).toHaveLength(1);
+    // Communities are not people, so streamer mode leaves their names.
+    expect($$('dialog .rn-people')).toEqual([]);
+  });
+});
+
 describe('folders in the list of your communities', () => {
   it('puts communities in a folder, which opens and closes', async () => {
     const { vault, errors } = await open();

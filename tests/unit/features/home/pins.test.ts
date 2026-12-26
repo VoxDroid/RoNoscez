@@ -60,6 +60,24 @@ describe('pinned experiences', () => {
     expect($('.section').nextElementSibling?.classList.contains('rn-pins')).toBe(true);
   });
 
+  it('writes a rating as Roblox does, cut and not rounded', async () => {
+    homePage();
+    await save(pin(1));
+    await run('pins', HOME, routes({ [VOTES]: { data: [{ id: 1, upVotes: 929, downVotes: 71 }] } }));
+    await vi.waitFor(() => expect(numbers()[0]?.[0]).toEqual(['Rating', '92%']));
+  });
+
+  it('finds the new title when Roblox draws Home again', async () => {
+    const inside = '<div class="section"><h1>Home</h1></div><div id="first"></div>';
+    page(`<div id="HomeContainer">${inside}</div>`);
+    await save(pin(1));
+    await run('pins', HOME, routes());
+    await drawn();
+    $('#HomeContainer').innerHTML = inside;
+    await vi.waitFor(() => expect($$('.section + .rn-pins')).toHaveLength(1));
+    expect(names()).toEqual(['Pin 1']);
+  });
+
   it('says when something was updated in the last three days', async () => {
     homePage();
     await save(pin(1), pin(2));

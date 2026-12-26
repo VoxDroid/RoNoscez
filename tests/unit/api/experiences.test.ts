@@ -28,8 +28,13 @@ describe('an experience as it is now', () => {
   });
 
   it('is null when Roblox has nothing about it', async () => {
-    const { api } = setup({ [GAMES]: { data: [{ id: 5 }] } });
+    const { api } = setup({ [GAMES]: { data: [] } });
     expect(await api.experiences.live(5)).toBeNull();
+  });
+
+  it('has null for a number that Roblox does not give, and not nothing at all', async () => {
+    const { api } = setup({ [GAMES]: { data: [{ id: 5, visits: 7, favoritedCount: null }] } });
+    expect(await api.experiences.live(5)).toEqual({ playing: null, visits: 7, favoritedCount: null });
   });
 
   it('fails when Roblox does, and asks nothing for somebody who has left', async () => {

@@ -96,6 +96,43 @@ describe('what friends are playing', () => {
     await vi.waitFor(() => expect(tiles()).toEqual([['Tower', 'User 1']]));
   });
 
+  it.each([
+    ['on', ['hiddenExperiences' as const], [['Tower', 'User 1']]],
+    [
+      'off',
+      [],
+      [
+        ['Kite', '4 friends'],
+        ['Tower', 'User 1'],
+      ],
+    ],
+  ])('follows what is hidden while Home is open, when hiding is %s', async (_, also, expected) => {
+    signIn();
+    page(PAGE);
+    const { roblox } = await run('friendsPlaying', HOME, ROUTES, {}, also);
+    await vi.waitFor(() => expect(tiles()).toHaveLength(2));
+    await saveElsewhere({ hidden: [{ universeId: 2, placeId: 20, name: 'Kite' }] });
+    await pause();
+    expect(tiles()).toEqual(expected);
+    await saveElsewhere({ hidden: [] });
+    await vi.waitFor(() => expect(tiles()).toHaveLength(2));
+    expect(roblox.to(ONLINE)).toHaveLength(1);
+  });
+
+  it('keeps the row as it is when what is hidden cannot be read any more', async () => {
+    signIn();
+    page(PAGE);
+    // As in a tab that was open while the extension was updated.
+    const { vault, errors } = await run('friendsPlaying', HOME, ROUTES, {}, ['hiddenExperiences']);
+    await vi.waitFor(() => expect(tiles()).toHaveLength(2));
+    const read = vi.spyOn(vault.hidden, 'get').mockRejectedValue(new Error('Extension context invalidated.'));
+    await saveElsewhere({ hidden: [{ universeId: 2, placeId: 20, name: 'Kite' }] });
+    await pause();
+    expect(read).toHaveBeenCalled();
+    expect(tiles()).toHaveLength(2);
+    expect(errors).toEqual([]);
+  });
+
   it('takes what was just written down instead of asking, and follows it', async () => {
     signIn();
     page(PAGE);

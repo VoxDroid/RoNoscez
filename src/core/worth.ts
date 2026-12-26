@@ -7,18 +7,35 @@ interface Rate {
   digits: number;
 }
 
+/** Currencies of which one has a thousand parts, by the names that people write. */
+const THOUSANDTHS = /(?<!\p{L})(?:KWD|KD|BHD|BD|OMR|JOD|JD|TND|DT|IQD|LYD|LD)(?!\p{L})/iu;
+
+/** Digits and signs of other scripts as those that we count with. Every one stays one character long. */
+const plain = (text: string) =>
+  text
+    .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x660))
+    .replace(/[\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) - 0x6f0))
+    .replace(/[\u0966-\u096f]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
+    .replaceAll('\u066b', '.')
+    .replaceAll('\u066c', ',');
+
 /** Reads something like "₱699", "9.99 €" or "PHP 1,234.50". Null when there is no amount in it. */
 export function readRate(text: string): Rate | null {
-  const [found] = /[.,]?\d[\d.,\s]*/.exec(text) ?? [];
+  const written = plain(text);
+  // A point right after letters belongs to them, as in "Rs.50".
+  const [found] = /(?<!\p{L})[.,]\d[\d.,'’\s]*|\d[\d.,'’\s]*/u.exec(written) ?? [];
   if (!found) return null;
   const number = found.trim();
-  // The last point or comma starts the cents, if one or two digits follow. All others only group the thousands.
-  const [, whole = number, cents = ''] = /^(.*)[.,](\d{1,2})$/.exec(number) ?? [];
-  const amount = Number(`${whole.replace(/\D/g, '')}.${cents || 0}`);
-  const at = text.indexOf(number);
+  const parts = THOUSANDTHS.test(written) ? 3 : 2;
+  // The last point or comma starts the cents, if few enough digits follow or nothing is before it. All others only group
+  // the thousands.
+  const [, whole = number, cents = ''] = /^(.*)[.,](\d+)$/.exec(number) ?? [];
+  const split = cents.length > 0 && (cents.length <= parts || /^0?$/.test(whole));
+  const amount = Number(split ? `${whole.replace(/\D/g, '')}.${cents}` : number.replace(/\D/g, ''));
+  const at = written.indexOf(number);
   if (!(amount > 0)) return null;
   // Without cents in the rate, small amounts would all be nothing.
-  return { before: text.slice(0, at), after: text.slice(at + number.length), amount, digits: cents || amount < 1000 ? 2 : 0 };
+  return { before: text.slice(0, at), after: text.slice(at + number.length), amount, digits: split || amount < 1000 ? 2 : 0 };
 }
 
 let rate: Rate | null = null;

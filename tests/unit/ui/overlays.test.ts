@@ -368,6 +368,13 @@ describe('toast', () => {
     expect(note.isConnected).toBe(false);
   });
 
+  it('is marked when it names a person, so that streamer mode covers the name', () => {
+    toast('Ann has none', 'badge', undefined, 'person');
+    expect($('.rn-toast').className).toBe('rn rn-toast rn-about-person');
+    toast('saved');
+    expect($('.rn-toast').className).toBe('rn rn-toast');
+  });
+
   it('is read out by one region that was there before the text', () => {
     vi.useFakeTimers();
     toast('first');

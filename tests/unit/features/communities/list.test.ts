@@ -124,3 +124,45 @@ it('shows each community with its picture and your role in the window for folder
   );
   expect(errors).toEqual([]);
 });
+
+describe('while something is searched for', () => {
+  const SEARCH = HTML.replace('<div class="groups-list-search"></div>', '<div class="groups-list-search"><input></div>');
+  const headings = () => $$('.rn-folder').map(textOf);
+  const hidden = () => $$('a.groups-list-item.rn-row-off').length;
+  const filed = () => $$('a.groups-list-item.rn-in-folder').length;
+  const type = async (value: string) => {
+    const input = $<HTMLInputElement>('.groups-list-search input');
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+  };
+
+  async function ready() {
+    await chrome.storage.local.set({ folders: [{ name: 'Old', ids: [2, 3], closed: true }] });
+    const running = await open(SEARCH);
+    await vi.waitFor(() => expect(headings()).toEqual(['Old2']));
+    await settle();
+    return running;
+  }
+
+  it('leaves out folders and their headings, so that one in a closed folder is found', async () => {
+    const { vault } = await ready();
+    expect([hidden(), filed()]).toEqual([2, 2]);
+    await type('c3');
+    expect([headings(), hidden(), filed()]).toEqual([[], 0, 0]);
+    expect(orders().slice(0, 4)).toEqual(['', '', '', '']);
+    // What another tab changes does not bring them back either.
+    await vault.folders.set([{ name: 'New', ids: [1], closed: true }]);
+    expect([headings(), hidden()]).toEqual([[], 0]);
+    // Spaces are no search.
+    await type('  ');
+    expect([headings(), hidden(), filed()]).toEqual([['New1'], 1, 1]);
+  });
+
+  it('is not listened for once turned off', async () => {
+    const { vault } = await ready();
+    await vault.settings.update((saved) => ({ ...saved, communityList: { on: false } }));
+    await type('');
+    expect([headings(), hidden(), filed()]).toEqual([[], 0, 0]);
+  });
+});

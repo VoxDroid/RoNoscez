@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { KEPT, SETTLED } from '../../../../src/features/home/charts.ts';
+import { BREAK, KEPT, SETTLED } from '../../../../src/features/home/charts.ts';
 import { $, $$, byName, choose, page, run, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 import { experience, saveElsewhere, toastText } from './fixtures.ts';
@@ -38,7 +38,7 @@ const SOME = [
 /** When each was made and changed, and how often it was visited and liked. */
 const DETAILS: Record<number, Record<string, unknown>> = {
   1: { visits: 5_000, favoritedCount: 10, created: '2019-01-01T00:00:00Z', updated: '2026-01-10T09:00:00Z' },
-  2: { visits: 9_000_000, favoritedCount: 30, created: '2026-01-01T00:00:00Z', updated: '2026-01-05T13:00:00Z' },
+  2: { visits: 9_000_000, favoritedCount: 30, created: '2026-01-01T12:00:00Z', updated: '2026-01-05T12:00:00Z' },
   3: { visits: 700, favoritedCount: 20, created: '2025-06-01T00:00:00Z', updated: '2025-07-01T00:00:00Z' },
 };
 
@@ -283,7 +283,7 @@ describe('what needs every experience to be asked about', () => {
   it.each([
     ['visits', ['Cafe Tycoon', 'Obby Tower', 'Sword Fight'], '9M visits'],
     ['favorites', ['Cafe Tycoon', 'Sword Fight', 'Obby Tower'], '30 favorites'],
-    ['newest', ['Cafe Tycoon', 'Sword Fight', 'Obby Tower'], 'Made 10 days ago'],
+    ['newest', ['Cafe Tycoon', 'Sword Fight', 'Obby Tower'], 'Made 9 days ago'],
     ['updated', ['Obby Tower', 'Cafe Tycoon', 'Sword Fight'], 'Updated 5 days ago'],
   ])('sorts by %s, and says it on the card', async (order, expected, said) => {
     await open();
@@ -295,7 +295,7 @@ describe('what needs every experience to be asked about', () => {
   it.each([
     ['today', ['Obby Tower'], 'Updated 3 hours ago'],
     ['week', ['Obby Tower', 'Cafe Tycoon'], 'Updated 3 hours ago'],
-    ['new', ['Cafe Tycoon'], 'Made 10 days ago'],
+    ['new', ['Cafe Tycoon'], 'Made 9 days ago'],
     ['year', ['Sword Fight', 'Cafe Tycoon'], 'Made 7 months ago'],
     ['old', ['Obby Tower'], 'Made 7 years ago'],
   ])('filters by age: %s', async (time, expected, said) => {
@@ -475,6 +475,106 @@ describe('the wish that is kept', () => {
     await press(byName('Clear'));
     expect(results().hidden).toBe(true);
     expect(errors).toEqual([]);
+  });
+});
+
+describe('what Roblox does not answer about at once', () => {
+  /** Answers about these only, as long as it has not had enough of a break. */
+  const onlyAbout = (...ids: number[]) => {
+    let all = false;
+    return {
+      route: (call: { url: URL }) =>
+        all ? answer(call) : { data: answer(call).data.filter((entry) => ids.includes((entry as { id: number }).id)) },
+      recover: () => {
+        all = true;
+      },
+    };
+  };
+  const breaks = (rounds: number) => vi.advanceTimersByTimeAsync(BREAK * rounds + 200);
+
+  it('is asked for again after a break, and what is known is shown in the meantime', async () => {
+    const some = onlyAbout(2);
+    const { roblox, errors } = await open(CHARTS, routes({ [GAMES]: some.route }));
+    await pick('Sort by', 'visits');
+    expect(note()).toBe('Looking up 2 experiences…');
+    expect(names()).toEqual(['Cafe Tycoon', 'Obby Tower', 'Sword Fight']);
+    expect($$('.rn-results .rn-skeleton')).toHaveLength(0);
+    some.recover();
+    await vi.advanceTimersByTimeAsync(BREAK - 1000);
+    expect(roblox.to(GAMES)).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(roblox.to(GAMES).map((call) => call.url.searchParams.get('universeIds'))).toHaveLength(2);
+    expect(note()).toBe('3 of 3 experiences');
+    expect(textOf($$('.rn-card-lines small', line('Obby Tower'))[1])).toBe('5K visits');
+    expect(errors).toEqual([]);
+  });
+
+  it('is asked for nine times in all, and the rest is counted at the end', async () => {
+    const { roblox, errors } = await open(CHARTS, routes({ [GAMES]: status(403) }));
+    await pick('Sort by', 'visits');
+    await breaks(7);
+    expect(roblox.to(GAMES)).toHaveLength(8);
+    expect(note()).toBe('Looking up 3 experiences…');
+    await breaks(1);
+    expect(roblox.to(GAMES)).toHaveLength(9);
+    expect(note()).toBe('3 of 3 experiences · Roblox did not answer about 3.');
+    await breaks(3);
+    expect(roblox.to(GAMES)).toHaveLength(9);
+    expect(errors).toEqual([]);
+  });
+
+  it('does not say that nothing fits while there may still be something', async () => {
+    await open(CHARTS, routes({ [GAMES]: status(403) }));
+    await pick('Time', 'new');
+    await breaks(1);
+    expect($$('.rn-results .rn-skeleton')).toHaveLength(1);
+    expect($$('.rn-results .rn-empty')).toHaveLength(0);
+    await breaks(8);
+    expect(textOf($('.rn-results .rn-empty'))).toBe('Nothing matches your search.');
+    expect($$('.rn-results .rn-skeleton')).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      'something else is looked for',
+      async () => {
+        await pick('Sort by', 'place');
+      },
+    ],
+    [
+      'turned off',
+      async () => {
+        await saveElsewhere({ settings: { chartFinder: { on: false } } });
+      },
+    ],
+  ])('is not asked for any more once %s', async (_, leave) => {
+    const { roblox, errors } = await open(CHARTS, routes({ [GAMES]: status(403) }));
+    await pick('Sort by', 'visits');
+    await leave();
+    await breaks(10);
+    expect(roblox.to(GAMES)).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  it('counts in the genres only what is of the age that is looked for', async () => {
+    await open();
+    await pick('Time', 'new');
+    expect(chips()).toEqual([
+      ['Obby0', 'false'],
+      ['Tycoon1', 'false'],
+    ]);
+    await pick('Time', 'any');
+    expect(chips()).toEqual([
+      ['Obby1', 'false'],
+      ['Tycoon1', 'false'],
+    ]);
+  });
+
+  it('writes a rating on a card as Roblox does, cut and not rounded', async () => {
+    const liked = game(1, 'Liked', { totalUpVotes: 929, totalDownVotes: 71 });
+    await open(CHARTS, routes({}, [{ sortId: 'x', sortDisplayName: 'X', games: [liked] }]));
+    await type('liked');
+    expect(textOf($('.rn-found .rn-card-lines p span'))).toBe('92%');
   });
 });
 
@@ -693,6 +793,12 @@ describe('one long list, such as Continue', () => {
     addCard(1, 'Obby Tower');
     await settle();
     expect(names()).toEqual(['Obby Tower']);
+  });
+
+  it('says that it is loading, not that something went wrong, before the first card is there', async () => {
+    await openList([]);
+    await press(byName('Surprise me'));
+    expect(toastText()).toBe('Loading');
   });
 
   it('shows that it loads while Roblox is answering', async () => {

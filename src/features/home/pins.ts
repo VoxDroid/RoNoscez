@@ -1,5 +1,5 @@
 import { fill, h } from '../../core/dom.ts';
-import { ago, full, moment, percent, short } from '../../core/format.ts';
+import { ago, full, moment, short } from '../../core/format.ts';
 import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import type { Folder } from '../../core/vault.ts';
@@ -8,7 +8,7 @@ import { editFolders, type FolderWords } from '../../ui/folders.ts';
 import { icon } from '../../ui/icons.ts';
 import { moreList, panel } from '../../ui/layout.ts';
 import { picture } from '../../ui/picture.ts';
-import { rating } from '../experiences/facts.ts';
+import { rated, rating } from '../experiences/facts.ts';
 
 /** For how long an update counts as news. */
 const NEWS = 3 * 24 * 60 * 60_000;
@@ -36,7 +36,7 @@ export const pins: Run<'pins'> = async ({ api, vault, options, page, signal, pla
         const share = rating(votes);
         fill(
           numbers,
-          share !== null && h('span', { title: t('rating') }, icon('like', 14), percent(share)),
+          share !== null && h('span', { title: t('rating') }, icon('like', 14), rated(share)),
           details && h('span', { title: t('playing') }, icon('users', 14), short(details.playing)),
           details &&
             Date.now() - details.updated < NEWS &&
@@ -75,7 +75,7 @@ export const pins: Run<'pins'> = async ({ api, vault, options, page, signal, pla
           draw();
         },
       },
-      label,
+      h('span', {}, label),
       h('small', {}, full(count)),
     );
   const draw = () => {
@@ -137,7 +137,8 @@ export const pins: Run<'pins'> = async ({ api, vault, options, page, signal, pla
   }
   const home = await first('#HomeContainer');
   // Below the title of the page, if it has one.
-  const title = home.querySelector(':scope > .section:has(h1)');
-  if (title) place(root, 'after', title);
+  const title = '#HomeContainer > .section:has(h1)';
+  // Asked for by its name, so that a new one is found when Roblox draws the page again.
+  if (document.querySelector(title)) place(root, 'after', await first(title));
   else place(root, 'prepend', home);
 };

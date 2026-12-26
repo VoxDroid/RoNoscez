@@ -1,5 +1,5 @@
 import { currentUser } from '../../api/users.ts';
-import { h } from '../../core/dom.ts';
+import { fill, h } from '../../core/dom.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { robux } from '../../ui/robux.ts';
@@ -17,17 +17,47 @@ export function priceIn(details: Element): number | null {
 }
 
 /** What is left of your Robux, in the window in which you buy something. */
-export const balanceAfter: Run<'balanceAfter'> = ({ api, signal, each, place }) => {
+export const balanceAfter: Run<'balanceAfter'> = ({ api, watcher, signal, each }) => {
   each('#rbx-unified-purchase-heading', async (heading) => {
-    const details = heading.closest('[role=dialog]')?.querySelector('.unified-modal-thumbnail-container')?.nextElementSibling;
-    const price = details && priceIn(details);
+    const dialog = heading.closest('[role=dialog]');
     const me = currentUser();
-    if (!details || !price || !me) return;
+    if (!dialog || !me) return;
     // A number from a minute ago can be wrong by a purchase.
     api.forget('https://economy.roblox.com/v1/users/');
     const balance = await api.money.balance(me, signal).catch(() => null);
-    // With too few, Roblox offers to buy more, and there is no rest.
-    if (balance === null || balance < price || signal.aborted) return;
-    place(h('p', { class: 'rn rn-balance-after' }, t('balanceAfter'), ' ', robux(balance - price)), 'append', details);
+    if (balance === null || signal.aborted) return;
+    const amount = h('span');
+    const line = h('p', { class: 'rn rn-balance-after' }, t('balanceAfter'), ' ', amount);
+    let shown: number | undefined;
+    /** Roblox can change the price while the window is open, for example for an offer that is ticked. */
+    const draw = () => {
+      const details = dialog.querySelector('.unified-modal-thumbnail-container')?.nextElementSibling;
+      const price = details && priceIn(details);
+      // With too few, Roblox offers to buy more, and there is no rest. A wrong one is worse than none.
+      if (!price || price > balance) return line.remove();
+      if (balance - price !== shown) {
+        shown = balance - price;
+        fill(amount, robux(shown));
+      }
+      if (line.parentElement !== details) details.append(line);
+    };
+    draw();
+    const observer = new MutationObserver(draw);
+    observer.observe(dialog, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style'],
+    });
+    const end = () => {
+      observer.disconnect();
+      line.remove();
+    };
+    signal.addEventListener('abort', end);
+    watcher.leaving(dialog, signal, () => {
+      signal.removeEventListener('abort', end);
+      end();
+    });
   });
 };

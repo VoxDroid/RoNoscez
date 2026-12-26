@@ -90,10 +90,15 @@ describe('experience places', () => {
     expect(errors).toEqual([]);
   });
 
+  it('has the start place and the one that you are in first, and the others in the order of Roblox', async () => {
+    await open({ data: [place(23, 'Shop'), TWO[1], place(22, 'Cave'), TWO[0]] });
+    await vi.waitFor(() => expect(names()).toEqual(['Lobby', 'Arena', 'Shop', 'Cave']));
+  });
+
   it('keeps a hostile name as text', async () => {
     const name = '<img src=x onerror=alert(1)>';
     await open({ data: [place(20, name), TWO[1]] });
-    await vi.waitFor(() => expect(names()[0]).toBe(name));
+    await vi.waitFor(() => expect(names()).toContain(name));
     expect($$('img')).toHaveLength(0);
   });
 

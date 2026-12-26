@@ -82,6 +82,8 @@ export const cardActions: Run<'cardActions'> = ({ api, vault, options, isOn, sig
     bar.style.left = `${Math.round(box.right - 6)}px`;
   };
   const enter = (next: Card) => {
+    // With all of them turned off, there is nothing to show.
+    if (!bar.firstChild) return;
     card = next;
     if (!bar.isConnected) place(bar, 'append', document.body);
     // A button that would do nothing is worse than none.

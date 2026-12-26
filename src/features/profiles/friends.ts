@@ -9,7 +9,7 @@ import { button, searchBox, select } from '../../ui/controls.ts';
 import { empty, loadInto, moreList } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
-import { editLabels, labelOf, star } from './favorites.ts';
+import { circleOf, editLabels, labelOf, star } from './favorites.ts';
 
 type Sort = 'online' | 'name' | 'newest' | 'oldest' | 'account';
 type Show = 'all' | 'favorites' | 'online' | 'playing' | 'mutual';
@@ -57,9 +57,14 @@ export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, si
   const { id } = page as { id: number | null };
   if (!me || (id !== null && id !== me)) return;
 
+  const mine = circleOf(vault, me);
   const load = async (here: AbortSignal): Promise<Friend[]> => {
-    const [ids, online, seen] = await Promise.all([api.users.friends(me, here), api.users.online(me, here), vault.seen.get()]);
-    [favorites, labels] = await Promise.all([vault.favorites.get(), vault.labels.get()]);
+    const [ids, online, seen] = await Promise.all([
+      api.users.friends(me, here),
+      api.users.online(me, here).catch(() => []),
+      vault.seen.get(),
+    ]);
+    ({ favorites, labels } = await mine.get());
     const present = new Map(online.map((friend) => [friend.id, friend]));
     const [people, insights] = await Promise.all([
       api.users.people(ids, here),
@@ -102,7 +107,7 @@ export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, si
             ? h('small', {}, t('friendsSince', day(insight.friendsSince)))
             : null,
       ),
-      isOn('favoriteFriends') && star(vault, id, displayName, here, true),
+      isOn('favoriteFriends') && star(mine, id, displayName, here, true),
     );
 
   let favorites: number[] = [];
@@ -119,7 +124,7 @@ export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, si
       drawing = new AbortController();
       const now = AbortSignal.any([here, drawing.signal]);
       const visible = sortFriends(friends, sort).filter(
-        (friend) => FILTERS[filter](friend, favorites) && `${friend.displayName}\n${friend.name}`.toLowerCase().includes(text),
+        (friend) => FILTERS[filter](friend, favorites) && `${friend.displayName}\n@${friend.name}`.toLowerCase().includes(text),
       );
       fill(
         list,
@@ -129,9 +134,10 @@ export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, si
     };
     draw();
     // A star that is pressed stays in its row, also in the list of favorites, until something else is chosen.
-    vault.favorites.onChange((next) => (favorites = next), here);
-    vault.labels.onChange((next) => {
-      labels = next;
+    mine.onChange((next) => {
+      favorites = next.favorites;
+      if (JSON.stringify(next.labels) === JSON.stringify(labels)) return;
+      labels = next.labels;
       draw();
     }, here);
     return [
@@ -166,7 +172,7 @@ export const friendList: Run<'friendList'> = async ({ api, vault, isOn, page, si
           },
         ),
         isOn('favoriteFriends') &&
-          button({ label: t('labels'), icon: 'folder', size: 'small', onClick: () => editLabels(api, vault, friends, signal) }),
+          button({ label: t('labels'), icon: 'folder', size: 'small', onClick: () => editLabels(api, mine, friends, signal) }),
       ),
       list,
     ];

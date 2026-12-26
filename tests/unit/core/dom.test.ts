@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { append, fill, h, safeUrl, sideways, svg } from '../../../src/core/dom.ts';
+import { append, fill, focusAfter, h, safeUrl, sideways, svg } from '../../../src/core/dom.ts';
 
 describe('h', () => {
   it('builds elements with attributes, listeners and children', () => {
@@ -99,5 +99,31 @@ describe('the arrow keys', () => {
     box.dispatchEvent(new KeyboardEvent('keydown', { key }));
     expect(seen[0] === expected || Math.abs(Number(seen[0])) + Math.abs(expected) === 0).toBe(true);
     box.remove();
+  });
+});
+
+describe('where the focus goes when something goes away', () => {
+  const page = (html: string) => {
+    document.body.innerHTML = html;
+    return document.getElementById('gone') as HTMLElement;
+  };
+  const at = () => document.activeElement?.id;
+
+  it('is the next thing after it that can have it, not one inside of it', () => {
+    const gone = page(
+      '<button id="before">b</button><div id="gone"><button id="inside">i</button></div>' +
+        '<button disabled>d</button><button id="stuck">s</button><a id="plain">no link</a><a id="next" href="/x">n</a>',
+    );
+    // As one that cannot be seen: it does not take the focus.
+    (document.getElementById('stuck') as HTMLElement).focus = () => undefined;
+    focusAfter(gone);
+    expect(at()).toBe('next');
+  });
+
+  it('stays where it is when nothing comes after', () => {
+    const gone = page('<input id="before"><div id="gone"></div>');
+    (document.getElementById('before') as HTMLElement).focus();
+    focusAfter(gone);
+    expect(at()).toBe('before');
   });
 });

@@ -239,6 +239,30 @@ describe('price history', () => {
     ]);
   });
 
+  it('counts no sale for nothing, which is how free ones were given out, as a price', async () => {
+    await show({}, { priceDataPoints: [point(2, 300), point(3, 0), point(4, 100)], volumeDataPoints: [] });
+    expect(facts().slice(1, 3)).toEqual([
+      ['Average in this period', 'Robux 200'],
+      ['Cheapest day', 'Robux 100'],
+    ]);
+  });
+
+  it('goes away, and leaves the part of Roblox, when nothing was ever sold for more than nothing', async () => {
+    page(PAGE);
+    const history = { priceDataPoints: [point(2, 0), point(3, 0)], volumeDataPoints: [point(2, 9), point(3, 9)] };
+    const { roblox, errors } = await run('itemHistory', ASSET, routes({}, history));
+    await vi.waitFor(() => expect(roblox.to(HISTORY)).toHaveLength(1));
+    await pause(10);
+    expect($$('.rn-item-history, .rn-instead')).toEqual([]);
+    expect($$('#asset-resale-data-container')).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  it('stays, and says so, for an item without any sale', async () => {
+    await show({}, { priceDataPoints: [], volumeDataPoints: [] });
+    expect(textOf($('.rn-item-history .rn-empty'))).toBe('No sales in this period.');
+  });
+
   it.each([
     ['an item that is not limited', { itemRestrictions: ['ThirteenPlus'] }],
     ['an item without a sales history', { collectibleItemId: null }],

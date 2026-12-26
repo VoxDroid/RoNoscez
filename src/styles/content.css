@@ -1143,6 +1143,10 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   border-bottom: 1px solid var(--rn-line);
 }
 
+.rn-palette > label:focus-within {
+  box-shadow: inset 0 -2px var(--rn-accent);
+}
+
 .rn-palette input {
   flex: 1;
   height: 100%;
@@ -1402,7 +1406,9 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 /* Roblox's pages have no margin of their own in narrow windows, and give their titles one. */
 @media (width < 1000px) {
-  .rn-above {
+  .rn-above,
+  .rn.rn-friend-changes,
+  .rn.rn-request-filter {
     margin-inline: 9px;
   }
 }
@@ -1876,6 +1882,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   display: none !important;
 }
 
+/* When the page has thrown ours out for good, the one of Roblox is better than none. */
+#nav-robux-amount.rn-replaced:not(:has(+ .rn-balance)) {
+  display: inline !important;
+}
+
 .rn-menu-entry {
   width: 100%;
   border: 0;
@@ -2081,12 +2092,22 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   flex: 1 1 200px;
 }
 
-/* Streamer mode. What the pointer is on can be read, at once, and is covered again slowly. */
+/* Streamer mode. What the pointer or the keyboard is on can be read, at once, and is covered again slowly. */
 
 [data-rn-streamer~="balance"]
-  :is(#nav-robux-amount, .rn-balance, .rn-balance-after, .rn-private, .rn-spending, #nav-robux-balance, .balance-label):not(
-    :hover
-  ),
+  :is(
+    #nav-robux-amount,
+    .rn-balance,
+    #rbx-unified-purchase-heading .text-robux,
+    .rn-money .rn-robux,
+    .rn-money .rn-facts dd,
+    table.summary .amount-display,
+    .rn-balance-after,
+    .rn-private,
+    .rn-spending,
+    #nav-robux-balance,
+    .balance-label
+  ):not(:hover, :focus-visible, :has(:focus-visible)),
 [data-rn-streamer~="names"]
   :is(
     .age-bracket-label,
@@ -2104,10 +2125,15 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .trades-header-nowrap .paired-name,
     .friend-tile-dropdown-button,
     .rn-peek-person,
+    .profile-header-details-owner-name,
     .rn-friend-tile,
     .rn-friend-marks,
     .rn-other,
     .rn-other-name,
+    .rn-label,
+    .rn-about-person > span,
+    .rn-palette [role="option"][href*="/users/"],
+    .rn-people :is(.rn-row-text, .rn-select),
     .rn-badges .rn-compare,
     .rn-badges .rn-select:has([value="theirs"]),
     .rn-notes.rn-open:not(:focus-within),
@@ -2115,7 +2141,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .rn-friend-changes .rn-row-text,
     .rn-person .rn-row-text,
     .rn-entry .rn-row-text
-  ):not(:hover),
+  ):not(:hover, :focus-visible, :has(:focus-visible)),
 [data-rn-streamer~="alerts"]
   :is(
     .notification-blue,
@@ -2124,7 +2150,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     .private-message-row,
     .notification-content-list,
     .react-chat-root
-  ):not(:hover) {
+  ):not(:hover, :focus-visible, :has(:focus-visible)) {
   filter: blur(9px) !important;
   transition: filter 160ms;
 }
@@ -2199,12 +2225,19 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   color: var(--rn-text);
   font-size: 13px;
   font-weight: 600;
+  max-width: 100%;
   white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 160ms var(--rn-ease),
     color 160ms var(--rn-ease),
     scale 160ms var(--rn-ease);
+}
+
+.rn .rn-chip > span {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rn .rn-chip:hover {
@@ -2900,6 +2933,22 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   color: var(--rn-saffron);
 }
 
+/* In a narrow window, what there is to say about a person goes below the name. */
+@media (width < 560px) {
+  .rn .rn-row.rn-person {
+    flex-wrap: wrap;
+  }
+
+  .rn .rn-person > .rn-row-side {
+    order: 1;
+    flex-basis: 100%;
+    max-width: none;
+    align-items: flex-start;
+    padding-inline-start: 60px;
+    text-align: start;
+  }
+}
+
 /* As large as Roblox's own ones next to it. */
 .rn.rn-friend-tile {
   display: flex;
@@ -2907,10 +2956,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  width: 112px;
-  color: var(--rn-text);
-  font-size: 14px;
-  font-weight: 600;
+  width: 102px;
 }
 
 .rn-friend-tile .rn-picture {
@@ -2918,13 +2964,28 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   height: 90px;
 }
 
-.rn-friend-tile > span:last-child {
+.rn-friend-tile > a:last-child {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
+  max-width: 100%;
+  color: var(--rn-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.rn-friend-tile > a:last-child > span:first-child {
   max-width: 100%;
   overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The way to new friends stays in front of the favorites. */
+:is(.friends-carousel-list-container, .friends-carousel-list-container-not-full)
+  > :is(:has(.add-friends-icon-container), .add-friends-icon-container) {
+  order: -2000;
 }
 
 .rn .rn-other {
@@ -2944,6 +3005,10 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   width: 100%;
   text-align: start;
   cursor: pointer;
+}
+
+.rn-worth:empty {
+  display: none !important;
 }
 
 .rn-worth {
@@ -2978,18 +3043,18 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   gap: 4px;
 }
 
-.rn-watched .rn-tiles > li {
+.rn .rn-watched-item {
   position: relative;
 }
 
-.rn-watched .rn-tiles > li > .rn-button {
+.rn .rn-watched-item > .rn-button {
   position: absolute;
   inset-block-start: 4px;
   inset-inline-end: 4px;
   opacity: 0;
 }
 
-.rn-watched .rn-tiles > li:is(:hover, :focus-within) > .rn-button {
+.rn .rn-watched-item:is(:hover, :focus-within) > .rn-button {
   opacity: 1;
 }
 
@@ -3063,6 +3128,23 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 }
 
 /* Favorites are first on the screen, so the Tab key gets to them first too. */
-.friends-carousel-list-container:has(> .rn-friend-tile, > [style*="order"]) {
+:is(.friends-carousel-list-container, .friends-carousel-list-container-not-full):has(> .rn-friend-tile, > [style*="order"]) {
   reading-flow: flex-visual;
+}
+
+/* Roblox writes this number on some cards itself. */
+.avatar-card:has(.mutual-friends-tooltip-label) .rn-request > strong {
+  display: none;
+}
+
+/* Roblox's menu is a few pixels too wide for itself where scroll bars take room, and would scroll sideways. */
+.left-nav .scroll-y {
+  overflow-x: hidden;
+}
+
+/* Roblox gives its headings a margin of their own in narrow windows. */
+@media (width < 1000px) {
+  :is(.game-about-tab-container, #game-details-about-tab-container, #about, #store, #game-instances) .rn-panel {
+    margin-inline: 12px;
+  }
 }

@@ -217,6 +217,49 @@ describe('switches and options', () => {
       await vi.waitFor(() => expect(stored()['settings']).toEqual({ realMoney: { on: true } }));
     });
 
+    it('says what it comes to, for what was saved and for what is being written', async () => {
+      await open('#marketplace', { settings: { realMoney: { on: true, rate: 'PHP 699' } } });
+      const comes = () => textOf($(`#${rate().getAttribute('aria-describedby')}`, rate().parentElement as HTMLElement));
+      const marked = () => [rate().hasAttribute('data-wrong'), rate().getAttribute('aria-invalid')];
+      const type = (value: string) => {
+        rate().value = value;
+        rate().dispatchEvent(new Event('input'));
+      };
+      expect(comes()).toBe('1,000 Robux ≈ PHP 699.00');
+      type('9,99 €');
+      expect(comes()).toBe('1,000 Robux ≈ 9.99 €');
+      type('¥1,500');
+      expect(comes()).toBe('1,000 Robux ≈ ¥1,500');
+      expect(marked()).toEqual([false, 'false']);
+      type('cheap');
+      expect(comes()).toBe('');
+      expect(marked()).toEqual([true, 'true']);
+      // Nothing is not wrong.
+      type('  ');
+      expect(marked()).toEqual([false, 'false']);
+      // It is read with the field, left to right in every language, and not at every key.
+      const result = $(`#${rate().getAttribute('aria-describedby')}`);
+      expect([result.getAttribute('dir'), result.getAttribute('role')]).toEqual(['ltr', null]);
+    });
+
+    it('is saved a moment after typing too, for whoever closes the window then', async () => {
+      await open('#marketplace', { settings: { realMoney: { on: true } } });
+      const set = vi.spyOn(chrome.storage.local, 'set');
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const type = async (value: string, wait: number) => {
+        rate().value = value;
+        rate().dispatchEvent(new Event('input'));
+        await vi.advanceTimersByTimeAsync(wait);
+      };
+      await type('PHP 6', 299);
+      await type(' PHP 699 ', 299);
+      expect(set).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      vi.useRealTimers();
+      await vi.waitFor(() => expect(stored()['settings']).toEqual({ realMoney: { on: true, rate: 'PHP 699' } }));
+      expect(set).toHaveBeenCalledOnce();
+    });
+
     it('shows what was saved, as text', async () => {
       await open('#marketplace', { settings: { realMoney: { on: true, rate: '"><b>9</b>' } } });
       expect(rate().value).toBe('"><b>9</b>');
@@ -380,6 +423,46 @@ describe('search', () => {
   });
 });
 
+describe('what is no feature but is looked for all the same', () => {
+  const elsewhere = () => $$<HTMLAnchorElement>('main .elsewhere a');
+  const empty = () => $$('main .rn-empty');
+
+  it.each(['backup', 'delete everything', 'spending', 'YOUR DATA'])('offers the way to your data for "%s"', async (words) => {
+    await open('#servers');
+    await search(words);
+    expect(elsewhere().map((link) => [textOf(link), link.getAttribute('href')])).toEqual([['Your data', '#privacy']]);
+    expect(empty()).toEqual([]);
+  });
+
+  it('offers it above the settings that fit too', async () => {
+    await open('#servers');
+    await search('pinned experiences');
+    expect(elsewhere()).toHaveLength(1);
+    expect(titles().length).toBeGreaterThan(0);
+    expect($('main').firstElementChild?.className).toBe('elsewhere');
+    await go('#privacy');
+    expect(heading()).toBe('Your data');
+  });
+
+  it('does not offer it for other words', async () => {
+    await open('#servers');
+    await search('zzz');
+    expect(elsewhere()).toEqual([]);
+    expect(empty()).toHaveLength(1);
+  });
+});
+
+describe('another section', () => {
+  it('starts at its top, also in the toolbar window where the body scrolls', async () => {
+    await open('#servers');
+    const up = vi.spyOn(window, 'scrollTo');
+    document.body.scrollTop = 200;
+    await go('#profiles');
+    expect(up).toHaveBeenCalledWith(0, 0);
+    expect(document.body.scrollTop).toBe(0);
+  });
+});
+
 describe('your data', () => {
   const experience = (universeId: number, name: string) => ({ universeId, placeId: universeId * 10, name });
   const seed = () => ({
@@ -488,14 +571,37 @@ describe('your data', () => {
     await vi.waitFor(() => expect(entries('Watched prices')).toEqual([HOSTILE]));
   });
 
-  it('counts favorites and labels together, and clears both', async () => {
+  it('counts favorites and labels of every account together, and clears them all', async () => {
     const labels = [{ name: 'School', ids: [2], closed: false }];
-    await open('#privacy', { favorites: [2, 3], labels, pins: [experience(1, 'Pin')] });
-    expect(about('Favorite friends and labels')).toBe('Who your favorites are, and the labels you gave. 3 entries');
+    const circles = { 7: { favorites: [2, 3], labels }, 8: { favorites: [4], labels: [] } };
+    await open('#privacy', { circles, pins: [experience(1, 'Pin')] });
+    expect(about('Favorite friends and labels')).toBe('Who your favorites are, and the labels you gave. 4 entries');
     byName('Clear', setting('Favorite friends and labels')).click();
     await vi.waitFor(() => expect(about('Favorite friends and labels')).toContain('Nothing saved.'));
-    expect([stored()['favorites'], stored()['labels']]).toEqual([undefined, undefined]);
+    expect(stored()['circles']).toBeUndefined();
     expect(stored()['pins']).toHaveLength(1);
+  });
+
+  it('counts folders, orders and hidden parts, and clears them all', async () => {
+    const folder = { name: 'A', ids: [1], closed: false };
+    await open('#privacy', {
+      shelves: [folder],
+      folders: [folder, { ...folder, name: 'B' }],
+      rows: { order: ['friends'], hidden: [] },
+      menu: { order: [], hidden: ['shop'] },
+      tidy: { home: ['About', 'News'], everywhere: ['footer'] },
+      pins: [experience(1, 'Pin')],
+    });
+    const about = () => textOf($('.line p', setting('Folders and order')));
+    expect(about()).toBe('Your folders, the order of Home and the menu, and the parts of pages you hid. 8 entries');
+    byName('Clear', setting('Folders and order')).click();
+    await vi.waitFor(() => expect(about()).toContain('Nothing saved.'));
+    expect(Object.keys(stored()).sort()).toEqual(['pins']);
+  });
+
+  it('counts an order that nobody changed as nothing', async () => {
+    await open('#privacy', { rows: { order: [], hidden: [] }, menu: { order: [], hidden: [] }, tidy: { home: [] } });
+    expect(textOf($('.line p', setting('Folders and order')))).toContain('Nothing saved.');
   });
 
   it('counts the visits to experiences with the history, and clears them with it', async () => {
@@ -806,12 +912,22 @@ describe('right after installing', () => {
     await vi.waitFor(() => expect(toastText()).toBe('RoNoscez does not note these.'));
     expect(stored()['settings']).toEqual({
       recentItems: { on: false },
+      freshUpdates: { on: false },
       lastOnline: { on: false },
       serverBrowser: { remember: false },
       quickJoin: { remember: false },
     });
     expect(byName('Last online').getAttribute('aria-checked')).toBe('false');
   });
+
+  it.each(['Fine, keep these', 'Do not keep these'])(
+    'is not asked again when the page starts over, after "%s"',
+    async (answer) => {
+      await open('#profiles', {}, '?welcome');
+      byName(answer).click();
+      await vi.waitFor(() => expect([location.search, location.hash]).toEqual(['', '#profiles']));
+    },
+  );
 
   it('is not there at any other time', async () => {
     await open();
@@ -833,6 +949,15 @@ describe('the language', () => {
     expect(byName('Language')).toBe(list());
     expect([...list().options].map((option) => option.textContent)).toEqual(['Same as Roblox', ...Object.values(LANGUAGE_NAMES)]);
     expect(list().value).toBe('');
+  });
+
+  it('tells capitals apart as the language does while it searches', async () => {
+    textFiles({ tr: { language: 'tr', f_experienceBadges: 'IŞIK' } });
+    await open('', { language: 'tr' });
+    const box = $<HTMLInputElement>('input[type=search]');
+    box.value = 'ışık';
+    box.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(titles()).toEqual(['IŞIK']));
   });
 
   it('is the one that Roblox was last seen in, from the side where it starts', async () => {
@@ -862,12 +987,14 @@ describe('the language', () => {
     expect(document.activeElement).not.toBe(list());
   });
 
-  it('shows another choice when it comes from a backup, or goes with everything else', async () => {
+  it.each([
+    ['another one comes from a backup or another tab', async () => vault().language.set('fr')],
+    ['it goes with everything else', async () => chrome.storage.local.clear()],
+  ])('speaks what was chosen elsewhere, when %s', async (_, change) => {
+    const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined);
     await open('', { language: 'de' });
     expect(list().value).toBe('de');
-    await vault().language.set('fr');
-    expect(list().value).toBe('fr');
-    await chrome.storage.local.clear();
-    expect(list().value).toBe('');
+    await change();
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

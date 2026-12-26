@@ -18,6 +18,8 @@ const experience = obj({
   favoritedCount: or(num, 0),
 });
 
+const live = obj({ playing: maybe(num), visits: maybe(num), favoritedCount: maybe(num) });
+
 const votes = obj({ id, upVotes: num, downVotes: num });
 
 const place = obj({ id, name: str, isRootPlace: or(bool, false), created: date, updated: date });
@@ -62,6 +64,7 @@ export interface Product {
 }
 
 export type Experience = Infer<typeof experience>;
+export type Live = Infer<typeof live>;
 export type Votes = Infer<typeof votes>;
 export type Place = Infer<typeof place>;
 export type Pass = Infer<typeof pass>;
@@ -107,10 +110,10 @@ export function experiences(http: Http) {
 
     get: (universeId: number) => details.get(universeId),
 
-    /** The same, but as it is at this moment. */
-    async live(universeId: number, signal?: AbortSignal): Promise<Experience | null> {
+    /** The numbers that change all the time, as they are at this moment. Null for one that Roblox does not give. */
+    async live(universeId: number, signal?: AbortSignal): Promise<Live | null> {
       const address = url('games', '/v1/games', { universeIds: universeId });
-      return (await http.get(address, obj({ data: some(experience) }), { ttl: 0, signal })).data[0] ?? null;
+      return (await http.get(address, obj({ data: some(live) }), { ttl: 0, signal })).data[0] ?? null;
     },
 
     /** What this account played of late, the last one first. Roblox does not say when that was. */

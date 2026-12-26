@@ -3,15 +3,35 @@ import { currentUser, type Person } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
 import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
-import type { Folder, Vault } from '../../core/vault.ts';
+import type { Circle, Folder, Vault } from '../../core/vault.ts';
 import { button } from '../../ui/controls.ts';
 import { editFolders, type FolderWords } from '../../ui/folders.ts';
 import { icon } from '../../ui/icons.ts';
 import { picture } from '../../ui/picture.ts';
 import { at, shelf } from '../../ui/shelf.ts';
 
+/** The row of friends on Home. Roblox names it differently while there is room left in it. */
+const ROW = ':is(.friends-carousel-list-container, .friends-carousel-list-container-not-full)';
+
 /** How many colors the style sheet has for labels. After the last one it starts over. */
 const COLORS = 6;
+
+const NOBODY: Circle = { favorites: [], labels: [] };
+
+/** The favorites and labels of one account. Another one that uses this browser has its own. */
+export const circleOf = (vault: Vault, me: number) => ({
+  get: async () => (await vault.circles.get())[me] ?? NOBODY,
+  update: async (change: (circle: Circle) => Partial<Circle>) => {
+    const all = await vault.circles.update((all) => {
+      const now = all[me] ?? NOBODY;
+      return { ...all, [me]: { ...now, ...change(now) } };
+    });
+    return all[me] as Circle;
+  },
+  onChange: (changed: (circle: Circle) => void, signal: AbortSignal) =>
+    vault.circles.onChange((all) => changed(all[me] ?? NOBODY), signal),
+});
+export type MyCircle = ReturnType<typeof circleOf>;
 
 const words = (): FolderWords => ({
   title: t('labels'),
@@ -20,12 +40,13 @@ const words = (): FolderWords => ({
   count: (count) => plural('friendCount', count),
   name: t('labelName'),
   none: t('noLabel'),
+  people: true,
   of: (name) => t('labelOf', name),
 });
 
 /** Makes labels for friends and says who has which. */
-export function editLabels(api: Api, vault: Vault, friends: readonly Person[], signal: AbortSignal): void {
-  void vault.labels.get().then((labels) => {
+export function editLabels(api: Api, mine: MyCircle, friends: readonly Person[], signal: AbortSignal): void {
+  void mine.get().then(({ labels }) => {
     let now = labels;
     editFolders({
       words: words(),
@@ -34,7 +55,7 @@ export function editLabels(api: Api, vault: Vault, friends: readonly Person[], s
       now: () => now,
       change: (change) => {
         now = change(now);
-        void vault.labels.update(change);
+        void mine.update((circle) => ({ labels: change(circle.labels) }));
       },
       signal,
     });
@@ -48,14 +69,15 @@ export function labelOf(labels: readonly Folder[], id: number): HTMLElement | nu
   return label ? h('span', { class: 'rn-label', 'data-color': String(index % COLORS) }, label.name) : null;
 }
 
-export function flipFavorite(vault: Vault, id: number): Promise<number[]> {
-  return vault.favorites.update((saved) => (saved.includes(id) ? saved.filter((other) => other !== id) : [id, ...saved]));
-}
+const flipFavorite = (mine: MyCircle, id: number) =>
+  mine.update(({ favorites }) => ({
+    favorites: favorites.includes(id) ? favorites.filter((other) => other !== id) : [id, ...favorites],
+  }));
 
 /** The star of a friend. It draws itself anew when it is pressed, here or in another tab. */
-export function star(vault: Vault, id: number, name: string, signal: AbortSignal, iconOnly: boolean): HTMLElement {
+export function star(mine: MyCircle, id: number, name: string, signal: AbortSignal, iconOnly: boolean): HTMLElement {
   const slot = h('span', { class: 'rn-slot' });
-  const draw = (favorites: readonly number[]) => {
+  const draw = ({ favorites }: Circle) => {
     const on = favorites.includes(id);
     const focused = slot.contains(document.activeElement);
     const control = button({
@@ -64,15 +86,15 @@ export function star(vault: Vault, id: number, name: string, signal: AbortSignal
       kind: 'quiet',
       size: 'small',
       iconOnly,
-      onClick: () => void flipFavorite(vault, id),
+      onClick: () => void flipFavorite(mine, id),
     });
     control.classList.add('rn-star');
     control.setAttribute('aria-pressed', String(on));
     fill(slot, control);
     if (focused) control.focus();
   };
-  void vault.favorites.get().then(draw);
-  vault.favorites.onChange(draw, signal);
+  void mine.get().then(draw);
+  mine.onChange(draw, signal);
   return slot;
 }
 
@@ -81,19 +103,13 @@ export const favoriteFriends: Run<'favoriteFriends'> = async ({ api, vault, page
   await first('body');
   const me = currentUser();
   if (!me) return;
-  let [favorites, labels] = await Promise.all([vault.favorites.get(), vault.labels.get()]);
+  const mine = circleOf(vault, me);
+  let { favorites, labels } = await mine.get();
   if (signal.aborted) return;
   const drawings = new Set<() => void>();
-  const drawAll = () => {
+  mine.onChange((next) => {
+    ({ favorites, labels } = next);
     for (const draw of drawings) draw();
-  };
-  vault.favorites.onChange((next) => {
-    favorites = next;
-    drawAll();
-  }, signal);
-  vault.labels.onChange((next) => {
-    labels = next;
-    drawAll();
   }, signal);
 
   if (page.kind === 'profile') {
@@ -105,7 +121,7 @@ export const favoriteFriends: Run<'favoriteFriends'> = async ({ api, vault, page
     const draw = () => fill(slot, labelOf(labels, id));
     drawings.add(draw);
     draw();
-    shelf(place, header, at('label', slot), at('favorite', star(vault, id, '', signal, false)));
+    shelf(place, header, at('label', slot), at('favorite', star(mine, id, '', signal, false)));
     return;
   }
 
@@ -130,28 +146,45 @@ export const favoriteFriends: Run<'favoriteFriends'> = async ({ api, vault, page
   each('.friends-carousel-tile [data-testid="friends-carousel-tile-labels"]', (names) =>
     mark(names.closest('.friends-carousel-tile') as Element, () => names),
   );
-  const list = await first('.friends-carousel-list-container');
   /** Roblox's tiles by who they are about, and ours for favorites who are not among them. */
   const tiles = new Map<HTMLElement, number>();
-  const ours = new Map<number, () => void>();
+  const ours = new Map<number, { tile: HTMLElement; remove: () => void }>();
   /** The favorites who are friends. Somebody who is no friend any more is not shown. */
   const people = new Map<number, Person>();
+  /** Before everybody else, in the order in which they were chosen. */
+  const orderOf = (id: number) => String(favorites.indexOf(id) - favorites.length);
+  let waiting = false;
+  const soon = () => {
+    if (waiting) return;
+    waiting = true;
+    queueMicrotask(() => {
+      waiting = false;
+      if (!signal.aborted) arrange();
+    });
+  };
   const arrange = () => {
+    // Roblox may have drawn the whole row anew.
+    const list = document.querySelector(ROW);
+    if (!list) return;
     const shown = new Set([...tiles].filter(([tile]) => tile.isConnected).map(([, id]) => id));
-    const missing = favorites.filter((id) => people.has(id) && !shown.has(id));
-    for (const [id, remove] of ours) {
-      if (missing.includes(id)) continue;
+    // There can be more favorites than room. Those that were chosen last are the ones that are shown.
+    const room = [...shown].filter((id) => !favorites.includes(id)).length;
+    const missing = favorites.filter((id) => people.has(id) && !shown.has(id)).slice(0, room);
+    for (const [id, { tile, remove }] of ours) {
+      if (missing.includes(id) && list.contains(tile)) continue;
       remove();
       ours.delete(id);
     }
     for (const id of missing) {
-      const person = people.get(id) as Person;
-      if (!ours.has(id)) ours.set(id, place(ourTile(api, person), 'append', list));
+      if (ours.has(id)) continue;
+      const tile = ourTile(api, people.get(id) as Person);
+      tile.style.order = orderOf(id);
+      ours.set(id, { tile, remove: place(tile, 'append', list) });
     }
     const others: HTMLElement[] = [];
     for (const [tile, id] of tiles) {
       const favorite = favorites.includes(id);
-      tile.style.order = favorite ? '-1' : '';
+      tile.style.order = favorite ? orderOf(id) : '';
       // It may have made room for another one before.
       if (favorite) tile.classList.remove('rn-row-off');
       else if (tile.isConnected) others.push(tile);
@@ -177,14 +210,17 @@ export const favoriteFriends: Run<'favoriteFriends'> = async ({ api, vault, page
     arrange();
     void learn();
   });
-  each('.friends-carousel-list-container .friends-carousel-tile', (card) => {
+  // In a window that gets narrower, Roblox takes tiles out of the row.
+  const row = new MutationObserver(soon);
+  signal.addEventListener('abort', () => row.disconnect());
+  each(ROW, (list) => row.observe(list, { childList: true }));
+  each(`${ROW} .friends-carousel-tile:not(.rn)`, (card) => {
     // Roblox puts most of them in one more element, and that is what stands in the row.
-    const tile = [...list.children].find((child) => child.contains(card)) as HTMLElement | undefined;
-    if (!tile) return;
+    const tile = [...(card.closest(ROW) as Element).children].find((child) => child.contains(card)) as HTMLElement;
     follow(card, (id, here) => {
       tiles.set(tile, id);
       here.addEventListener('abort', () => tiles.delete(tile));
-      queueMicrotask(arrange);
+      soon();
     });
   });
   signal.addEventListener('abort', () => {
@@ -196,10 +232,13 @@ export const favoriteFriends: Run<'favoriteFriends'> = async ({ api, vault, page
   await learn();
 };
 
-const ourTile = (api: Api, { id, displayName }: Person) =>
-  h(
-    'a',
-    { class: 'rn rn-friend-tile', href: `/users/${id}/profile`, style: 'order: -1' },
-    picture(api.thumbnails.get('AvatarHeadShot', id), 'round'),
-    h('span', {}, icon('starred', 14), displayName),
+/** Built like the ones of Roblox, so that everything that is said about a friend there is said here too. */
+const ourTile = (api: Api, { id, displayName }: Person) => {
+  const href = `/users/${id}/profile`;
+  return h(
+    'div',
+    { class: 'rn friends-carousel-tile rn-friend-tile' },
+    h('a', { href, tabindex: -1, 'aria-hidden': 'true' }, picture(api.thumbnails.get('AvatarHeadShot', id), 'round')),
+    h('a', { href, 'data-testid': 'friends-carousel-tile-labels' }, h('span', {}, displayName)),
   );
+};

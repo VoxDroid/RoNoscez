@@ -7,7 +7,8 @@ import { pause, saveElsewhere } from './fixtures.ts';
 const ITEM = 'https://www.roblox.com/catalog/100/Fine-Hat';
 const price = (amount: string) =>
   `<div class="price-row-container"><span class="icon-robux-16x16"></span><span class="text-robux-lg">${amount}</span></div>`;
-const worths = () => $$('.rn-worth').map(textOf);
+/** An empty one is nothing to see. */
+const worths = () => $$('.rn-worth').map(textOf).filter(Boolean);
 
 async function open(rate: string, html = price('1,000')) {
   page(html);
@@ -44,7 +45,7 @@ describe('what Robux are in real money', () => {
     ['there is a large number elsewhere', '$10', '<span class="text-robux-lg">1,000</span>'],
   ])('is not there when %s', async (_, rate, html) => {
     const { errors } = await open(rate, html);
-    expect($$('.rn-worth')).toEqual([]);
+    expect(worths()).toEqual([]);
     expect(errors).toEqual([]);
   });
 
@@ -77,5 +78,49 @@ describe('what Robux are in real money', () => {
     await pause(5);
     expect(worths()).toEqual([]);
     expect(textOf(robux(1000))).toBe('Robux 1,000');
+  });
+
+  it('follows a price that Roblox changes, and says nothing while it is not exact', async () => {
+    await open('$10');
+    const shown = $('.text-robux-lg');
+    shown.textContent = '2,500';
+    await pause();
+    expect(worths()).toEqual(['≈ $25.00']);
+    (shown.firstChild as Text).data = '1.2K';
+    await pause();
+    expect(worths()).toEqual([]);
+    shown.textContent = '500';
+    await pause();
+    expect(worths()).toEqual(['≈ $5.00']);
+  });
+
+  it('leaves the price alone once turned off', async () => {
+    await open('$10');
+    const ours = $('.rn-worth');
+    await saveElsewhere({ settings: { realMoney: { on: false } } });
+    $('.text-robux-lg').textContent = '2,500';
+    await pause();
+    expect(ours.textContent).toBe('≈ $10.00');
+    expect($$('.rn-worth')).toEqual([]);
+  });
+
+  it('writes every amount of ours again when the rate changes, and when it is turned off', async () => {
+    await open('$10', '');
+    page('<div id="ours"></div>');
+    $('#ours').append(robux(2500), robux(2_500_000, true));
+    const written = () => $$('#ours .rn-robux').map((amount) => [textOf(amount), amount.title]);
+    await saveElsewhere({ settings: { realMoney: { on: true, rate: '€5' } } });
+    await vi.waitFor(() =>
+      expect(written()).toEqual([
+        ['Robux 2,500≈ €12.50', '2,500 Robux\n≈ €12.50'],
+        ['Robux 2.5M', '2,500,000 Robux\n≈ €12,500.00'],
+      ]),
+    );
+    expect($$('#ours svg')).toHaveLength(2);
+    await saveElsewhere({ settings: { realMoney: { on: false } } });
+    expect(written()).toEqual([
+      ['Robux 2,500', '2,500 Robux'],
+      ['Robux 2.5M', '2,500,000 Robux'],
+    ]);
   });
 });

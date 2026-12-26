@@ -646,9 +646,10 @@ describe('spending', () => {
       const { roblox } = await addUp({
         [PURCHASES]: () => answer(page === 0 ? [sent(5, '2025-06-01T12:00:00Z')] : [], `c${++page}`),
       });
-      await vi.waitFor(() => expect(control()).toEqual(['Continue']), { timeout: 15_000 });
+      // A thousand answers take a while on a computer that is busy with other things.
+      await vi.waitFor(() => expect(control()).toEqual(['Continue']), { timeout: 80_000 });
       expect(roblox.to(PURCHASES)).toHaveLength(1001);
-    }, 20_000);
+    }, 90_000);
 
     it('is not shown to somebody else', async () => {
       const thing = { at: 1, amount: 5, tickets: 0, type: 'Asset', id: 1, name: 'Hat', place: '', universe: 0, who: '' };

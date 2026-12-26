@@ -99,7 +99,7 @@ describe('events of an experience', () => {
   });
 
   it('shows the past ones in a window, the latest first', async () => {
-    await open(answers([], [OLDER, OLD]));
+    await open(answers([], [OLDER, OLD]), DESCRIPTION);
     await vi.waitFor(() => expect($$('.rn-events')).toHaveLength(1));
     // Roblox has no part for events then, so it stands below the description.
     expect($('.game-description-container').nextElementSibling).toBe($('.rn-events'));
@@ -109,9 +109,10 @@ describe('events of an experience', () => {
     const rows = $$('dialog article');
     expect(rows.map((row) => textOf($('a', row)))).toEqual(['Spring party', 'Winter party']);
     expect($('a', rows[0]).getAttribute('href')).toBe('/events/1');
-    expect(textOf($('.rn-row-text p', rows[0]))).toBe(day(NOW - 40 * DAY));
-    expect($('.rn-row-text p', rows[0]).title).toBe(moment(NOW - 40 * DAY));
-    expect(textOf($('.rn-row-side', rows[0]))).toBe('6 weeks ago');
+    // The day on which it ended.
+    expect(textOf($('.rn-row-text p', rows[0]))).toBe(day(NOW - 39 * DAY));
+    expect($('.rn-row-text p', rows[0]).title).toBe(moment(NOW - 39 * DAY));
+    expect(textOf($('.rn-row-side', rows[0]))).toBe('5 weeks ago');
     byName('Close', $('dialog')).click();
     await vi.waitFor(() => expect($$('dialog')).toHaveLength(0));
   });
@@ -150,13 +151,39 @@ describe('events of an experience', () => {
     expect(errors).toEqual([]);
   });
 
-  it('waits for Roblox to draw its part for events', async () => {
-    const { roblox } = await open(answers([SOON], []), DESCRIPTION);
+  it('stands below the description, and moves below the heading of Roblox when that one comes late', async () => {
+    await open(answers([SOON], []), DESCRIPTION);
+    await vi.waitFor(() => expect($$('.game-description-container + .rn-events')).toHaveLength(1));
+    page(SECTION);
+    await vi.waitFor(() => expect($$('.container-header + .rn-events')).toHaveLength(1));
+    expect($$('.rn-events')).toHaveLength(1);
+    // Dropped by itself, it goes back below the heading, not to where it was at first.
+    $('.rn-events').remove();
+    await pause();
+    expect($$('.container-header + .rn-events')).toHaveLength(1);
+    // And to the new one when Roblox draws that part again.
+    $('.virtual-event-game-details-container').remove();
+    page(SECTION);
+    await vi.waitFor(() => expect($$('.container-header + .rn-events')).toHaveLength(1));
+    expect($$('.rn-events')).toHaveLength(1);
+  });
+
+  it('waits for the description', async () => {
+    const { roblox } = await open(answers([SOON], []), '');
     await vi.waitFor(() => expect(roblox.to(EVENTS)).toHaveLength(2));
     await pause();
     expect($$('.rn')).toHaveLength(0);
-    page(SECTION);
-    await vi.waitFor(() => expect($$('.container-header + .rn-events')).toHaveLength(1));
+    page(DESCRIPTION);
+    await vi.waitFor(() => expect($$('.game-description-container + .rn-events')).toHaveLength(1));
+  });
+
+  it.each([
+    [30_000, 'Next event'],
+    [29_999, 'Happening now'],
+  ])('counts an event that starts in %i ms as "%s"', async (ahead, text) => {
+    await open(answers([event('6', 'Next', ahead, HOUR)], []));
+    await vi.waitFor(() => expect(said()).toContain(text));
+    expect($('.rn-next-event > span').title).toBe(moment(NOW + (text === 'Happening now' ? HOUR : ahead)));
   });
 
   it('adds nothing when turned off while Roblox is answering', async () => {

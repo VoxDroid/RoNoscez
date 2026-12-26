@@ -59,13 +59,19 @@ export const itemHistory: Run<'itemHistory'> = async ({ api, page, signal, place
   if (!isLimited(item) || !collectibleItemId) return;
 
   const { root, body, actions } = panel(t('priceHistory'), 'item-history');
-  place(root, 'after', anchor);
+  const remove = place(root, 'after', anchor);
   await whenVisible(root, signal);
   await loadInto({
     into: body,
     signal,
     load: () => api.items.history(collectibleItemId, signal),
-    show: ({ prices, sales }) => {
+    show: ({ prices: all, sales }) => {
+      // A sale for nothing is how free ones were given out, and no price.
+      const prices = all.filter(({ value }) => value > 0);
+      if (prices.length === 0 && all.length > 0) {
+        remove();
+        return null;
+      }
       const area = h('div');
       const now = Date.now();
       const draw = (range: Range) => {

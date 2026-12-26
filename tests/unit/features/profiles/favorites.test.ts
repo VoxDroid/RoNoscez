@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createVault, type Folder } from '../../../../src/core/vault.ts';
 import { AWAY } from '../../../../src/core/watch.ts';
-import { flipFavorite, labelOf } from '../../../../src/features/profiles/favorites.ts';
+import { circleOf, labelOf, star as starOf } from '../../../../src/features/profiles/favorites.ts';
 import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { friendTile } from '../../../support/friend.ts';
 import { status } from '../../../support/roblox.ts';
@@ -17,7 +17,15 @@ const NAMES: Record<number, string> = { 4: 'Eve', 5: 'Dee', 6: 'Cal', 8: 'Bob', 
 const label = (name: string, ids: number[]): Folder => ({ name, ids, closed: false });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 const save = (entries: Record<string, unknown>) => chrome.storage.local.set(entries);
-const stored = async (key: string) => (await chrome.storage.local.get(key))[key];
+type Circles = Record<string, { favorites: number[]; labels: Folder[] }>;
+const stored = async () => ((await chrome.storage.local.get('circles'))['circles'] ?? {}) as Circles;
+/** What one account keeps. */
+const mine = async (me = 7) => (await stored())[me];
+/** Writes a part of what one account keeps, as another tab would. */
+async function keep(part: { favorites?: number[]; labels?: Folder[] }, me = 7): Promise<void> {
+  const all = await stored();
+  await save({ circles: { ...all, [me]: { favorites: [], labels: [], ...all[me], ...part } } });
+}
 /** Turns this one off, and leaves the others as off as they are. */
 const turnOff = () =>
   createVault(chrome.storage.local).settings.update((saved) => ({ ...saved, favoriteFriends: { on: false } }));
@@ -52,11 +60,7 @@ const row = () =>
   ([...$('.friends-carousel-list-container').children] as HTMLElement[])
     .filter((child) => !child.classList.contains('rn-row-off'))
     .sort((a, b) => Number(a.style.order) - Number(b.style.order))
-    .map((child) =>
-      textOf(
-        child.matches('.rn-friend-tile') ? child : child.querySelector('[data-testid="friends-carousel-tile-labels"] > div'),
-      ),
-    );
+    .map((child) => textOf(child.querySelector('[data-testid="friends-carousel-tile-labels"] > :is(div, span:not(.rn))')));
 const ours = () => $$('.rn-friend-tile').map(textOf);
 /** What stands on the card of a friend: whether there is a star, and the label. */
 const marks = (selector: string) => {
@@ -66,7 +70,7 @@ const marks = (selector: string) => {
 
 async function openHome(favorites: number[] = [], extra: Record<string, unknown> = {}, ids = [9, 8, 6, 5]) {
   signIn(7);
-  if (favorites.length > 0) await save({ favorites });
+  if (favorites.length > 0) await keep({ favorites });
   page(home(...ids));
   const running = await run('favoriteFriends', HOME, routes(extra));
   await settle();
@@ -94,10 +98,17 @@ describe('favorite friends on Home', () => {
     await vi.waitFor(() => expect(ours()).toEqual(['Eve']));
     expect(row()).toEqual(['Cal', 'Eve', 'Ann', 'Bob']);
     expect($('#slot5').classList.contains('rn-row-off')).toBe(true);
-    expect($$('.slot').map((slot) => (slot as HTMLElement).style.order)).toEqual(['', '', '-1', '']);
-    const added = $<HTMLAnchorElement>('.rn-friend-tile');
-    expect(added.getAttribute('href')).toBe('/users/4/profile');
-    expect(added.querySelector('svg')).not.toBeNull();
+    // Cal was chosen after Eve, so Cal comes first.
+    expect($$('.slot').map((slot) => (slot as HTMLElement).style.order)).toEqual(['', '', '-2', '']);
+    const added = $('.rn-friend-tile');
+    // It is built like the ones of Roblox, with one of its two links for the keyboard.
+    expect([added.localName, added.style.order]).toEqual(['div', '-1']);
+    expect(added.classList.contains('friends-carousel-tile')).toBe(true);
+    expect($$('a', added).map((link) => [link.getAttribute('href'), link.getAttribute('aria-hidden'), link.tabIndex])).toEqual([
+      ['/users/4/profile', 'true', -1],
+      ['/users/4/profile', null, 0],
+    ]);
+    await vi.waitFor(() => expect(marks('.rn-friend-tile')).toBe('*'));
     await vi.waitFor(() => expect(added.querySelector('img')?.getAttribute('src')).toBe('https://tr.rbxcdn.com/4'));
     // Only those who are still friends are asked about.
     expect(roblox.to(PEOPLE).map((call) => call.body)).toEqual([{ userIds: [6, 4], excludeBannedUsers: false }]);
@@ -106,13 +117,13 @@ describe('favorite friends on Home', () => {
 
   it('hides nobody when every favorite is in the row already', async () => {
     await openHome([5, 8]);
-    await vi.waitFor(() => expect(row()).toEqual(['Bob', 'Dee', 'Ann', 'Cal']));
+    await vi.waitFor(() => expect(row()).toEqual(['Dee', 'Bob', 'Ann', 'Cal']));
     expect(ours()).toEqual([]);
     expect($$('.rn-row-off')).toEqual([]);
   });
 
   it('marks them with a star, and whoever has a label with that', async () => {
-    await save({ labels: [label('School', [8, 6])] });
+    await keep({ labels: [label('School', [8, 6])] });
     await openHome([6]);
     await vi.waitFor(() => expect(marks('#slot6')).toBe('*School'));
     expect(marks('#slot8')).toBe('School');
@@ -121,7 +132,7 @@ describe('favorite friends on Home', () => {
   });
 
   it('asks Roblox nothing while there are no favorites', async () => {
-    await save({ labels: [label('School', [8])] });
+    await keep({ labels: [label('School', [8])] });
     const { roblox, errors } = await openHome();
     expect(marks('#slot8')).toBe('School');
     expect(roblox.calls).toEqual([]);
@@ -152,10 +163,10 @@ describe('favorite friends on Home', () => {
   it('follows the stars and labels of another tab', async () => {
     await openHome([4]);
     await vi.waitFor(() => expect(ours()).toEqual(['Eve']));
-    await save({ favorites: [4, 8] });
+    await keep({ favorites: [8, 4] });
     await vi.waitFor(() => expect(row()).toEqual(['Bob', 'Eve', 'Ann', 'Cal']));
     expect(marks('#slot8')).toBe('*');
-    await save({ favorites: [8], labels: [label('Work', [9])] });
+    await keep({ favorites: [8], labels: [label('Work', [9])] });
     await vi.waitFor(() => expect(row()).toEqual(['Bob', 'Ann', 'Cal', 'Dee']));
     expect(ours()).toEqual([]);
     expect($$('.rn-row-off')).toEqual([]);
@@ -166,7 +177,7 @@ describe('favorite friends on Home', () => {
     await openHome([4]);
     await vi.waitFor(() => expect(ours()).toEqual(['Eve']));
     expect($('#slot5').classList.contains('rn-row-off')).toBe(true);
-    await save({ favorites: [4, 5] });
+    await keep({ favorites: [4, 5] });
     await vi.waitFor(() => expect(marks('#slot5')).toBe('*'));
     expect(row()).toContain('Dee');
   });
@@ -174,10 +185,10 @@ describe('favorite friends on Home', () => {
   it('looks up a favorite that is added later, also when there was none at the start', async () => {
     const { roblox, errors } = await openHome();
     expect(roblox.calls).toEqual([]);
-    await save({ favorites: [4] });
+    await keep({ favorites: [4] });
     await vi.waitFor(() => expect(ours()).toEqual(['Eve']));
     expect(row()).toEqual(['Eve', 'Ann', 'Bob', 'Cal']);
-    await save({ favorites: [3, 4] });
+    await keep({ favorites: [3, 4] });
     await settle();
     // Somebody who is no friend is not asked about and not shown, and nobody is asked about twice.
     expect(ours()).toEqual(['Eve']);
@@ -191,17 +202,88 @@ describe('favorite friends on Home', () => {
     await settle();
     expect(ours()).toEqual([]);
     roblox.routes[PEOPLE] = { data: [{ id: 4, name: 'eve', displayName: 'Eve' }] };
-    await save({ labels: [label('x', [])] });
+    await keep({ labels: [label('x', [])] });
     await vi.waitFor(() => expect(ours()).toEqual(['Eve']));
   });
 
-  it('makes room among those that are still in the row', async () => {
+  it('makes room anew as soon as Roblox takes tiles out of the row, as in a window that gets narrower', async () => {
     await openHome([4]);
     await vi.waitFor(() => expect(ours()).toEqual(['Eve']));
     $('#slot5').remove();
-    await save({ labels: [label('x', [])] });
     await vi.waitFor(() => expect($('#slot6').classList.contains('rn-row-off')).toBe(true));
     expect(row()).toEqual(['Eve', 'Ann', 'Bob']);
+  });
+
+  it('takes no more extra favorites than there are other tiles, those that were chosen last', async () => {
+    const { errors } = await openHome([6, 4, 5], {}, [9, 8]);
+    await vi.waitFor(() => expect(row()).toEqual(['Cal', 'Eve']));
+    expect(ours()).toEqual(['Cal', 'Eve']);
+    // With less room in the row, fewer of them.
+    $('#slot9').remove();
+    await vi.waitFor(() => expect(ours()).toEqual(['Cal']));
+    expect(row()).toEqual(['Cal']);
+    expect(errors).toEqual([]);
+  });
+
+  it('keeps them in the order in which they were chosen, whether Roblox has them or not', async () => {
+    await openHome([8, 4, 9]);
+    await vi.waitFor(() => expect(row()).toEqual(['Bob', 'Eve', 'Ann', 'Cal']));
+  });
+
+  it('also finds the row while there is room left in it', async () => {
+    signIn(7);
+    await keep({ favorites: [6, 4] });
+    page(
+      `<div class="friends-carousel-list-container-not-full">${friendTile(9, 'Ann')}${friendTile(8, 'Bob')}${friendTile(6, 'Cal')}</div>`,
+    );
+    await run('favoriteFriends', HOME, routes());
+    await vi.waitFor(() => expect(ours()).toEqual(['Eve']));
+    expect($$('.friends-carousel-list-container-not-full > .friends-carousel-tile').map((tile) => tile.style.order)).toEqual([
+      '',
+      '',
+      '-2',
+      '-1',
+    ]);
+  });
+
+  it('waits for Roblox to draw the row, and follows when it draws a new one', async () => {
+    signIn(7);
+    await keep({ favorites: [4] });
+    const { roblox, errors } = await run('favoriteFriends', HOME, routes());
+    await vi.waitFor(() => expect(roblox.to(PEOPLE)).toHaveLength(1));
+    await settle();
+    expect($$('.rn')).toEqual([]);
+    page(home(9, 8));
+    await vi.waitFor(() => expect(row()).toEqual(['Eve', 'Ann']));
+    $('.friend-carousel-container').remove();
+    page(home(6, 5));
+    await vi.waitFor(() => expect(row()).toEqual(['Eve', 'Cal']));
+    expect(ours()).toEqual(['Eve']);
+    expect(roblox.to(PEOPLE)).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  it('says on its own tiles what is said on those of Roblox: the label, and when they were last online', async () => {
+    const now = Date.now();
+    await save({
+      seen: { userId: 7, at: now, asked: now, people: { '7:4': { at: now - 3 * 3_600_000, game: null, placeId: null } } },
+    });
+    await keep({ labels: [label('School', [4])] });
+    signIn(7);
+    await keep({ favorites: [4] });
+    page(home(9, 8));
+    await run('favoriteFriends', HOME, routes(), {}, ['lastOnline']);
+    await vi.waitFor(() => expect(marks('.rn-friend-tile')).toBe('*School'));
+    await vi.waitFor(() => expect(textOf($('.rn-friend-tile .rn-last-online'))).toBe('3 hours ago'));
+  });
+
+  it('keeps to the account that is signed in', async () => {
+    await keep({ favorites: [6, 4], labels: [label('School', [8])] }, 8);
+    const { roblox } = await openHome();
+    expect(marks('#slot8')).toBe('');
+    expect(marks('#slot6')).toBe('');
+    expect(ours()).toEqual([]);
+    expect(roblox.calls).toEqual([]);
   });
 
   it('takes its own tile back when Roblox shows that friend after all, and marks a friend who is drawn late', async () => {
@@ -212,27 +294,22 @@ describe('favorite friends on Home', () => {
     expect($$('.rn-row-off')).toEqual([]);
     const late = '.friends-carousel-list-container > .friends-carousel-tile';
     await vi.waitFor(() => expect(marks(late)).toBe('*'));
-    expect($(late).style.order).toBe('-1');
+    expect($(late).style.order).toBe('-2');
   });
 
   it('also works when a friend stands in the row without an element around it', async () => {
     signIn(7);
-    await save({ favorites: [6] });
-    page(
-      `<div class="friends-carousel-list-container">${friendTile(9, 'Ann')}${friendTile(6, 'Cal')}</div>` +
-        // Another row, further down. Its friends stay where they are.
-        `<div class="friends-carousel-list-container"><div id="other">${friendTile(6, 'Cal')}</div></div>`,
-    );
+    await keep({ favorites: [6] });
+    page(`<div class="friends-carousel-list-container">${friendTile(9, 'Ann')}${friendTile(6, 'Cal')}</div>`);
     const { errors } = await run('favoriteFriends', HOME, routes());
     await settle();
     const [first, second] = $$('.friends-carousel-list-container > .friends-carousel-tile');
     expect([first?.style.order, second?.style.order]).toEqual(['', '-1']);
-    expect($('#other').style.order).toBe('');
     expect(errors).toEqual([]);
   });
 
   it('never leaves a mark on a card that Roblox gives to somebody else', async () => {
-    await save({ labels: [label('School', [8])] });
+    await keep({ labels: [label('School', [8])] });
     await openHome([6], {}, [6, 8]);
     await vi.waitFor(() => expect(marks('#slot6')).toBe('*'));
     for (const link of $$('#slot6 a')) link.setAttribute('href', '/users/9/profile');
@@ -257,7 +334,7 @@ describe('favorite friends on Home', () => {
     page('<p></p>');
     await settle();
     // With its card gone, Cal is one of those that Roblox leaves out.
-    await save({ labels: [label('x', [])] });
+    await keep({ labels: [label('x', [])] });
     await vi.waitFor(() => expect(ours()).toEqual(['Cal']));
   });
 
@@ -268,9 +345,33 @@ describe('favorite friends on Home', () => {
     await turnOff();
     expect($$('.rn, .rn-friend-tile, .rn-friend-marks, .rn-row-off')).toEqual([]);
     expect($$('.slot').map((slot) => (slot as HTMLElement).style.order)).toEqual(['', '', '', '']);
-    await save({ favorites: [5] });
+    await keep({ favorites: [5] });
+    $('#slot5').remove();
     await settle();
-    expect(row()).toEqual(['Ann', 'Bob', 'Cal', 'Dee']);
+    expect(row()).toEqual(['Ann', 'Bob', 'Cal']);
+    expect($$('.rn, .rn-row-off')).toEqual([]);
+  });
+
+  it('does not arrange the row once more when turned off right after Roblox changed it', async () => {
+    signalsLikeABrowser();
+    const { stop } = await openHome([6, 4]);
+    await vi.waitFor(() => expect(ours()).toEqual(['Eve']));
+    const real = queueMicrotask;
+    let turnedOff = false;
+    // Turned off just when the feature has asked to arrange the row in a moment.
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((work) => {
+      const asked = !turnedOff && /soon \(.*favorites\.ts/.test(String(new Error().stack));
+      real(work);
+      if (asked) {
+        turnedOff = true;
+        stop();
+      }
+    });
+    $('#slot5').remove();
+    await settle();
+    expect(turnedOff).toBe(true);
+    expect($$('.rn, .rn-row-off')).toEqual([]);
+    expect($$('.slot').map((slot) => (slot as HTMLElement).style.order)).toEqual(['', '', '']);
   });
 
   it('adds nobody when it is turned off while the names are on their way', async () => {
@@ -286,14 +387,14 @@ describe('favorite friends on Home', () => {
 
   it('does nothing when it is turned off while it reads what was saved', async () => {
     signIn(7);
-    await save({ favorites: [6] });
+    await keep({ favorites: [6] });
     const { vault, roblox, errors } = await run('favoriteFriends', HOME, routes());
-    let answer: (list: number[]) => void = () => undefined;
-    const read = vi.spyOn(vault.favorites, 'get').mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    let answer: (all: Circles) => void = () => undefined;
+    const read = vi.spyOn(vault.circles, 'get').mockReturnValue(new Promise((resolve) => (answer = resolve)));
     page(home(6));
     await vi.waitFor(() => expect(read).toHaveBeenCalled());
     await turnOff();
-    answer([6]);
+    answer({ '7': { favorites: [6], labels: [] } });
     await settle();
     expect($$('.rn')).toEqual([]);
     expect(roblox.calls).toEqual([]);
@@ -301,7 +402,7 @@ describe('favorite friends on Home', () => {
   });
 
   it('does nothing when nobody is signed in', async () => {
-    await save({ favorites: [6] });
+    await keep({ favorites: [6] });
     page(home(9, 6));
     const { roblox, errors } = await run('favoriteFriends', HOME, routes());
     await settle();
@@ -318,7 +419,7 @@ describe('favorite friends in the friends list of Roblox', () => {
 
   async function open(html: string) {
     signIn(7);
-    await save({ favorites: [8], labels: [label('School', [9])] });
+    await keep({ favorites: [8], labels: [label('School', [9])] });
     page(`<ul>${html}</ul>`);
     const running = await run('favoriteFriends', FRIENDS, routes());
     await settle();
@@ -367,22 +468,26 @@ describe('favorite friends on a profile', () => {
     star().click();
     await vi.waitFor(() => expect(star().getAttribute('aria-pressed')).toBe('true'));
     expect(document.activeElement).toBe(star());
-    expect(await stored('favorites')).toEqual([8]);
+    expect(await mine()).toEqual({ favorites: [8], labels: [] });
     star().click();
     await vi.waitFor(() => expect(star().getAttribute('aria-pressed')).toBe('false'));
-    expect(await stored('favorites')).toEqual([]);
+    expect(await mine()).toEqual({ favorites: [], labels: [] });
     expect(errors).toEqual([]);
   });
 
   it('shows what was saved, and what another tab changes, without taking the keyboard', async () => {
-    await save({ favorites: [8], labels: [label('School', [8])] });
+    await keep({ favorites: [8], labels: [label('School', [8])] });
     await open();
     expect([star().getAttribute('aria-pressed'), tag()]).toEqual(['true', 'School']);
-    await save({ favorites: [], labels: [label('Work', [8])] });
+    await keep({ favorites: [], labels: [label('Work', [8])] });
     expect([star().getAttribute('aria-pressed'), tag()]).toEqual(['false', 'Work']);
     expect(document.activeElement).toBe(document.body);
-    await save({ labels: [] });
+    await keep({ labels: [] });
     expect(tag()).toBe('');
+    // Everything can go at once, as with "Clear" in the settings.
+    await keep({ favorites: [8], labels: [label('Work', [8])] });
+    await save({ circles: {} });
+    expect([star().getAttribute('aria-pressed'), tag()]).toEqual(['false', '']);
   });
 
   it.each([
@@ -436,19 +541,49 @@ describe('labels', () => {
     expect(labelOf([], 1)).toBeNull();
   });
 
+  /** A star as it is drawn in a list, once it knows whether it is on. */
+  async function stars(running: Awaited<ReturnType<typeof run>>, ...ids: number[]) {
+    const circle = circleOf(running.vault, 7);
+    const drawn = ids.map((id) => starOf(circle, id, `F${id}`, new AbortController().signal, true));
+    await vi.waitFor(() => expect(drawn.map((slot) => slot.childElementCount)).toEqual(ids.map(() => 1)));
+    return drawn.map((slot) => () => $<HTMLButtonElement>('button', slot));
+  }
+
   it('keeps every favorite when several are chosen at once, the newest first', async () => {
-    const { vault } = await run('favoriteFriends', HOME);
-    await Promise.all([flipFavorite(vault, 1), flipFavorite(vault, 2), flipFavorite(vault, 3)]);
-    expect(await stored('favorites')).toEqual([3, 2, 1]);
-    expect(await flipFavorite(vault, 2)).toEqual([3, 1]);
-    expect(await stored('favorites')).toEqual([3, 1]);
+    const running = await run('favoriteFriends', HOME);
+    const [one, two, three] = await stars(running, 1, 2, 3);
+    one?.().click();
+    two?.().click();
+    three?.().click();
+    await vi.waitFor(async () => expect((await mine())?.favorites).toEqual([3, 2, 1]));
+    await vi.waitFor(() => expect(two?.().getAttribute('aria-pressed')).toBe('true'));
+    two?.().click();
+    await vi.waitFor(async () => expect((await mine())?.favorites).toEqual([3, 1]));
   });
 
   it('takes the newest favorite also when there is no more room', async () => {
+    const running = await run('favoriteFriends', HOME);
+    await keep({ favorites: Array.from({ length: 1000 }, (_, index) => index + 1) });
+    const [star] = await stars(running, 5000);
+    star?.().click();
+    await vi.waitFor(async () => expect((await mine())?.favorites[0]).toBe(5000));
+    const kept = (await mine())?.favorites ?? [];
+    expect([kept.length, kept.at(-1)]).toEqual([1000, 999]);
+  });
+
+  it('are kept apart for each account, also when two write at once', async () => {
     const { vault } = await run('favoriteFriends', HOME);
-    await save({ favorites: Array.from({ length: 1000 }, (_, index) => index + 1) });
-    await flipFavorite(vault, 5000);
-    const kept = (await stored('favorites')) as number[];
-    expect([kept.length, kept[0], kept.at(-1)]).toEqual([1000, 5000, 999]);
+    const [first, second] = [circleOf(vault, 7), circleOf(vault, 8)];
+    expect(await first.get()).toEqual({ favorites: [], labels: [] });
+    const [kept] = await Promise.all([
+      first.update(() => ({ favorites: [1] })),
+      second.update(() => ({ labels: [label('Work', [2])] })),
+    ]);
+    expect(kept).toEqual({ favorites: [1], labels: [] });
+    expect(await stored()).toEqual({
+      '7': { favorites: [1], labels: [] },
+      '8': { favorites: [], labels: [label('Work', [2])] },
+    });
+    expect(await second.get()).toEqual({ favorites: [], labels: [label('Work', [2])] });
   });
 });

@@ -40,16 +40,16 @@ In Firefox, RoNoscez does not run in private windows. In a private window of ano
 browser, it does not add to the servers, the items, the experiences
 you opened, your spending, the friends list or the times friends were online. What you choose or write yourself is saved there too.
 
-If several people use the same browser profile, they share this data, also favorite
-friends, labels and watched prices. Only the
-friends lists and the times friends were online are kept apart for each Roblox
+If several people use the same browser profile, they share this data, also pinned
+experiences and watched prices. Only the
+friends lists, your favorite friends and labels, and the times friends were online are kept apart for each Roblox
 account, and on Roblox your spending is shown only while the account that it belongs to is signed in.
 
 ### What Roblox could see
 
 What RoNoscez draws in a page is part of that page, and scripts of the page can
 read a page. So Roblox could see, for example, your pins, your recently viewed
-items or a note while they are on the screen, just as with every extension that
+items, your favorite friends and their labels, or a note while they are on the screen, just as with every extension that
 adds to a website. Which experiences and parts of pages you hide is part of every page,
 because that is how they are hidden. Nothing suggests that Roblox looks for them.
 
@@ -77,7 +77,7 @@ spending_ or _All transactions_ is written to your computer and sent nowhere.
 What it asks for is listed in [Roblox services](docs/roblox-services.md). Nearly
 all of it is asked when you open a page or press something. Two questions are
 repeated: which of your friends are online, every two minutes while Roblox is
-open, and how many people play an experience, every minute while its page is on the screen. Where the pages are in English, it also asks once a day which language your
+open, and how many people play an experience, every minute while its page is on the screen. Where the pages are in English, it also asks once a day, and on the page of your settings each time, which language your
 account is set to. If you turn on _Also look while Roblox is closed_, it is asked for as long as
 your browser runs, and Roblox may then show you as online. That
 choice counts for the whole browser profile: it looks for the friends of whoever

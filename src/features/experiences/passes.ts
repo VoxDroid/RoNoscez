@@ -76,12 +76,14 @@ export const experiencePasses: Run<'experiencePasses'> = async (context) => {
       }
       detail.textContent = `${full(passes.length)}${complete ? '' : '+'}`;
       const sum = totals(passes);
+      const mine = passes.filter((pass) => pass.isOwned).length;
       /** Without all of them, this is only the least that it can be. */
       const least = (amount: number) => (complete ? robux(amount) : h('span', {}, robux(amount), '+'));
       fill(actions, button({ label: t('seeAll'), size: 'small', onClick: () => list(passes) }));
       return facts(
         { label: t('allPassesCost'), value: least(sum.all) },
-        currentUser() ? { label: t('passesOwned'), value: least(sum.owned) } : null,
+        // One that is no longer sold has no price, and "0 Robux" would look like none.
+        currentUser() ? { label: t('passesOwned'), value: sum.owned === 0 && mine > 0 ? full(mine) : least(sum.owned) } : null,
         currentUser() ? { label: t('passesLeft'), value: least(sum.left) } : null,
       );
     },

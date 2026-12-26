@@ -50,14 +50,16 @@ export function saleFacts(item: Item, market: Market | null, onPage = false, dat
   const places = item.isOffSale && !isLimited(item) ? null : placesOf(item, market);
   const last = lastOnSale(item, market);
   const end = saleEnd(item, market);
-  const said = onPage && left > 0;
+  // What is left of something that is off sale, nobody can buy.
+  const offered = left > 0 && !item.isOffSale;
+  const said = onPage && offered;
   return [
     totalQuantity > 0 && !said ? { label: t('copies'), value: full(totalQuantity) } : null,
     // When all of them are sold, that says nothing new.
     sales > 0 && sales !== totalQuantity
       ? { label: t('sold'), value: full(sales), hint: totalQuantity > 0 ? percent(sales / totalQuantity) : undefined }
       : null,
-    left > 0 && !said ? { label: t('stillThere'), value: full(left) } : null,
+    offered && !said ? { label: t('stillThere'), value: full(left) } : null,
     market?.quantityLimitPerUser ? { label: t('limitEach'), value: full(market.quantityLimitPerUser) } : null,
     places === null ? null : { label: t('soldWhere'), value: places },
     last === null || dated ? null : { label: t('lastOnSale'), value: ago(last), hint: day(last) },
@@ -80,7 +82,11 @@ export function averageFact(item: Item, average: number): Fact | null {
 export function lastSoldFact(prices: readonly Point[]): Fact | null {
   const last = prices.findLast(({ value }) => value > 0);
   return last
-    ? { label: t('lastSold'), value: [robux(last.value), ' · ', h('span', {}, wholeDay(last.date))], hint: t('lastSoldHint') }
+    ? {
+        label: t('lastSold'),
+        value: h('span', { class: 'rn-was' }, robux(last.value), '·', h('span', {}, wholeDay(last.date))),
+        hint: t('lastSoldHint'),
+      }
     : null;
 }
 

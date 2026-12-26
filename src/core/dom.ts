@@ -80,3 +80,13 @@ export function sideways({ key, currentTarget }: KeyboardEvent): number {
   const step = { ArrowLeft: -1, ArrowRight: 1 }[key] ?? 0;
   return getComputedStyle(currentTarget as Element).direction === 'rtl' ? -step : step;
 }
+
+/** Moves the focus to the next thing that can have it, for when the one that has it goes away. */
+export function focusAfter(element: Element): void {
+  for (const next of document.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, select, textarea'))
+    if (element.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING && !element.contains(next)) {
+      next.focus();
+      // What cannot be seen does not take it.
+      if (document.activeElement === next) return;
+    }
+}

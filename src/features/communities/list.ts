@@ -47,14 +47,15 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
   const known = new Map(all.map((community) => [community.id, community]));
   let sort: Sort = SORTS.find((value) => value === view.communities) ?? 'name';
   let order = places(all, sort);
-  let folders: Folder[] = options.folders ? saved : [];
+  /** The folders, and who is in them. */
+  let filed: Folder[] = options.folders ? saved : [];
   /** The headings of the folders in each list. Roblox may have one for your own communities and one for the rest. */
   const headings = new Map<HTMLElement, (() => void)[]>();
 
   /** Changes made here that are not saved yet. What comes back from them is older than what is on the page. */
   let saving = 0;
   const change = (next: FolderChange) => {
-    folders = next(folders);
+    filed = next(filed);
     arrangeAll();
     saving++;
     void vault.folders.update(next).finally(() => saving--);
@@ -80,6 +81,8 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
   /** Only styles of Roblox's elements change. The folders come first, and are in the order they were made. */
   const arrange = (list: HTMLElement) => {
     for (const remove of headings.get(list) ?? []) remove();
+    // Whoever searches wants to see what fits, wherever it is.
+    const folders = search.querySelector('input')?.value.trim() ? [] : filed;
     const counts = folders.map(() => 0);
     for (const link of list.querySelectorAll<HTMLElement>('a.groups-list-item')) {
       const id = idOf(link);
@@ -127,13 +130,14 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
         words: words(),
         all: all.map(({ id, name, role }) => ({ id, name, about: role })),
         picture: (id) => picture(api.thumbnails.get('GroupIcon', id)),
-        now: () => folders,
+        now: () => filed,
         change,
         signal,
       }),
   });
   place(h('div', { class: 'rn rn-toolbar rn-communities-sort' }, choice, options.folders && edit), 'after', search);
 
+  search.addEventListener('input', arrangeAll, { signal });
   const waiting = new Set<HTMLElement>();
   each<HTMLAnchorElement>(LINK, (link) => {
     const list = link.parentElement as HTMLElement;
@@ -153,7 +157,7 @@ export const communityList: Run<'communityList'> = async ({ api, vault, options,
   if (options.folders) {
     vault.folders.onChange((next) => {
       if (saving > 0) return;
-      folders = next;
+      filed = next;
       arrangeAll();
     }, signal);
   }

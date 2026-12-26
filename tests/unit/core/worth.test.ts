@@ -20,8 +20,24 @@ describe('what somebody paid for a thousand Robux', () => {
     ['$5 USD', { before: '$', after: ' USD', amount: 5, digits: 2 }],
     ['.99', { before: '', after: '', amount: 0.99, digits: 2 }],
     ['$.5', { before: '$', after: '', amount: 0.5, digits: 2 }],
+    ['Rs.50', { before: 'Rs.', after: '', amount: 50, digits: 2 }],
+    ['Fr.9.90', { before: 'Fr.', after: '', amount: 9.9, digits: 2 }],
     [',99 €', { before: '', after: ' €', amount: 0.99, digits: 2 }],
-    ['KD 3.100', { before: 'KD ', after: '', amount: 3100, digits: 0 }],
+    ['KD 3.100', { before: 'KD ', after: '', amount: 3.1, digits: 2 }],
+    ['1,250 BD', { before: '', after: ' BD', amount: 1.25, digits: 2 }],
+    ['JD 1,234.567', { before: 'JD ', after: '', amount: 1234.567, digits: 2 }],
+    // Letters around them make another word, which has two decimals like most.
+    ['BDT 1,250', { before: 'BDT ', after: '', amount: 1250, digits: 0 }],
+    ['AKD 3.100', { before: 'AKD ', after: '', amount: 3100, digits: 0 }],
+    ['1.234', { before: '', after: '', amount: 1234, digits: 0 }],
+    // Nothing before the point, or a lone zero, can only be followed by cents.
+    ['0.125', { before: '', after: '', amount: 0.125, digits: 2 }],
+    ['$.125', { before: '$', after: '', amount: 0.125, digits: 2 }],
+    ['CHF 1’234.50', { before: 'CHF ', after: '', amount: 1234.5, digits: 2 }],
+    ["1'500", { before: '', after: '', amount: 1500, digits: 0 }],
+    ['٦٩٩ ج.م', { before: '', after: ' ج.م', amount: 699, digits: 2 }],
+    ['۱٬۲۳۴٫۵', { before: '', after: '', amount: 1234.5, digits: 2 }],
+    ['₹६९९', { before: '₹', after: '', amount: 699, digits: 2 }],
   ])('is read from "%s"', (text, rate) => {
     expect(readRate(text)).toEqual(rate);
   });

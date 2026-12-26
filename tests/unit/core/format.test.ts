@@ -97,12 +97,29 @@ describe('time', () => {
     [DAY, 'yesterday'],
     [13 * DAY, '13 days ago'],
     [21 * DAY, '3 weeks ago'],
-    [90 * DAY, '3 months ago'],
-    [729 * DAY, '24 months ago'],
-    [3650 * DAY, '10 years ago'],
+    // Hours are rounded. Longer times are cut: nearly three months are two so far.
+    [2.7 * HOUR, '3 hours ago'],
+    [20 * DAY, '2 weeks ago'],
+    [89 * DAY, '2 months ago'],
+    [92 * DAY, '3 months ago'],
+    [729 * DAY, '23 months ago'],
+    [3650 * DAY, '9 years ago'],
+    [11.5 * 365.25 * DAY, '11 years ago'],
+    [-11.5 * 365.25 * DAY, 'in 11 years'],
     [-DAY, 'tomorrow'],
   ])('%d ms ago', (distance, text) => {
     expect(ago(NOW - distance, NOW)).toBe(text);
+  });
+
+  // Made where the computer is, so that this holds in every time zone.
+  const at = (date: number, hour: number) => new Date(2026, 0, date, hour).getTime();
+
+  it.each([
+    ['late the day before yesterday', at(8, 23), at(10, 1), '2 days ago'],
+    ['early yesterday', at(9, 1), at(10, 23), 'yesterday'],
+    ['early the day after tomorrow', at(12, 1), at(10, 23), 'in 2 days'],
+  ])('counts days by the calendar: %s', (_, time, now, text) => {
+    expect(ago(time, now)).toBe(text);
   });
 
   it('counts from now', () => {

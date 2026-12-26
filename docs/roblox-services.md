@@ -17,7 +17,7 @@ wrong numbers. The code is in [`src/api`](../src/api).
 | `badges`     | `/v1/users/{id}/badges/awarded-dates` ✱                                               | when you won them, and a friend you compare with                                             | 5 min      |
 | `apis`       | `/game-passes/v1/universes/{id}/game-passes`                                          | passes                                                                                       | 5 min      |
 | `users`      | `/v1/users/{id}`                                                                      | join date and names                                                                          | 10 min     |
-| `locale`     | `/v1/locales/user-locale`                                                             | the language of your account, once a day and only on English pages                           | –          |
+| `locale`     | `/v1/locales/user-locale`                                                             | the language of your account, once a day on English pages, and always on /my/account         | –          |
 | `users`      | `/v1/users` (POST)                                                                    | names of many people at once                                                                 | –          |
 | `users`      | `/v1/usernames/users` (POST)                                                          | a person by name                                                                             | –          |
 | `friends`    | `/v1/users/{id}/friends/find` ✱                                                       | your friends list                                                                            | 1 min      |

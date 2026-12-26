@@ -53,6 +53,17 @@ describe('choosing a friend', () => {
     ]);
   });
 
+  it('says how many friends fit what is searched for', async () => {
+    open();
+    await shown();
+    const count = () => textOf($('dialog [role=status].rn-note'));
+    expect(count()).toBe('3 of 3');
+    type('mi');
+    await vi.waitFor(() => expect(count()).toBe('1 of 3'));
+    type('nobody at all');
+    await vi.waitFor(() => expect(count()).toBe('0 of 3'));
+  });
+
   it('gives back the friend that was pressed, and closes', async () => {
     const { chosen } = open();
     await shown();
@@ -63,6 +74,7 @@ describe('choosing a friend', () => {
 
   it.each([
     ['ZED', ['Ada']],
+    ['@bo', ['Mia']],
     ['mi', ['Mia']],
     ['o', ['Mia', 'Zoe']],
   ])('finds "%s" in either name', async (text, expected) => {

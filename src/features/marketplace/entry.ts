@@ -12,6 +12,7 @@ const NAMES = {
   GamePass: () => t('bought_GamePass'),
   DeveloperProduct: () => t('bought_DeveloperProduct'),
   PrivateServer: () => t('bought_PrivateServer'),
+  RobloxProduct: () => t('bought_RobloxProduct'),
   Trade: () => t('bought_Trade'),
   Transfer: () => t('bought_Transfer'),
 };

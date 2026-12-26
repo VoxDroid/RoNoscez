@@ -43,7 +43,7 @@ test('favorite friends come first on Home, also those that Roblox leaves out, an
   store,
   complaints,
 }) => {
-  await store({ favorites: [6, 4], labels: [{ name: 'School', ids: [8], closed: false }] });
+  await store({ circles: { 7: { favorites: [6, 4], labels: [{ name: 'School', ids: [8], closed: false }] } } });
   const page = await visit('/home', shell(HOME, ME), HOME_ANSWERS);
   await expect(page.getByRole('link', { name: 'Eve' })).toBeVisible();
   await expect(page.locator('.friends-carousel-tile', { hasText: 'Bob' })).toContainText('School');
@@ -176,7 +176,10 @@ test('an experience: numbers that go on, the next event, and the badges of a fri
   let playing = 480;
   const page = await visit('/games/20/Tower', shell(GAME, ME), {
     'games /v1/games/votes': { data: [] },
-    'games /v1/games': () => ({ data: [experience(200, 'Tower', { playing: (playing += 20) })] }),
+    'games /v1/games': () => {
+      playing += 20;
+      return { data: [experience(200, 'Tower', { playing })] };
+    },
     'apis /virtual-events/v2/universes/200': ({ url }: { url: URL }) => ({
       data: url.searchParams.has('endsBefore')
         ? [event('1', 'Old party', -50, -48)]

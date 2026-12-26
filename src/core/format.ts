@@ -68,10 +68,19 @@ const STEPS: [limit: number, size: number, unit: Intl.RelativeTimeFormatUnit][] 
   [Number.POSITIVE_INFINITY, 365.25 * DAY, 'year'],
 ];
 
+/** Counts the days where the computer is, also those with 23 or 25 hours. */
+function dayNumber(time: number): number {
+  const date = new Date(time);
+  return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY);
+}
+
 /** "3 days ago". */
 export function ago(time: number, now = Date.now()): string {
   const distance = time - now;
   if (Math.abs(distance) < MINUTE / 2) return t('justNow');
   const [, size, unit] = STEPS.find(([limit]) => Math.abs(distance) < limit) as (typeof STEPS)[number];
-  return new Intl.RelativeTimeFormat(language(), { numeric: 'auto' }).format(Math.round(distance / size), unit);
+  // Words like "yesterday" are about the calendar, not about hours. Eleven and a half years are not twelve yet.
+  const steps =
+    unit === 'day' ? dayNumber(time) - dayNumber(now) : size < DAY ? Math.round(distance / size) : Math.trunc(distance / size);
+  return new Intl.RelativeTimeFormat(language(), { numeric: 'auto' }).format(steps, unit);
 }

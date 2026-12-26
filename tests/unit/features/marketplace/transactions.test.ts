@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { kindName } from '../../../../src/features/marketplace/entry.ts';
 import { table } from '../../../../src/features/marketplace/transactions.ts';
 import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { type Call, status } from '../../../support/roblox.ts';
@@ -333,4 +334,13 @@ describe('all transactions', () => {
     await pause(10);
     expect($$('.rn')).toHaveLength(0);
   });
+});
+
+it.each([
+  ['RobloxProduct', 'Roblox fee'],
+  ['PrivateServer', 'Private server'],
+  ['SomethingNew', 'Something New'],
+  ['', 'Unknown'],
+])('calls the kind "%s" %s', (type, name) => {
+  expect(kindName(type)).toBe(name);
 });

@@ -18,6 +18,9 @@ export const experiencePlaces: Run<'experiencePlaces'> = async (context) => {
   // Most experiences have one place, and a list of one says nothing.
   if (data.length < 2) return;
 
+  // Where everybody starts and where you are, before all the others.
+  const rank = (entry: Place) => (entry.isRootPlace ? 0 : entry.id === placeId ? 1 : 2);
+  data.sort((a, b) => rank(a) - rank(b));
   const { root, body, detail } = panel(t('places'), 'places');
   detail.textContent = `${full(data.length)}${complete ? '' : '+'}`;
   const row = (entry: Place) =>

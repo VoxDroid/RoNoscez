@@ -102,6 +102,7 @@ describe('experience badges', () => {
     expect(detail()).toBe('1 of 3 won');
     expect($('.rn-badges').nextElementSibling?.className).toBe('game-badges-list');
     expect($('.rn-badges').classList.contains('rn-instead')).toBe(true);
+    expect($('.rn-badges').hidden).toBe(false);
     const progress = $('.rn-badges progress');
     expect([progress.getAttribute('max'), progress.getAttribute('value')]).toEqual(['3', '1']);
 
@@ -240,6 +241,9 @@ describe('experience badges', () => {
     expect(detail()).toBe('0');
     expect($$('.rn-badges progress')).toHaveLength(0);
     expect(roblox.to(DATES)).toHaveLength(0);
+    // With nothing to show, the list of Roblox stays, and ours is not there.
+    expect($('.rn-badges').hidden).toBe(true);
+    expect($('.rn-badges').classList.contains('rn-instead')).toBe(false);
   });
 
   it('offers another try after an error and keeps the list of Roblox until then', async () => {
@@ -413,19 +417,77 @@ describe('comparing with a friend', () => {
     expect(names()).toEqual(['Welcome', 'Legend']);
   });
 
+  const theirs = (code: number) => ({ [THEIRS]: (call: { url: URL }) => (who(call.url) === '7' ? dates(3) : status(code)) });
+  const none = (name: string) => `${name} has none of these badges, or keeps them private.`;
+
   it.each([
-    ['has none, or keeps them private', 'Cat', {}],
-    ['is refused', 'Amy', { [THEIRS]: (call: { url: URL }) => (who(call.url) === '7' ? dates(3) : status(403)) }],
-    ['fails', 'Amy', { [THEIRS]: (call: { url: URL }) => (who(call.url) === '7' ? dates(3) : status(500)) }],
-  ])('says so and changes nothing when the answer about the friend %s', async (_, name, broken) => {
+    ['has none, or keeps them private', 'Cat', {}, none('Cat'), true],
+    ['is refused', 'Amy', theirs(403), none('Amy'), true],
+    // Being too busy to say is no answer about the friend.
+    ['fails', 'Amy', theirs(500), 'Something went wrong. Try again in a moment.', false],
+    ['is that Roblox is busy', 'Amy', theirs(429), 'Something went wrong. Try again in a moment.', false],
+  ])('says so and changes nothing when the answer about the friend %s', async (_, name, broken, said, person) => {
     const { errors } = await ready(broken);
     await compare(name);
-    await vi.waitFor(() => expect(toasted()).toBe(`${name} has none of these badges, or keeps them private.`));
+    await vi.waitFor(() => expect(toasted()).toBe(said));
+    // What names somebody is covered in streamer mode.
+    expect($('.rn-toast').classList.contains('rn-about-person')).toBe(person);
     expect(detail()).toBe('1 of 3 won');
     expect(others()).toEqual(['', '', '']);
     expect(filters()).toHaveLength(3);
     expect(byName('Compare with a friend')).toBeDefined();
     expect(errors).toEqual([]);
+  });
+
+  it('says at once that it is loading', async () => {
+    await ready({ [THEIRS]: (call: { url: URL }) => (who(call.url) === '7' ? dates(3) : new Promise(() => undefined)) });
+    await compare('Amy');
+    expect(toasted()).toBe('Loading');
+  });
+
+  it.each([
+    ['their badges', dates(1, 3)],
+    ['that they have none', dates()],
+  ])('is about the friend who was chosen last, also when %s of an earlier one come later', async (_, late) => {
+    let answer: (value: unknown) => void = () => undefined;
+    const { roblox } = await ready({
+      [THEIRS]: (call: { url: URL }) =>
+        who(call.url) === '2' ? new Promise((resolve) => (answer = resolve)) : HAVE[who(call.url)],
+    });
+    await compare('Amy');
+    await vi.waitFor(() => expect(roblox.to(THEIRS)).toHaveLength(2));
+    await compare('Bob');
+    await vi.waitFor(() => expect(detail()).toBe('1 of 3 won · Bob: 1'));
+    answer(late);
+    await pause();
+    expect(detail()).toBe('1 of 3 won · Bob: 1');
+    // Nothing is said about the earlier one.
+    expect(toasted()).toBe('Loading');
+  });
+
+  it('stays stopped when a friend who was chosen before answers only afterwards', async () => {
+    const answers: Record<string, () => void> = {};
+    await ready({
+      [THEIRS]: (call: { url: URL }) => {
+        const id = who(call.url);
+        return id === '7' ? dates(3) : new Promise((resolve) => (answers[id] = () => resolve(HAVE[id])));
+      },
+    });
+    await compare('Amy');
+    await vi.waitFor(() => expect(answers['2']).toBeDefined());
+    // The list of friends is open again while Amy's answer arrives.
+    byName('Compare with a friend').click();
+    await vi.waitFor(() => expect($$('dialog .rn-person')).toHaveLength(3));
+    const friends = $$<HTMLButtonElement>('dialog .rn-person');
+    answers['2']?.();
+    await vi.waitFor(() => expect(detail()).toBe('1 of 3 won · Amy: 2'));
+    friends.find((person) => textOf($('strong', person)) === 'Bob')?.click();
+    await vi.waitFor(() => expect(answers['3']).toBeDefined());
+    byName('Stop comparing with Amy').click();
+    answers['3']?.();
+    await pause();
+    expect(detail()).toBe('1 of 3 won');
+    expect(byName('Compare with a friend')).toBeDefined();
   });
 
   it('says nothing and shows nothing when turned off while the answer is on its way', async () => {
@@ -438,7 +500,7 @@ describe('comparing with a friend', () => {
     await vault.settings.update((saved) => ({ ...saved, experienceBadges: { on: false } }));
     answer(dates(1));
     await pause();
-    expect($$('.rn')).toHaveLength(0);
+    expect($$('.rn-badges, dialog')).toHaveLength(0);
     expect(errors).toEqual([]);
   });
 

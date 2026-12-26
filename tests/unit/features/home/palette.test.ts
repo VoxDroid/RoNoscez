@@ -202,6 +202,18 @@ describe('quick search', () => {
     expect($$('dialog')).toHaveLength(0);
   });
 
+  it('closes when Roblox goes to another address without loading a page', async () => {
+    vi.stubGlobal('navigation', undefined);
+    await open();
+    history.pushState(null, '', '/charts');
+    dispatchEvent(new PopStateEvent('popstate'));
+    await vi.waitFor(() => expect($$('.rn-palette')).toHaveLength(0));
+    // It still opens there, and going on while it is closed does nothing.
+    dispatchEvent(new PopStateEvent('popstate'));
+    press('k');
+    await vi.waitFor(() => expect(options().length).toBeGreaterThan(0));
+  });
+
   it('closes and stops reacting when turned off', async () => {
     await open();
     await saveElsewhere({ settings: { palette: { on: false } } });

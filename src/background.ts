@@ -3,6 +3,7 @@ import { FRIENDS_ACCESS } from './core/access.ts';
 import { ApiError, Http } from './core/http.ts';
 import type { Texts } from './core/i18n.ts';
 import { EVERY, look } from './core/online.ts';
+import { keepRefusal } from './core/records.ts';
 import { Settings } from './core/settings.ts';
 import { OPEN_SETTINGS } from './core/settings-page.ts';
 import { forgetTexts, keepTexts, wantsTexts } from './core/speech.ts';
@@ -56,8 +57,9 @@ chrome.storage.local.onChanged.addListener((changes) => {
 chrome.permissions.onRemoved.addListener(() => void schedule(true));
 chrome.runtime.onStartup.addListener(() => void schedule(true));
 
-chrome.runtime.onInstalled.addListener(({ reason }) => {
+chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
   void forgetTexts(chrome.storage.local);
+  void new Settings(vault.settings).load().then((settings) => keepRefusal(settings, previousVersion));
   if (reason === 'install') void chrome.tabs.create({ url: chrome.runtime.getURL('options.html?welcome') });
   // An update drops the alarm.
   else void schedule(true);

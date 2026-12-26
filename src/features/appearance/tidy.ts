@@ -17,7 +17,8 @@ const EVERYWHERE = 'everywhere';
 /** What there is on many pages. The style sheet knows where, so it is out of sight before anybody sees it. */
 const ALWAYS = ['footer', 'recommended'] as const;
 /** What the second one is about. On a page it is not offered once more. */
-const RECOMMENDED = '#item-list-container-recommendations, #item-recommendations-container, .recommendations-container';
+const RECOMMENDED =
+  '#item-list-container-recommendations, #item-recommendations-container, .recommendations-container, #about .games-detail.container-list';
 
 /** What the parts of a page are saved under: they are the same on every page of a kind. */
 export function placeName(address: string): string {

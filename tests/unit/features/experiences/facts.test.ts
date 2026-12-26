@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Experience } from '../../../../src/api/experiences.ts';
 import { day, moment } from '../../../../src/core/format.ts';
 import type { Spent } from '../../../../src/core/spent.ts';
-import { copyable, rating, spentFact, visitsPerDay } from '../../../../src/features/experiences/facts.ts';
+import { copyable, rated, rating, spentFact, visitsPerDay } from '../../../../src/features/experiences/facts.ts';
 import { $, $$, byName, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
 
@@ -70,6 +70,21 @@ describe('rating', () => {
   it('is unknown without votes', () => {
     expect(rating(null)).toBeNull();
     expect(rating({ id: 1, upVotes: 0, downVotes: 0 })).toBeNull();
+  });
+});
+
+describe('rated', () => {
+  it.each([
+    [0.929, '92%'],
+    [0.9299999, '92%'],
+    [0.93, '93%'],
+    // Shares that a computer keeps a little below what they are.
+    [0.57, '57%'],
+    [0.29, '29%'],
+    [1, '100%'],
+    [0, '0%'],
+  ])('cuts %f to %s, as Roblox does', (share, text) => {
+    expect(rated(share)).toBe(text);
   });
 });
 

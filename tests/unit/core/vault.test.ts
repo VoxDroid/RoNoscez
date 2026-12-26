@@ -153,8 +153,7 @@ it('keeps every kind of data under its own name, empty at first', async () => {
     watched: [],
     visits: {},
     shelves: [],
-    favorites: [],
-    labels: [],
+    circles: {},
     rows: { order: [], hidden: [] },
     menu: { order: [], hidden: [] },
     tidy: {},
@@ -243,6 +242,20 @@ describe('limits', () => {
     expect((await vault.notes())['profile:1']).toHaveLength(2000);
   });
 
+  it('keeps of each feature only as many options, and as long, as any can need', async () => {
+    const options = Object.fromEntries(Array.from({ length: 30 }, (_, index) => [`o${index}`, index === 0 ? true : long]));
+    for (const save of [() => vault.settings.set({ theme: options }), () => storage.set({ settings: { theme: options } })]) {
+      await storage.clear();
+      await save();
+      const kept = Object.entries((await vault.settings.get())['theme'] ?? {});
+      expect(kept).toHaveLength(20);
+      expect(kept.map(([, value]) => (typeof value === 'string' ? value.length : value))).toEqual([
+        true,
+        ...Array.from({ length: 19 }, () => 40),
+      ]);
+    }
+  });
+
   it('keeps few servers, items, rows, accounts and changes', async () => {
     const many = <T>(count: number, make: (id: number) => T) => Array.from({ length: count }, (_, index) => make(index + 1));
     await vault.servers.set(many(50, (id) => ({ placeId: id, serverId: 'a', name: 'a', at: 1 })));
@@ -270,15 +283,23 @@ describe('limits', () => {
 describe('followed prices, visits, favorites and labels', () => {
   const watched = (id: number) => ({ id, type: 'Asset' as const, name: 'Hat', price: 5, at: 1 });
 
-  it('keeps a hundred prices, a favorite for every friend that one can have, and fifty labels or folders', async () => {
+  it('keeps five hundred prices, a favorite for every friend that one can have, and fifty labels or folders', async () => {
     const many = <T>(count: number, make: (id: number) => T) => Array.from({ length: count }, (_, index) => make(index + 1));
     const folders = many(60, (id) => ({ name: String(id), ids: [], closed: false }));
-    await vault.watched.set(many(150, watched));
-    await vault.favorites.set(many(1200, (id) => id));
-    await vault.labels.set(folders);
+    await vault.watched.set(many(600, watched));
+    await vault.circles.set({ '7': { favorites: many(1200, (id) => id), labels: folders } });
     await vault.shelves.set(folders);
-    const sizes = [await vault.watched.get(), await vault.favorites.get(), await vault.labels.get(), await vault.shelves.get()];
-    expect(sizes.map((list) => list.length)).toEqual([100, 1000, 50, 50]);
+    const mine = (await vault.circles.get())['7'];
+    const sizes = [await vault.watched.get(), mine?.favorites, mine?.labels, await vault.shelves.get()];
+    expect(sizes.map((list) => list?.length)).toEqual([500, 1000, 50, 50]);
+  });
+
+  it('keeps the favorites and labels of twenty accounts, however they got there', async () => {
+    const all = Object.fromEntries(Array.from({ length: 30 }, (_, index) => [String(index + 1), { favorites: [1], labels: [] }]));
+    await vault.circles.set(all);
+    expect(Object.keys(await vault.circles.get())).toHaveLength(20);
+    storage.values = { circles: all };
+    expect(Object.keys(await vault.circles.get())).toHaveLength(20);
   });
 
   it('keeps the latest five hundred visits, whichever order they were written in', async () => {
@@ -294,14 +315,16 @@ describe('followed prices, visits, favorites and labels', () => {
   it('drops a price or a favorite that makes no sense, and keeps the rest', async () => {
     storage.values = {
       watched: [watched(1), { ...watched(2), type: 'Place' }, { ...watched(3), price: 'dear' }, { ...watched(4), price: null }],
-      favorites: [3, -1, 'x', 4],
+      circles: { '7': { favorites: [3, -1, 'x', 4], labels: [{ name: 'School', ids: [-2, 9] }, 'x'] } },
       visits: [1],
     };
     expect((await vault.watched.get()).map((entry) => [entry.id, entry.price])).toEqual([
       [1, 5],
       [4, null],
     ]);
-    expect(await vault.favorites.get()).toEqual([3, 4]);
+    expect(await vault.circles.get()).toEqual({
+      '7': { favorites: [3, 4], labels: [{ name: 'School', ids: [9], closed: false }] },
+    });
     expect(await vault.visits.get()).toEqual({});
   });
 
@@ -310,9 +333,8 @@ describe('followed prices, visits, favorites and labels', () => {
     await secret.visits.update(() => ({ '200': 1 }));
     expect(storage.values).toEqual({});
     await secret.watched.update(() => [watched(1)]);
-    await secret.favorites.update(() => [9]);
-    await secret.labels.update(() => [{ name: 'School', ids: [9], closed: false }]);
-    expect(Object.keys(storage.values)).toEqual(['watched', 'favorites', 'labels']);
+    await secret.circles.update(() => ({ '7': { favorites: [9], labels: [{ name: 'School', ids: [9], closed: false }] } }));
+    expect(Object.keys(storage.values)).toEqual(['watched', 'circles']);
   });
 });
 
@@ -364,8 +386,10 @@ describe('backup', () => {
     await vault.watched.set([{ id: 1, type: 'Asset', name: 'Hat', price: null, at: 5 }]);
     await vault.visits.set({ '200': 5 });
     await vault.shelves.set([{ name: 'Obbies', ids: [200], closed: true }]);
-    await vault.favorites.set([9, 4]);
-    await vault.labels.set([{ name: 'School', ids: [9], closed: false }]);
+    await vault.circles.set({
+      '7': { favorites: [9, 4], labels: [{ name: 'School', ids: [9], closed: false }] },
+      '8': { favorites: [5], labels: [] },
+    });
     await vault.view.set({ folded: true, communities: 'rank', shelf: 'Obbies' });
     const text = await exportVault(vault);
     const other = new FakeStorage();

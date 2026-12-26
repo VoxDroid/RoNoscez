@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type Friend, sortFriends } from '../../../../src/features/profiles/friends.ts';
 import type { FakeStorage } from '../../../support/chrome.ts';
 import { $, $$, byName, choose, page, run, signIn, textOf } from '../../../support/feature.ts';
+import { status } from '../../../support/roblox.ts';
 
 const WHERE = 'https://www.roblox.com/users/friends';
 const INSIGHTS = 'apis /profile-insights-api/v1/multiProfileInsights';
@@ -92,6 +93,28 @@ describe('all friends', () => {
     ]);
   });
 
+  it.each([
+    ['is busy', status(429)],
+    ['fails', status(500)],
+    ['refuses', status(403)],
+  ])('still opens when who is online %s', async (_, answer) => {
+    const { errors } = await open(WHERE, { 'friends /v1/users/7/friends/online': answer });
+    await vi.waitFor(() => byName('All friends').click());
+    await vi.waitFor(() => expect(names()).toEqual(['Ann', 'Bob', 'Carl', 'Dora']));
+    expect($$('dialog [role=alert]')).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it('finds somebody by the name after the @, also with it', async () => {
+    await open();
+    await vi.waitFor(() => byName('All friends').click());
+    await vi.waitFor(() => expect(names()).toHaveLength(4));
+    const input = byName<HTMLInputElement>('Search friends');
+    input.value = '@Car';
+    input.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(names()).toEqual(['Carl']));
+  });
+
   it('works without the dates', async () => {
     await open(WHERE, { [INSIGHTS]: undefined });
     await vi.waitFor(() => byName('All friends').click());
@@ -134,8 +157,14 @@ describe('favorites and labels among all friends', () => {
     }),
   };
   const label = (name: string, ids: number[]) => ({ name, ids, closed: false });
-  const save = (entries: Record<string, unknown>) => chrome.storage.local.set(entries);
-  const stored = async (key: string) => (await chrome.storage.local.get(key))[key];
+  type Kept = { favorites?: number[]; labels?: ReturnType<typeof label>[] };
+  const stored = async (me = 7) =>
+    ((await chrome.storage.local.get('circles'))['circles'] as Record<string, Kept> | undefined)?.[me];
+  /** Writes a part of what one account keeps, as another tab would. */
+  const save = async (part: Kept, me = 7) => {
+    const all = ((await chrome.storage.local.get('circles'))['circles'] ?? {}) as Record<string, Kept>;
+    await chrome.storage.local.set({ circles: { ...all, [me]: { favorites: [], labels: [], ...all[me], ...part } } });
+  };
   const rowOf = (name: string) =>
     $$('dialog.rn-wide-dialog .rn-person').find((row) => textOf($('.rn-row-text a', row)) === name) as HTMLElement;
   const labelOn = (name: string) => textOf(rowOf(name).querySelector('.rn-label'));
@@ -187,7 +216,7 @@ describe('favorites and labels among all friends', () => {
     await vi.waitFor(() => expect(starred('Bob')).toBe('false'));
     expect(friendNames()).toEqual(['Bob']);
     expect(document.activeElement).toBe(star('Bob'));
-    expect(await stored('favorites')).toEqual([]);
+    expect((await stored())?.favorites).toEqual([]);
     choose('Sort', 'name');
     expect(friendNames()).toEqual([]);
     choose('Filter', 'all');
@@ -226,11 +255,13 @@ describe('favorites and labels among all friends', () => {
     expect(textOf($('li.rn-row', dialog))).toBe('School1 friend');
     choose('Label of Ann', 'School', dialog);
     expect(textOf($('li.rn-row', dialog))).toBe('School2 friends');
-    await vi.waitFor(async () => expect(await stored('labels')).toEqual([label('School', [1, 4])]));
+    await vi.waitFor(async () => expect((await stored())?.labels).toEqual([label('School', [1, 4])]));
+    // Its names are those of people, which streamer mode covers.
+    expect($$('.rn-people article', dialog)).toHaveLength(4);
     // The rows underneath say it at once.
     expect([labelOn('Dora'), labelOn('Ann'), labelOn('Bob')]).toEqual(['School', 'School', '']);
     byName('Remove the folder School', dialog).click();
-    await vi.waitFor(async () => expect(await stored('labels')).toEqual([]));
+    await vi.waitFor(async () => expect((await stored())?.labels).toEqual([]));
     expect([labelOn('Dora'), labelOn('Ann')]).toEqual(['', '']);
     expect(errors).toEqual([]);
   });
@@ -242,7 +273,17 @@ describe('favorites and labels among all friends', () => {
     await vi.waitFor(() => expect($$('dialog')).toHaveLength(2));
     await save({ labels: [label('School', [1, 2])] });
     choose('Label of Ann', 'School', front());
-    await vi.waitFor(async () => expect(await stored('labels')).toEqual([label('School', [1, 2, 4])]));
+    await vi.waitFor(async () => expect((await stored())?.labels).toEqual([label('School', [1, 2, 4])]));
+  });
+
+  it('keeps to the account that is signed in', async () => {
+    await save({ favorites: [1, 2], labels: [label('School', [1])] }, 8);
+    await openList();
+    expect($$('dialog .rn-label')).toEqual([]);
+    expect(['Ann', 'Bob', 'Carl', 'Dora'].map(starred)).toEqual(['false', 'false', 'false', 'false']);
+    star('Ann').click();
+    await vi.waitFor(async () => expect((await stored())?.favorites).toEqual([4]));
+    expect((await stored(8))?.favorites).toEqual([1, 2]);
   });
 
   it('stops listening when the list is closed', async () => {
@@ -266,7 +307,8 @@ describe('favorites and labels among all friends', () => {
     const before = changes.size;
     for (const value of ['online', 'all', 'online', 'all']) choose('Filter', value);
     expect(changes.size).toBe(before);
-    // The stars that are there now still listen.
+    // The stars that are there now still listen, once they have read what is saved.
+    await settle();
     await save({ favorites: [4] });
     await vi.waitFor(() => expect(starred('Ann')).toBe('true'));
   });

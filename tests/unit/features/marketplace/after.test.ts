@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createVault } from '../../../../src/core/vault.ts';
+import { AWAY } from '../../../../src/core/watch.ts';
 import { priceIn } from '../../../../src/features/marketplace/after.ts';
 import { $, $$, page, run, signIn, textOf } from '../../../support/feature.ts';
 import { status } from '../../../support/roblox.ts';
@@ -97,10 +98,10 @@ describe('what is left after buying', () => {
     ['is free', amount('0')],
     ['has no exact price', amount('1.2K')],
     ['shows no price', ''],
-  ])('asks nothing when the thing %s', async (_, inside) => {
+  ])('says nothing when the thing %s', async (_, inside) => {
     const { roblox, errors } = await open(inside);
+    await vi.waitFor(() => expect(roblox.to(BALANCE)).toHaveLength(1));
     await pause(10);
-    expect(roblox.calls).toEqual([]);
     expect(lines()).toEqual([]);
     expect(errors).toEqual([]);
   });
@@ -111,11 +112,19 @@ describe('what is left after buying', () => {
       'with nothing after the picture',
       '<div role="dialog"><div id="rbx-unified-purchase-heading">Buy</div><div class="unified-modal-thumbnail-container"></div></div>',
     ],
-    ['that is in no window', '<div id="rbx-unified-purchase-heading">Buy</div>'],
-  ])('leaves a heading %s alone', async (_, html) => {
+  ])('says nothing in a window %s', async (_, html) => {
+    signIn(7);
+    const { errors } = await run('balanceAfter', HOME, { [BALANCE]: { robux: 9 } });
+    page(html);
+    await pause(10);
+    expect(lines()).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it('leaves a heading that is in no window alone', async () => {
     signIn(7);
     const { roblox, errors } = await run('balanceAfter', HOME, { [BALANCE]: { robux: 9 } });
-    page(html);
+    page('<div id="rbx-unified-purchase-heading">Buy</div>');
     await pause(10);
     expect(roblox.calls).toEqual([]);
     expect(errors).toEqual([]);
@@ -146,5 +155,96 @@ describe('what is left after buying', () => {
     await turnOff();
     expect(lines()).toEqual([]);
     expect($('.details').textContent).toContain('Fine Hat');
+  });
+
+  it('does not come back with a new price once turned off', async () => {
+    await open();
+    await vi.waitFor(() => expect(lines()).toHaveLength(1));
+    await turnOff();
+    $('.details i + span').textContent = '400';
+    await pause(10);
+    expect(lines()).toEqual([]);
+  });
+});
+
+describe('a price that changes while the window is open', () => {
+  const left = (rest: string) => [`Left after this: Robux ${rest}`];
+  /** The number of the price, as the text that Roblox writes into. */
+  const written = () => $('.details i + span');
+
+  async function ready(inside = amount('250')) {
+    const running = await open(inside);
+    await vi.waitFor(() => expect(running.roblox.to(BALANCE)).toHaveLength(1));
+    await pause(10);
+    return running;
+  }
+
+  it('is followed, also into the same text, and asks for the balance only once', async () => {
+    const { roblox, errors } = await ready();
+    expect(lines()).toEqual(left('750'));
+    written().textContent = '400';
+    await pause();
+    expect(lines()).toEqual(left('600'));
+    (written().firstChild as Text).data = '100';
+    await pause();
+    expect(lines()).toEqual(left('900'));
+    expect(roblox.to(BALANCE)).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  it('is followed when another price is crossed out, as for an offer that is ticked', async () => {
+    await ready(`<span class="full">${amount('250')}</span>${amount('200')}`);
+    expect(lines()).toEqual(left('750'));
+    $('.full').setAttribute('style', 'text-decoration: line-through;');
+    await pause();
+    expect(lines()).toEqual(left('800'));
+    $('.full').removeAttribute('style');
+    await pause();
+    expect(lines()).toEqual(left('750'));
+  });
+
+  it.each([
+    ['more than you have', '1,001'],
+    ['free', '0'],
+    ['rounded', '1.2K'],
+  ])('takes the line away while the price is %s, and brings it back after', async (_, price) => {
+    await ready();
+    written().textContent = price;
+    await pause();
+    expect(lines()).toEqual([]);
+    written().textContent = '250';
+    await pause();
+    expect(lines()).toEqual(left('750'));
+  });
+
+  it('is waited for when Roblox writes it late', async () => {
+    await ready('');
+    expect(lines()).toEqual([]);
+    $('.details').insertAdjacentHTML('beforeend', amount('300'));
+    await pause();
+    expect(lines()).toEqual(left('700'));
+  });
+
+  it('keeps one line, at the end of the part that Roblox draws anew', async () => {
+    await ready();
+    $('.details').outerHTML = `<div class="details">${amount('500')}</div>`;
+    await pause();
+    expect(lines()).toEqual(left('500'));
+    expect($('.details').lastElementChild).toBe($('.rn-balance-after'));
+  });
+
+  it('is let go of once the window has left the page for good', async () => {
+    await ready();
+    const window = $('[role=dialog]');
+    window.remove();
+    await pause();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + AWAY);
+    page('<p></p>');
+    await pause();
+    expect(window.querySelector('.rn-balance-after')).toBeNull();
+    document.body.append(window);
+    written().textContent = '400';
+    await pause();
+    expect(lines()).toEqual([]);
   });
 });

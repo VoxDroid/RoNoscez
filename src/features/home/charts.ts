@@ -26,10 +26,13 @@ import { icon } from '../../ui/icons.ts';
 import { empty, failure, skeleton } from '../../ui/layout.ts';
 import { toast } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
-import { rating } from '../experiences/facts.ts';
+import { rated, rating } from '../experiences/facts.ts';
 import { isPaid } from './card.ts';
 
 const STEP = 60;
+/** Roblox answers about a few hundred experiences and then wants a break of half a minute. */
+export const BREAK = 10_000;
+const ROUNDS = 9;
 /** After this long without a new card, Roblox is done with the list for now. */
 export const SETTLED = 300;
 /** Where a search is kept for as long as the tab is open, so that it is still there on the way back from an experience. */
@@ -70,6 +73,8 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
   let gone = new Set<number>();
   /** Which charts were asked for last, or an empty text when that failed. */
   let asked = '';
+  /** Whether the last question got no answer. */
+  let failed = false;
   /** Whether what was asked for is there. */
   let ready = false;
   let limit = STEP;
@@ -136,7 +141,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
             h(
               'p',
               {},
-              rating !== null && h('span', { title: t('rating') }, icon('like', 14), percent(rating)),
+              rating !== null && h('span', { title: t('rating') }, icon('like', 14), rated(rating)),
               h('span', { title: t('playing') }, icon('users', 14), short(playing)),
             ),
             h('small', {}, [genre, maturity.replace(/^.*?: /, '')].filter(Boolean).join(' · ')),
@@ -153,7 +158,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
     // A genre that was kept from another chart needs its chip too, to be let go.
     for (const genre of looking.genres) counts.set(genre, 0);
     for (const { genre } of all) if (genre) counts.set(genre, 0);
-    for (const { genre } of fitting(all, looking, false)) if (genre) counts.set(genre, (counts.get(genre) as number) + 1);
+    for (const { genre } of inside(fitting(all, looking, false))) if (genre) counts.set(genre, (counts.get(genre) as number) + 1);
     const known = new Map([...chips.children].map((chip) => [(chip as HTMLElement).dataset['genre'], chip as HTMLElement]));
     const names = [...counts.keys()].sort((a, b) => a.localeCompare(b));
     const wanted = names.map((genre) => {
@@ -183,6 +188,22 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
       chips.replaceChildren(...wanted);
   };
 
+  /** What is of the age that is looked for. Without an answer about it, nobody can say. */
+  const inside = (found: Found[]): Found[] => {
+    const now = Date.now();
+    return found.filter(({ universeId }) => {
+      const details = more.get(universeId);
+      return looking.time === 'any' || (details !== undefined && inTime(details, looking.time, now));
+    });
+  };
+  const present = (fits: Found[]) => {
+    const found = sorted(inside(fits), looking.order, more);
+    last = found;
+    fill(list, found.slice(0, limit).map(card));
+    next.hidden = found.length <= limit;
+    return found.length;
+  };
+
   /** Shows what fits, or the rows of Roblox when nothing is asked for. */
   const draw = async (): Promise<void> => {
     const mine = ++turn;
@@ -202,33 +223,36 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
       }
       return;
     }
-    let found = fitting(all, looking);
-    if (needsMore(looking)) {
-      const missing = found.filter(({ universeId }) => !more.has(universeId));
-      if (missing.length > 0) {
-        status.textContent = t('lookingUp', full(missing.length));
-        if (list.childElementCount === 0) fill(message, skeleton(6, 'tile'));
-        await Promise.all(
-          missing.map(async ({ universeId }) => {
-            // One that Roblox does not answer for comes last, or is left out when its age matters.
-            const details = await api.experiences.get(universeId).catch(() => null);
-            if (details) more.set(universeId, details);
-          }),
-        );
-        if (mine !== turn || signal.aborted) return;
-      }
-      const now = Date.now();
-      found = found.filter(({ universeId }) => {
-        const details = more.get(universeId);
-        return looking.time === 'any' || (details !== undefined && inTime(details, looking.time, now));
-      });
+    const fits = fitting(all, looking);
+    const missing = () => (needsMore(looking) ? fits.filter(({ universeId }) => !more.has(universeId)) : []);
+    const over = () => mine !== turn || signal.aborted;
+    for (let round = 0; round < ROUNDS && missing().length > 0; round++) {
+      status.textContent = t('lookingUp', full(missing().length));
+      if (round > 0) {
+        // What is known already is there to look at in the meantime.
+        if (present(fits) > 0) fill(message);
+        await new Promise((resolve) => setTimeout(resolve, BREAK));
+        if (over()) return;
+      } else if (list.childElementCount === 0) fill(message, skeleton(6, 'tile'));
+      await Promise.all(
+        missing().map(async ({ universeId }) => {
+          const details = await api.experiences.get(universeId).catch(() => null);
+          if (details) more.set(universeId, details);
+        }),
+      );
+      if (over()) return;
+      drawChips();
     }
-    found = sorted(found, looking.order, more);
-    last = found;
-    status.textContent = plural('experiencesFound', found.length, full(all.length));
-    fill(list, found.slice(0, limit).map(card));
-    fill(message, found.length === 0 && empty(t('nothingMatches')));
-    next.hidden = found.length <= limit;
+    const count = present(fits);
+    const unknown = missing().length;
+    status.textContent = [
+      plural('experiencesFound', count, full(all.length)),
+      // Saying nothing about them would make the number look exact.
+      unknown > 0 && t('notLookedUp', full(unknown)),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    fill(message, count === 0 && empty(t('nothingMatches')));
   };
 
   const change = (part: Partial<Wish>) => {
@@ -252,7 +276,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
       const from = isAnything(looking) && ready ? all : last;
       const any = from?.[Math.floor(Math.random() * from.length)];
       if (any) location.assign(`/games/${any.placeId}/experience`);
-      else toast(t(from ? 'nothingMatches' : asked ? 'loading' : 'error_server'));
+      else toast(t(from ? 'nothingMatches' : failed ? 'error_server' : 'loading'));
     },
   });
   const clear = button({
@@ -369,6 +393,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
     const wanted = [device, country].join('|');
     if (wanted === asked) return;
     asked = wanted;
+    failed = false;
     ready = false;
     void draw();
     try {
@@ -382,6 +407,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
       await draw();
     } catch (error) {
       if (signal.aborted || wanted !== asked) return;
+      failed = true;
       asked = '';
       status.textContent = '';
       fill(list);

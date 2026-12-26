@@ -20,6 +20,9 @@ export function rating(votes: Votes | null): number | null {
   return votes && total > 0 ? votes.upVotes / total : null;
 }
 
+/** A rating the way Roblox writes it on its cards: 92.9% is not 93% yet. */
+export const rated = (share: number): string => percent(Math.floor(share * 100 + 1e-6) / 100);
+
 export function visitsPerDay(experience: Experience, now = Date.now()): number {
   return Math.round(experience.visits / Math.max(1, (now - experience.created) / DAY));
 }

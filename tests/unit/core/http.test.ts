@@ -122,6 +122,17 @@ describe('saving answers', () => {
     expect(await http.get(URL_A, value, { ttl: 20 })).toEqual({ n: 2 });
   });
 
+  it('asks again when the clock was set back, rather than keeping an answer for far too long', async () => {
+    const { http, roblox } = setup({ 'games /a': { n: 1 } });
+    await http.get(URL_A, value, { ttl: 100 });
+    roblox.routes['games /a'] = { n: 2 };
+    time -= 600_000;
+    expect(await http.get(URL_A, value, { ttl: 100 })).toEqual({ n: 2 });
+    // From then on, the answer counts from the new time.
+    await http.get(URL_A, value, { ttl: 100 });
+    expect(roblox.calls).toHaveLength(2);
+  });
+
   it('asks once for callers at the same moment and until the time is up', async () => {
     const { http, roblox } = setup({ 'games /a': { n: 1 } });
     await Promise.all([http.get(URL_A, value, { ttl: 100 }), http.get(URL_A, value, { ttl: 100 })]);

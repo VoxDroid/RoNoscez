@@ -75,7 +75,7 @@ describe('where something can be bought', () => {
   });
 
   it('counts the experiences when they are named', () => {
-    expect(places('ShopOnly', [1, 2, 3])).toBe('In 3 experiences');
+    expect(places('ShopOnly', [1, 2, 3])).toBe('In experiences: 3');
   });
 });
 
@@ -112,6 +112,23 @@ describe('what is known about the sale', () => {
     expect(facts({ ...where, isOffSale: true, itemRestrictions: ['Limited'] })).toHaveLength(1);
   });
 
+  it.each([
+    ['on sale, away from its page', false, false, ['Copies', 'Still available']],
+    ['on sale, on its page, where Roblox says it', false, true, []],
+    ['off sale, away from its page', true, false, ['Copies']],
+    ['off sale, on its page', true, true, ['Copies']],
+  ])('says what is left only of what can be bought: %s', (_, isOffSale, onPage, labels) => {
+    const entry = {
+      totalQuantity: 100,
+      unitsAvailableForConsumption: 5,
+      isOffSale,
+      itemRestrictions: [],
+      offSaleDeadline: null,
+      saleLocationType: '',
+    } as unknown as Item;
+    expect(saleFacts(entry, null, onPage).flatMap((fact) => (fact ? [fact.label] : []))).toEqual(labels);
+  });
+
   it('says when it went off sale, and nothing for "never"', () => {
     const yesterday = Date.now() - 86_400_000;
     expect(facts({ offSaleDeadline: yesterday, isOffSale: true })).toEqual([
@@ -133,9 +150,9 @@ describe('the last time that one was sold', () => {
       { date: Date.parse('2026-01-07T00:00:00Z'), value: 1200 },
     ]);
     expect(fact).toMatchObject({ label: 'Last sold', hint: 'Average price on the last day with a sale' });
-    page('<p></p>');
-    $('p').append(...((fact as Fact).value as (Node | string)[]));
-    expect(textOf($('p'))).toBe('Robux 1,200 · Jan 7, 2026');
+    // One group, so that it stays on one line.
+    const value = (fact as Fact).value as HTMLElement;
+    expect([value.className, textOf(value)]).toEqual(['rn-was', 'Robux 1,200·Jan 7, 2026']);
   });
 });
 
@@ -166,7 +183,7 @@ describe('peeking at items', () => {
   it('says when a limited item was last sold', async () => {
     const sold = { ...SALES, priceDataPoints: [{ value: 4200, date: '2026-01-08T00:00:00Z' }] };
     await look({}, { [HISTORY]: sold });
-    expect(read()).toContain('Last sold: Robux 4,200 · Jan 8, 2026');
+    expect(read()).toContain('Last sold: Robux 4,200·Jan 8, 2026');
   });
 
   it('shows what is behind a limited item', async () => {

@@ -97,7 +97,9 @@ export class Http {
     const key = universeId ? `${url}#${universeId}` : url;
     let entry = this.#cache.get(key);
     // Whoever wants something newer than others did gets it.
-    if (!entry || entry.until <= now || now - entry.at >= ttl) {
+    const age = entry ? now - entry.at : 0;
+    // Less than nothing is the clock of the computer being set back.
+    if (!entry || entry.until <= now || age >= ttl || age < 0) {
       entry = { at: now, until: now + ttl, ...this.#ask('GET', url, { universeId }) };
       this.#remember(key, entry);
     }

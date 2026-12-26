@@ -162,18 +162,35 @@ describe('card buttons', () => {
       hover(elsewhere);
       expect(press('Tab')).toBe(true);
     });
+
+    it('leaves Tab alone when the only button that is on has nothing to do on this page', async () => {
+      const link = addCard(20, 'One');
+      // Only "Hide" is left, and hiding is off.
+      await runOnly('cardActions', HOME, {}, { play: false, pin: false });
+      link.focus();
+      expect(bar().hidden).toBe(false);
+      expect(press('Tab')).toBe(true);
+      expect(document.activeElement).toBe(link);
+    });
   });
 
   it.each([
     [{ play: false }, ['Pin', 'Hide']],
     [{ pin: false }, ['Play', 'Hide']],
     [{ hide: false }, ['Play', 'Pin']],
-    [{ play: false, pin: false, hide: false }, []],
   ])('leaves out what is switched off with %o', async (options, labels) => {
     const link = addCard(20, 'One');
     await run('cardActions', HOME, {}, options);
     hover(link);
     expect($$('button:not([hidden])', bar()).map((button) => button.getAttribute('aria-label'))).toEqual(labels);
+  });
+
+  it('has no bar at all when every button is turned off', async () => {
+    const link = addCard(20, 'One');
+    const { errors } = await run('cardActions', HOME, {}, { play: false, pin: false, hide: false });
+    hover(link);
+    expect($$('.rn-card-actions')).toEqual([]);
+    expect(errors).toEqual([]);
   });
 
   it('pins with the universe id, newest first, and says so', async () => {

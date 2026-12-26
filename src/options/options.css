@@ -381,6 +381,55 @@ main > section {
   font-size: 14.5px;
 }
 
+.written {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+
+.written input {
+  box-sizing: border-box;
+  width: 160px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--rn-faint);
+  border-radius: 8px;
+  background: var(--rn-field);
+}
+
+.written input::placeholder {
+  color: var(--rn-faint);
+  font-style: italic;
+}
+
+/* The words keep their room, and the field goes below them when there is none left. */
+.line:has(> .written) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.line:has(> .written) > span {
+  flex: 1 1 160px;
+}
+
+.elsewhere {
+  margin: 28px 18px 8px;
+}
+
+/* The menu stays on top, so what is jumped to stops below it. */
+.setting,
+.setting :is(button, input, select) {
+  scroll-margin-block: calc(var(--top) + 12px) 12px;
+}
+
+.written input[data-wrong] {
+  outline: 2px solid light-dark(#b3261e, #ffb4ab);
+}
+
+.written small {
+  color: var(--rn-soft);
+}
+
 .rn input[type="color"] {
   width: 44px;
   height: 28px;
@@ -661,6 +710,7 @@ body.rn.crowded {
 }
 
 .popup body.rn {
+  grid-template-rows: max-content 1fr;
   height: 100%;
   min-height: 0;
   overflow-y: auto;

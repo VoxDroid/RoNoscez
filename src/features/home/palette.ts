@@ -2,6 +2,7 @@ import type { ThumbnailKind } from '../../api/thumbnails.ts';
 import { currentUser } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
 import { plural, t } from '../../core/i18n.ts';
+import { onNavigate } from '../../core/router.ts';
 import type { Context, Run } from '../../core/runtime.ts';
 import { openSettings } from '../../core/settings-page.ts';
 import { type IconName, icon } from '../../ui/icons.ts';
@@ -277,6 +278,8 @@ export const palette: Run<'palette'> = (context) => {
     void update();
   };
 
+  // Roblox goes from Home to Charts without loading a new page, and the window would stay on top of it.
+  onNavigate(() => dialog?.close(), signal);
   document.addEventListener(
     'keydown',
     (event) => {

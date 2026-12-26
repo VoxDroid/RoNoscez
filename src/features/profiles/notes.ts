@@ -21,7 +21,7 @@ const STYLE = `
 button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--rn-fill); font-size: 13px; font-weight: 600; cursor: pointer; }
 button:hover { background: var(--rn-fill-strong); }
 svg { fill: none; stroke: currentcolor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-textarea { display: block; width: 100%; max-width: 640px; padding: 10px 12px; background: var(--rn-fill); resize: vertical; field-sizing: content; }
+textarea { display: block; width: 100%; min-width: 0; max-width: min(100%, 640px); overflow-wrap: anywhere; padding: 10px 12px; background: var(--rn-fill); resize: vertical; field-sizing: content; }
 textarea::placeholder { color: var(--rn-faint); opacity: 1; }
 `;
 

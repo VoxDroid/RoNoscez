@@ -150,14 +150,14 @@ describe('watching a price, on the page of an item', () => {
     await vi.waitFor(async () => expect((await stored()).map((saved) => saved.type)).toEqual(['Asset']));
   });
 
-  it('keeps a hundred, and lets the oldest go', async () => {
-    await save(...Array.from({ length: 100 }, (_, index) => watched(index + 1000, 1)));
+  it('keeps five hundred, and lets the oldest go', async () => {
+    await save(...Array.from({ length: 500 }, (_, index) => watched(index + 1000, 1)));
     await open();
     button().click();
     await vi.waitFor(async () => expect((await stored())[0]?.id).toBe(100));
     const ids = (await stored()).map((saved) => saved.id);
-    expect(ids).toHaveLength(100);
-    expect(ids).not.toContain(1099);
+    expect(ids).toHaveLength(500);
+    expect(ids).not.toContain(1499);
   });
 
   it('keeps the keyboard on the button when it is drawn anew', async () => {
@@ -369,6 +369,22 @@ describe('watched prices on Home and in the Marketplace', () => {
     expect(errors).toEqual([]);
   });
 
+  it('does not bring back what was taken off while an answer was on its way', async () => {
+    page(MARKET_PAGE);
+    await save(watched(1, 100), watched(2, 100));
+    const running = await run('priceWatch', MARKET, prices({ 'Asset:1': 90, 'Asset:2': 90 }));
+    await vi.waitFor(() => expect($$('.rn-watched .rn-tile')).toHaveLength(2));
+    let late = (_: unknown) => {};
+    running.roblox.routes[MANY] = () => new Promise((resolve) => (late = resolve));
+    await save(watched(1, 100), watched(2, 100), watched(3, 100));
+    await vi.waitFor(() => expect(running.roblox.to(MANY)).toHaveLength(2));
+    await save(watched(1, 100), watched(3, 100));
+    await vi.waitFor(() => expect($$('.rn-watched .rn-tile')).toHaveLength(1));
+    late({ data: [costing(80, { id: 3, itemType: 'Asset' })] });
+    await pause(10);
+    expect($$('.rn-watched .rn-tile').map((tile) => tile.getAttribute('title'))).not.toContain('Item 2');
+  });
+
   it('keeps what it has when another tab adds one that cannot be asked about', async () => {
     await save(watched(1, 5));
     const { roblox, errors } = await open(MARKET, { 'Asset:1': 5 });
@@ -393,6 +409,18 @@ describe('watched prices on Home and in the Marketplace', () => {
     expect(errors).toEqual([]);
   });
 
+  it('shows twenty four at first and more on demand, each with its own cross', async () => {
+    const many = Array.from({ length: 30 }, (_, index) => index + 1);
+    await save(...many.map((id) => watched(id, 5)));
+    await open(MARKET, Object.fromEntries(many.map((id) => [`Asset:${id}`, 5])));
+    expect(names()).toHaveLength(24);
+    byName('Show more').click();
+    expect(names()).toHaveLength(30);
+    expect($$('.rn-watched-item > button')).toHaveLength(30);
+    // The keyboard goes to the first new one, not to its cross.
+    expect(document.activeElement).toBe($$('.rn-watched .rn-tile')[24]);
+  });
+
   describe('for the keyboard, after a press on a cross', () => {
     const three = async () => {
       await save(watched(1, 5), watched(2, 5), watched(3, 5));
@@ -411,6 +439,16 @@ describe('watched prices on Home and in the Marketplace', () => {
       expect(focused()).toBe('Stop watching Item 3');
       await press('Item 3');
       expect(focused()).toBe('Stop watching Item 1');
+    });
+
+    it('goes on to what comes after the panel once the last one is gone', async () => {
+      await save(watched(1, 5));
+      await open(MARKET, { 'Asset:1': 5 });
+      // A button that is switched off cannot take it.
+      page('<button disabled>no</button><a href="/next" id="next">Next</a>');
+      await press('Item 1');
+      await vi.waitFor(() => expect(unseen()).toBe(true));
+      expect(document.activeElement).toBe($('#next'));
     });
 
     it('goes on at the first after the first one', async () => {

@@ -51,6 +51,8 @@ export interface FolderWords {
   count: (count: number) => string;
   name: string;
   none: string;
+  /** Whether it is about people, whose names streamer mode covers. */
+  people?: boolean;
   of: (name: string) => string;
 }
 
@@ -65,7 +67,7 @@ interface EditOptions {
 
 /** Makes and removes folders, and says what goes where. */
 export function editFolders({ words, all, picture, now, change, signal }: EditOptions): void {
-  const body = h('div');
+  const body = h('div', { class: words.people ? 'rn-people' : 'rn-folders' });
   const input = h('input', {
     type: 'text',
     placeholder: words.name,
@@ -75,8 +77,11 @@ export function editFolders({ words, all, picture, now, change, signal }: EditOp
     onKeydown: (event: KeyboardEvent) => event.key === 'Enter' && add(),
   });
   const add = () => {
+    const before = now();
     change(addFolder(input.value.trim()));
-    input.value = '';
+    // One that is there already, or one too many, is not made. What was typed stays.
+    if (now().length > before.length) input.value = '';
+    else input.select();
     draw();
     input.focus();
   };

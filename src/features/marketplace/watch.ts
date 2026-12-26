@@ -1,12 +1,12 @@
 import { type Item, type ItemType, priceOf } from '../../api/items.ts';
-import { type Child, fill, h } from '../../core/dom.ts';
+import { type Child, fill, focusAfter, h } from '../../core/dom.ts';
 import { day } from '../../core/format.ts';
 import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { MOST_WATCHED, promote, type Watched } from '../../core/vault.ts';
 import { button } from '../../ui/controls.ts';
 import { icon } from '../../ui/icons.ts';
-import { panel } from '../../ui/layout.ts';
+import { moreList, panel } from '../../ui/layout.ts';
 import { toast } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
 import { robux } from '../../ui/robux.ts';
@@ -80,8 +80,8 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
   const known = new Map<string, Item>();
   const tile = (entry: Watched, now: number | null, change: Change) =>
     h(
-      'li',
-      {},
+      'div',
+      { class: 'rn-watched-item' },
       h(
         'a',
         { class: 'rn-tile', href: linkOf(entry), title: entry.name },
@@ -112,17 +112,16 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
     root.hidden = rows.length === 0;
     if (!root.hidden) show();
     // After a press on a cross, the next one is in its place.
-    const at = [...body.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
+    const at = [...body.querySelectorAll<HTMLElement>('.rn-watched-item > button')].indexOf(
+      document.activeElement as HTMLElement,
+    );
     fill(
       body,
-      h(
-        'ul',
-        { class: 'rn-tiles' },
-        rows.map(({ entry, now, change }) => tile(entry, now, change)),
-      ),
+      moreList(rows, ({ entry, now, change }) => tile(entry, now, change), 24, 'rn-tiles'),
     );
-    if (at >= 0)
-      [...body.querySelectorAll('button')]
+    if (at >= 0 && rows.length === 0) focusAfter(root);
+    else if (at >= 0)
+      [...body.querySelectorAll<HTMLElement>('.rn-watched-item > button')]
         .slice(0, at + 1)
         .at(-1)
         ?.focus();
@@ -135,12 +134,16 @@ export const priceWatch: Run<'priceWatch'> = async ({ api, vault, page, signal, 
     if (home) homePanel(place, anchor, 'prices', root);
     else stack(place, 'after', anchor, 'rn-market-panels', 1, root);
   };
+  /** An answer can come after the list has changed again. */
+  let latest: readonly Watched[] = [];
   const update = async (list: readonly Watched[]) => {
+    latest = list;
+    draw(latest);
     const missing = list.filter((entry) => !known.has(keyOf(entry)));
     // Nobody is waiting for this, so when Roblox is busy the row stays away.
     const found = missing.length > 0 ? await api.items.many(missing, signal).catch(() => []) : [];
     for (const item of found) known.set(keyOf({ id: item.id, type: item.itemType }), item);
-    if (!signal.aborted) draw(list);
+    if (!signal.aborted) draw(latest);
   };
   vault.watched.onChange((list) => void update(list), signal);
   await update(await vault.watched.get());

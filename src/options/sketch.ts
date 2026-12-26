@@ -256,7 +256,7 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
       ],
       wearMore: [
         [356, 148, 76, 32],
-        ['tiles', 5],
+        ['keys', 5],
       ],
       avatarSearch: [[444, 40, 98, 28], ['field']],
       inventorySearch: [[356, 242, 188, 28], ['field']],
@@ -267,9 +267,9 @@ export const DRAWINGS: Readonly<Record<Section, Drawing>> = {
         ['facts', 2],
       ],
       priceWatch: [[232, 40, 78, 16], ['button']],
-      exactRobux: [[454, 364, 90, 24], ['button']],
-      balanceAfter: [[302, 364, 66, 24], ['button']],
-      realMoney: [[378, 364, 66, 24], ['button']],
+      exactRobux: [[454, 368, 90, 24], ['button']],
+      balanceAfter: [[302, 368, 66, 24], ['button']],
+      realMoney: [[378, 368, 66, 24], ['button']],
       transactions: [
         [302, 398, 242, 130],
         ['rows', 3],

@@ -33,6 +33,21 @@ describe('the background script', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  it('keeps a no to all records for New updates too, on the update from 0.1.x', async () => {
+    const no = {
+      recentItems: { on: false },
+      lastOnline: { on: false },
+      serverBrowser: { remember: false },
+      quickJoin: { remember: false },
+    };
+    const { local } = fake().storage;
+    await local.set({ settings: no });
+    const read = vi.spyOn(local, 'get');
+    fake().runtime.onInstalled.fire({ reason: 'update', previousVersion: '0.1.0' } as { reason: string });
+    await vi.waitFor(() => expect(local.values['settings']).toEqual({ ...no, freshUpdates: { on: false } }));
+    expect(read).toHaveBeenCalled();
+  });
+
   it('opens the settings when a page asks for them', async () => {
     fake().runtime.sendMessage = async (message) => fake().runtime.onMessage.fire(message);
     openSettings();

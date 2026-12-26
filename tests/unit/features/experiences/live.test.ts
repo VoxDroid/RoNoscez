@@ -73,7 +73,7 @@ const turnTo = async (state: DocumentVisibilityState) => {
 };
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   visible = 'visible';
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visible);
 });
@@ -158,6 +158,36 @@ describe('live numbers', () => {
     await turnTo('hidden');
     await tick();
     expect(roblox.calls).toHaveLength(1);
+  });
+
+  it('looks at most every ten seconds, however often somebody comes back to the tab', async () => {
+    vi.setSystemTime(Date.parse('2026-06-15T12:00:00Z'));
+    const { roblox } = await open(numbers(50));
+    await until(() => expect(players()).toBe('50'));
+    const back = async (later: number) => {
+      vi.setSystemTime(Date.parse('2026-06-15T12:00:00Z') + later);
+      await turnTo('hidden');
+      await turnTo('visible');
+      return roblox.calls.length;
+    };
+    expect([await back(0), await back(9_999), await back(10_000), await back(19_999)]).toEqual([1, 1, 2, 2]);
+  });
+
+  it('leaves a number alone that Roblox does not give', async () => {
+    const some = (fields: Record<string, number>) => ({ data: [{ id: 10, ...fields }] });
+    const { errors } = await open(
+      inTurn(some({ visits: 3 }), some({ playing: 8 }), some({ favoritedCount: 4 }), some({ playing: 9 })),
+    );
+    await until(() => expect(visits()).toBe('3'));
+    // Without the players there is no change to speak of yet.
+    expect(shown()).toEqual(['1,200', '5,000', '3', '', false]);
+    await tick();
+    await until(() => expect(shown()).toEqual(['8', '5,000', '3', '', false]));
+    await tick();
+    await until(() => expect(shown()).toEqual(['8', '4', '3', '', false]));
+    await tick();
+    await until(() => expect(shown()).toEqual(['9', '4', '3', '+1', true]));
+    expect(errors).toEqual([]);
   });
 
   it('asks and changes nothing more once it is turned off', async () => {

@@ -29,6 +29,11 @@ async function search(value: string): Promise<void> {
 }
 
 describe('the drawings', () => {
+  it('draws the buttons for more to wear as buttons, not as things', async () => {
+    await open(CATALOG.wearMore.section);
+    expect($$('circle', part('wearMore'))).toHaveLength(5);
+  });
+
   it.each(SECTIONS)('have exactly one place for every feature of "%s"', (section) => {
     const expected = FEATURE_IDS.filter((id) => CATALOG[id].section === section);
     expect(Object.keys(DRAWINGS[section].parts).sort()).toEqual([...expected].sort());

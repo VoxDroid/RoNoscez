@@ -2,6 +2,7 @@ import type { Badge } from '../../api/experiences.ts';
 import { currentUser, type Person } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
 import { ago, full, moment, percent } from '../../core/format.ts';
+import { ApiError } from '../../core/http.ts';
 import { plural, t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { whenVisible } from '../../core/visible.ts';
@@ -108,7 +109,9 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
       return { badges, won, complete };
     },
     show: ({ badges, won, complete }) => {
-      root.classList.add('rn-instead');
+      // With nothing to show, Roblox's own list stays.
+      root.hidden = badges.length === 0;
+      root.classList.toggle('rn-instead', !root.hidden);
       const dates = won ?? new Map<number, number>();
       const count = `${full(badges.length)}${complete ? '' : '+'}`;
       const list = h('div');
@@ -130,18 +133,28 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
       const sorts = (['original', 'rarest', 'easiest', 'newest'] as const).map((value) => ({ value, label: t(`sort_${value}`) }));
       /** The button that was pressed is a new one now. */
       const focusCompare = () => actions.querySelector<HTMLElement>('.rn-compare')?.focus();
+      let choice = 0;
       const compare = async (person: Person) => {
+        const mine = ++choice;
         const ids = badges.map(({ id }) => id);
-        const found = await api.experiences.badgeDates(person.id, ids, signal).catch(() => null);
-        if (signal.aborted) return;
+        toast(t('loading'), 'users');
+        const found = await api.experiences.badgeDates(person.id, ids, signal).catch((error) => {
+          // Keeping them private is an answer. Being too busy to say is none.
+          if (error instanceof ApiError && error.kind === 'forbidden') return new Map<number, number>();
+          return null;
+        });
+        // Somebody else may have been chosen since.
+        if (signal.aborted || mine !== choice) return;
         // Roblox gives the same answer for somebody who has none and for one who keeps them private.
-        if (!found?.size) return toast(t('friendNoBadges', person.displayName), 'badge');
+        if (!found) return toast(t('error_server'), 'warning');
+        if (found.size === 0) return toast(t('friendNoBadges', person.displayName), 'badge', undefined, 'person');
         other = { person, dates: found };
         drawActions();
         draw();
         focusCompare();
       };
       const stop = () => {
+        choice++;
         other = null;
         if (show === 'theirs') show = 'all';
         drawActions();
