@@ -47,6 +47,27 @@ function kept(key: string): Wish {
   }
 }
 
+/** How far somebody was in a search: how many results were open, and the place on the page. */
+function reached(key: string): [shown: number, at: number] {
+  try {
+    const [shown, at] = JSON.parse(sessionStorage.getItem(key) ?? '') as unknown[];
+    if (Number.isSafeInteger(shown) && Number.isFinite(at)) return [Math.max(STEP, shown as number), at as number];
+  } catch {
+    // Then somebody starts at the top.
+  }
+  return [STEP, 0];
+}
+
+/** Keeps something for as long as the tab is open, or forgets it. */
+function keep(key: string, value: unknown): void {
+  try {
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Then it is not there on the way back.
+  }
+}
+
 /** One chart or long list, and what a search has found. */
 const LISTS = ':is(.game-sort-detail-container, .search-game-grid) a.game-card-link';
 
@@ -95,7 +116,11 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
   let failed = false;
   /** Whether what was asked for is there. */
   let ready = false;
-  let limit = STEP;
+  const far = `${key}:far`;
+  let [limit, at] = reached(far);
+  // The browser goes back to the top, and the place is only for the way back.
+  const [arrival] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  if (arrival?.type !== 'back_forward') at = 0;
   let turn = 0;
   const more = new Map<number, Experience>();
 
@@ -103,6 +128,13 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
     all = known.filter(wanted);
   };
   const markFinding = markRoot('data-rn-finding', () => (isAnything(looking) ? null : ''), signal);
+  const keepPlace = () => {
+    if (!isAnything(looking)) keep(far, [limit, Math.round(scrollY)]);
+  };
+  addEventListener('pagehide', keepPlace, { signal });
+  // Whoever has gone somewhere else in the meantime is left there.
+  for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const)
+    addEventListener(type, () => (at = 0), { signal, passive: true, capture: true });
   const status = h('p', { class: 'rn-note', role: 'status' });
   const chips = h('div', { class: 'rn-chips', role: 'group', 'aria-label': t('genre') });
   const controls = h('div', { class: 'rn-finder-row' });
@@ -117,6 +149,7 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
       onClick: () => {
         const from = limit;
         limit += STEP;
+        keepPlace();
         void draw();
         list.querySelectorAll<HTMLElement>('a')[from]?.focus();
       },
@@ -271,17 +304,15 @@ export const chartFinder: Run<'chartFinder'> = async ({ api, vault, isOn, page, 
       .filter(Boolean)
       .join(' · ');
     fill(message, count === 0 && empty(t('nothingMatches')));
+    if (at) scrollTo(0, at);
+    at = 0;
   };
 
   const change = (part: Partial<Wish>) => {
     looking = { ...looking, ...part };
     limit = STEP;
-    try {
-      if (isAnything(looking)) sessionStorage.removeItem(key);
-      else sessionStorage.setItem(key, JSON.stringify(looking));
-    } catch {
-      // Then it is not there on the way back.
-    }
+    keep(key, isAnything(looking) ? null : looking);
+    keep(far, null);
     void draw();
   };
 

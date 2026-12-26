@@ -2424,6 +2424,18 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   display: none;
 }
 
+/* With ads hidden, nothing that was paid for is left to keep a row. */
+[data-rn-no-ads][data-rn-finding]
+  :is(.games-list-container, .game-sort-detail-grid-container, .game-sort-detail-container .game-grid),
+[data-rn-no-ads][data-rn-finding] .search-game-grid > li {
+  display: none;
+}
+
+/* Below the results they would belong to nothing. */
+[data-rn-finding] .rn-pins {
+  display: none;
+}
+
 /* Roblox goes on reading rows that nobody sees now. */
 [data-rn-finding] .games-page-container .spinner {
   display: none;

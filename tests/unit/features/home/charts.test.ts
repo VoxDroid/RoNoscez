@@ -972,3 +972,101 @@ describe('Surprise me', () => {
     expect(toastText()).toBe('Loading');
   });
 });
+
+describe('how far somebody was in a search', () => {
+  const many = [{ sortId: 'x', sortDisplayName: 'X', games: Array.from({ length: 130 }, (_, id) => game(id + 1, `Game ${id}`)) }];
+  const places: number[] = [];
+  const arrive = (type: string) => {
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type } as unknown as PerformanceEntry]);
+  };
+  const scrolled = (y: number) => {
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(y);
+  };
+  const leavePage = () => dispatchEvent(new Event('pagehide'));
+  const searching = () =>
+    sessionStorage.setItem(
+      KEPT,
+      JSON.stringify({ text: 'game', genres: [], maturity: '', players: 'any', rating: 'any', time: 'any', order: 'place' }),
+    );
+  const load = () => open(CHARTS, routes({}, many));
+
+  beforeEach(() => {
+    places.length = 0;
+    vi.spyOn(window, 'scrollTo').mockImplementation(((_: number, top: number) => {
+      places.push(top);
+    }) as typeof scrollTo);
+  });
+
+  it('is kept: how many results were open, and the place on the way back', async () => {
+    const first = await load();
+    await type('game');
+    await press(byName('Show more'));
+    scrolled(2700.4);
+    leavePage();
+    first.stop();
+    document.body.innerHTML = '';
+    arrive('back_forward');
+    await load();
+    expect(names()).toHaveLength(120);
+    expect(places).toEqual([2700]);
+    // Only once, not with everything that is chosen afterwards.
+    await pick('Sort by', 'name');
+    expect(places).toEqual([2700]);
+  });
+
+  it('does not take somebody to the place who came another way, or has gone on already', async () => {
+    searching();
+    sessionStorage.setItem(`${KEPT}:far`, '[120,900]');
+    arrive('navigate');
+    const first = await load();
+    expect(names()).toHaveLength(120);
+    first.stop();
+    document.body.innerHTML = '';
+    arrive('back_forward');
+    page('<div class="filters-container"></div><div class="games-list-container">Roblox</div>');
+    const charts = later();
+    await run('chartFinder', CHARTS, routes({ [SORTS]: () => charts.promise }, many));
+    await rest();
+    // Somebody scrolls while Roblox is still answering.
+    dispatchEvent(new Event('wheel'));
+    charts.give({ sorts: many });
+    await rest();
+    expect(names()).toHaveLength(120);
+    expect(places).toEqual([]);
+  });
+
+  it('starts over with what is looked for next', async () => {
+    await load();
+    await type('game');
+    await press(byName('Show more'));
+    expect(sessionStorage.getItem(`${KEPT}:far`)).toBe('[120,0]');
+    await type('game 1');
+    expect(sessionStorage.getItem(`${KEPT}:far`)).toBeNull();
+    // Without a search, the page is Roblox's own, and it keeps its own place.
+    await press(byName('Clear'));
+    leavePage();
+    expect(sessionStorage.getItem(`${KEPT}:far`)).toBeNull();
+  });
+
+  it.each(['not json', '7', '["many",1]', '[5,"down"]', '[1,0]'])('begins at the top with %s', async (odd) => {
+    searching();
+    sessionStorage.setItem(`${KEPT}:far`, odd);
+    arrive('back_forward');
+    const { errors } = await load();
+    expect(names()).toHaveLength(60);
+    expect(places).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it('follows the switch of "Hidden experiences" while the page is open', async () => {
+    await saveElsewhere({ hidden: [{ universeId: 1, placeId: 10, name: 'Obby Tower' }] });
+    page('<div class="filters-container"></div><div class="games-list-container">Roblox</div>');
+    const { vault } = await run('chartFinder', CHARTS, routes(), {}, ['hiddenExperiences']);
+    await rest();
+    await pick('Sort by', 'name');
+    expect(names()).toEqual(['Cafe Tycoon', 'Sword Fight']);
+    await vault.settings.update((saved) => ({ ...saved, hiddenExperiences: { on: false } }));
+    await rest();
+    expect(names()).toEqual(['Cafe Tycoon', 'Obby Tower', 'Sword Fight']);
+  });
+});
