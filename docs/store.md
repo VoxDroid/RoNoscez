@@ -3,6 +3,11 @@
 Everything that the stores ask for, ready to be copied. Every sentence here has to
 be true for the code. When something changes, change it here first.
 
+## A new version
+
+Upload `dist/ronoscez-chrome-store.zip` under _Package_, then look at _Store listing_ (the description below) and
+_Privacy_ (what data is used, below), and send it for review. Whoever has RoNoscez from there gets it by itself.
+
 ## Name and texts
 
 **Name:** RoNoscez
@@ -19,25 +24,31 @@ be true for the code. When something changes, change it here first.
 >
 > Experiences and servers
 > • A server list with ping and free places, and one press to join
-> • Badges by how rare they are, with the day you won them
+> • Badges by how rare they are, with the day you won them, also next to those of a friend
 > • What all passes cost together, products, places and friends who played
+> • Private servers: for which experience, until when, and what they cost
 >
 > Finding things
 > • Quick search on every page with Ctrl+K
-> • Filter and sort the charts by genre, players, rating and how new they are
-> • Pin experiences to Home, arrange its rows and hide what you do not want
+> • Filter and sort the charts and searches by genre, players, rating and how new they are
+> • Pin experiences to Home, in folders, and arrange its rows
+> • Hide experiences, everything of a creator, or all with a word in their name
+> • Hide ads and sponsored items, if you want to. It is off at first
 >
 > Marketplace and Robux
-> • Price history, owners and details of items
+> • Price history, owners and details of items, and a watch on their prices
+> • Prices in money, in the currency of Roblox where you live or one of 45
 > • Search and sort a whole inventory
 > • All transactions in one list, and what you spent in all
 > • In the avatar editor: search, undo, and up to ten accessories
 >
 > People and communities
-> • When friends were last online, as seen by your own browser
+> • Who is online changes by itself, and when friends were last online, as seen by your own browser
+> • Favorite friends first, with labels in your own words
+> • Friend requests filtered and sorted all together, and a search in your messages
 > • Mutual friends, private notes, folders for your communities
 >
-> Every feature has its own switch.
+> Every feature has its own switch. In 31 languages.
 >
 > Private: there is no server and no tracking. RoNoscez asks only Roblox, with your
 > own sign-in, and keeps what it notes in your browser. It never buys, trades,
@@ -80,8 +91,8 @@ www.roblox.com, such as a server list, badge dates, price history and search.
 
 **Why each permission:**
 
-- `storage`: Keeps your settings, pins, notes, folders, recently viewed items and
-  joined servers, when friends were last online, the friends list if you turn on
+- `storage`: Keeps your settings, pins, notes, folders, labels, watched prices, hidden words and creators, recently viewed
+  items and joined servers, when friends were last online, the friends list if you turn on
   _Friend changes_, and spending if you ask for it. All of it in this browser.
 - `alarms`: A timer of two minutes for the option _Also look while Roblox is
   closed_. It is off until somebody turns it on.
@@ -101,6 +112,7 @@ never leaves the browser. So tick:
   back to Roblox only
 - Financial and payment information: the balance and transactions in Robux
 - Web history: items and servers on Roblox that were opened
+- Personal communications: your messages on Roblox while you search them (since 0.3.0). They are not saved
 - Website content: what is on pages of Roblox, and notes
 
 Then tick all three statements: it is not sold, not used for anything else, and not
