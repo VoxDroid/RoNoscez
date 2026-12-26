@@ -29,6 +29,9 @@ export function panel(title: string, id: string): Panel {
   return { root, body, actions, detail };
 }
 
+/** About as many letters as fit into a third of a small window. */
+const LONG = 13;
+
 export interface Fact {
   label: string;
   value: Child;
@@ -38,7 +41,14 @@ export interface Fact {
 }
 
 export function fact({ label, value, hint, icon: name }: Fact): HTMLElement {
-  return h('div', { class: 'rn-fact', title: hint }, h('dt', {}, name && icon(name, 16), label), h('dd', {}, value));
+  // Words that do not fit next to two others in a small window get the room of two.
+  const long = typeof value === 'string' && value.length > LONG;
+  return h(
+    'div',
+    { class: long ? 'rn-fact rn-long' : 'rn-fact', title: hint },
+    h('dt', {}, name && icon(name, 16), label),
+    h('dd', {}, value),
+  );
 }
 
 export function facts(...entries: (Fact | null)[]): HTMLElement {

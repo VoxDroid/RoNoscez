@@ -1,12 +1,12 @@
 import { fill, h } from '../core/dom.ts';
-import { full, money, short } from '../core/format.ts';
+import { full, short } from '../core/format.ts';
 import { t } from '../core/i18n.ts';
 import { worth } from '../core/worth.ts';
 import { icon } from './icons.ts';
 
 /** Writes the amount, and in money too if somebody said what theirs cost. */
 function write(element: HTMLElement, amount: number, compact: boolean): void {
-  const cost = worth(amount, money);
+  const cost = worth(amount);
   element.title = [t('robuxAmount', full(amount)), cost && `≈ ${cost}`].filter(Boolean).join('\n');
   fill(
     element,

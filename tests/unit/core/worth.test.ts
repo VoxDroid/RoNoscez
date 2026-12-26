@@ -1,9 +1,9 @@
 import * as fc from 'fast-check';
 import { afterEach, describe, expect, it } from 'vitest';
-import { money } from '../../../src/core/format.ts';
-import { readRate, setRate, worth } from '../../../src/core/worth.ts';
+import { RATES } from '../../../src/core/rates.ts';
+import { CURRENCIES, type Price, readRate, setWorth, whyWorth, worth, worthOf } from '../../../src/core/worth.ts';
 
-afterEach(() => setRate(''));
+afterEach(() => setWorth(null));
 
 describe('what somebody paid for a thousand Robux', () => {
   it.each([
@@ -61,6 +61,9 @@ describe('what somebody paid for a thousand Robux', () => {
 });
 
 describe('what an amount of Robux is in money', () => {
+  const PESOS: Price = { code: 'PHP', robux: 1000, amount: 680 };
+  const own = (rate: string) => setWorth(worthOf(rate, 'auto', null));
+
   it.each([
     ['₱699', 1000, '₱699.00'],
     ['₱699', 250, '₱174.75'],
@@ -72,16 +75,65 @@ describe('what an amount of Robux is in money', () => {
     ['₱700', -88, '-₱61.60'],
     ['9.99 €', -1000, '-9.99 €'],
   ])('at %s, %d Robux are %s', (rate, amount, text) => {
-    setRate(rate);
-    expect(worth(amount, money)).toBe(text);
+    own(rate);
+    expect(worth(amount)).toBe(text);
+    expect(whyWorth()).toBe('At the price you set in the settings of RoNoscez');
   });
 
   it('says nothing about no Robux, without a rate, or after the rate was taken back', () => {
-    expect(worth(100, money)).toBeNull();
-    setRate('$10');
-    expect(worth(0, money)).toBeNull();
-    expect(worth(100, money)).toBe('$1.00');
-    setRate('nonsense');
-    expect(worth(100, money)).toBeNull();
+    expect([worth(100), whyWorth()]).toEqual([null, '']);
+    own('$10');
+    expect(worth(0)).toBeNull();
+    expect(worth(100)).toBe('$1.00');
+    own('nonsense');
+    expect([worth(100), whyWorth()]).toEqual([null, '']);
+  });
+
+  it('is what Roblox asks, in its currency, when nobody wrote a price down', () => {
+    setWorth(worthOf('', 'auto', PESOS));
+    expect([worth(95), worth(-1000), worth(1_000_000)]).toEqual(['₱64.60', '-₱680.00', '₱680,000.00']);
+    expect(whyWorth()).toBe('Roblox asks ₱680.00 for 1,000 Robux');
+  });
+
+  it('takes the own price before that of Roblox', () => {
+    setWorth(worthOf('€5', 'JPY', PESOS));
+    expect(worth(1000)).toBe('€5.00');
+  });
+
+  it('counts by the pack that there is', () => {
+    setWorth(worthOf('', 'auto', { code: 'USD', robux: 500, amount: 4.99 }));
+    expect([worth(1000), whyWorth()]).toEqual(['$9.98', 'Roblox asks $4.99 for 500 Robux']);
+  });
+
+  it('is in another currency at a rate that has a date', () => {
+    setWorth(worthOf('', 'USD', PESOS));
+    expect(worth(1000)).toBe(`$${((680 * RATES.USD) / RATES.PHP).toFixed(2)}`);
+    expect(whyWorth()).toMatch(/^Roblox asks ₱680\.00 for 1,000 Robux\nAt the exchange rate of \w{3} \d+, \d{4}$/);
+  });
+
+  it('has no cents where nobody uses them, or where a thousand Robux are very much', () => {
+    setWorth(worthOf('', 'JPY', PESOS));
+    expect(worth(1000)).toMatch(/^¥[\d,]+$/);
+    setWorth(worthOf('', 'auto', { code: 'IDR', robux: 1000, amount: 169_000 }));
+    expect(worth(95)).toBe('Rp\u00a016,055');
+  });
+
+  it.each([
+    ['a currency without a rate that Roblox asks in', 'EUR', 'XAU'],
+    ['a currency that nobody knows', 'XYZ', 'PHP'],
+    ['the same currency', 'PHP', 'PHP'],
+  ])('stays in the currency of Roblox for %s', (_, wanted, code) => {
+    setWorth(worthOf('', wanted, { ...PESOS, code }));
+    expect(whyWorth()).not.toContain('exchange');
+    expect(worth(1000)).toContain('680');
+  });
+
+  it('knows a rate and a name for every currency that can be chosen', () => {
+    const names = new Intl.DisplayNames('en', { type: 'currency' });
+    for (const code of CURRENCIES) {
+      expect(RATES[code]).toBeGreaterThan(0);
+      expect(names.of(code)).not.toBe(code);
+    }
+    expect(CURRENCIES.length).toBeGreaterThan(40);
   });
 });

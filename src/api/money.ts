@@ -1,6 +1,7 @@
 import type { Http } from '../core/http.ts';
-import { bool, date, type Infer, num, obj, or, str } from '../core/schema.ts';
-import { MINUTE, type PageOf, pageOf, url } from './shared.ts';
+import { bool, date, type Infer, num, obj, or, type Parser, some, str } from '../core/schema.ts';
+import type { Price } from '../core/worth.ts';
+import { HOUR, MINUTE, type PageOf, pageOf, url } from './shared.ts';
 
 const purchase = obj({
   created: date,
@@ -53,8 +54,56 @@ const plain = (page: PageOf<Purchase>): PageOf<Transaction> => ({
   }),
 });
 
+/** Roblox writes whole numbers as text here. */
+const count: Parser<number> = (value, path) => num(typeof value === 'string' && value ? Number(value) : value, path);
+const packs = obj({
+  sections: some(
+    obj({
+      products: some(
+        obj({
+          robuxAmount: count,
+          price: obj({ amount: obj({ currencyCode: str, units: or(count, 0), nanos: or(num, 0) }) }),
+        }),
+      ),
+    }),
+  ),
+});
+
+/** Where the page that sells Robux keeps what it sells. */
+export const PACKS = 'data-buy-robux-page';
+
+/**
+ * What Robux cost somebody, from what the page that sells them says about its
+ * packs. The one closest to 1,000 Robux stands for all of them.
+ */
+export function priceOfPacks(text: string): Price | null {
+  let found: Infer<typeof packs>;
+  try {
+    found = packs(JSON.parse(text));
+  } catch {
+    return null;
+  }
+  const prices = found.sections
+    .flatMap(({ products }) => products)
+    .map(({ robuxAmount, price: { amount } }) => ({
+      code: amount.currencyCode,
+      robux: robuxAmount,
+      amount: amount.units + amount.nanos / 1e9,
+    }))
+    .filter(({ code, robux, amount }) => /^[A-Z]{3}$/.test(code) && robux > 0 && amount > 0);
+  const distance = ({ robux }: Price) => Math.abs(Math.log(robux / 1000));
+  return prices.sort((a, b) => distance(a) - distance(b))[0] ?? null;
+}
+
 export function money(http: Http) {
   return {
+    /** What Roblox asks for Robux where somebody lives, in their currency. */
+    async price(signal?: AbortSignal): Promise<Price | null> {
+      const page = await http.get(url('www', '/upgrades/robux'), str, { ttl: HOUR, signal, as: 'text' });
+      const holder = new DOMParser().parseFromString(page, 'text/html').querySelector(`[${PACKS}]`);
+      return priceOfPacks(holder?.getAttribute(PACKS) ?? '');
+    },
+
     async balance(userId: number, signal?: AbortSignal): Promise<number> {
       const address = url('economy', `/v1/users/${userId}/currency`);
       return (await http.get(address, obj({ robux: num }), { ttl: MINUTE, signal })).robux;

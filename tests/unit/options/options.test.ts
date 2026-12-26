@@ -190,7 +190,7 @@ describe('switches and options', () => {
   });
 
   describe('what somebody paid for their Robux', () => {
-    const rate = () => byName<HTMLInputElement>('What 1,000 Robux cost you');
+    const rate = () => byName<HTMLInputElement>('Your own price for 1,000 Robux');
     const write = (value: string) => {
       rate().value = value;
       rate().dispatchEvent(new Event('change'));
@@ -237,9 +237,27 @@ describe('switches and options', () => {
       // Nothing is not wrong.
       type('  ');
       expect(marked()).toEqual([false, 'false']);
+      expect(comes()).toBe('Known as soon as you open Roblox');
       // It is read with the field, left to right in every language, and not at every key.
       const result = $(`#${rate().getAttribute('aria-describedby')}`);
       expect([result.getAttribute('dir'), result.getAttribute('role')]).toEqual(['ltr', null]);
+    });
+
+    it('can be left to Roblox, in its currency or in another one', async () => {
+      const PESOS = { at: 1, price: { code: 'PHP', robux: 1000, amount: 680 } };
+      await open('#marketplace', { settings: { realMoney: { on: true } }, price: PESOS });
+      const comes = () => textOf($(`#${rate().getAttribute('aria-describedby')}`));
+      const list = byName<HTMLSelectElement>('Currency');
+      expect([list.value, textOf(list.options[0])]).toEqual(['auto', 'The one Roblox charges you in (PHP)']);
+      expect([...list.options].map(textOf)).toContain('EUR · Euro');
+      expect(comes()).toBe('1,000 Robux ≈ ₱680.00');
+      list.value = 'JPY';
+      list.dispatchEvent(new Event('change'));
+      expect(comes()).toMatch(/^1,000 Robux ≈ ¥[\d,]+$/);
+      await vi.waitFor(() => expect(stored()['settings']).toEqual({ realMoney: { on: true, currency: 'JPY' } }));
+      // Another tab found out what it is today.
+      await chrome.storage.local.set({ price: { at: 2, price: { ...PESOS.price, code: 'JPY', amount: 1500 } } });
+      await vi.waitFor(() => expect(comes()).toBe('1,000 Robux ≈ ¥1,500'));
     });
 
     it('is saved a moment after typing too, for whoever closes the window then', async () => {

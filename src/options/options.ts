@@ -1,13 +1,13 @@
 import { CATALOG, FEATURE_IDS, type FeatureId, type OptionSpec, SECTIONS, type Section } from '../catalog.ts';
 import { FRIENDS_ACCESS } from '../core/access.ts';
 import { fill, h } from '../core/dom.ts';
-import { full, money } from '../core/format.ts';
-import { type MessageKey, plural, t } from '../core/i18n.ts';
+import { full } from '../core/format.ts';
+import { language, type MessageKey, plural, t } from '../core/i18n.ts';
 import { direction } from '../core/language.ts';
 import { LONGEST_TEXT, type OptionValue, Settings } from '../core/settings.ts';
 import { forSettings, readTexts, speakIn } from '../core/speech.ts';
 import { createVault, eraseVault, exportVault, importVault, type Vault } from '../core/vault.ts';
-import { readRate } from '../core/worth.ts';
+import { AUTOMATIC, CURRENCIES, type Price, readRate, worthOf } from '../core/worth.ts';
 import { button, linkButton, searchBox, select, toggle } from '../ui/controls.ts';
 import { download } from '../ui/download.ts';
 import { eye } from '../ui/eye.ts';
@@ -62,7 +62,35 @@ function inTab(label: string, view: View): HTMLElement {
   return link;
 }
 
-function optionControl(settings: Settings, id: FeatureId, key: string, spec: OptionSpec): HTMLElement {
+/** What the two controls of _Real money_ share. */
+interface Cost {
+  /** What Roblox asks for Robux here, as far as it was looked up. This page cannot ask. */
+  price: Price | null;
+  /** Writes it again below the field, for another currency. */
+  retell: (currency: string) => void;
+}
+
+/** What the settings of _Real money_ come to, so that nobody has to guess how they were read. */
+function comesTo(rate: string, currency: string, { price }: Cost): string {
+  const found = worthOf(rate, currency, price);
+  return found ? `${t('robuxAmount', full(1000))} ≈ ${found.write(1000)}` : t('priceLater');
+}
+
+function currencyControl(label: string, chosen: string, cost: Cost, save: (next: string) => void): HTMLElement {
+  const { price } = cost;
+  const names = new Intl.DisplayNames(language(), { type: 'currency' });
+  const own = price ? `${t('currencyOfRoblox')} (${price.code})` : t('currencyOfRoblox');
+  const choices = [
+    { value: AUTOMATIC, label: own },
+    ...CURRENCIES.map((code) => ({ value: code, label: `${code} · ${names.of(code)}` })),
+  ];
+  return select(label, choices, chosen, (next) => {
+    save(next);
+    cost.retell(next);
+  });
+}
+
+function optionControl(settings: Settings, id: FeatureId, key: string, spec: OptionSpec, cost: Cost): HTMLElement {
   const label = text(`f_${id}_o_${key}`);
   const value = (settings.options(id) as Record<string, OptionValue>)[key];
   const save = (next: OptionValue) => void settings.set(id, key, next);
@@ -79,6 +107,7 @@ function optionControl(settings: Settings, id: FeatureId, key: string, spec: Opt
     return control;
   }
   if (spec.type === 'toggle') return toggle(label, value === true, save);
+  if (spec.type === 'currency') return currencyControl(label, String(value), cost, save);
   if (spec.type === 'choice') {
     const choices = spec.values.map((choice) => ({ value: choice, label: text(`f_${id}_o_${key}_${choice}`) }));
     return select(label, choices, String(value), save);
@@ -98,9 +127,12 @@ function optionControl(settings: Settings, id: FeatureId, key: string, spec: Opt
     const read = readRate(input.value);
     input.toggleAttribute('data-wrong', input.value.trim() !== '' && !read);
     input.setAttribute('aria-invalid', String(input.hasAttribute('data-wrong')));
-    result.textContent = read
-      ? `${t('robuxAmount', full(1000))} ≈ ${read.before}${money(read.amount, read.digits)}${read.after}`
-      : '';
+    result.textContent = input.hasAttribute('data-wrong') ? '' : comesTo(input.value, currency, cost);
+  };
+  let { currency } = settings.options('realMoney');
+  cost.retell = (next) => {
+    currency = next;
+    show();
   };
   input.addEventListener('input', () => {
     show();
@@ -118,14 +150,14 @@ interface Row {
   press: () => void;
 }
 
-function feature(settings: Settings, id: FeatureId, map: Sketch): Row {
+function feature(settings: Settings, id: FeatureId, map: Sketch, cost: Cost): Row {
   const title = text(`f_${id}`);
   const specs = Object.entries(CATALOG[id].options);
   const options = h(
     'div',
     { class: 'options', hidden: !settings.on(id) },
     specs.map(([key, spec]) =>
-      h('div', { class: 'line' }, h('span', {}, text(`f_${id}_o_${key}`)), optionControl(settings, id, key, spec)),
+      h('div', { class: 'line' }, h('span', {}, text(`f_${id}_o_${key}`)), optionControl(settings, id, key, spec, cost)),
     ),
   );
   const change = (on: boolean) => {
@@ -396,6 +428,7 @@ export async function start(root: HTMLElement): Promise<void> {
   const vault = createVault(chrome.storage.local, { failed: () => toast(t('notSaved'), 'warning') });
   const spoken = await speakIn(await forSettings(vault), readTexts);
   const settings = await new Settings(vault.settings).load();
+  const cost: Cost = { price: (await vault.price.get()).price, retell: () => undefined };
   const main = h('main');
   /** Says how many settings a search finds, for those who do not see it. */
   const said = h('p', { class: 'rn-hidden', role: 'status' });
@@ -428,7 +461,7 @@ export async function start(root: HTMLElement): Promise<void> {
   const features = (ids: readonly FeatureId[], top?: HTMLElement) => {
     rows.clear();
     map.show(CATALOG[ids[0] as FeatureId].section);
-    for (const id of ids) rows.set(id, feature(settings, id, map));
+    for (const id of ids) rows.set(id, feature(settings, id, map, cost));
     return h(
       'section',
       {},
@@ -519,6 +552,10 @@ export async function start(root: HTMLElement): Promise<void> {
     },
   );
 
+  vault.price.onChange((now) => {
+    cost.price = now.price;
+    cost.retell(settings.options('realMoney').currency);
+  }, new AbortController().signal);
   // A backup can bring another choice, and deleting everything takes it away.
   vault.language.onChange((now) => {
     const list = languages.querySelector('select') as HTMLSelectElement;

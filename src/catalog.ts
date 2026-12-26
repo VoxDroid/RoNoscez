@@ -11,7 +11,9 @@ export type OptionSpec =
   | { type: 'toggle'; default: boolean }
   | { type: 'choice'; values: readonly string[]; default: string }
   | { type: 'color'; default: string }
-  | { type: 'text'; default: string };
+  | { type: 'text'; default: string }
+  /** The code of one, or 'auto' for the one that Roblox charges in. */
+  | { type: 'currency'; default: string };
 
 export interface FeatureSpec {
   section: Section;
@@ -101,7 +103,12 @@ const catalog = {
   // After spending, so that its button ends up above it.
   transactions: { section: 'marketplace', pages: ['transactions'], on: true, options: {} },
   balanceAfter: { section: 'marketplace', pages: 'all', on: true, options: {} },
-  realMoney: { section: 'marketplace', pages: 'all', on: false, options: { rate: { type: 'text', default: '' } } },
+  realMoney: {
+    section: 'marketplace',
+    pages: 'all',
+    on: false,
+    options: { currency: { type: 'currency', default: 'auto' }, rate: { type: 'text', default: '' } },
+  },
   exactRobux: { section: 'marketplace', pages: 'all', on: true, options: {} },
   communityFacts: { section: 'communities', pages: ['community'], on: true, options: {} },
   communityPeek: { section: 'communities', pages: 'all', on: true, options: {} },

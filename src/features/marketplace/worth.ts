@@ -1,30 +1,56 @@
+import { PACKS, priceOfPacks } from '../../api/money.ts';
 import { h } from '../../core/dom.ts';
-import { money } from '../../core/format.ts';
-import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
-import { setRate, worth } from '../../core/worth.ts';
+import { type Price, readRate, setWorth, whyWorth, worth, worthOf } from '../../core/worth.ts';
 import { rewriteRobux } from '../../ui/robux.ts';
 import { isExact } from './balance.ts';
 
-/** What Robux are in real money, at the price that somebody paid for theirs. */
-export const realMoney: Run<'realMoney'> = ({ options, signal, each, place }) => {
-  const use = (rate: string) => {
-    setRate(rate);
+const HOUR = 60 * 60_000;
+const DAY = 24 * HOUR;
+
+/** What Robux are in real money: at the price of Roblox, or at the one that somebody wrote down. */
+export const realMoney: Run<'realMoney'> = async ({ api, vault, options, signal, each, place }) => {
+  const drawings = new Set<() => void>();
+  const use = (price: Price | null) => {
+    setWorth(worthOf(options.rate, options.currency, price));
     rewriteRobux();
+    for (const draw of drawings) draw();
   };
-  use(options.rate);
-  signal.addEventListener('abort', () => use(''));
+  signal.addEventListener('abort', () => {
+    setWorth(null);
+    rewriteRobux();
+  });
   // Our own amounts say it by themselves. This is for the price that Roblox shows.
   each('.price-row-container .text-robux-lg', (price) => {
-    const text = h('span', { class: 'rn rn-worth', title: t('worthHint') });
+    const text = h('span', { class: 'rn rn-worth' });
     const draw = () => {
-      const cost = isExact(price.textContent) && worth(Number(price.textContent.replace(/\D/g, '')), money);
+      const cost = isExact(price.textContent) && worth(Number(price.textContent.replace(/\D/g, '')));
       text.textContent = cost ? `≈ ${cost}` : '';
+      text.title = whyWorth();
     };
+    drawings.add(draw);
     draw();
     place(text, 'after', price);
     const observer = new MutationObserver(draw);
     observer.observe(price, { childList: true, characterData: true, subtree: true });
     signal.addEventListener('abort', () => observer.disconnect());
   });
+
+  // Before anything is known, what somebody wrote down is.
+  use(null);
+  const { at, price: known } = await vault.price.get();
+  if (signal.aborted) return;
+  use(known);
+  vault.price.onChange(({ price }) => use(price), signal);
+  const learn = (price: Price | null) => {
+    if (price) void vault.price.set({ at: Date.now(), price });
+  };
+  // On the page that sells Robux, it is there already.
+  each(`[${PACKS}]`, (page) => learn(priceOfPacks(page.getAttribute(PACKS) as string)));
+  const now = Date.now();
+  // In a private window it would have to be asked on every page.
+  if (readRate(options.rate) || vault.price.frozen || Math.abs(now - at) < DAY) return;
+  // Written down before asking, so that other tabs do not ask too, and after a failure it takes an hour.
+  await vault.price.set({ at: now - DAY + HOUR, price: known });
+  learn(await api.money.price(signal).catch(() => null));
 };

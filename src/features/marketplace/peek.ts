@@ -84,7 +84,7 @@ export function lastSoldFact(prices: readonly Point[]): Fact | null {
   return last
     ? {
         label: t('lastSold'),
-        value: h('span', { class: 'rn-was' }, robux(last.value), '·', h('span', {}, wholeDay(last.date))),
+        value: h('span', { class: 'rn-dated' }, robux(last.value), h('small', {}, wholeDay(last.date))),
         hint: t('lastSoldHint'),
       }
     : null;

@@ -3,6 +3,14 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), and versions
 follow [Semantic Versioning](https://semver.org).
 
+## [0.3.0] - not released yet
+
+### Fixed
+
+- The price and the day on which an item was last sold stand below each other where there is little room, instead of digit by digit.
+
+[0.3.0]: https://github.com/VoxDroid/RoNoscez/compare/v0.2.0...0.3.0
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

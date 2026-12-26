@@ -205,6 +205,8 @@ const named = <T>(entry: Parser<T>, most = MOST_NAMES) =>
     ),
   );
 
+const price = obj({ at: num, price: maybe(obj({ code: name, robux: num, amount: num })) });
+
 const LONGEST_OPTION = 40;
 const MOST_OPTIONS = 20;
 const option = upTo(LONGEST_OPTION);
@@ -254,6 +256,8 @@ export function createVault(area: chrome.storage.StorageArea, { failed, incognit
     language: new Cell(area, 'language', name, '', chosen),
     /** The language in the settings of the account, for those that Roblox does not show its pages in. */
     account: new Cell(area, 'account', obj({ userId: maybe(id), language: name, at: num }), UNASKED, aside),
+    /** What Roblox asks for Robux where this browser is, looked up once a day. */
+    price: new Cell(area, 'price', price, { at: 0, price: null }, aside),
     /** What Roblox was last spoken in, for the settings page: that one cannot see it. */
     spoken: new Cell(area, 'spoken', name, '', aside),
     /** One entry for each account that was used in this browser. */

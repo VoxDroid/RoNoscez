@@ -28,6 +28,8 @@ export interface RequestOptions {
   /** The experience that the question is about, for the few services that want it in a header. */
   universeId?: number;
   signal?: AbortSignal | undefined;
+  /** For the few things that Roblox says only in a page. */
+  as?: 'json' | 'text';
 }
 
 interface PostOptions {
@@ -40,6 +42,7 @@ interface Sending {
   signal: AbortSignal;
   body?: string;
   universeId?: number | undefined;
+  as?: 'json' | 'text';
 }
 
 /** How many are still waiting for an answer. */
@@ -91,7 +94,11 @@ export class Http {
     this.#options = options;
   }
 
-  async get<T>(url: string, parse: Parser<T>, { ttl = 30_000, universeId, signal }: RequestOptions = {}): Promise<T> {
+  async get<T>(
+    url: string,
+    parse: Parser<T>,
+    { ttl = 30_000, universeId, signal, as = 'json' }: RequestOptions = {},
+  ): Promise<T> {
     signal?.throwIfAborted();
     const now = this.#options.now();
     const key = universeId ? `${url}#${universeId}` : url;
@@ -100,7 +107,7 @@ export class Http {
     const age = entry ? now - entry.at : 0;
     // Less than nothing is the clock of the computer being set back.
     if (!entry || entry.until <= now || age >= ttl || age < 0) {
-      entry = { at: now, until: now + ttl, ...this.#ask('GET', url, { universeId }) };
+      entry = { at: now, until: now + ttl, ...this.#ask('GET', url, { universeId, as }) };
       this.#remember(key, entry);
     }
     return read(url, parse, await waitFor(entry, signal));
@@ -111,7 +118,7 @@ export class Http {
     return read(url, parse, await waitFor(this.#ask('POST', url, { body: JSON.stringify(body) }), signal));
   }
 
-  #ask(method: 'GET' | 'POST', url: string, what: Pick<Sending, 'body' | 'universeId'>): Asked {
+  #ask(method: 'GET' | 'POST', url: string, what: Pick<Sending, 'body' | 'universeId' | 'as'>): Asked {
     const callers = { count: 0 };
     const over = new AbortController();
     return { callers, leave: () => over.abort(), body: this.#send(method, url, { ...what, callers, signal: over.signal }) };
@@ -197,7 +204,7 @@ export class Http {
   async #fetch(
     method: 'GET' | 'POST',
     url: string,
-    { body, universeId, signal }: Sending,
+    { body, universeId, signal, as = 'json' }: Sending,
   ): Promise<{ response: Response; body?: unknown }> {
     const headers: Record<string, string> = {};
     if (universeId) headers['roblox-universe-id'] = String(universeId);
@@ -216,7 +223,7 @@ export class Http {
         signal: AbortSignal.any([signal, AbortSignal.timeout(PATIENCE)]),
         ...(body && { body }),
       });
-      return response.ok ? { response, body: (await response.json()) as unknown } : { response };
+      return response.ok ? { response, body: (await response[as]()) as unknown } : { response };
     } catch {
       throw new ApiError('network', url);
     }

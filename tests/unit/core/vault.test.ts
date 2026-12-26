@@ -160,6 +160,7 @@ it('keeps every kind of data under its own name, empty at first', async () => {
     folders: [],
     view: { folded: false, communities: 'name', shelf: '' },
     language: '',
+    price: { at: 0, price: null },
     spoken: '',
     account: { userId: null, language: '', at: 0 },
     friends: [],
@@ -398,6 +399,7 @@ describe('backup', () => {
     expect(other.values).toEqual({
       ...storage.values,
       hidden: [],
+      price: { at: 0, price: null },
       servers: [],
       items: [],
       rows: { order: [], hidden: [] },

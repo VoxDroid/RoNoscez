@@ -49,9 +49,20 @@ describe('Settings', () => {
     expect(storage.values).toEqual({});
   });
 
+  it.each([
+    ['auto', 'auto'],
+    ['EUR', 'EUR'],
+    ['eur', 'auto'],
+    ['constructor', 'auto'],
+    [7, 'auto'],
+  ])('reads the currency %j as %s', async (saved, currency) => {
+    storage.values = { settings: { realMoney: { on: true, currency: saved } } };
+    expect((await load()).options('realMoney').currency).toBe(currency);
+  });
+
   it('saves a text that has room, and no longer one', async () => {
     const settings = await load();
-    expect(settings.options('realMoney')).toEqual({ rate: '' });
+    expect(settings.options('realMoney')).toEqual({ currency: 'auto', rate: '' });
     await settings.set('realMoney', 'rate', 'PHP 1,234,567.50 !!!');
     expect(settings.options('realMoney').rate).toHaveLength(20);
     await settings.set('realMoney', 'rate', 'x'.repeat(21));
@@ -64,7 +75,7 @@ describe('Settings', () => {
 
   it.each([['x'.repeat(21)], [7], [true]])('does not use a saved text like %j', async (rate) => {
     storage.values = { settings: { realMoney: { rate } } };
-    expect((await load()).options('realMoney')).toEqual({ rate: '' });
+    expect((await load()).options('realMoney')).toEqual({ currency: 'auto', rate: '' });
   });
 
   it('uses the default for saved values that make no sense', async () => {

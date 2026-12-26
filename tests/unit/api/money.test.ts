@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { priceOfPacks } from '../../../src/api/money.ts';
 import { gone, ISO, MINUTE, setup, TIME } from './harness.ts';
 
 const TYPES = 'apis /transaction-records/v1/users/5/transaction-types';
@@ -99,4 +100,42 @@ it('asks nothing for somebody who has left', async () => {
   await expect(api.money.kinds(5, gone())).rejects.toMatchObject({ name: 'AbortError' });
   await expect(api.money.transactions(5, 'Sale', null, gone())).rejects.toMatchObject({ name: 'AbortError' });
   expect(asked()).toEqual([]);
+});
+
+describe('what Roblox asks for Robux', () => {
+  const pack = (robuxAmount: unknown, units: unknown, nanos: unknown = 0, currencyCode: unknown = 'PHP') => ({
+    robuxAmount,
+    price: { amount: { currencyCode, units, nanos } },
+  });
+  const packs = (...products: unknown[]) => JSON.stringify({ sections: [{ transfers: {} }, { products }] });
+
+  it('is that of the pack closest to a thousand, whichever comes first', () => {
+    const list = packs(pack('24000', '13600'), pack('2000', '1360'), pack('1000', '680'), pack('500', '350'));
+    expect(priceOfPacks(list)).toEqual({ code: 'PHP', robux: 1000, amount: 680 });
+    expect(priceOfPacks(packs(pack('24000', '13600'), pack(800, 9, 990_000_000, 'USD')))).toEqual({
+      code: 'USD',
+      robux: 800,
+      amount: 9.99,
+    });
+  });
+
+  it.each([
+    ['nothing', ''],
+    ['no list', '{}'],
+    ['a pack that is empty', packs(pack('0', '5'))],
+    ['a price of nothing', packs(pack('1000', '0'))],
+    ['a price without a number', packs(pack('1000', 'x'), pack('', '1'))],
+    ['a currency that is none', packs(pack('1000', '5', 0, '<b>'))],
+  ])('is unknown with %s', (_, text) => {
+    expect(priceOfPacks(text)).toBeNull();
+  });
+
+  it('is read from the page that sells them, as text', async () => {
+    const attribute = packs(pack('1000', '680')).replaceAll('"', '&quot;');
+    const { api, asked } = setup({ 'www /upgrades/robux': () => new Response(`<div data-buy-robux-page="${attribute}"></div>`) });
+    expect(await api.money.price()).toEqual({ code: 'PHP', robux: 1000, amount: 680 });
+    expect(asked()).toEqual(['GET https://www.roblox.com/upgrades/robux']);
+    const other = setup({ 'www /upgrades/robux': () => new Response('<p>Closed</p>') });
+    expect(await other.api.money.price()).toBeNull();
+  });
 });

@@ -152,7 +152,7 @@ describe('the last time that one was sold', () => {
     expect(fact).toMatchObject({ label: 'Last sold', hint: 'Average price on the last day with a sale' });
     // One group, so that it stays on one line.
     const value = (fact as Fact).value as HTMLElement;
-    expect([value.className, textOf(value)]).toEqual(['rn-was', 'Robux 1,200·Jan 7, 2026']);
+    expect([value.className, ...[...value.children].map(textOf)]).toEqual(['rn-dated', 'Robux 1,200', 'Jan 7, 2026']);
   });
 });
 
@@ -183,7 +183,7 @@ describe('peeking at items', () => {
   it('says when a limited item was last sold', async () => {
     const sold = { ...SALES, priceDataPoints: [{ value: 4200, date: '2026-01-08T00:00:00Z' }] };
     await look({}, { [HISTORY]: sold });
-    expect(read()).toContain('Last sold: Robux 4,200·Jan 8, 2026');
+    expect(read()).toContain('Last sold: Robux 4,200Jan 8, 2026');
   });
 
   it('shows what is behind a limited item', async () => {

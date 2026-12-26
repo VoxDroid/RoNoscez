@@ -49,7 +49,12 @@
   background: var(--rn-fill);
 }
 
+/* Labels share one line of the grid and values the next, also when a label needs two lines. */
 .rn .rn-fact {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
   min-width: 0;
   padding: 12px 14px;
 }
@@ -226,6 +231,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
   color: var(--rn-text);
   font-weight: 600;
 }
@@ -1015,6 +1021,10 @@
 
 .rn-peek .rn-fact {
   padding: 0;
+}
+
+:is(.rn-peek, .rn-peek-in) .rn-long {
+  grid-column: span 2;
 }
 
 .rn-peek .rn-fact dd {
@@ -3078,6 +3088,22 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   margin: 8px 0;
   color: var(--rn-soft);
   font-size: 13px;
+}
+
+/* An amount and its day: next to each other, or below each other, but neither ever breaks. */
+.rn .rn-dated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.rn .rn-dated > small {
+  color: var(--rn-faint);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
 }
 
 /* Words and a price on one line. Robux are taller than text. */

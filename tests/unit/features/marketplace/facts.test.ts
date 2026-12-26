@@ -312,7 +312,7 @@ describe('item details', () => {
     page(PAGE);
     const sold = { ...history(4000), priceDataPoints: [{ value: 4200, date: '2026-01-08T00:00:00Z' }] };
     await run('itemFacts', ASSET, routes({ [HISTORY]: sold }));
-    await vi.waitFor(() => expect(facts()).toContainEqual(['Last sold', 'Robux 4,200·Jan 8, 2026']));
+    await vi.waitFor(() => expect(facts()).toContainEqual(['Last sold', 'Robux 4,200Jan 8, 2026']));
   });
 
   it.each([
