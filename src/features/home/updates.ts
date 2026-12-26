@@ -134,8 +134,11 @@ export const freshUpdates: Run<'freshUpdates'> = async (context) => {
   draw();
   vault.visits.onChange(visited, signal);
   vault.settings.onChange(draw, signal);
-  // Another width holds another number of tiles.
-  addEventListener('resize', draw, { signal });
+  // Another width holds another number of tiles, and a row that was hidden has none until it is shown.
+  // The heading is watched, because drawing does not change its height.
+  const width = new ResizeObserver(draw);
+  width.observe(root.firstElementChild as Element);
+  signal.addEventListener('abort', () => width.disconnect());
   // On the way back, the browser can show this page as it was left.
   addEventListener('pageshow', (event) => event.persisted && void vault.visits.get().then(visited), { signal });
 };
