@@ -12,7 +12,10 @@ follow [Semantic Versioning](https://semver.org).
   prices that Roblox itself shows, on cards, passes and next to resellers.
 - **Hide by creator or by a word.** After hiding an experience, one press hides everything of its creator, also what they
   make later. Words in the settings hide every experience with one of them in its name.
-- **Friend requests** can be filtered through all of them, not only the 18 on the page, and say when they were sent.
+- **Friend requests** are filtered and sorted all together, not only the 18 on the page, and say when they were sent and
+  how they came to you.
+- **People in search**: how old each account is, and how many friends you share.
+- _Friend changes_ also says who took another name.
 - **Private server details.** In your inventory, each says for which experience it is and when it ends or renews, with a
   search and what the paid ones cost a month.
 - **Message search**, and only what people wrote.

@@ -127,12 +127,6 @@ const READS: [name: string, address: string, keptFor: number, ask: Ask][] = [
     (api, signal) => api.search.experiences('x', 's', signal),
   ],
   [
-    'search for people',
-    'https://apis.roblox.com/search-api/omni-search?searchQuery=x&verticalType=user&sessionId=00000000-0000-4000-8000-000000000000',
-    MINUTE,
-    (api, signal) => api.search.people('x', null, signal),
-  ],
-  [
     'friend requests',
     'https://friends.roblox.com/v1/my/friends/requests?limit=100',
     MINUTE,

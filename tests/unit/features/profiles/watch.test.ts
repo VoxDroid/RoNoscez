@@ -18,6 +18,7 @@ const names = ({ body }: { body: { userIds: number[] } }) => ({
 const snapshot = (ids: number[], changes: Snapshot['changes'] = [], userId = 7): Snapshot => ({
   userId,
   at: NOW - 3_600_000,
+  named: true,
   friends: ids.map((id) => ({ id, name: `old${id}` })),
   changes,
 });
@@ -54,6 +55,7 @@ describe('compare', () => {
     expect(compare(null, 7, [1, 2], known, 100)).toEqual({
       userId: 7,
       at: 100,
+      named: true,
       friends: [
         { id: 1, name: 'one' },
         { id: 2, name: '2' },
@@ -67,6 +69,7 @@ describe('compare', () => {
     expect(compare(snapshot([1, 2], [older]), 7, [2, 3, 4], known, 100)).toEqual({
       userId: 7,
       at: 100,
+      named: true,
       friends: [
         { id: 2, name: 'old2' },
         { id: 3, name: 'three' },
@@ -106,6 +109,12 @@ describe('compare', () => {
   });
 });
 
+it('does not take names from before 0.3.0, which were never looked up again, for new ones', () => {
+  const before = { ...snapshot([1, 2]), named: false };
+  const after = compare(before, 7, [1, 2], new Map([[1, 'fresh']]), 100);
+  expect([after.changes, after.friends[0]?.name, after.named]).toEqual([[], 'fresh', true]);
+});
+
 describe('friend watch', () => {
   it('saves the list at the first visit and says that nothing has changed', async () => {
     const { vault, errors } = await open(find(1, 2));
@@ -116,6 +125,7 @@ describe('friend watch', () => {
     expect((await vault.friends.get())[0]).toEqual({
       userId: 7,
       at: NOW,
+      named: true,
       friends: [
         { id: 1, name: 'user1' },
         { id: 2, name: 'user2' },
@@ -151,6 +161,7 @@ describe('friend watch', () => {
     const { vault } = await open(find(2, 3), {
       userId: 7,
       at: 1,
+      named: true,
       friends: [
         { id: 2, name: 'before' },
         { id: 3, name: 'user3' },
@@ -176,7 +187,7 @@ describe('friend watch', () => {
   it('shows six changes at first and keeps hostile names as text', async () => {
     const hostile = '<img src=x onerror=alert(1)>';
     const changes = Array.from({ length: 7 }, (_, index) => ({ id: index + 1, name: hostile, gone: true, at: NOW }));
-    await open(find(50), { userId: 7, at: 1, friends: [{ id: 50, name: 'user50' }], changes });
+    await open(find(50), { userId: 7, at: 1, named: true, friends: [{ id: 50, name: 'user50' }], changes });
     await panelShown();
     expect(rows()).toHaveLength(6);
     expect(rows()[0]?.[0]).toBe(`@${hostile}`);
@@ -226,7 +237,7 @@ describe('friend watch', () => {
     const { vault } = await open(find(), theirs);
     await panelShown();
     expect(rows()).toEqual([]);
-    expect(await vault.friends.get()).toEqual([{ userId: 7, at: NOW, friends: [], changes: [] }, theirs]);
+    expect(await vault.friends.get()).toEqual([{ userId: 7, at: NOW, named: true, friends: [], changes: [] }, theirs]);
   });
 
   it('does not read the list again on every visit to Home', async () => {

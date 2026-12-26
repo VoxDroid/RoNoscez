@@ -22,6 +22,8 @@ interface Change extends Friend {
 export interface Snapshot {
   userId: number;
   at: number;
+  /** Whether the names are as new as the list. Those from before 0.3.0 can be years old. */
+  named: boolean;
   friends: Friend[];
   changes: Change[];
 }
@@ -45,7 +47,9 @@ export function compare(
   const renamed = (id: number): Change[] => {
     const [was, name] = [old.get(id), nameOf(id)];
     // A number stands in for a name that could not be looked up, and was never a name.
-    return was === undefined || was === name || was === String(id) ? [] : [{ id, name, was, gone: false, at: now }];
+    return !known?.named || was === undefined || was === name || was === String(id)
+      ? []
+      : [{ id, name, was, gone: false, at: now }];
   };
   const changes: Change[] = known
     ? [
@@ -57,6 +61,7 @@ export function compare(
   return {
     userId,
     at: now,
+    named: true,
     friends: ids.map((id) => ({ id, name: nameOf(id) })),
     changes: [...changes, ...(known?.changes ?? [])].slice(0, KEPT),
   };

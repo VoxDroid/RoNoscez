@@ -141,7 +141,8 @@ const change: Parser<Infer<typeof listed> & { was?: string }> = (value, path) =>
   const { was } = before(value, path);
   return was === undefined ? read : { ...read, was };
 };
-const watch = obj({ userId: id, at: num, friends: few(friend, 5000), changes: few(change, 200) });
+/** `named` says that the names were looked up again. Before 0.3.0, each stayed as it was at first. */
+const watch = obj({ userId: id, at: num, named: or(bool, false), friends: few(friend, 5000), changes: few(change, 200) });
 
 const folder = obj({ name, ids: few(id, 1000), closed: or(bool, false) });
 export type Folder = Infer<typeof folder>;

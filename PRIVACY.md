@@ -28,7 +28,7 @@ In your browser, in the extension's own storage. Websites cannot open it:
 | When you last opened the page of each experience, up to 500                                   | when you open it; _New updates_ can be turned off                                   |
 | When a friend was last online, and in which experience, and your user ID                      | while Roblox is open, or always if you choose that; _Last online_ can be turned off |
 | What you bought or sent, for how much, and to whom, and your user ID                          | only if you press _Add it all up_ in _Lifetime spending_                            |
-| Your friends list, and who joined or left it                                                  | only if you turn on _Friend changes_                                                |
+| Your friends list, and who joined or left it, or took another name                            | only if you turn on _Friend changes_                                                |
 
 One thing is kept elsewhere: what you are looking for in _Find in Charts_ stays in the
 tab, so that it is still there when you come back from an experience. Pages of

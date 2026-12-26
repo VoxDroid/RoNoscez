@@ -266,7 +266,7 @@ describe('limits', () => {
     await vault.rows.set({ order: many(300, String), hidden: many(300, String) });
     const changes = many(300, (id) => ({ id, name: 'a', gone: true, at: 1 }));
     const friends = many(6000, (id) => ({ id, name: 'a' }));
-    await vault.friends.set(many(12, (userId) => ({ userId, at: 1, friends, changes })));
+    await vault.friends.set(many(12, (userId) => ({ userId, at: 1, named: true, friends, changes })));
     const rows = await vault.rows.get();
     const accounts = await vault.friends.get();
     const sizes = [
@@ -348,7 +348,7 @@ describe('a private window', () => {
     const before = structuredClone(storage.values);
     expect(await secret.items.update((items) => [{ ...seen, id: 2 }, ...items])).toHaveLength(2);
     await secret.servers.update(() => [{ placeId: 1, serverId: 'a', name: 'a', at: 1 }]);
-    await secret.friends.update(() => [{ userId: 1, at: 1, friends: [], changes: [] }]);
+    await secret.friends.update(() => [{ userId: 1, at: 1, named: true, friends: [], changes: [] }]);
     await secret.seen.update((now) => ({ ...now, at: 1 }));
     await secret.spent.set({ userId: 1, at: 1, list: [] });
     expect(storage.values).toEqual(before);
@@ -384,7 +384,7 @@ describe('backup', () => {
     await vault.pins.set([pin(1), pin(2)]);
     await vault.note('profile:1').set('Good trader');
     await vault.settings.set({ theme: { on: true, accent: '#ff0000' } });
-    await vault.friends.set([{ userId: 7, at: 5, friends: [{ id: 1, name: 'a' }], changes: [] }]);
+    await vault.friends.set([{ userId: 7, at: 5, named: true, friends: [{ id: 1, name: 'a' }], changes: [] }]);
     await vault.watched.set([{ id: 1, type: 'Asset', name: 'Hat', price: null, at: 5 }]);
     await vault.visits.set({ '200': 5 });
     await vault.shelves.set([{ name: 'Obbies', ids: [200], closed: true }]);
@@ -524,7 +524,9 @@ it('reads back every part of what it saved about servers, items, friends and fol
   const saved = {
     servers: [{ placeId: 1, serverId: 'a', name: 'Tower', at: 2 }],
     items: [{ id: 3, type: 'Bundle' as const, name: 'Knight', at: 4 }],
-    friends: [{ userId: 5, at: 6, friends: [{ id: 7, name: 'b' }], changes: [{ id: 8, name: 'c', gone: false, at: 9 }] }],
+    friends: [
+      { userId: 5, at: 6, named: false, friends: [{ id: 7, name: 'b' }], changes: [{ id: 8, name: 'c', gone: false, at: 9 }] },
+    ],
     folders: [{ name: 'Mine', ids: [10], closed: false }],
   };
   storage.values = structuredClone(saved);
