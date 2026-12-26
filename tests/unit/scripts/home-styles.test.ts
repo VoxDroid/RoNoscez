@@ -17,3 +17,14 @@ describe('the looks of the search in messages', () => {
     expect([looks('.rn-search').flexGrow, looks('.rn-search').flexBasis]).toEqual(['1', '0%']);
   });
 });
+
+/** The made-up browser does not know which window a rule is meant for, so these rules are read as they are written. */
+const written = sheets.replace(/\s+/g, ' ');
+
+describe('the rules for windows of some widths', () => {
+  it('leave the icon of quick join out where Roblox makes its column so narrow that the words would be cut', () => {
+    expect(written).toContain(
+      '@media (1140px < width < 1280px) { .rn-split .rn-button:first-child { padding-inline: 12px 8px; } .rn-split .rn-button:first-child > .rn-icon { display: none; } }',
+    );
+  });
+});

@@ -1502,6 +1502,17 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   border-radius: 0 0 20px;
 }
 
+/* In these windows Roblox's column is so narrow that the words would be cut, so the icon makes room for them. */
+@media (1140px < width < 1280px) {
+  .rn-split .rn-button:first-child {
+    padding-inline: 12px 8px;
+  }
+
+  .rn-split .rn-button:first-child > .rn-icon {
+    display: none;
+  }
+}
+
 /* In these windows Roblox's Play button takes 60 percent, and no more is needed here than for the words. */
 @media (width < 992px) {
   .rn-split {
