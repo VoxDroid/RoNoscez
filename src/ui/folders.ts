@@ -158,6 +158,8 @@ export function editFolders({ words, all, picture, now, change, watch, signal }:
         ),
       ),
     );
+    // The hint of a cross would say the name that streamer mode covers beside it. Screen readers still get it.
+    if (words.people) for (const cross of list.querySelectorAll('button')) cross.removeAttribute('title');
   };
   const draw = () => {
     drawFolders();

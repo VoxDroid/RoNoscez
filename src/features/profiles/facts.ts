@@ -51,8 +51,8 @@ export const profileFacts: Run<'profileFacts'> = async (context) => {
     'id',
     chip(t('userId', userId), 'copy', t('copyHint'), () => void copyText(String(userId))),
   );
-  // Looks like the facts beside it, and can still be pressed.
-  showId.classList.add('rn-plain');
+  // Looks like the facts beside it, and can still be pressed. It leads to the name, so streamer mode covers it.
+  showId.classList.add('rn-plain', 'rn-user-id');
   const joined = at('joined', h('span', { class: 'rn-slot' }));
   const worth = at('collectibles', h('span', { class: 'rn-slot' }));
   shelf(place, header, joined, worth, showId);

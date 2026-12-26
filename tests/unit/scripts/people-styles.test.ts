@@ -68,6 +68,15 @@ describe('the looks of the parts about people', () => {
     expect(written).toContain('.rn-about-person > span:not(:focus-visible > *),');
   });
 
+  it('covers the name in the heading of the pages of somebody else, and leaves your own', () => {
+    expect(written).toContain('#friends-web-app:not(:has(#requests)) h1.friends-title,');
+    expect(written).toContain('#inventory-container:not(:has(a[href^="#!/private-servers"])) h1,');
+  });
+
+  it('covers the user ID on a profile, which leads to the name', () => {
+    expect(written).toContain('.stylistic-alts-username, .rn-user-id,');
+  });
+
   it('covers only the owner in the window about a community while streamer mode is on', () => {
     expect(written).toContain('.rn-peek-person:not(.rn-peek-place), .rn-peek-place p,');
   });

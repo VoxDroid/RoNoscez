@@ -2393,7 +2393,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
     #nav-profile .dynamic-ellipsis-item,
     .left-nav nav li:first-child > a[href*="/profile"],
     #profile-header-title-container-name,
+    /* The heading of somebody else's pages has their name. Only your own have the tab and the entry. */
+    #friends-web-app:not(:has(#requests)) h1.friends-title,
+    #inventory-container:not(:has(a[href^="#!/private-servers"])) h1,
     .stylistic-alts-username,
+    .rn-user-id,
     .transactions-title-with-input > a,
     /* Not the words below the plus for adding friends. */
     [data-testid="friends-carousel-tile-labels"]:not(.add-friends-icon-container ~ *),
