@@ -23,6 +23,8 @@ const names: Record<Kind, () => string> = {
 /** How many at a time, and how often at most, Roblox is asked for more while somebody scrolls down. */
 const PAGE = 20;
 const MOST = 10;
+/** Roblox loads more when a scroll newly comes this near to the end of its list. */
+const NEAR_END = 100;
 
 const plain = (text: string | null) => String(text).replace(/\s+/g, ' ').trim();
 
@@ -140,9 +142,10 @@ export const noticeFilter: Run<'noticeFilter'> = ({ api, signal, watcher, each }
       keepIn(chips, [chip(null, 0), ...present.map((kind) => chip(kind, counts(kind)))]);
       if (chips.nextElementSibling !== list) list.before(chips);
       const scroller = list.parentElement as HTMLElement;
-      // Not while the list is hidden, when it has no size at all.
-      const short = scroller.clientHeight > 0 && scroller.scrollHeight <= scroller.clientHeight;
-      // Until the list is full or no more lines come, and no further than anything is read here.
+      // A list that can be scrolled by less than that is near its end wherever it is, so no scroll there is news to
+      // Roblox. Not while the list is hidden, when it has no size at all.
+      const short = scroller.clientHeight > 0 && scroller.scrollHeight - scroller.clientHeight <= NEAR_END;
+      // Until there is enough to scroll or no more lines come, and no further than anything is read here.
       if (chosen && short && rows.length > older && nudged < MOST) {
         older = rows.length;
         nudged++;

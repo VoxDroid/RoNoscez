@@ -197,11 +197,20 @@ describe('the chips in the list of notifications', () => {
     });
 
     it('asks no more once the list can be scrolled', async () => {
-      const { asked } = await list(Array(20).fill(race) as string[]);
+      const { asked } = await list(Array(20).fill(race) as string[], 650);
       chip('Events').click();
       await vi.waitFor(() => expect(events()).toBe('Events4'));
       await pause();
       expect(asked).toHaveBeenCalledTimes(3);
+    });
+
+    it('asks on while the list can be scrolled by so little that Roblox would not hear of it', async () => {
+      // Four events are 800 high, which is 50 more than the list: every scroll in it is near its end.
+      const { asked } = await list(Array(20).fill(race) as string[], 750);
+      chip('Events').click();
+      await vi.waitFor(() => expect(events()).toBe('Events5'));
+      await pause();
+      expect(asked).toHaveBeenCalledTimes(4);
     });
 
     it('asks ten times at most', async () => {
