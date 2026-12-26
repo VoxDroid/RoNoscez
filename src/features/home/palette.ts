@@ -79,7 +79,8 @@ async function local(context: Context<'palette'>, text: string): Promise<Group[]
   const items = context.isOn('recentItems') ? await context.vault.items.get() : [];
   const experiences = pinned.map(
     (pin): Result => ({
-      title: pin.name,
+      // Before 0.4.0, some were saved without a name.
+      title: pin.name || t('noteOn_experience', String(pin.placeId)),
       detail: '',
       icon: 'pinned',
       picture: ['GameIcon', pin.universeId],
