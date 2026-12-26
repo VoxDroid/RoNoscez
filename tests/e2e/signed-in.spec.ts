@@ -528,7 +528,7 @@ test('a profile says when a friend was last online', async ({ visit, store, comp
   });
   const pill = page.getByText('Last online 3 hours ago');
   await expect(pill).toBeVisible();
-  await expect(pill).toHaveAttribute('title', /Playing Kite Island/);
+  await expect(pill).toHaveAttribute('title', /Was playing Kite Island/);
   expect(complaints).toEqual([]);
 });
 

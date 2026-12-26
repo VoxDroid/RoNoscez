@@ -43,7 +43,7 @@ describe('on a profile', () => {
   it('says how long ago a friend was there, and what they played', async () => {
     const { errors, roblox } = await open(PROFILE, HEADER, seen({ 42: HOUR }));
     await vi.waitFor(() => expect(textOf(pill())).toBe('Last online 1 hour ago'));
-    expect(pill()?.title).toBe(`${moment(NOW - HOUR)}\nPlaying Tower`);
+    expect(pill()?.title).toBe(`${moment(NOW - HOUR)}\nWas playing Tower`);
     expect(openness()).toBe('1');
     // Another tab just looked, and somebody who was seen before is a friend.
     expect(roblox.calls).toEqual([]);
@@ -106,7 +106,7 @@ describe('in lists', () => {
     await vi.waitFor(() => expect(tags()).toEqual(['· 1 hour ago', '· 2 days ago', '', '']));
     expect(textOf($('li .avatar-card-label:last-child'))).toBe('Offline · 1 hour ago');
     expect($$('.rn-last-online').map((text) => text.title)).toEqual([
-      `${moment(NOW - HOUR)}\nPlaying Tower`,
+      `${moment(NOW - HOUR)}\nWas playing Tower`,
       moment(NOW - 49 * HOUR),
       '',
       '',

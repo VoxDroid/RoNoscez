@@ -110,7 +110,7 @@ describe('peeking at people', () => {
 
     it('says how long ago, at what time, and what they played', async () => {
       await look({ ago: HOUR, game: 'Tower' });
-      expect(textOf(line())).toMatch(/^Last online 1 hour agoPlaying Tower\w+, .+ at /);
+      expect(textOf(line())).toMatch(/^Last online 1 hour agoWas playing Tower\w+, .+ at /);
       expect(openness()).toBe('1');
     });
 
