@@ -169,6 +169,8 @@ describe('all trades', () => {
     await vi.waitFor(() => expect(gains()).toEqual(['You get 1 more']));
     const lines = $$('dialog .rn-row-text > p').map(textOf);
     expect(lines[0]).toMatch(/^@dora · .* · Declined$/);
+    // The date and the reason are kept apart from the name, or a date in Arabic is torn apart behind it.
+    expect($$('bdi', $$('dialog .rn-row-text > p')[0]).map(textOf)).toEqual([expect.stringMatching(/2025$/), 'Declined']);
     expect(lines[1]).toMatch(/2025$/);
     await vi.waitFor(() => expect(roblox.to('trades /v2/trades/5')).toHaveLength(1));
     // What is known is not asked again.
