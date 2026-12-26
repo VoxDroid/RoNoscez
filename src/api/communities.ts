@@ -36,10 +36,12 @@ export function communities(http: Http) {
         ttl: 5 * MINUTE,
         signal,
       });
-      // Rank 0 is for visitors. The base role counts everybody once more, next to a role of the same rank.
-      const real = roles.filter(
-        (role) => role.rank > 0 && !(role.isBase && roles.some((other) => other !== role && other.rank === role.rank)),
-      );
+      // Rank 0 is for visitors. The base role can count everybody once more, who are in a role of the same rank already.
+      const twice = (role: Rank) => {
+        const others = roles.filter((other) => other !== role && other.rank === role.rank);
+        return others.reduce((sum, { memberCount }) => sum + memberCount, 0) * 2 >= role.memberCount && others.length > 0;
+      };
+      const real = roles.filter((role) => role.rank > 0 && !(role.isBase && twice(role)));
       return real.sort((a, b) => b.rank - a.rank);
     },
 

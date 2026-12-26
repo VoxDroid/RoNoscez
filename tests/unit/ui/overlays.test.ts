@@ -320,8 +320,9 @@ describe('putNear', () => {
     expect(place(new DOMRect(50, 100, 80, 30), size, 8, true)).toEqual(['138px', '50px']);
   });
 
-  it('stays under when there is room on neither side', () => {
-    expect(place(new DOMRect(50, 60, 80, 30), { width: 200, height: 700 })).toEqual(['94px', '50px']);
+  it('is still in the window as a whole when there is room on neither side', () => {
+    expect(place(new DOMRect(50, 60, 80, 30), { width: 200, height: 700 })).toEqual(['60px', '50px']);
+    expect(place(new DOMRect(50, 60, 80, 30), { width: 200, height: 9000 })).toEqual(['8px', '50px']);
   });
 
   it('ends where the anchor ends when people read from the right', () => {

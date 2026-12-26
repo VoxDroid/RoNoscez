@@ -34,8 +34,9 @@ export function arrange(
   return list;
 }
 
-/** Hard badges are won by so few that a plain rounded number would say 0%. */
-export function winRate(share: number): string {
+/** Hard badges are won by so few that a plain rounded number would say 0%. That is only right when nobody has it. */
+export function winRate(share: number, count: number): string {
+  if (count === 0) return percent(0);
   return share < 0.001 ? `<${percent(0.001, 1)}` : percent(share, 1);
 }
 
@@ -77,10 +78,10 @@ export const experienceBadges: Run<'experienceBadges'> = async (context) => {
             ? // Roblox rounds the share to 0 where many people play, so all of them would look the same.
               h(
                 'strong',
-                { title: `${t('winRate')}: ${winRate(winRatePercentage)}` },
+                { title: `${t('winRate')}: ${winRate(winRatePercentage, awardedCount)}` },
                 t('wonYesterday', full(pastDayAwardedCount)),
               )
-            : h('strong', { title: t('winRateHint') }, winRate(winRatePercentage))
+            : h('strong', { title: t('winRateHint') }, winRate(winRatePercentage, awardedCount))
           : h('strong', { class: 'rn-good', title: moment(wonAt) }, t('wonAgo', ago(wonAt))),
         h('small', { title: t('wonYesterday', full(pastDayAwardedCount)) }, plural('wonBy', awardedCount)),
       ),

@@ -2,7 +2,7 @@ import { type Item, isLimited, priceOf } from '../../api/items.ts';
 import { currentUser, type Owned } from '../../api/users.ts';
 import { fill, h } from '../../core/dom.ts';
 import { day, full, moment } from '../../core/format.ts';
-import { together } from '../../core/http.ts';
+import { ApiError, together } from '../../core/http.ts';
 import { t } from '../../core/i18n.ts';
 import { markRoot } from '../../core/root.ts';
 import type { Run } from '../../core/runtime.ts';
@@ -54,6 +54,8 @@ function keepIn(into: Element, wanted: readonly Element[]): void {
   });
 }
 
+const isForbidden = (error: unknown) => error instanceof ApiError && error.kind === 'forbidden';
+
 /**
  * Everything in an inventory at once, on its own page: to search, sort and
  * filter, with how much there is of each kind and what it would cost today.
@@ -65,6 +67,9 @@ export const inventorySearch: Run<'inventorySearch'> = async ({ api, page, signa
   // Who is signed in is only known once the page is there.
   const id = (page as { id: number | null }).id ?? currentUser();
   if (id === null) return;
+  // There is nothing to search where Roblox says that nobody may look.
+  const closed = id !== currentUser() && (await api.users.collectibles(id, signal).then(() => false, isForbidden));
+  if (closed || signal.aborted) return;
   let things: Thing[] = [];
   let complete = true;
   /** By kind and number, because an item and a bundle can have the same number. */

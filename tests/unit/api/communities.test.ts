@@ -23,6 +23,15 @@ describe('the ranks of a community', () => {
     expect(await names([role('Base', 1, { isBase: true }), role('Member', 1), role('Owner', 255)])).toEqual(['Owner', 'Member']);
   });
 
+  it('keep the base role when nearly everybody is only in that one', async () => {
+    const base = role('Member', 1, { isBase: true, memberCount: 1000 });
+    expect(await names([base, role('Helper', 1, { memberCount: 6 })])).toEqual(['Member', 'Helper']);
+    expect(await names([base, role('Fans', 1, { memberCount: 990 }), role('Helper', 1, { memberCount: 6 })])).toEqual([
+      'Fans',
+      'Helper',
+    ]);
+  });
+
   it('keep the base role when it is the only one of its rank', async () => {
     expect(await names([role('Base', 1, { isBase: true }), role('Owner', 255)])).toEqual(['Owner', 'Base']);
   });

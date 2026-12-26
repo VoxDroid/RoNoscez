@@ -54,7 +54,7 @@ export const badgePeek: Run<'badgePeek'> = ({ api, signal }) =>
                 ),
               ),
             facts(
-              { label: t('winRate'), value: winRate(numbers.winRatePercentage) },
+              { label: t('winRate'), value: winRate(numbers.winRatePercentage, numbers.awardedCount) },
               { label: t('wonTotal'), value: short(numbers.awardedCount) },
               won === undefined ? { label: t('created'), value: ago(badge.created) } : { label: t('youWonIt'), value: day(won) },
             ),

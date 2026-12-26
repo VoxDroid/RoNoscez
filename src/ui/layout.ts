@@ -49,9 +49,11 @@ export function fact({ label, value, hint, icon: name }: Fact): HTMLElement {
       : undefined;
   // Figures are wider than most letters, and an amount has a coin before it.
   const long = amount === undefined ? typeof value === 'string' && value.length > LONG : full(Number(amount)).length > 9;
+  // The number of an experience or an item is copied by eye too, so it never breaks.
+  const number = value instanceof HTMLButtonElement && value.textContent.length > 10;
   return h(
     'div',
-    { class: long ? 'rn-fact rn-long' : 'rn-fact', title: hint },
+    { class: `rn-fact${long ? ' rn-long' : ''}${number ? ' rn-number' : ''}`, title: hint },
     h('dt', {}, name && icon(name, 16), label),
     h('dd', {}, value),
   );

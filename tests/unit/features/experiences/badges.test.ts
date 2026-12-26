@@ -82,13 +82,14 @@ describe('arrange', () => {
 
 describe('winRate', () => {
   it.each([
-    [0, '<0.1%'],
-    [0.000_999, '<0.1%'],
-    [0.001, '0.1%'],
-    [0.123_45, '12.3%'],
-    [1, '100%'],
-  ])('writes %f as %s', (share, expected) => {
-    expect(winRate(share)).toBe(expected);
+    [0, 5, '<0.1%'],
+    [0, 0, '0%'],
+    [0.000_999, 5, '<0.1%'],
+    [0.001, 5, '0.1%'],
+    [0.123_45, 5, '12.3%'],
+    [1, 5, '100%'],
+  ])('writes %f for %d people as %s', (share, count, expected) => {
+    expect(winRate(share, count)).toBe(expected);
   });
 });
 

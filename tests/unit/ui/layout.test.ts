@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type Child, h } from '../../../src/core/dom.ts';
 import { ApiError, type ApiFailure } from '../../../src/core/http.ts';
+import { button } from '../../../src/ui/controls.ts';
 import { empty, fact, facts, failure, loadInto, moreList, panel, pill, skeleton } from '../../../src/ui/layout.ts';
 import { robux } from '../../../src/ui/robux.ts';
 import { $, $$, byName, textOf } from '../../support/feature.ts';
@@ -51,6 +52,12 @@ describe('facts', () => {
     expect([long('10 months ago'), long('59 minutes ago!')]).toEqual([false, true]);
     expect([long(robux(1_000_000)), long(robux(10_000_000))]).toEqual([false, true]);
     expect([long(12_345_678_901), long(h('b', {}, 'something very long'))]).toEqual([false, false]);
+  });
+
+  it('gives a long number to copy the room to stay in one piece', () => {
+    const number = (value: Child) => fact({ label: 'l', value }).classList.contains('rn-number');
+    expect([number(button({ label: '1234567890' })), number(button({ label: '12345678901' }))]).toEqual([false, true]);
+    expect(number(h('b', {}, '12345678901'))).toBe(false);
   });
 
   it('takes a node as a value', () => {

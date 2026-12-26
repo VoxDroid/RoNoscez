@@ -84,7 +84,21 @@ async function open(routes: Record<string, unknown> = {}) {
 }
 
 describe('the inventory on the page', () => {
-  it('stands under the heading, and reads nothing before somebody comes near', async () => {
+  it.each([
+    ['somebody hides theirs', status(403), 0],
+    ['Roblox cannot say', status(500), 1],
+  ])('is there or not when %s', async (_, answer, bars) => {
+    page('<div id="inventory-container"><h1>Inventory</h1></div>');
+    const { errors } = await run('inventorySearch', 'https://www.roblox.com/users/42/inventory', {
+      ...ROUTES,
+      'inventory /v1/users/42/assets/collectibles': answer,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect($$('.rn-inventory-bar')).toHaveLength(bars);
+    expect(errors).toEqual([]);
+  });
+
+  it('stands under the heading, and only asks whether it may be seen before somebody comes near', async () => {
     const { roblox, errors } = await start();
     expect($('#inventory-container h1').nextElementSibling).toBe($('.rn-inventory-bar'));
     expect($('.rn-inventory-bar').nextElementSibling).toBe(view());
@@ -92,7 +106,7 @@ describe('the inventory on the page', () => {
     expect(hidden()).toBe(false);
     expect(byName('Show everything').getAttribute('aria-expanded')).toBe('false');
     await pause(10);
-    expect(roblox.calls).toEqual([]);
+    expect(roblox.calls.map((call) => call.url.pathname)).toEqual(['/v1/users/42/assets/collectibles']);
     expect(errors).toEqual([]);
   });
 

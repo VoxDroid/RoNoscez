@@ -151,7 +151,9 @@ export function putNear(floating: HTMLElement, anchor: Element, gap = 4, above =
   // Without the scroll bar, which would lie on top of it.
   const { clientWidth } = document.documentElement;
   const left = Math.max(edge, Math.min(start, clientWidth - width - edge));
-  floating.style.top = `${Math.round(top)}px`;
+  // Where there is room on neither side, all of it is still in the window.
+  const inside = Math.max(edge, Math.min(top, innerHeight - height - edge));
+  floating.style.top = `${Math.round(inside)}px`;
   floating.style.left = `${Math.round(left)}px`;
 }
 

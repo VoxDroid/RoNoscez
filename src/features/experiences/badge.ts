@@ -32,7 +32,7 @@ export const badgeFacts: Run<'badgeFacts'> = async ({ api, page, signal, place, 
     show: ({ badge: { created, enabled, statistics }, won }) =>
       facts(
         won === null ? null : { label: t('youWonIt'), value: day(won), hint: `${moment(won)} (${ago(won)})` },
-        { label: t('winRate'), value: winRate(statistics.winRatePercentage), hint: t('winRateHint') },
+        { label: t('winRate'), value: winRate(statistics.winRatePercentage, statistics.awardedCount), hint: t('winRateHint') },
         { label: t('wonTotal'), value: full(statistics.awardedCount) },
         { label: t('wonLastDay'), value: full(statistics.pastDayAwardedCount) },
         { label: t('created'), value: day(created), hint: `${moment(created)} (${ago(created)})` },

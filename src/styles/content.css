@@ -144,8 +144,25 @@
 }
 
 /* It takes no room, so that the row stays as high as it was. A label below it has to know. */
-.friends-carousel-tile .rn-last-online:not(:empty) ~ .rn-friend-marks {
+.friends-carousel-tile .rn-last-online {
+  order: 1;
+}
+
+.friends-carousel-tile .rn-friend-marks {
+  order: 2;
+}
+
+.friends-carousel-tile :has(> .rn-last-online:not(:empty)) > .rn-friend-marks {
   margin-top: 16px;
+}
+
+/* Roblox knows sooner that somebody is there, and writes what they play in the same place. */
+.friends-carousel-tile:has(.avatar-status > span) .rn-last-online {
+  display: none;
+}
+
+.friends-carousel-tile:has(.avatar-status > span) .rn.rn-friend-marks {
+  margin-top: 0;
 }
 
 .rn-group {
@@ -339,11 +356,8 @@
 }
 
 /* Some of these numbers are long, and all of one has to be there to be copied by eye. */
-.rn .rn-fact .rn-button {
-  height: auto;
-  text-align: start;
-  white-space: normal;
-  overflow-wrap: anywhere;
+.rn .rn-number {
+  grid-column: span 2;
 }
 
 .rn-item-panels > .rn-panel:last-child {
@@ -2441,7 +2455,7 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 /* An id has many digits. */
 .rn-item-facts .rn-facts {
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
 }
 
 /* Your transactions: one view at a time, with the whole page for each */
@@ -3052,6 +3066,23 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
 
 /* In a narrow window, what there is to say about a person goes below the name. */
 @media (width < 560px) {
+  .rn .rn-row:has(> .rn-select) {
+    flex-wrap: wrap;
+  }
+
+  .rn .rn-row:has(> .rn-select) > .rn-row-text {
+    flex: 1 1 180px;
+  }
+
+  .rn .rn-row > .rn-select {
+    max-width: 100%;
+    margin-inline-start: auto;
+  }
+
+  .rn-dialog .rn-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  }
+
   /* The names are what somebody looks for here. */
   .rn .rn-glimpse {
     display: none;
