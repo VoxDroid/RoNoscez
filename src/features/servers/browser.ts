@@ -161,6 +161,8 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
     const note = h('div');
     const more = button({ label: t('showMore'), onClick: () => void grow() });
     more.classList.add('rn-wide');
+    // What it said about the last order is not true of the one that is on its way.
+    detail.textContent = '';
 
     const add = (servers: readonly Server[]) => {
       for (const server of servers) if (!known.has(server.id)) known.set(server.id, server);
@@ -233,6 +235,7 @@ export const serverBrowser: Run<'serverBrowser'> = async (context) => {
       label: t('refresh'),
       icon: 'refresh',
       kind: 'quiet',
+      size: 'small',
       iconOnly: true,
       onClick: () => {
         api.forget('https://games.roblox.com/');

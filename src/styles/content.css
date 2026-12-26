@@ -589,6 +589,11 @@
   clear: both;
 }
 
+/* Roblox's own parts of this tab keep 16px at their sides, at every width. */
+#game-instances > .rn-servers {
+  margin-inline: 16px;
+}
+
 .rn.rn-servers .rn-two {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
 }
@@ -3698,8 +3703,8 @@ html:not([data-rn-inventory])
 }
 
 /* Roblox gives its headings a margin of their own in narrow windows. */
-@media (width < 1000px) {
-  :is(.game-about-tab-container, #game-details-about-tab-container, #about, #store, #game-instances) .rn-panel {
+@media (width < 992px) {
+  :is(.game-about-tab-container, #game-details-about-tab-container, #about, #store) .rn-panel {
     margin-inline: 12px;
   }
 }
