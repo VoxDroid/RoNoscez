@@ -1,7 +1,7 @@
 # Features
 
 RoNoscez has 77 features. Each one has its own switch, and a change works at
-once in every open Roblox tab. Three things that change how the site looks,
+once in every open Roblox tab. Four things that change how the site looks,
 the friends list check and prices in real money are off until you turn them on.
 
 "Needs an account" means that Roblox only answers when you are signed in.

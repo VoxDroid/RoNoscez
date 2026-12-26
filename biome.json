@@ -20,7 +20,7 @@
       "linter": { "rules": { "suspicious": { "noConsole": "off" } } }
     },
     {
-      "includes": ["src/styles/**", "src/options/*.css"],
+      "includes": ["src/styles/**", "src/options/*.css", "site/*.css"],
       "linter": { "rules": { "complexity": { "noImportantStyles": "off" }, "style": { "noDescendingSpecificity": "off" } } }
     }
   ]

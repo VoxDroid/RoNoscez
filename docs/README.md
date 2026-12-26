@@ -29,5 +29,5 @@ feature that is missing in the list stops a release.
 
 | Page                      | What it answers                                          |
 | ------------------------- | -------------------------------------------------------- |
-| [Releasing](releasing.md) | What has to happen before and during a release?          |
+| [Releasing](releasing.md) | What has to happen for a release, and for the website?   |
 | [Store pages](store.md)   | Which texts, pictures and answers do the stores ask for? |

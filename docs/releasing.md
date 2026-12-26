@@ -12,10 +12,24 @@
 4. Put `dist/ronoscez-chrome.zip` and `dist/ronoscez-firefox.zip` into the release on GitHub. The Chrome Web Store gets
    `dist/ronoscez-chrome-store.zip`: the same without the `key`, which the store puts in itself. That key gives RoNoscez
    the same ID everywhere. It must never change, because everything that people saved belongs to the ID.
+5. Publish the website again, so that it knows the new features. This makes it in `dist/site`, and replaces the branch
+   `gh-pages`, which holds nothing else:
+
+   ```sh
+   pnpm site
+   git -C dist/site init -b gh-pages
+   git -C dist/site add .
+   git -C dist/site commit -m "Website"
+   git -C dist/site push --force https://github.com/VoxDroid/RoNoscez.git gh-pages
+   ```
+
+   GitHub serves that branch at <https://voxdroid.github.io/RoNoscez/>, as set under _Settings_, _Pages_. In
+   `scripts/site.ts`, `IN_STORE` is the version that the Chrome Web Store has. While it is an older one, the page says so:
+   change it and publish again when the store has caught up.
 
 The texts, pictures and answers for the stores are in [store.md](store.md).
 
-The pictures are drawn by scripts, after a build: `node scripts/shots.ts` takes those of the README on Roblox itself,
+The pictures are drawn by scripts, after a build: `node scripts/shots.ts` takes those of the README and the website on Roblox itself,
 `node scripts/store.ts` those of the stores, and `node scripts/promo.ts` the banner, the promo tiles and
 [the picture](images/social-preview.png) that a link to the repository shows elsewhere. GitHub takes that last one only by
 hand: _Settings_, _General_, _Social preview_.

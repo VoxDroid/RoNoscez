@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>RoNoscez: what the Roblox website leaves out</title>
+    <meta name="description" content="A free, private browser extension for the Roblox website: better server list, badge dates, price history and more. {{count}} features. Not made by Roblox.">
+    <link rel="canonical" href="{{address}}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="RoNoscez">
+    <meta property="og:description" content="What the Roblox website leaves out. A free, private browser extension.">
+    <meta property="og:url" content="{{address}}">
+    <meta property="og:image" content="{{address}}images/social-preview.png">
+    <meta property="og:image:width" content="1280">
+    <meta property="og:image:height" content="640">
+    <meta property="og:image:alt" content="RoNoscez: what the Roblox website leaves out, such as the ping of a server and the day you won a badge">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="#dcd7e8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#14121a" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="mark.svg" type="image/svg+xml">
+    <link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="site.css">
+    <script src="site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <svg class="shapes" aria-hidden="true">
+      <symbol id="eye-2" viewBox="0 0 128 128"><path class="lid" d="M0 64A64 64 0 0 1 64 0H128V64A64 64 0 0 1 64 128H0Z"/><circle class="iris" cx="64" cy="64" r="48"/><path class="pupil" d="M38 90V62a26 26 0 0 1 52 0V90H74V62a10 10 0 0 0-20 0V90Z"/></symbol>
+      <symbol id="eye-0" viewBox="0 0 128 128"><path class="lid" d="M0 64A64 64 0 0 1 64 0H128V64A64 64 0 0 1 64 128H0Z"/><rect class="shut" x="16" y="59" width="96" height="10" rx="5"/></symbol>
+    </svg>
+
+    <header class="top">
+      <a class="brand" href="#main"><svg width="34" height="34" aria-hidden="true"><use href="#eye-2"/></svg>RoNoscez</a>
+      <nav aria-label="On this page">
+        <a href="#pictures">Pictures</a>
+        <a href="#features">Features</a>
+        <a href="#promises">Promises</a>
+        <a href="https://github.com/VoxDroid/RoNoscez">Source</a>
+      </nav>
+      <a class="button small" href="#install">Install</a>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="words">
+          <h1>What the Roblox website leaves out</h1>
+          <p class="lead">RoNoscez is a free browser extension. The ping of a server, the day you won a badge, whether a price is a good one: it stands right where you would look for it, in Roblox's own style.</p>
+          <p class="ways">
+            <a class="button" href="{{store}}">Add to Chrome</a>
+            <a class="button quiet" href="#install">Other browsers</a>
+          </p>
+          <p class="small-print">For the Roblox website on a computer, not for the app. {{count}} features, {{languages}} languages, no tracking. Not made by Roblox.</p>
+        </div>
+        <div class="demo" id="demo">
+          <div class="page"></div>
+          <button class="switch shut-eye" type="button" aria-pressed="false" aria-label="Show what RoNoscez adds to the page" hidden>
+            <svg viewBox="0 0 128 128" aria-hidden="true"><path class="lid" d="M0 64A64 64 0 0 1 64 0H128V64A64 64 0 0 1 64 128H0Z"/><g class="ball"><circle class="iris" cx="64" cy="64" r="48"/><path class="pupil" d="M57 90V47a7 7 0 0 1 14 0V90Z"/></g></svg>
+          </button>
+          <p class="caption" hidden><strong>Experiences</strong> <span>More on the page of every experience.</span></p>
+        </div>
+      </section>
+
+      <section class="pictures" id="pictures">
+        <h2>As if it had always been there</h2>
+        <p class="lead">Nothing else to open: it is part of the page. These are pictures of Roblox itself, with RoNoscez on it.</p>
+        <div class="show">
+          <fieldset>
+            <legend class="hidden">Choose a picture</legend>
+            <label><input type="radio" name="picture" value="servers" checked><strong>Pick your server</strong><span>By ping and free places, with one press to join.</span></label>
+            <label><input type="radio" name="picture" value="experience"><strong>See what is rare</strong><span>Every badge with how many people have it, and the day you won yours.</span></label>
+            <label><input type="radio" name="picture" value="history"><strong>Know a good price</strong><span>What a limited item sold for, day by day, before you buy it.</span></label>
+            <label><input type="radio" name="picture" value="search"><strong>Find anything</strong><span>Press Ctrl+K on any page, or Cmd+K on a Mac, to find experiences, items, people and friends.</span></label>
+          </fieldset>
+          <div class="frames">
+            <picture>
+              <source media="(max-width: 559.98px)" srcset="images/servers-small.webp" width="960" height="1200">
+              <img data-picture="servers" src="images/servers.webp" width="1920" height="1200" loading="lazy" alt="A list of servers with their players, the ping of each in green, and a button to join.">
+            </picture>
+            <picture>
+              <source media="(max-width: 559.98px)" srcset="images/experience-small.webp" width="960" height="1200">
+              <img data-picture="experience" src="images/experience.webp" width="1920" height="1200" loading="lazy" alt="Numbers of an experience at a glance, and its badges with how many people won them.">
+            </picture>
+            <picture>
+              <source media="(max-width: 559.98px)" srcset="images/history-small.webp" width="960" height="1200">
+              <img data-picture="history" src="images/history.webp" width="1920" height="1200" loading="lazy" alt="The price of a limited item over 90 days as a line, and how today's price compares.">
+            </picture>
+            <picture>
+              <source media="(max-width: 559.98px)" srcset="images/search-small.webp" width="960" height="1200">
+              <img data-picture="search" src="images/search.webp" width="1920" height="1200" loading="lazy" alt="A search box over a page, with experiences, people and items that fit the word tower.">
+            </picture>
+          </div>
+        </div>
+      </section>
+
+      <section class="explorer" id="features">
+        <div class="place">
+          <h2>{{count}} features, and where they are</h2>
+          <p class="lead">Each one has its own switch. Some need you to be signed in to Roblox. <span class="hint">Press a part of the page<span class="mouse">, or point at a line of the list</span>.</span></p>
+          <div class="page"></div>
+        </div>
+        <div class="cards">
+          <div class="tabs" role="tablist" aria-label="Parts of Roblox" hidden>{{tabs}}</div>
+          {{sections}}
+        </div>
+      </section>
+
+      <section class="promises" id="promises">
+        <h2>What it promises</h2>
+        <div class="columns">
+          <div>
+            <h3>It does not watch you</h3>
+            <p>There is no server and no tracking. RoNoscez talks to Roblox and nobody else, and what it notes stays in your browser, where you can delete all of it. This page has no tracking either.</p>
+            <p><a href="https://github.com/VoxDroid/RoNoscez/blob/main/PRIVACY.md">Everything it saves and asks</a></p>
+          </div>
+          <div>
+            <h3>It only reads your account</h3>
+            <p>It never buys, trades, sends or unfriends. The one thing that you can change with it is what your avatar wears, and Roblox's own editor saves that. Every line of the code is public.</p>
+            <p><a href="https://github.com/VoxDroid/RoNoscez">Read the code</a></p>
+          </div>
+          <div>
+            <h3>It hardly weighs anything</h3>
+            <dl class="speed">
+              <div><dt>An experience</dt><dd data-bar="60"><span>6.0 s</span> with RoNoscez</dd><dd class="without" data-bar="64"><span>6.4 s</span> without</dd></div>
+              <div><dt>A profile</dt><dd data-bar="48"><span>4.8 s</span> with RoNoscez</dd><dd class="without" data-bar="50"><span>5.0 s</span> without</dd></div>
+              <div><dt>Charts</dt><dd data-bar="52"><span>5.2 s</span> with RoNoscez</dd><dd class="without" data-bar="46"><span>4.6 s</span> without</dd></div>
+            </dl>
+            <p>How long the browser was busy in the first eight seconds, signed out, on one computer. The small leads above are chance: RoNoscez does not make Roblox faster. On Charts, with its hundreds of cards, it does cost something, in both runs: 0.6 seconds here, 1.3 in the other. <a href="https://github.com/VoxDroid/RoNoscez/blob/main/docs/comparison.md#speed">How it was measured</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="install" id="install">
+        <svg class="watcher" viewBox="0 0 128 128" aria-hidden="true"><path class="lid" d="M0 64A64 64 0 0 1 64 0H128V64A64 64 0 0 1 64 128H0Z"/><g class="ball"><circle class="iris" cx="64" cy="64" r="48"/><path class="pupil" d="M38 90V62a26 26 0 0 1 52 0V90H74V62a10 10 0 0 0-20 0V90Z"/></g></svg>
+        <div class="words">
+          <h2>Open your eyes</h2>
+          <ul>
+            <li>
+              <h3>Chrome, Edge, Brave, Opera</h3>
+              <p>From the Chrome Web Store. It updates by itself and keeps everything you saved. Edge, Brave and Opera are built like Chrome and should work too, but nobody has checked yet. It needs Chrome or Edge {{chrome}} or later, or another browser built on Chromium {{chrome}} or later.{{late}}</p>
+              <a class="button" href="{{store}}">Add to Chrome</a>
+            </li>
+            <li>
+              <h3>Firefox</h3>
+              <p>By hand for now, and again each time you start Firefox, because it is not signed yet. Version {{firefox}} or later.</p>
+              <a class="button quiet" href="https://github.com/VoxDroid/RoNoscez#by-hand">How to</a>
+            </li>
+            <li>
+              <h3>The newest version</h3>
+              <p>A new version can take a few days to reach the store. On GitHub it is there at once. Get RoNoscez only at these two places, never from a video or a chat.</p>
+              <a class="button quiet" href="https://github.com/VoxDroid/RoNoscez/releases/latest">Version {{version}}</a>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <nav aria-label="More about RoNoscez">
+        <a href="https://github.com/VoxDroid/RoNoscez/blob/main/docs/features.md">Every feature in detail</a>
+        <a href="https://github.com/VoxDroid/RoNoscez/blob/main/docs/comparison.md">Compared with others</a>
+        <a href="https://github.com/VoxDroid/RoNoscez/blob/main/CHANGELOG.md">What is new</a>
+        <a href="https://github.com/VoxDroid/RoNoscez/issues">Report a problem</a>
+        <a href="https://ko-fi.com/izeno">Support the work</a>
+      </nav>
+      <p>RoNoscez is free and open source, under the <a href="https://github.com/VoxDroid/RoNoscez/blob/main/LICENSE">GPL-3.0</a>. It is not made by, connected to or approved by Roblox. Roblox is a trademark of Roblox Corporation. Roblox has <a href="https://github.com/VoxDroid/RoNoscez/blob/main/docs/comparison.md#robloxs-rules">rules for extensions</a>.</p>
+    </footer>
+  </body>
+</html>

@@ -6,7 +6,7 @@
 | `pnpm test`          | Unit tests                                                                                                                               |
 | `pnpm test:coverage` | The same, and fails below 100% of statements, branches, functions, lines or regions                                                      |
 | `pnpm test:mutation` | Changes the code of `src/core` and `src/api` in many small ways and checks that a test notices. Takes about 20 minutes; fails below 90%. |
-| `pnpm test:browser`  | The built extension in Chromium, on made-up pages with made-up answers                                                                   |
+| `pnpm test:browser`  | The built extension in Chromium, on made-up pages with made-up answers, and the website                                                  |
 | `pnpm test:live`     | The built extension in Chromium on the real roblox.com, signed out                                                                       |
 | `pnpm test:firefox`  | The Firefox build in a real Firefox on roblox.com                                                                                        |
 | `pnpm lint:package`  | The checks of the Firefox store                                                                                                          |

@@ -33,6 +33,8 @@ jobs:
         run: pnpm test:coverage
       - name: Build, size limits and packages
         run: pnpm run package
+      - name: The website
+        run: pnpm site
       - name: Rules of the Firefox store
         run: pnpm lint:package
       - name: In a real browser, on made-up pages

@@ -31,18 +31,19 @@ flowchart LR
 
 ## Folders
 
-| Folder           | What is in it                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------ |
-| `src/core`       | Routing, runtime, requests, checking of data, storage, the page watcher, DOM helpers |
-| `src/api`        | One file per Roblox service, typed and checked                                       |
-| `src/ui`         | Buttons, panels, dialogs, menus, chart, icons                                        |
-| `src/features`   | One file per feature, in a folder per section of the settings                        |
-| `src/options`    | The settings page, which is also the popup                                           |
-| `src/styles`     | Design tokens, styles, and rules that work without script                            |
-| `src/catalog.ts` | The list of features: section, pages, default, options                               |
-| `locales`        | One file of texts per language                                                       |
-| `scripts`        | Build, manifest, artwork, size limits                                                |
-| `tests`          | See [testing](testing.md)                                                            |
+| Folder           | What is in it                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| `src/core`       | Routing, runtime, requests, checking of data, storage, the page watcher, DOM helpers  |
+| `src/api`        | One file per Roblox service, typed and checked                                        |
+| `src/ui`         | Buttons, panels, dialogs, menus, chart, icons                                         |
+| `src/features`   | One file per feature, in a folder per section of the settings                         |
+| `src/options`    | The settings page, which is also the popup                                            |
+| `site`           | The website, which draws its features from the catalog and the sketch of the settings |
+| `src/styles`     | Design tokens, styles, and rules that work without script                             |
+| `src/catalog.ts` | The list of features: section, pages, default, options                                |
+| `locales`        | One file of texts per language                                                        |
+| `scripts`        | Build, manifest, artwork, size limits                                                 |
+| `tests`          | See [testing](testing.md)                                                             |
 
 ## How a page starts
 

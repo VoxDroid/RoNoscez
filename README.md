@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://voxdroid.github.io/RoNoscez/">Website</a> ·
   <a href="#install">Install</a> ·
   <a href="docs/features.md">All 77 features</a> ·
   <a href="docs/comparison.md">Compared with others</a> ·
@@ -29,8 +30,8 @@ where you would look for it, in Roblox's own style, as if it had always been the
   else. When you install it, it may save things in your browser, set a timer and
   add to www.roblox.com, and nothing more.
 - **Safe for your account.** It only reads. The one thing that you can change with
-  it is what your avatar wears, and Roblox's own editor saves that. It cannot buy,
-  trade, send or unfriend.
+  it is what your avatar wears, and Roblox's own editor saves that. It never buys,
+  trades, sends or unfriends.
 - **Fast.** On the page of an experience and on a profile, the browser has no more work than without it.
   [Measured](docs/comparison.md#speed), also where it does cost something.
 - **Native.** It uses Roblox's own colors, sizes and wording, in light and dark.
