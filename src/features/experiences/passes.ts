@@ -6,7 +6,7 @@ import { t } from '../../core/i18n.ts';
 import type { Run } from '../../core/runtime.ts';
 import { whenVisible } from '../../core/visible.ts';
 import { button, select } from '../../ui/controls.ts';
-import { facts, loadInto, moreList, panel, pill } from '../../ui/layout.ts';
+import { facts, loadInto, moreList, panel, pill, skeleton } from '../../ui/layout.ts';
 import { openDialog } from '../../ui/overlays.ts';
 import { picture } from '../../ui/picture.ts';
 import { robux } from '../../ui/robux.ts';
@@ -36,7 +36,7 @@ export function sortPasses(passes: readonly Pass[], sort: Sort): Pass[] {
 }
 
 export const experiencePasses: Run<'experiencePasses'> = async (context) => {
-  const { api, signal, place, first } = context;
+  const { api, signal, place, first, each } = context;
   const { universeId } = await experienceMeta(context);
   const store = await first('#store.tab-pane');
   const { root, body, actions, detail } = panel(t('passes'), 'passes');
@@ -46,7 +46,11 @@ export const experiencePasses: Run<'experiencePasses'> = async (context) => {
       'article',
       { class: 'rn-row' },
       picture(api.thumbnails.get('GamePass', pass.id), 'round'),
-      h('div', { class: 'rn-row-text' }, h('a', { href: `/game-pass/${pass.id}/pass` }, pass.displayName)),
+      h(
+        'div',
+        { class: 'rn-row-text' },
+        h('a', { href: `/game-pass/${pass.id}/pass`, title: pass.displayName }, pass.displayName),
+      ),
       h('div', { class: 'rn-row-side' }, pass.isOwned ? pill(t('owned'), 'check') : robux(pass.price ?? 0)),
     );
 
@@ -59,11 +63,20 @@ export const experiencePasses: Run<'experiencePasses'> = async (context) => {
     openDialog(t('passes'), [h('div', { class: 'rn-toolbar' }, select(t('sort'), sorts, 'cheapest', draw)), area], signal);
   };
 
-  const remove = place(root, 'prepend', store);
+  let remove = place(root, 'prepend', store);
+  let none = false;
+  // Right above Roblox's own passes, which can have Subscriptions before them. Until there are any, at the top.
+  each('#rbx-game-passes', (theirs) => {
+    if (none) return;
+    remove();
+    remove = place(root, 'before', theirs);
+  });
   await whenVisible(root, signal);
   await loadInto({
     into: body,
     signal,
+    // About as high as what comes, so that the store below does not jump.
+    waiting: () => skeleton(1),
     load: async () => {
       const { data, complete } = await api.experiences.passes(universeId, signal);
       return { passes: data.filter((pass) => pass.isForSale || pass.isOwned), complete };
@@ -71,6 +84,7 @@ export const experiencePasses: Run<'experiencePasses'> = async (context) => {
     show: ({ passes, complete }) => {
       // Roblox says so itself, right below.
       if (passes.length === 0) {
+        none = true;
         remove();
         return null;
       }

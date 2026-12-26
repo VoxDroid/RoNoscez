@@ -95,6 +95,43 @@ describe('experience passes', () => {
     expect(errors).toEqual([]);
   });
 
+  it('stands right above the passes of Roblox, below what comes before those', async () => {
+    page(`
+      <div id="game-detail-meta-data" data-universe-id="10" data-place-id="20" data-root-place-id="20"></div>
+      <div id="store" class="tab-pane"><div id="rbx-subscriptions-container"></div><div id="rbx-game-passes"></div></div>`);
+    await run('experiencePasses', WHERE, { [PASSES]: { gamePasses: THREE } });
+    await vi.waitFor(() => expect(facts()).not.toEqual([]));
+    expect($('#rbx-game-passes').previousElementSibling).toBe($('.rn-passes'));
+    expect($$('.rn-passes')).toHaveLength(1);
+  });
+
+  it('moves down to the passes of Roblox when those come later, and stays with them when drawn again', async () => {
+    await ready();
+    expect($('#store').firstElementChild).toBe($('.rn-passes'));
+    for (let drawn = 0; drawn < 2; drawn++) {
+      document.querySelector('#rbx-game-passes')?.remove();
+      $('#store').insertAdjacentHTML('beforeend', '<div id="rbx-subscriptions-container"></div><div id="rbx-game-passes"></div>');
+      await vi.waitFor(() => expect($('#rbx-game-passes').previousElementSibling).toBe($('.rn-passes')));
+    }
+    expect($$('.rn-passes')).toHaveLength(1);
+    expect(facts()).not.toEqual([]);
+  });
+
+  it('does not come back with the passes of Roblox when there is nothing to sum up', async () => {
+    const { roblox } = await open({ [PASSES]: { gamePasses: [] } });
+    await vi.waitFor(() => expect(roblox.to(PASSES)).toHaveLength(1));
+    await vi.waitFor(() => expect($$('.rn-passes')).toHaveLength(0));
+    $('#store').insertAdjacentHTML('beforeend', '<div id="rbx-game-passes"></div>');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect($$('.rn-passes')).toHaveLength(0);
+  });
+
+  it('holds about the room of the finished panel while it loads', async () => {
+    const { roblox } = await open({ [PASSES]: () => new Promise(() => undefined) });
+    await vi.waitFor(() => expect(roblox.to(PASSES)).toHaveLength(1));
+    expect($('.rn-passes [role=status]').children).toHaveLength(1);
+  });
+
   it.each([
     ['one that is no longer sold', [pass(4, 'Old', null, { isForSale: false, isOwned: true })], '1'],
     ['one that costs nothing', [pass(4, 'Gift', 0, { isOwned: true })], '1'],
@@ -153,6 +190,8 @@ describe('experience passes', () => {
       ['Mega', 'Robux 1,000'],
     ]);
     expect($('dialog article a').getAttribute('href')).toBe('/game-pass/2/pass');
+    // A long name is cut off, and the hint has all of it.
+    expect($('dialog article a').title).toBe('Speed');
     choose('Sort by', 'dearest');
     expect(rows().map(([name]) => name)).toEqual(['Mega', 'VIP', 'Speed']);
     choose('Sort by', 'newest');

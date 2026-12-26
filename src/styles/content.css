@@ -2018,6 +2018,11 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   display: none !important;
 }
 
+/* Right above Roblox's own passes, one heading is enough for both. */
+.rn-passes + #rbx-game-passes > .container-header {
+  display: none;
+}
+
 /* When the page has thrown ours out for good, the one of Roblox is better than none. */
 #nav-robux-amount.rn-replaced:not(:has(+ .rn-balance)) {
   display: inline !important;
