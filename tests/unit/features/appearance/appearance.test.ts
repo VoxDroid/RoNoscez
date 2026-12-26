@@ -412,7 +412,9 @@ describe('theme', () => {
 
   it('paints the main buttons that no token reaches, with words that can be read, and leaves those that are off', async () => {
     await run('theme', '/home', {}, { accent: '#ffee00', black: false });
-    page('<button class="MuiButton-containedPrimary">Join</button><button class="MuiButton-containedPrimary Mui-disabled"></button>');
+    page(
+      '<button class="MuiButton-containedPrimary">Join</button><button class="MuiButton-containedPrimary Mui-disabled"></button>',
+    );
     const [on, off] = $$('button').map((button) => getComputedStyle(button));
     expect([on?.background, on?.color]).toEqual(['#ffee00', '#111216']);
     expect([off?.background, off?.color]).not.toContain('#ffee00');

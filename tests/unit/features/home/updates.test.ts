@@ -408,7 +408,10 @@ describe('taking the updates for seen', () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        constructor(private readonly report: () => void) {}
+        report: () => void;
+        constructor(report: () => void) {
+          this.report = report;
+        }
         observe(target: Element) {
           watched.set(target, this.report);
         }
