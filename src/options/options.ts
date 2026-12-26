@@ -19,7 +19,7 @@ import {
   type Rules,
   type Vault,
 } from '../core/vault.ts';
-import { AUTOMATIC, CURRENCIES, type Price, readRate, worthOf } from '../core/worth.ts';
+import { AUTOMATIC, CURRENCIES, isBare, type Price, readRate, worthOf } from '../core/worth.ts';
 import { button, linkButton, searchBox, select, toggle } from '../ui/controls.ts';
 import { download } from '../ui/download.ts';
 import { eye } from '../ui/eye.ts';
@@ -136,7 +136,7 @@ interface Cost {
   price: Price | null;
   /** Writes it again below the field, for another currency. */
   retell: (currency: string) => void;
-  /** The list of currencies, which does not count while an own price does. */
+  /** The list of currencies, which does not count while an own price names its own. */
   list: HTMLSelectElement;
 }
 
@@ -200,7 +200,8 @@ function optionControl(settings: Settings, id: FeatureId, key: string, spec: Opt
     input.toggleAttribute('data-wrong', input.value.trim() !== '' && !read);
     input.setAttribute('aria-invalid', String(input.hasAttribute('data-wrong')));
     result.textContent = input.hasAttribute('data-wrong') ? '' : comesTo(input.value, currency, cost);
-    cost.list.disabled = read !== null;
+    // A bare number is money in the chosen currency.
+    cost.list.disabled = read !== null && !isBare(read);
   };
   let { currency } = settings.options('realMoney');
   cost.retell = (next) => {
@@ -499,10 +500,17 @@ async function data(vault: Vault, settings: Settings, redraw: () => Promise<void
     [rows, menu].filter(({ order, hidden }) => order.length + hidden.length > 0).length +
     Object.values(tidy).flat().length;
   const experiences = (cell: 'pins' | 'hidden', list: typeof pins): Entry[] =>
-    list.map((entry) => ({
-      label: entry.name,
-      remove: () => takeOut(vault[cell], (other) => other.universeId === entry.universeId),
-    }));
+    list.map((entry) => {
+      // Before 0.4.0, some were saved without a name.
+      const called = entry.name || t('noteOn_experience', String(entry.placeId));
+      const href = `https://www.roblox.com/${PAGE_OF.experience(String(entry.placeId))}`;
+      return {
+        label: called,
+        // Then only the number is known, so it leads to where that can be seen.
+        shown: entry.name || h('a', { href, target: '_blank', rel: 'noopener' }, called),
+        remove: () => takeOut(vault[cell], (other) => other.universeId === entry.universeId),
+      };
+    });
   const written = Object.entries(notes).map(([about, note]): Entry => {
     const [kind, id] = about.split(':') as [keyof typeof PAGE_OF, string];
     const who = t(`noteOn_${kind}`, id);

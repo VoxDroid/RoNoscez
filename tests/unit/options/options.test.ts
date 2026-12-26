@@ -273,7 +273,17 @@ describe('switches and options', () => {
       expect($('main').textContent).toBe(before);
     });
 
-    it('leaves the currency alone while an own price counts instead', async () => {
+    it('keeps the list usable for a bare number, which is money in the chosen currency', async () => {
+      await open('#marketplace', { settings: { realMoney: { on: true, rate: '9.99' } } });
+      const list = () => byName<HTMLSelectElement>('Currency');
+      const comes = () => textOf($(`#${rate().getAttribute('aria-describedby')}`));
+      expect(list().disabled).toBe(false);
+      list().value = 'USD';
+      list().dispatchEvent(new Event('change'));
+      expect(comes()).toBe('1,000 Robux ≈ $9.99');
+    });
+
+    it('leaves the currency alone while an own price names another', async () => {
       await open('#marketplace', { settings: { realMoney: { on: true, rate: 'PHP 699' } } });
       const list = () => byName<HTMLSelectElement>('Currency');
       const type = (value: string) => {
@@ -758,6 +768,22 @@ describe('your data', () => {
     expect(about('Friends list')).toBe('The last list that Friend changes compared with, for each account. 1 entry');
     expect($('main').querySelector('li img')).toBeNull();
     expect(byName(`Remove ${HOSTILE}`)).not.toBeNull();
+  });
+
+  it('calls an experience that was saved without a name by its number, and leads to it', async () => {
+    await open('#privacy', { pins: [experience(1, '')], hidden: [experience(3, '')] });
+    for (const title of ['Pinned experiences', 'Hidden experiences']) {
+      const number = title === 'Pinned experiences' ? 10 : 30;
+      const link = $<HTMLAnchorElement>('li a', setting(title));
+      expect([entries(title), link.href, link.target]).toEqual([
+        [`Experience ${number}`],
+        `https://www.roblox.com/games/${number}`,
+        '_blank',
+      ]);
+    }
+    byName('Remove Experience 30').click();
+    await vi.waitFor(() => expect(textOf($('.rn-toast > span'))).toBe('Removed: Experience 30'));
+    expect(stored()['hidden']).toEqual([]);
   });
 
   it('removes one entry at a time and draws the list again', async () => {
