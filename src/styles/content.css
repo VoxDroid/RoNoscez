@@ -2323,6 +2323,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   margin-top: 16px;
 }
 
+/* In narrow windows Roblox's title is smaller and stands higher. */
+@media (width < 768px) {
+  .rn-arrange .rn-button {
+    margin-top: 8px;
+  }
+}
+
 /* An entry of the menu like the others: the classes of Roblox give it its size, and it folds by the same rules. */
 .rn-arrange-menu > button {
   width: 100%;

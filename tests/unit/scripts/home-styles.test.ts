@@ -27,4 +27,8 @@ describe('the rules for windows of some widths', () => {
       '@media (1140px < width < 1280px) { .rn-split .rn-button:first-child { padding-inline: 12px 8px; } .rn-split .rn-button:first-child > .rn-icon { display: none; } }',
     );
   });
+
+  it('raise "Arrange rows" with the smaller title of a narrow window', () => {
+    expect(written).toContain('@media (width < 768px) { .rn-arrange .rn-button { margin-top: 8px; } }');
+  });
 });
