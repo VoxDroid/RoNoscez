@@ -59,6 +59,8 @@ describe('quick join', () => {
   ])('puts a "%s" button after Play', async (prefer, label, order) => {
     const { roblox } = await open(SERVERS, { prefer });
     expect(textOf(main())).toBe(`Join · ${label}`);
+    // All of it, for where it is cut off.
+    expect(main().title).toBe(`Join · ${label}`);
     expect($('.rn-split').previousElementSibling?.id).toBe('game-details-play-button-container');
     expect(chevron().getAttribute('aria-haspopup')).toBe('menu');
     main().click();
@@ -134,14 +136,12 @@ describe('quick join', () => {
     expect(roblox.calls).toHaveLength(0);
   });
 
-  it('keeps the old time of the last server when nothing is to be remembered', async () => {
+  it('offers no last server when nothing is to be remembered, also while one is saved', async () => {
     const { vault } = await open(SERVERS, { remember: false });
     await vault.servers.set([{ placeId: 20, serverId: 'mine', name: 'Game', at: 1 }]);
     await openMenu();
-    entry('Last server').click();
-    await settle();
-    expect(joined).toHaveLength(1);
-    expect((await vault.servers.get())[0]?.at).toBe(1);
+    expect(items()).toHaveLength(3);
+    expect(items().join()).not.toContain('Last server');
   });
 
   // Pressing the arrow of an open menu again must not stack a second menu on it.

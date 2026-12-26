@@ -31,6 +31,8 @@ describe('friends who played', () => {
     await vi.waitFor(() => expect(textOf($('.game-calls-to-action .rn-shelf'))).toBe('2 friends played this'));
     expect(roblox.to(PLAYED)[0]?.headers['roblox-universe-id']).toBe('9');
     expect(roblox.to(PEOPLE)).toHaveLength(0);
+    // All of it, for where it is cut off.
+    expect(byName('2 friends played this').title).toBe('2 friends played this');
     byName('2 friends played this').click();
     expect(textOf($('dialog h2'))).toBe('Friends who played this');
     await vi.waitFor(() =>
