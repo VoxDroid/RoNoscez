@@ -130,11 +130,12 @@ export function editFolders({ words, all, picture, now, change, signal }: EditOp
               change(removeFolder(name));
               draw();
               input.focus();
-              toast(t('folderRemoved', name), 'check', () => {
+              const undo = () => {
                 change(putBack(removed, at));
                 draw();
                 input.focus();
-              });
+              };
+              toast(t('folderRemoved', name), 'check', undo, words.people ? 'person' : undefined);
             },
           }),
         ),

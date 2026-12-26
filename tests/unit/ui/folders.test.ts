@@ -206,10 +206,11 @@ describe('the window for folders', () => {
       { id: 1, name: 'Rope' },
       { id: 2, name: 'Lamp', about: 'By the door' },
     ],
+    people = false,
   ) {
     let folders: Folder[] = [folder('Attic', [2])];
     editFolders({
-      words,
+      words: { ...words, people },
       all,
       picture: (id) => Object.assign(document.createElement('img'), { alt: `picture ${id}` }),
       now: () => folders,
@@ -250,6 +251,16 @@ describe('the window for folders', () => {
     expect(folders()).toEqual([folder('Attic', [2])]);
     expect($$('dialog li.rn-row')).toHaveLength(1);
     expect(document.activeElement).toBe(byName('Shelf name'));
+  });
+
+  it.each([
+    ['covers', 'about people', true],
+    ['does not cover', 'about anything else', false],
+  ])('%s the name in that message when the folders are %s', (_, __, people) => {
+    window([], people);
+    byName('Remove the folder Attic').click();
+    // Streamer mode covers what has this class.
+    expect($('.rn-toast').classList.contains('rn-about-person')).toBe(people);
   });
 
   it('shows the picture of each, and something below the name only where there is something', () => {
