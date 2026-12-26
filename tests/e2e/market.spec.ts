@@ -36,8 +36,12 @@ test('price history takes the place of the chart of Roblox only, and the reselle
   const ours = await page.locator('.rn-item-history').boundingBox();
   expect(below - ((ours?.y ?? 0) + (ours?.height ?? 0))).toBeCloseTo(24, 0);
   // In narrow windows Roblox has a tab for its chart, which still shows it.
+  await page.setViewportSize({ width: 767, height: 900 });
   await page.locator('#price-chart').evaluate((chart) => chart.classList.add('active'));
   await expect(page.locator('#price-chart')).toBeVisible();
+  // A wider window has no tabs, and Roblox leaves the mark on the chart.
+  await page.setViewportSize({ width: 768, height: 900 });
+  await expect(page.locator('#price-chart')).toBeHidden();
   expect(complaints).toEqual([]);
 });
 

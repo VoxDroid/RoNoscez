@@ -31,4 +31,10 @@ describe('the rules for windows of some widths', () => {
   it('raise "Arrange rows" with the smaller title of a narrow window', () => {
     expect(written).toContain('@media (width < 768px) { .rn-arrange .rn-button { margin-top: 8px; } }');
   });
+
+  it('show one price chart in a wide window, where Roblox has no tabs but its chart stays marked as chosen', () => {
+    expect(written).toContain(
+      '@media (width >= 768px) { .rn-item-panels:has(> .rn-instead) ~ #asset-resale-data-container #price-chart { display: none !important; } }',
+    );
+  });
 });

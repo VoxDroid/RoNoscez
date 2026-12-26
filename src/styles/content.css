@@ -2145,6 +2145,13 @@ div:has(> .friend-tile-dropdown > .rn-peek-in) {
   display: none !important;
 }
 
+/* A wide window has no tabs, but Roblox leaves the chart marked as the one that was chosen. */
+@media (width >= 768px) {
+  .rn-item-panels:has(> .rn-instead) ~ #asset-resale-data-container #price-chart {
+    display: none !important;
+  }
+}
+
 /* Right above Roblox's own passes, one heading is enough for both. */
 .rn-passes + #rbx-game-passes > .container-header {
   display: none;
