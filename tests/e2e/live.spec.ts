@@ -10,6 +10,29 @@ async function open(context: BrowserContext, path: string): Promise<Page> {
   return page;
 }
 
+/** What Roblox refused, and what stands in our panels. Without it, nobody can tell afterwards who a failure was up to. */
+const refused: string[] = [];
+test.beforeEach(({ context }) => {
+  refused.length = 0;
+  const start = Date.now();
+  const say = (what: string, url: string) =>
+    refused.push(`${((Date.now() - start) / 1000).toFixed(1)} s: ${what} ${url.replace(/\?.*/, '')}`);
+  context.on('response', (answer) => {
+    if (answer.status() >= 400 && /\.roblox\.com\//.test(answer.url())) say(String(answer.status()), answer.url());
+  });
+  context.on('requestfailed', (request) => {
+    if (/\.roblox\.com\//.test(request.url())) say(String(request.failure()?.errorText), request.url());
+  });
+});
+test.afterEach(async ({ context }, { status, expectedStatus }) => {
+  if (status === expectedStatus) return;
+  console.log(`Refused by Roblox:\n${refused.join('\n') || 'nothing'}`);
+  for (const page of context.pages()) {
+    const panels = await page.locator('section.rn-panel').allInnerTexts();
+    console.log(`${page.url()}\n${panels.map((text) => `  ${text.replace(/\s+/g, ' ').slice(0, 150)}`).join('\n')}`);
+  }
+});
+
 /** Every part of the page that RoNoscez drew, checked for WCAG 2.2 AA in both themes. */
 async function accessible(page: Page): Promise<void> {
   for (const theme of ['light-theme', 'dark-theme']) {
@@ -122,6 +145,7 @@ test('quick search finds an experience', async ({ context, complaints }) => {
 });
 
 test('a badge, the products of an experience, and a search through an inventory', async ({ context, complaints }) => {
+  test.setTimeout(150_000);
   const [badge, store, inventory] = await Promise.all([
     open(context, '/badges/2124445684/Beesmas-Beeliever'),
     open(context, `${EXPERIENCE}#!/store`),
@@ -130,7 +154,8 @@ test('a badge, the products of an experience, and a search through an inventory'
   await expect(badge.locator('.rn-badge-facts .rn-fact')).toHaveCount(4);
   await accessible(badge);
   await store.locator('.rn-products').scrollIntoViewIfNeeded();
-  await expect(store.locator('.rn-products .rn-fact')).toHaveCount(2);
+  // Now and then Roblox leaves this question open. After twelve seconds it is asked once more, up to three times in all.
+  await expect(store.locator('.rn-products .rn-fact')).toHaveCount(2, { timeout: 60_000 });
   await store.locator('.rn-products').getByRole('button', { name: 'See all' }).click();
   await expect(store.getByRole('dialog').locator('article').first()).toBeVisible();
   await inventory.getByRole('button', { name: 'Show everything' }).click();
