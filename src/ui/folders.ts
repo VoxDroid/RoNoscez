@@ -125,7 +125,7 @@ export function editFolders({ words, all, picture, now, change, watch, signal }:
     input.focus();
     // One press loses who was in it, so there is a way back.
     toast(
-      t('folderRemoved', name),
+      t('removed', name),
       'check',
       () => {
         change(restoreFolder(removed, at));

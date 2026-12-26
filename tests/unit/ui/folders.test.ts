@@ -278,7 +278,7 @@ describe('the window for folders', () => {
     byName('Remove the folder Attic').click();
     expect(folders()).toEqual([]);
     const toast = $('.rn-toast');
-    expect(textOf($('span', toast))).toBe('Removed Attic');
+    expect(textOf($('span', toast))).toBe('Removed: Attic');
     expect(toast.classList.contains('rn-about-person')).toBe(false);
     expect(toast.closest('dialog')).not.toBeNull();
     byName('Undo', toast).focus();
@@ -313,7 +313,7 @@ describe('the window for folders', () => {
     byName('Remove the folder Attic').click();
     expect(folders()).toEqual([]);
     const note = $('.rn-toast');
-    expect(textOf($('span', note))).toBe('Removed Attic');
+    expect(textOf($('span', note))).toBe('Removed: Attic');
     expect(note.parentElement).toBe($$('dialog.rn')[1]);
     byName('Undo').click();
     expect(folders()).toEqual([folder('Attic', [2])]);
