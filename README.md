@@ -110,7 +110,7 @@ For a new version, put its files in the place of the old ones and press the relo
 arrow of RoNoscez on that same page. Restarting the browser is not enough. Your settings and
 your data stay. Do not remove RoNoscez first, because that deletes them.
 
-**From 0.1.0 or 0.2.0 of GitHub to 0.3.0, once:** open the settings of RoNoscez _before_ you replace the files, go to
+**From 0.1.0 or 0.2.0 of GitHub to 0.3.0 or later, once:** open the settings of RoNoscez _before_ you replace the files, go to
 _Your data_ and press _Save a file_. After the update, press _Load a file_ there. The old RoNoscez stays in the list of
 extensions, turned off, and can be removed then. Since 0.3.0, RoNoscez has the same ID
 as in the Chrome Web Store, and to your browser that is another extension. From then on, nothing has to be saved for an update.

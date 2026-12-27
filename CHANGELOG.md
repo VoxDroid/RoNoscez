@@ -3,10 +3,10 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), and versions
 follow [Semantic Versioning](https://semver.org).
 
-## [0.4.0] - Unreleased
+## [0.4.0] - 2026-12-27
 
-A version that cleans up. Every feature was tried in many mixes of settings, on slow and fast pages and in windows of all
-sizes, and about 150 faults are gone.
+A version that cleans up. The features were tried in many mixes of settings, on slow and fast pages and in windows of all
+sizes, and more than 150 faults are gone.
 
 ### Added
 
@@ -56,7 +56,7 @@ sizes, and about 150 faults are gone.
 - Right to left: dates below the price history, punctuation and amounts are on the right side.
 - Many small things in narrow windows: buttons that left the window, uneven margins and names that were cut off without a hint.
 
-[0.4.0]: https://github.com/VoxDroid/RoNoscez/compare/v0.3.0...0.4.0
+[0.4.0]: https://github.com/VoxDroid/RoNoscez/releases/tag/v0.4.0
 
 ## [0.3.0] - 2026-12-26
 

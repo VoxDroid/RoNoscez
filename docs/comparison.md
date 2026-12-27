@@ -90,7 +90,7 @@ What is loaded into every Roblox page, before compression and after:
 
 |                 | Files |     Size | Compressed |
 | --------------- | ----: | -------: | ---------: |
-| RoNoscez 0.3.0  |     3 |   312 kB |     104 kB |
+| RoNoscez 0.4.0  |     3 |   332 kB |     111 kB |
 | BTRoblox 3.7.1  |    28 |   474 kB |     122 kB |
 | RoUtility 1.8.3 |   118 | 4,095 kB |   1,025 kB |
 
@@ -98,7 +98,8 @@ What a visit costs, signed out, with the settings that each extension starts wit
 Every number is the median of five visits with a new browser profile, taken in
 turns on 26 December 2026 with Chromium on Windows, on a computer that had other
 work to do as well. "Busy" is the work of the page on its main thread in the first
-eight seconds, Roblox's own work included.
+eight seconds, Roblox's own work included. RoNoscez was at version 0.3.0. On recorded copies of six pages, 0.4.0 took
+about as long.
 
 | Page          | Extension |     Busy | Memory | Requests |
 | ------------- | --------- | -------: | -----: | -------: |
